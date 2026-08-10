@@ -65,7 +65,22 @@ export function flattenKeys(object, prefix = '') {
   return out;
 }
 
+/**
+ * A plural form set — the leaf shape `pluralMessage` consumes — is an object
+ * whose keys are ALL CLDR plural categories and whose values are all strings.
+ *
+ * This used to return true when *any* key matched, which quietly swallowed 55
+ * ordinary namespaces that happen to contain a message called "other" — `nav`
+ * among them, because of `nav.other: "Other"`. `flattenKeys` stopped at those
+ * nodes, so the en/ar alignment test below was silently not checking a single
+ * `nav.*` key. Only `flattenKeys` calls this; `translate()` branches on
+ * `typeof raw === 'object'` at the resolved leaf, so tightening it cannot
+ * change what any message renders as.
+ */
 function isPluralObject(value) {
   const pluralKeys = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
-  return Object.keys(value || {}).some((key) => pluralKeys.has(key));
+  const keys = Object.keys(value || {});
+  return keys.length > 0
+    && keys.every((key) => pluralKeys.has(key))
+    && Object.values(value).every((form) => typeof form === 'string');
 }

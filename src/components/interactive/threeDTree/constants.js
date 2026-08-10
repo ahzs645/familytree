@@ -20,7 +20,11 @@ export const REFERENCE_MODEL_BASE = `${import.meta.env.BASE_URL}mft-models/`;
 export const VIEWER_OPTIONS_STORAGE_KEY = 'cloudtreeweb:interactive-tree-viewer-options';
 export const VIEWER_OPTIONS_VERSION = 10;
 export const CAMERA_STATE_STORAGE_KEY = 'cloudtreeweb:interactive-tree-camera-state';
-export const CAMERA_STATE_VERSION = 12;
+// Bumped when the layout changes what the tree contains: a saved camera frames
+// the OLD extents. v13 = the focused person's partner and children are placed
+// (they used to be missing entirely, so every stored view was framed on the
+// ancestor half alone).
+export const CAMERA_STATE_VERSION = 13;
 export const OPTIONS_PANEL_STATE_STORAGE_KEY = 'cloudtreeweb:interactive-tree-options-panel';
 // Decompiled -[InteractiveTreeView3DViewerPersonObject(Body)
 // buildNewBodyNodeAndReturnBodyNodeSize:] assigns the flattened .dae geometry

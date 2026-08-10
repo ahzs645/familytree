@@ -93,7 +93,7 @@ export default function Lineages() {
               {activeId ? <button onClick={remove} className="rounded-md border border-destructive px-4 py-2 text-sm text-destructive-text hover:bg-destructive/10">Delete</button> : null}
             </div>
           </div>
-          <section className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-md border border-border bg-card p-4 mb-4">
+          <section className="grid grid-cols-1 wide:grid-cols-2 gap-3 rounded-md border border-border bg-card p-4 mb-4">
             <label className="text-xs font-semibold uppercase text-muted-foreground">Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label>
             <label className="text-xs font-semibold uppercase text-muted-foreground">Root person<select value={form.rootPersonId} onChange={(e) => setForm({ ...form, rootPersonId: e.target.value })} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal">{persons.map((person) => <option key={person.recordName} value={person.recordName}>{person.fullName}</option>)}</select></label>
             <label className="text-xs font-semibold uppercase text-muted-foreground">Type<select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal"><option value="all">All descendants</option><option value="patrilineal">Patrilineal</option><option value="matrilineal">Matrilineal</option></select></label>

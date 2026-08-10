@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  isPatrilinealNameTree,
   loadDistinctivePersonRows,
   loadFactRows,
   loadLdsOrdinanceRows,
   loadPersonAnalysisRows,
+  loadPersonRows,
+  patrilinealNameShare,
 } from './listData.js';
+import { Gender } from '../models/index.js';
 
 const mockState = vi.hoisted(() => ({ db: null }));
 
@@ -178,6 +182,87 @@ describe('list data helpers', () => {
     ]));
   });
 });
+
+describe('Arabic lineage column default', () => {
+  const ENGLISH = { locale: 'en', direction: 'ltr' };
+
+  it('keeps the column on for a patrilineal Arabic tree', async () => {
+    mockState.db = createMockDb(arabicTree());
+
+    const rows = await loadPersonRows();
+
+    expect(rows.find((row) => row.id === 'child').arabicPatrilinealName).toBe('يوسف بن أحمد بن رعد');
+    expect(patrilinealNameShare(rows)).toBeGreaterThan(0.5);
+    expect(isPatrilinealNameTree(rows, ENGLISH)).toBe(true);
+  });
+
+  it('defaults the column off for an all-Latin English tree', async () => {
+    mockState.db = createMockDb(englishTree());
+
+    const rows = await loadPersonRows();
+
+    // The chain is still built out of Arabic connectives — which is exactly why
+    // "this row has an arabicPatrilinealName" is not usable as the signal.
+    expect(rows.find((row) => row.id === 'child').arabicPatrilinealName).toBe('John بن Samir بن Edward');
+    expect(patrilinealNameShare(rows)).toBe(0);
+    expect(isPatrilinealNameTree(rows, ENGLISH)).toBe(false);
+  });
+
+  it('keeps the column on whenever the reader is working in Arabic or RTL', async () => {
+    mockState.db = createMockDb(englishTree());
+
+    const rows = await loadPersonRows();
+
+    expect(isPatrilinealNameTree(rows, { locale: 'ar', direction: 'rtl' })).toBe(true);
+    expect(isPatrilinealNameTree(rows, { locale: 'en', direction: 'rtl' })).toBe(true);
+  });
+
+  it('still names a record with no given name after its father', async () => {
+    mockState.db = createMockDb(arabicTree());
+
+    const rows = await loadPersonRows();
+    const nameless = rows.find((row) => row.id === 'nameless');
+
+    // Independent of the column: this substitution is what keeps hundreds of
+    // nameless records distinguishable from each other.
+    expect(nameless.fullName).toBe('ابن أحمد بن رعد');
+    expect(nameless.nameIsPatrilineal).toBe(true);
+  });
+});
+
+function arabicTree() {
+  return [
+    person('grandfather', 'رعد الجليل', { gender: field(Gender.Male, 'NUMBER') }),
+    person('father', 'أحمد الجليل', { gender: field(Gender.Male, 'NUMBER') }),
+    person('child', 'يوسف الجليل', { gender: field(Gender.Male, 'NUMBER') }),
+    namelessPerson('nameless', Gender.Male),
+    family('fam1', 'grandfather', 'unknown-woman'),
+    family('fam2', 'father', 'unknown-woman'),
+    childRelation('cr1', 'fam1', 'father'),
+    childRelation('cr2', 'fam2', 'child'),
+    childRelation('cr3', 'fam2', 'nameless'),
+  ];
+}
+
+function englishTree() {
+  return [
+    person('grandfather', 'Edward Blake', { gender: field(Gender.Male, 'NUMBER') }),
+    person('father', 'Samir Blake', { gender: field(Gender.Male, 'NUMBER') }),
+    person('child', 'John Blake', { gender: field(Gender.Male, 'NUMBER') }),
+    family('fam1', 'grandfather', 'unknown-woman'),
+    family('fam2', 'father', 'unknown-woman'),
+    childRelation('cr1', 'fam1', 'father'),
+    childRelation('cr2', 'fam2', 'child'),
+  ];
+}
+
+function namelessPerson(recordName, gender) {
+  return {
+    recordName,
+    recordType: 'Person',
+    fields: { gender: field(gender, 'NUMBER') },
+  };
+}
 
 function createMockDb(records) {
   return {

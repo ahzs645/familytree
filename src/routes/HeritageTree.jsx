@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../components/heritageTree/heritageTree.css';
 import { CW, loadHeritageTreeData, layoutHeritageTree } from '../components/heritageTree/appTreeAdapter.js';
+import { computeHeritageFitView, heritageContentBounds } from '../components/heritageTree/fitView.js';
 import PersonCard from '../components/heritageTree/PersonCard.jsx';
 import Legend from '../components/heritageTree/Legend.jsx';
 import Header from '../components/heritageTree/Header.jsx';
@@ -12,15 +13,31 @@ import { APP_PREFERENCES_EVENT } from '../lib/appPreferences.js';
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 2;
 const DRAG_CLICK_THRESHOLD = 6;
+// Gap the Legend keeps from the canvas edge (`bottom-4`), plus a little air
+// between it and the framed tree.
+const LEGEND_GAP = 24;
+// Slack the canvas keeps past the last card, matching the layout's own PX/PY
+// origin margin so the tree sits inside the canvas rather than on its edge.
+const CANVAS_MARGIN = 140;
 
 function clampScale(scale) {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
 }
 
+function prefersReducedMotion() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export default function HeritageTree() {
   const [view, setView] = useState({ scale: 0.38, tx: 60, ty: 30 });
+  const viewportRef = useRef(null);
   const headerRef = useRef(null);
   const [headerHeight, setHeaderHeight] = useState(57);
+  const [legendSize, setLegendSize] = useState({ width: 0, height: 0 });
+  // The pan/zoom transition is off until the opening frame has settled, so the
+  // first view is simply correct instead of sliding into place.
+  const [canAnimateView, setCanAnimateView] = useState(false);
   const pointersRef = useRef(new Map());
   const dragRef = useRef({
     isDragging: false,
@@ -93,17 +110,45 @@ export default function HeritageTree() {
     return highlight;
   }, [hoveredNodeId, indis, fams]);
 
-  const handleResetView = () => {
-    const rootNode = nodes.find((n) => n.id === rootId);
-    if (rootNode) {
-      const targetScale = 0.75;
-      const tx = (window.innerWidth / 2) - (rootNode.x + CW / 2) * targetScale;
-      const ty = (window.innerHeight / 2) - (rootNode.y + 45) * targetScale;
-      setView({ scale: targetScale, tx, ty });
-    } else {
-      setView({ scale: 0.38, tx: 60, ty: 30 });
+  // The canvas layer — and the connector <svg> and generation bands drawn on
+  // it — spans the person boxes plus the layout's own margins. The view frames
+  // that whole box rather than just the cards, so no rendered layer hangs
+  // outside the pane once the tree is fitted.
+  const canvasSize = useMemo(() => {
+    const bounds = heritageContentBounds(nodes, CW);
+    if (!bounds) {
+      return { width: window.innerWidth, height: window.innerHeight, empty: true };
     }
-  };
+    return { width: bounds.x + bounds.width + CANVAS_MARGIN, height: bounds.y + bounds.height + CANVAS_MARGIN };
+  }, [nodes]);
+  const maxX = canvasSize.width;
+  const maxY = canvasSize.height;
+
+  // Only a real size change should reframe the tree.
+  const onLegendMeasure = useCallback((size) => {
+    setLegendSize((current) => (
+      current.width === size.width && current.height === size.height ? current : size
+    ));
+  }, []);
+
+  // Frame the whole tree inside the visible canvas area — the pane's own rect,
+  // not the window: the route sits inside the app shell (sidebar + app bar) and
+  // under its own toolbar, so measuring the window put the tree in the
+  // bottom-right corner with the top-left of the canvas empty. Returns false
+  // while the pane is still unmeasurable so the caller can retry.
+  const handleResetView = useCallback(() => {
+    const element = viewportRef.current;
+    if (!element || canvasSize.empty) return false;
+    const rect = element.getBoundingClientRect();
+    const next = computeHeritageFitView(
+      { x: 0, y: 0, width: canvasSize.width, height: canvasSize.height },
+      { width: rect.width, height: rect.height - headerHeight },
+      { insets: { bottom: legendSize.height ? legendSize.height + LEGEND_GAP : 0 } }
+    );
+    if (!next) return false;
+    setView(next);
+    return true;
+  }, [canvasSize, headerHeight, legendSize.height]);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,10 +171,25 @@ export default function HeritageTree() {
     };
   }, []);
 
+  // Frame on mount and whenever the drawn tree changes (new dataset, new root,
+  // toolbar reflow, legend resize). The pane is often still 0-sized on the
+  // commit that first renders the canvas, so retry on the next frame.
   useEffect(() => {
-    handleResetView();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rootId, nodes.length]);
+    if (handleResetView()) return undefined;
+    const raf = requestAnimationFrame(() => handleResetView());
+    return () => cancelAnimationFrame(raf);
+  }, [handleResetView]);
+
+  // Turn the pan/zoom transition on only once the opening frame has settled —
+  // the tree is loaded and the toolbar and legend have reported their real
+  // sizes, so any reframing they cause has already happened. The first view a
+  // reader sees should be correct on arrival, not slide into place. Readers who
+  // asked for reduced motion keep it off entirely.
+  useEffect(() => {
+    if (loading || prefersReducedMotion()) return undefined;
+    const timer = setTimeout(() => setCanAnimateView(true), 600);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   // The canvas and the generation labels start below the toolbar. That offset
   // used to be a hard-coded 62px, which the toolbar outgrows as soon as its
@@ -271,9 +331,6 @@ export default function HeritageTree() {
     });
   };
 
-  const maxX = nodes.length > 0 ? Math.max(...nodes.map((p) => p.x + CW)) + 140 : window.innerWidth;
-  const maxY = nodes.length > 0 ? Math.max(...nodes.map((p) => p.y + p.h)) + 140 : window.innerHeight;
-
   if (loading) {
     return (
       <div className="grid h-full place-items-center bg-background text-sm text-muted-foreground">
@@ -284,6 +341,7 @@ export default function HeritageTree() {
 
   return (
     <div
+      ref={viewportRef}
       className="heritage-tree-view"
       data-heritage-theme={theme}
       lang={localization.locale}
@@ -319,7 +377,7 @@ export default function HeritageTree() {
           width: maxX,
           height: maxY,
           transform: `translate(${view.tx}px, ${view.ty}px) scale(${view.scale})`,
-          transition: isDragging ? 'none' : 'transform 0.4s ease-out',
+          transition: isDragging || !canAnimateView ? 'none' : 'transform 0.4s ease-out',
         }}
       >
         <svg id="connectors" width={maxX} height={maxY} style={{ opacity: highlightedIds ? 0.35 : 1 }}>
@@ -372,7 +430,7 @@ export default function HeritageTree() {
         </div>
       )}
 
-      <Legend nodes={nodes} />
+      <Legend nodes={nodes} onMeasure={onLegendMeasure} />
 
       <AnalyticsModal show={showAnalytics} onClose={() => setShowAnalytics(false)} indis={indis} nodes={nodes} fams={fams} rootId={rootId} />
     </div>

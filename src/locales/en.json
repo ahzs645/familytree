@@ -145,6 +145,7 @@
     "/marriages": "Marriage List",
     "/media": "Edit Media",
     "/person-analysis": "Person Analysis",
+    "/person/new": "Add Person",
     "/persons": "Edit Persons",
     "/places": "Edit Places",
     "/plausibility-list": "Plausibility List",
@@ -463,7 +464,6 @@
       "other": "{count} bookmarked records"
     },
     "done": "Done",
-    "empty": "No bookmarked records yet. Toggle the Bookmark switch in any record editor.",
     "families": "Families",
     "loading": "Loading…",
     "moveDown": "Move down",
@@ -473,7 +473,10 @@
     "remove": "Remove bookmark",
     "reorder": "Reorder",
     "sources": "Sources",
-    "title": "Bookmarks"
+    "title": "Bookmarks",
+    "emptyAction": "Browse people",
+    "emptyBody": "Bookmarks are the handful of records you keep coming back to. Turn on the Bookmark switch in any person, family, place or source editor and it lands here, ready to jump straight back to.",
+    "emptyTitle": "Nothing bookmarked yet"
   },
   "categories": {
     "charts": "Charts",
@@ -483,7 +486,8 @@
     "publish": "Publish",
     "reports": "Reports",
     "tools": "Tools",
-    "views": "Views"
+    "views": "Views",
+    "general": "General"
   },
   "charts": {
     "allPersons": "All Persons",
@@ -516,7 +520,6 @@
     },
     "find": "Find",
     "exportFailed": "The chart could not be exported.",
-    "focus": "Focus",
     "generations": "Gen",
     "groupBy": "Group by",
     "lastName": "Last Name",
@@ -627,7 +630,12 @@
       "cutMarks": "Print cut marks",
       "exportSettings": "Export settings",
       "format": "Format",
-      "formatName": { "jpeg": "JPEG", "pdf": "PDF", "png": "PNG", "svg": "SVG" },
+      "formatName": {
+        "jpeg": "JPEG",
+        "pdf": "PDF",
+        "png": "PNG",
+        "svg": "SVG"
+      },
       "includeBackground": "Include background in export",
       "jpegQuality": "JPEG quality (0.1–1)",
       "landscape": "Landscape",
@@ -648,7 +656,12 @@
       "portrait": "Portrait",
       "printMargins": "Print margins (px)",
       "scale": "Scale",
-      "side": { "bottom": "Bottom", "left": "Left", "right": "Right", "top": "Top" },
+      "side": {
+        "bottom": "Bottom",
+        "left": "Left",
+        "right": "Right",
+        "top": "Top"
+      },
       "title": "Page setup",
       "watermark": "Watermark",
       "watermarkPlaceholder": "e.g. DRAFT or your family name"
@@ -662,12 +675,9 @@
     },
     "personLabel": "PERSON",
     "personNotFound": "Person not found.",
-    "print": "Print",
     "printFailed": "Could not open the print view.",
-    "printHint": "Opens a print view — choose “Save as PDF” there to get a file.",
     "reset": "Reset",
     "savePdf": "Save PDF",
-    "share": "Share",
     "smartFilters": "Smart Filters",
     "tab": {
       "export": "Export",
@@ -677,14 +687,25 @@
       "page": "Page",
       "view": "View"
     },
-    "type": "Type"
+    "type": "Type",
+    "noAncestors": {
+      "addParents": "Add parents",
+      "description": "This chart draws the parents, grandparents and earlier generations of the selected person. None are recorded yet, so there is nothing to plot.",
+      "showDescendants": "Show descendants instead",
+      "title": "No ancestors recorded"
+    },
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
   },
   "savedCharts": {
     "copy": "Copy",
     "copyName": "{name} (copy)",
     "copyPrompt": "Name for the copy:",
     "copyTitle": "Duplicate chart",
-    "count": { "one": "{count} saved chart configuration", "other": "{count} saved chart configurations" },
+    "count": {
+      "one": "{count} saved chart configuration",
+      "other": "{count} saved chart configurations"
+    },
     "delete": "Delete",
     "deleteChartTitle": "Delete chart",
     "deleteDocumentConfirm": "Delete this chart document?",
@@ -693,7 +714,10 @@
     "deleteTemplateConfirm": "Delete this saved chart?",
     "documentsTitle": "Editable Web Chart Documents",
     "empty": "No saved charts yet. Configure a chart in Charts and select Save to store the layout.",
-    "generationCount": { "one": "{count} generation", "other": "{count} generations" },
+    "generationCount": {
+      "one": "{count} generation",
+      "other": "{count} generations"
+    },
     "importStatus": {
       "archived": "archived layout preserved",
       "binary": "archived binary layout preserved",
@@ -706,7 +730,10 @@
     "macImport": "MacFamilyTree import",
     "open": "Open",
     "openWebChart": "Open Web Chart",
-    "overlayCount": { "one": "{count} overlay", "other": "{count} overlays" },
+    "overlayCount": {
+      "one": "{count} overlay",
+      "other": "{count} overlays"
+    },
     "rename": "Rename Chart",
     "renamePrompt": "Please enter a new name for the saved chart.",
     "renameTitle": "Rename Saved Chart",
@@ -762,7 +789,8 @@
     "unknown": "Unknown",
     "value": "Value",
     "noFamilyDataYet": "No family tree loaded yet. Import a .mftpkg file to get started.",
-    "goToImport": "Open the import page"
+    "goToImport": "Open the import page",
+    "datePlaceholder": "YYYY, YYYY-MM, or YYYY-MM-DD"
   },
   "constants": {
     "additionalNameDisplay": {
@@ -867,7 +895,8 @@
     "signals": "Signals",
     "subtitleNoMarker": "No distinctive marker field was detected; use manual criteria to define the list.",
     "subtitleWithMarker": "Using imported distinctive markers plus optional rule filters.",
-    "title": "Distinctive Persons"
+    "title": "Distinctive Persons",
+    "matchMode": "Match mode"
   },
   "duplicatesPage": {
     "candidateCount": {
@@ -875,7 +904,6 @@
       "other": "{count} candidate pairs"
     },
     "discardB": "Discard (B)",
-    "emptyPrompt": "Pick an entity type and click Scan to find potential duplicates.",
     "entity": {
       "Family": "Families",
       "Person": "Persons",
@@ -886,8 +914,6 @@
     "keepA": "Keep (A)",
     "merge": "Merge →",
     "merging": "Merging…",
-    "noneFound": "No duplicate candidates found.",
-    "noneFoundSkipped": "No duplicate candidates found ({count} skipped pairs hidden).",
     "pairTitle": "{type} pair — score {score}%",
     "previewDedupe": " · dedupes {count} relations",
     "previewSummary": "Rewrites {refs} refs · preserves {kept} related records · removes {removed} records",
@@ -916,7 +942,17 @@
     "showSkipped": "Show {count} skipped",
     "skip": "Skip",
     "useA": "Use A",
-    "useB": "Use B"
+    "useB": "Use B",
+    "empty": {
+      "cleanBody": "Nothing in your {entity} looks like the same record entered twice. Scan again after your next import or research session.",
+      "cleanBodySkipped": "Nothing left in your {entity} looks like the same record entered twice — the pairs you marked as different people are still hidden from this scan.",
+      "cleanTitle": "No duplicates found",
+      "rescanAction": "Scan again",
+      "startAction": "Scan for duplicates",
+      "startBody": "A scan compares the records you pick — by name, dates, places and relatives — and lists the pairs that look like one record entered twice, so you can merge them or mark them as different people. It runs in this browser and takes a few seconds on a family-sized tree.",
+      "startTitle": "Find records you entered twice"
+    },
+    "entityLabel": "Records to compare"
   },
   "contextActions": {
     "action": {
@@ -941,9 +977,11 @@
       "charts": "Charts",
       "checks": "Checks & Search",
       "reports": "Reports",
-      "views": "Views"
+      "views": "Views",
+      "openIn": "Open This Record In"
     },
-    "title": "Actions for This Record"
+    "title": "Actions for This Record",
+    "more": "More charts & reports"
   },
   "familyPicker": {
     "choose": "Choose a family…",
@@ -1006,13 +1044,16 @@
       "locked": "Locked",
       "lockedHint": "Record is locked. Unlock it before editing.",
       "unlocked": "Unlocked",
-      "unlockedHint": "Lock this record to prevent accidental edits."
+      "unlockedHint": "Lock this record to prevent accidental edits.",
+      "lockAction": "Lock Record",
+      "unlockAction": "Unlock Record"
     },
     "mode": {
       "alwaysEdit": "Always open editors in Edit mode",
       "edit": "Edit",
       "finish": "Finish Editing",
-      "shortcut": "Toggle editing (⌘/Ctrl+E)"
+      "shortcut": "Toggle editing (⌘/Ctrl+E)",
+      "preferences": "Editor preferences"
     },
     "milk": {
       "active": "Active",
@@ -1132,13 +1173,45 @@
       "todosStoriesGroups": "ToDos, Stories & Groups",
       "tribalAffiliations": "Tribal Affiliations",
       "unknownPartner": "Unknown partner",
-      "vitalStatus": "Vital Status"
+      "vitalStatus": "Vital Status",
+      "linkRelative": "Link an existing relative"
     },
     "saveChanges": "Save changes",
     "saveShortcut": "Save (⌘/Ctrl+S)",
     "sectionsNav": "Editor sections",
     "unsavedChanges": "Unsaved changes",
-    "useMenuAbove": "Use the menu above to add one."
+    "useMenuAbove": "Use the menu above to add one.",
+    "family": {
+      "childRelation": {
+        "Biological": "Biological",
+        "Adopted": "Adopted",
+        "Step": "Step",
+        "Foster": "Foster"
+      },
+      "childrenCount": "Children · {count}",
+      "man": "Man",
+      "married": "Married (no further information)",
+      "marriedHint": "Records that the couple married even without a date — exports as 1 MARR Y.",
+      "noChildrenHint": "Use the picker above to add a child.",
+      "noEvents": "No family events",
+      "notFound": "Family not found.",
+      "openInEvents": "open in Events",
+      "openPersonEditor": "Open person editor",
+      "privateHint": "Hidden from charts and reports when set.",
+      "relationToFather": "Relationship to father",
+      "relationToMother": "Relationship to mother",
+      "stageChildRemoval": "Stage child removal until Save changes",
+      "toFather": "to father",
+      "toMother": "to mother",
+      "unlockBeforeSave": "Unlock this family before saving.",
+      "woman": "Woman",
+      "linkHint": {
+        "father": "Pick the existing person to set as the father below.",
+        "mother": "Pick the existing person to set as the mother below.",
+        "partner": "Pick the existing person to set as a partner below.",
+        "child": "Pick the existing person to add as a child below."
+      }
+    }
   },
   "exportPage": {
     "backup": {
@@ -1167,7 +1240,7 @@
       "attachMedia": "Attach media folder…",
       "choose": "Choose GEDCOM or GedZip…",
       "conflictSummary": "Conflict summary: GEDCOM records are imported with new local IDs, so existing records are not overwritten.",
-      "counts": "{persons} persons · {families} families · {sources} sources · {issues} issue(s)",
+      "counts": "Persons {persons} · Families {families} · Sources {sources} · Issues {issues}",
       "description": "Merge .ged, .uged, .uged16, or GedZip .zip files from another tool. Records are added with new local IDs.",
       "importReviewed": "Import reviewed GEDCOM",
       "line": "Line {line}",
@@ -1176,7 +1249,10 @@
       "modeLenient": "Lenient",
       "modeReview": "Review warnings",
       "modeStrict": "Strict",
-      "moreIssues": "+{count} more issue(s) — resolve blocking errors or switch to Lenient mode to proceed.",
+      "moreIssues": {
+        "one": "+{count} more issue — resolve blocking errors or switch to Lenient mode to proceed.",
+        "other": "+{count} more issues — resolve blocking errors or switch to Lenient mode to proceed."
+      },
       "review": "GEDCOM review",
       "title": "GEDCOM / GedZip import"
     },
@@ -1625,7 +1701,14 @@
     "yearsAgo": {
       "one": "{count} year ago",
       "other": "{count} years ago"
-    }
+    },
+    "continueHint": "Your start view — change it in Settings.",
+    "continueTo": "Continue to {view}",
+    "currentTree": "Current tree",
+    "dataHint": "Import another family tree file, or remove everything stored in this browser.",
+    "dataTitle": "Data",
+    "importFile": "Import a file",
+    "untitledTree": "Your family tree"
   },
   "import": {
     "body": "Drop a .mftpkg folder, .mftsql file, SQLite database, GEDCOM .ged/.uged/.uged16, GedZip .zip, or .json export. Data is stored locally in your browser's IndexedDB and never leaves your device.",
@@ -1657,7 +1740,6 @@
     "title": "Import family tree"
   },
   "interactiveTree": {
-    "actions": "Actions...",
     "addBrother": "Add Brother",
     "addDaughter": "Add Daughter",
     "addDaughterWith": "Add Daughter with {name}",
@@ -1676,7 +1758,6 @@
     "backToList": "Back to person list",
     "background": "Background",
     "backgroundStyleAria": "Background style",
-    "camera": "Camera",
     "children": "Children",
     "customBackgroundColorAria": "Custom background color",
     "deleteFamily": "Delete Family…",
@@ -1691,13 +1772,10 @@
     "fit": "Fit",
     "flatViewerLabel": "Flat Interactive Tree",
     "focusOnPerson": "Focus on Person",
-    "header": "Header",
     "heading": "Interactive Tree",
-    "inspector": "Inspector",
     "loading": "Loading tree...",
     "loadingTree": "Loading tree…",
     "matchesFamilySearch": "Matches on FamilySearch",
-    "nav": "Nav",
     "navChild": "Child",
     "navParent": "Parent",
     "navPartner": "Partner",
@@ -1714,8 +1792,6 @@
     "parents": "Parents",
     "partnerFallback": "partner",
     "partners": "Partners",
-    "people": "People",
-    "personList": "Person List",
     "pickFromList": "Pick a person from the list.",
     "presentationBadge": "Presentation — press Esc to exit",
     "relation": {
@@ -1733,7 +1809,6 @@
     "selectFamily": "Select Family…",
     "showInfo": "Show Info",
     "sizeToFit": "Size to Fit",
-    "style": "Style",
     "treeZoomAria": "Tree zoom",
     "unnamedPerson": "Unnamed person",
     "view": {
@@ -1746,7 +1821,15 @@
     },
     "viewMode": "Tree view mode",
     "zoomIn": "Zoom in",
-    "zoomOut": "Zoom out"
+    "zoomOut": "Zoom out",
+    "hideDock": "Hide tree panel",
+    "showDock": "Show tree panel",
+    "showHeader": "Show header",
+    "showInspector": "Show inspector",
+    "showNavigation": "Show navigation",
+    "showPeople": "Show person list",
+    "treeMenu": "Tree menu",
+    "zoom": "Zoom"
   },
   "labels": {
     "Important": "Important",
@@ -1940,7 +2023,8 @@
     "themeClassic": "Classic",
     "themeCompact": "Compact",
     "themePresentation": "Presentation",
-    "unknownGroup": "Unspecified"
+    "unknownGroup": "Unspecified",
+    "filters": "Filters"
   },
   "marriageList": {
     "emptyHint": "Family rows appear here once partner records have been imported or created.",
@@ -1992,14 +2076,20 @@
       "useEntryImage": "Use as Entry Image"
     },
     "add": {
-      "addButton": "Add {count} file(s)",
+      "addButton": {
+        "one": "Add {count} file",
+        "other": "Add {count} files"
+      },
       "adding": "Adding…",
       "chooseContainer": "Choose a record…",
       "container": "Target record",
       "containerType": "Record type",
       "dropMessage": "Drag files here or click to select files…",
       "fileTypes": "Pictures, PDFs, audio, and video",
-      "filesChosen": "{count} file(s) selected",
+      "filesChosen": {
+        "one": "{count} file selected",
+        "other": "{count} files selected"
+      },
       "selected": "Media to add to “{name}”",
       "subtitle": "Choose the record that will contain the new media, then select files.",
       "title": "Add Media"
@@ -2028,7 +2118,7 @@
       "everywhere": "Delete media record and file everywhere",
       "everywhereHint": "Removes every relation, the stored file, and the media record. This cannot be undone.",
       "fromRecord": "Remove from record",
-      "summary": "{mediaCount} media record(s), referenced {referenceCount} time(s).",
+      "summary": "Media records: {mediaCount}. References: {referenceCount}.",
       "title": "Delete Media…",
       "working": "Updating…"
     },
@@ -2081,27 +2171,45 @@
       "unknownDate": "Unknown date"
     },
     "imageEditorTitle": "Edit & Enhance Picture",
-    "itemCount": "{count} item(s)",
+    "itemCount": {
+      "one": "{count} item",
+      "other": "{count} items"
+    },
     "readOnlyGallery": "Read-only gallery",
     "readOnlyReport": "Read-only gallery report",
     "selectItem": "Select {name}",
     "selectedVisible": "{visible}/{count} selected visible",
     "status": {
-      "added": "Added {count} media record(s) to {name}.",
+      "added": {
+        "one": "Added {count} media record to {name}.",
+        "other": "Added {count} media records to {name}."
+      },
       "addedUrl": "Added URL media record.",
       "adding": "Adding media files…",
       "addingUrl": "Adding URL…",
       "cropped": "Image cropped.",
       "cropping": "Cropping image…",
-      "deleted": "Deleted {count} media record(s) everywhere.",
-      "detached": "Removed {count} media relation(s).",
+      "deleted": {
+        "one": "Deleted {count} media record everywhere.",
+        "other": "Deleted {count} media records everywhere."
+      },
+      "detached": {
+        "one": "Removed {count} media relation.",
+        "other": "Removed {count} media relations."
+      },
       "editReadFailed": "Edited image could not be read.",
       "entryImageSet": "Set the entry image for {name}.",
-      "exported": "Exported {count} file(s).",
+      "exported": {
+        "one": "Exported {count} file.",
+        "other": "Exported {count} files."
+      },
       "exporting": "Exporting selected media…",
       "imageEditFailed": "Image edit failed: {message}",
       "imageUpdated": "Image updated.",
-      "matched": "Matched {count} media file(s).",
+      "matched": {
+        "one": "Matched {count} media file.",
+        "other": "Matched {count} media files."
+      },
       "matching": "Matching media folder…",
       "noExportableFiles": "The selected records have no exportable local files or URLs.",
       "noLocalAsset": "No local media asset is available to open.",
@@ -2112,7 +2220,7 @@
       "rotating": "Rotating image…",
       "saved": "Saved",
       "savingEdit": "Saving edited image…",
-      "unlockDelete": "Unlock the selected media record(s) before deleting.",
+      "unlockDelete": "Unlock the selected media before deleting.",
       "unlockEdit": "Unlock this media record before editing its image.",
       "unlockReplace": "Unlock this media record before replacing its file.",
       "unlockSave": "Unlock this media record before saving."
@@ -2135,6 +2243,14 @@
       "MediaVideo": "Video",
       "all": "All",
       "unknown": "Media"
+    },
+    "noStoredFile": "No file stored",
+    "typeSingular": {
+      "MediaPicture": "Picture",
+      "MediaPDF": "PDF",
+      "MediaURL": "Link",
+      "MediaAudio": "Audio",
+      "MediaVideo": "Video"
     }
   },
   "merge": {
@@ -2232,6 +2348,7 @@
     "export": "Import & export",
     "facts": "Facts list",
     "families": "Families",
+    "familyEditor": "Family",
     "familyEvents": "Family events",
     "familyQuiz": "Family Quiz",
     "familySearch": "FamilySearch",
@@ -2256,8 +2373,10 @@
     "media": "Media Gallery",
     "mobileMenu": "Open navigation menu",
     "navigate": "Navigate",
+    "newPersonPage": "New Person",
     "other": "Other",
     "personAnalysis": "Person analysis",
+    "personEditor": "Person",
     "personGroups": "Person groups",
     "persons": "Persons",
     "places": "Places",
@@ -2276,7 +2395,7 @@
     "slideshow": "Slideshow",
     "smartFilters": "Smart filters",
     "sources": "Sources",
-    "statistics": "Stats",
+    "statistics": "Statistics",
     "stories": "Stories",
     "subtree": "Subtree",
     "templates": "Templates",
@@ -2287,6 +2406,7 @@
     "views": "Views",
     "webSearch": "Web Search",
     "websites": "Websites",
+    "welcome": "Welcome",
     "workspace": "Workspace",
     "worldHistory": "World history"
   },
@@ -2327,7 +2447,9 @@
     "step2Title": "Add yourself",
     "stepsAria": "Onboarding steps",
     "treeNameLabel": "Family tree name",
-    "treeNamePlaceholder": "e.g. The Smith family"
+    "treeNamePlaceholder": "e.g. The Smith family",
+    "openExistingBody": "Import a MacFamilyTree package, GEDCOM file, or backup instead of starting from scratch.",
+    "openExistingTitle": "Already have a tree?"
   },
   "personAnalysis": {
     "action": "Action",
@@ -2518,7 +2640,8 @@
       "sepia": "Sepia",
       "soft": "Soft"
     },
-    "white": "White"
+    "white": "White",
+    "marginUnit": "px"
   },
   "recordTypes": {
     "AdditionalName": "Additional names",
@@ -2709,7 +2832,6 @@
     },
     "generating": "Generating {label}...",
     "generations": "Generations",
-    "header": "Header",
     "helpText": {
       "ahnentafel": "Numbers ancestors using the standard Ahnentafel sequence.",
       "ancestor-narrative": "Builds a generation-by-generation ancestor narrative from the selected proband.",
@@ -2908,7 +3030,8 @@
       "gridHorizontal": "Horizontal",
       "gridAll": "All",
       "repeatHeader": "Repeat header row on each page",
-      "stripedRows": "Alternate row shading"
+      "stripedRows": "Alternate row shading",
+      "tableOptions": "Tables"
     },
     "csv": {
       "title": "CSV export options",
@@ -3051,7 +3174,8 @@
       "hideLibrary": "Hide report library",
       "showLibrary": "Show report library",
       "stopSpeaking": "Stop speaking",
-      "readAloud": "Read this report aloud"
+      "readAloud": "Read this report aloud",
+      "contentOptions": "Report content"
     }
   },
   "research": {
@@ -3232,7 +3356,8 @@
     "savedSearches": "Saved searches",
     "smartFilter": "Smart Filter",
     "smartFilterHint": "Open this search in the Smart Filter editor",
-    "smartScope": "Smart Scope"
+    "smartScope": "Smart Scope",
+    "moreOptions": "Search options"
   },
   "settings": {
     "englishInterface": "English interface",
@@ -3274,7 +3399,21 @@
       },
       "subtitle": "Review each candidate before coordinates and the chosen name are saved. Installed geographic packages are searched first, then the network provider.",
       "summary": "{total} missing coordinates · {selected} selected",
-      "title": "Find Missing Coordinates"
+      "title": "Find Missing Coordinates",
+      "appliedRow": "{label} → {name} ({coordinates}) from {provider}",
+      "appliedTitle": "Coordinates written for {count} places",
+      "noneNamed": "No place with a name is missing coordinates.",
+      "offlineHint": "This browser reports no network connection. Only installed geographic packages can be searched; anything not in them will fail until you are back online.",
+      "paced": "Waiting a moment — the lookup service allows about one place per second.",
+      "progress": "Reviewed {done} of {total}",
+      "rateLimited": "The place lookup service is rate limiting this app and the run has stopped. Wait a few minutes before trying the rest — the places already reviewed are saved.",
+      "remoteNote": "Online lookups go to OpenStreetMap’s Nominatim service at about one place per second, and a match is a guess about a name — check each one before you accept it.",
+      "resume": "Continue with {count} places",
+      "showOnMap": "Show looked-up places on the map",
+      "stop": "Stop",
+      "stopped": "Stopped after {done} places. The rest are untouched and still selected.",
+      "unnamed": "{count} more places have no coordinates and no name to search for. Give them a name in Places first.",
+      "unreachable": "Could not reach the place lookup service. Check your connection — the same block that stops map tiles loading also stops lookups — then try again. Nothing was changed."
     },
     "candidates": {
       "appliedPreview": "Will apply: {name}",
@@ -3535,7 +3674,8 @@
       "startView": "Start View",
       "theme": "Theme",
       "themeDark": "Dark",
-      "themeLight": "Light"
+      "themeLight": "Light",
+      "themeSystem": "System"
     },
     "history": {
       "categories": "Categories (comma-separated)",
@@ -3751,7 +3891,6 @@
   "statistics": {
     "averageLifespan": "Average lifespan",
     "birthsByCentury": "Births by century",
-    "century": "{century}th c.",
     "computing": "Computing…",
     "genderIntersex": "Intersex",
     "genderSplit": "Gender split",
@@ -3800,7 +3939,26 @@
     "topSurnames": "Top surnames",
     "totalPersons": "Total persons",
     "withDeathDate": "With death date",
-    "years": "{count} yrs"
+    "years": "{count} yrs",
+    "centuryLabel": "{century} c.",
+    "basisWithReason": "{basis} — {reason}",
+    "coverage": "Coverage",
+    "coverageBirthDate": "Birth date",
+    "coverageCaveat": "Anything below that depends on dates is derived from those records alone. Figures marked provisional are exact for the records they cover but describe too little of the tree to stand for it.",
+    "coverageDeathDate": "Death date",
+    "coverageDetail": "{percent}% · {missing} missing",
+    "coverageOpenMissing": "{label} — show {count} records",
+    "coveragePhoto": "Photo",
+    "coverageSummary": "{birth} of {total} people have a birth date and {death} have a death date.",
+    "coverageValue": "{have} / {total}",
+    "provisional": "Provisional",
+    "provisionalReasonSample": "fewer than {min} records contributed",
+    "provisionalReasonShare": "under {min}% of the tree contributed",
+    "provisionalTitle": "This figure is exact for the records it covers, but too few of them contributed for it to describe the whole tree.",
+    "basisPeople": "Based on {sample} of {total} people",
+    "basisPeopleAll": "Based on all {total} people",
+    "basisPlaces": "Based on {sample} of {total} places",
+    "basisPlacesAll": "Based on all {total} places"
   },
   "contactImport": {
     "anchor": "Relationship anchor",
@@ -3835,12 +3993,17 @@
     "aggregatePopup": "{place}: {value} ({count} samples)",
     "averageSamples": "Average from {count} values at this place",
     "hoveredPlace": "Hovered place",
-    "legend": { "valuesAtPlace": "Values at this place" },
+    "legend": {
+      "valuesAtPlace": "Values at this place"
+    },
     "loading": "Loading events…",
     "openPlace": "Open place",
     "selectedPlace": "Selected place",
     "summary": "{shown} mapped results from {total} placed events · {source}",
-    "units": { "children": "{value} children", "years": "{value} years" },
+    "units": {
+      "children": "{value} children",
+      "years": "{value} years"
+    },
     "sources": {
       "eventsHeat": "Events heat map",
       "events": "Events",
@@ -3897,7 +4060,6 @@
     "moveUp": "Move section up",
     "noRelatedEntries": "No related entries.",
     "noSections": "No sections.",
-    "noStorySelected": "No story selected.",
     "recordType": "Record",
     "removeAttachment": "Remove",
     "relatedEntries": "Related Entries",
@@ -3912,7 +4074,14 @@
     "selectMedia": "Select media…",
     "selectSource": "Select source…",
     "selectTarget": "Select target...",
-    "title": "Stories"
+    "title": "Stories",
+    "empty": {
+      "body": "Dates and places say what happened; a story says what it was like — the emigration, the family business, the letter someone kept — written in sections you can hang photos and sources from and attach to the people it is about.",
+      "createAction": "Write a story",
+      "filteredHint": "Clear the search box to see all your stories.",
+      "filteredTitle": "No stories match",
+      "title": "No stories written yet"
+    }
   },
   "todosPage": {
     "addPriorityPrompt": "New priority label",
@@ -3952,7 +4121,6 @@
     "newTitle": "New ToDo",
     "noCompleted": "No completed ToDos to delete.",
     "noRelatedEntries": "No related entries.",
-    "noTodoSelected": "No ToDo selected.",
     "priority": {
       "High": "High",
       "Low": "Low",
@@ -4025,14 +4193,33 @@
       "toggleVisible": "Toggle visible"
     },
     "wizardButton": "ToDo Wizard…",
-    "relationType": "Record type"
+    "relationType": "Record type",
+    "empty": {
+      "body": "A ToDo is the next step you owe a person or a family — order a certificate, check a date against the census, cite the source you found it in — kept where you can see what is still outstanding.",
+      "createAction": "Add a ToDo",
+      "filteredHint": "Clear the search box or set the smart filter back to All records.",
+      "filteredTitle": "No ToDos match",
+      "listHint": "New ToDos you add show up in this list.",
+      "listTitle": "No ToDos yet",
+      "title": "Nothing on your research list yet",
+      "wizardAction": "Suggest ToDos from my tree"
+    }
   },
   "treeArtwork": {
     "crest": "Crest",
-    "crests": { "heart": "Heart", "shield": "Shield", "star": "Star", "tree": "Tree" },
+    "crests": {
+      "heart": "Heart",
+      "shield": "Shield",
+      "star": "Star",
+      "tree": "Tree"
+    },
     "gridSize": "Mosaic grid",
     "mode": "Artwork style",
-    "modes": { "crest": "Icon or crest", "mosaic": "Photo mosaic", "single": "Single picture" },
+    "modes": {
+      "crest": "Icon or crest",
+      "mosaic": "Photo mosaic",
+      "single": "Single picture"
+    },
     "noPictures": "This saved tree has no local picture media.",
     "pictures": "Pictures",
     "title": "Tree artwork"
@@ -4165,5 +4352,263 @@
       "complete": "Imported {count} new FamilySearch people.",
       "failed": "FamilySearch import failed: {message}"
     }
+  },
+  "dnaPage": {
+    "empty": {
+      "body": "Keep each test beside the person who took it — lab, kit number, haplogroup, shared centimorgans — so a match you were sent two years ago still means something when a paper trail finally catches up with it.",
+      "createAction": "Add a DNA test",
+      "filteredHint": "Clear the search box to see all your tests.",
+      "filteredTitle": "No DNA results match",
+      "listHint": "Tests you add show up in this list.",
+      "listTitle": "No DNA results yet",
+      "title": "No DNA tests recorded"
+    },
+    "datePlaceholder": "YYYY, YYYY-MM, or YYYY-MM-DD",
+    "field": {
+      "centimorgans": "Shared cM",
+      "codingRegion": "Coding region",
+      "kitNumber": "Kit / reference number",
+      "lab": "Lab / provider",
+      "markers": "Markers / SNPs",
+      "matchCount": "Match count",
+      "rawDataFile": "Raw data file",
+      "rawDataSource": "Raw data source",
+      "relationshipEstimate": "Relationship estimate",
+      "segments": "Segments",
+      "snpDifferences": "SNP differences",
+      "strMarkerCount": "STR marker count",
+      "terminalSnp": "Terminal SNP",
+      "testDate": "Test date",
+      "testName": "Test name",
+      "ystrMarkers": "Y-STR markers"
+    },
+    "linkedTo": "Linked to {name}",
+    "newName": "New DNA Test",
+    "rowSubtitleWithPerson": "{type} - {person}",
+    "searchPlaceholder": "Search DNA results...",
+    "section": {
+      "atdna": "ATDNA Details",
+      "mtdna": "MTDNA Details",
+      "resultSummary": "Result Summary",
+      "ydna": "Y-DNA Details"
+    },
+    "testType": {
+      "autosomal": "Autosomal",
+      "other": "Other"
+    },
+    "status": {
+      "ordered": "Ordered",
+      "processing": "Processing",
+      "complete": "Complete",
+      "needsReview": "Needs Review",
+      "archived": "Archived"
+    }
+  },
+  "labelsPage": {
+    "empty": {
+      "body": "A label is a colour you can put on any record — Verified, Needs a source, Ask Aunt Mary — and then use to pick those records out again from a list of thousands.",
+      "createAction": "Create a label",
+      "filteredHint": "Clear the search box to see all your labels.",
+      "filteredTitle": "No labels match",
+      "listHint": "Labels you create show up in this list.",
+      "listTitle": "No labels yet",
+      "title": "No labels yet"
+    },
+    "assignedRecords": "Assigned Records",
+    "assignmentCount": "{count} assignments",
+    "deleteConfirm": "Delete this label?",
+    "deleteTitle": "Delete label",
+    "deleteWithAssignmentsConfirm": "Delete this label and remove {count} label assignments?",
+    "newName": "New Label",
+    "noAssignments": "No records currently use this label.",
+    "searchPlaceholder": "Search labels...",
+    "unlockBeforeDelete": "Unlock this label before deleting."
+  },
+  "map": {
+    "basemapError": {
+      "message": "Background map could not load — you may be offline, or the tile service is unreachable. Places are still plotted in their correct positions.",
+      "retry": "Retry",
+      "retryHint": "Try loading the background map again",
+      "unavailable": "The map could not load in this browser. Reload the page to try again."
+    },
+    "controls": {
+      "basemap": "Basemap",
+      "basemapAuto": "Auto",
+      "basemapDark": "Dark",
+      "basemapHint": "Basemap style",
+      "basemapLight": "Light",
+      "basemapVoyager": "Voyager",
+      "cluster": "Cluster",
+      "clusterHint": "Cluster nearby markers",
+      "labels": "Labels",
+      "labelsHint": "Toggle map labels",
+      "nearCenter": "Near center",
+      "nearCenterHint": "Recenter to the marker nearest the current map center",
+      "reset": "Reset",
+      "resetHint": "Reset zoom and center"
+    }
+  },
+  "personGroups": {
+    "empty": {
+      "body": "A group gathers people your tree does not otherwise connect — everyone who sailed on the same passage, the households in one parish register, the cousins you are still trying to place — and colours them wherever they appear.",
+      "createAction": "Create a group",
+      "filteredHint": "Clear the search box to see all your groups.",
+      "filteredTitle": "No groups match",
+      "listHint": "Groups you create show up in this list.",
+      "listTitle": "No groups yet",
+      "title": "No groups yet"
+    },
+    "addNow": "Add now",
+    "deleteConfirm": "Delete this group? Members keep their records — only the group and its memberships are removed.",
+    "deleteTitle": "Delete group",
+    "field": {
+      "name": "Group name"
+    },
+    "memberSelectLabel": "Group member person",
+    "membersHeading": "Members · {count}",
+    "newName": "New Group",
+    "noMembers": "No members.",
+    "removeNow": "Remove now",
+    "searchPlaceholder": "Search groups...",
+    "unlockBeforeDelete": "Unlock this group before deleting.",
+    "unlockBeforeEditMembers": "Unlock this group before editing members."
+  },
+  "tribalAffiliations": {
+    "empty": {
+      "body": "Record the tribe, clan and house a family belongs to, nested from the confederation down, and say for each person how sure you are and which source says so.",
+      "createAction": "Add an affiliation",
+      "filteredHint": "Clear the search box to see all your affiliations.",
+      "filteredTitle": "No affiliations match",
+      "listHint": "Affiliations you add show up in this list.",
+      "listTitle": "No affiliations yet",
+      "seedAction": "Start from the Iraqi tribes list",
+      "title": "No tribal affiliations yet"
+    },
+    "affiliation": "Affiliation",
+    "createAndSave": "Create & Save",
+    "deleteConfirm": "Delete this tribal affiliation and its memberships?",
+    "deleteTitle": "Delete tribal affiliation",
+    "derivedBadge": "Derived from imported facts",
+    "field": {
+      "arabicName": "Arabic name",
+      "confidence": "Confidence",
+      "englishName": "English name",
+      "level": "Level",
+      "parentAffiliation": "Parent affiliation"
+    },
+    "fromDate": "From",
+    "fromDateLabel": "Membership from date",
+    "importSeed": "Import Iraqi Seed",
+    "importedFactBadge": "Imported fact",
+    "materializedNote": "Created from imported person fact values.",
+    "membersHeading": "Members · {count}",
+    "newName": "New affiliation",
+    "noMembers": "No members.",
+    "noParent": "No parent",
+    "personToAdd": "Person to add",
+    "rolePlaceholder": "Role / note",
+    "rowSummary": "{level} · {count} members",
+    "rowSummaryImported": "{level} · {count} members · imported fact",
+    "searchPlaceholder": "Search tribal affiliations...",
+    "seedAlreadyImported": "Iraqi seed already imported",
+    "seedImported": "Imported {count} Iraqi seed affiliations",
+    "sourceEvidence": "Source evidence",
+    "sourceRefWithPage": "{source} · page index {page}",
+    "toDate": "To",
+    "toDateLabel": "Membership to date",
+    "unlockBeforeDelete": "Unlock this tribal affiliation before deleting.",
+    "level": {
+      "confederation": "Confederation",
+      "tribe": "Tribe",
+      "clan": "Clan",
+      "branch": "Branch",
+      "house": "House / family"
+    },
+    "confidence": {
+      "unknown": "Unknown",
+      "claimed": "Claimed",
+      "family-tradition": "Family tradition",
+      "documented": "Documented",
+      "conflicting": "Conflicting"
+    }
+  },
+  "mapCoverage": {
+    "chipHint": "Look up coordinates for the places that have none. Every match is shown for review before anything is saved.",
+    "dismiss": "Hide this suggestion",
+    "dismissHint": "Hide this suggestion. The toolbar keeps its link to the batch lookup.",
+    "emptyAllMissing": "None of the {total} places in this tree have coordinates, so there is nothing to draw. Look them up in bulk, or add them one at a time in Places.",
+    "emptySomeMissing": "{missing} of {total} places have no coordinates, and the places that do have them are not on this map. Look the missing ones up in bulk, or add them one at a time in Places.",
+    "emptyTitle": "Nothing to plot yet",
+    "findCoordinates": "Find missing coordinates…",
+    "missingMany": "{count} places have no coordinates",
+    "missingOne": "1 place has no coordinates",
+    "openPlaces": "Open Places"
+  },
+  "mapMode": {
+    "globe": "Globe",
+    "label": "Map mode",
+    "map": "Map",
+    "statistics": "Statistics"
+  },
+  "mapView": {
+    "empty": "No coordinates available. Assign coordinates to places to make them appear on the map.",
+    "loading": "Loading places…",
+    "markerFromLookup": "{name} — coordinates from {provider}",
+    "noPlaces": "No places in this tree yet",
+    "plotted": "{count} of {total} places plotted",
+    "plottedLookedUp": "{count} places whose coordinates came from a lookup service",
+    "reviewLookedUp": "Review {count} looked-up",
+    "showAllPlaces": "Show all places",
+    "title": "Maps"
+  },
+  "placeSelector": {
+    "clearCoordinates": "Clear coordinates",
+    "coordinatesMissing": "No coordinates yet — click the map below to drop a pin, or use Look Up Place.",
+    "coordinatesSet": "Coordinates set: {coordinates} — drag the map pin or edit the numbers to correct them.",
+    "createPlace": "Create place",
+    "detailsToggle": "Locality, region and country",
+    "existingHeading": "Places already in this tree",
+    "fields": {
+      "adminLevel1": "Region",
+      "adminLevel2": "State / province",
+      "adminLevel3": "County / district",
+      "country": "Country",
+      "countryCode": "ISO code (US, GB…)",
+      "locality": "Locality (city / town)",
+      "notes": "Notes",
+      "postalCode": "Postal code"
+    },
+    "freeformSubtitle": "Name the place and fill in whatever details you know. Drop a pin on the map to record where it is.",
+    "freeformTitle": "Add place",
+    "hasCoordinates": "Coordinates set",
+    "latitude": "Latitude",
+    "legendPin": "The position that will be saved",
+    "legendSuggestion": "Suggestion — click to choose it",
+    "longitude": "Longitude",
+    "lookup": "Look up coordinates by name",
+    "lookupNeedsName": "Type a place name first, then look it up.",
+    "mapEmpty": "Click anywhere on the map to drop a pin here.",
+    "mapHint": "Click the map to drop a pin, drag it to fine-tune. The pin works even when the background map cannot load — the numbers below are what gets saved.",
+    "moreResults": "Showing the first {shown} of {total} places — keep typing to narrow the list.",
+    "nameLabel": "Place name — search existing, or type a new one",
+    "nameLabelSimple": "Place name",
+    "noCoordinates": "No coordinates yet",
+    "nothingChosen": "Choose a place below, or type a name to create one.",
+    "pinLabel": "Selected location",
+    "positionHeading": "Position",
+    "providers": {
+      "geonames": "GeoNames · online",
+      "manual": "Set by hand",
+      "nominatim": "OpenStreetMap · online",
+      "offline": "Installed geographic package",
+      "offlineNamed": "Installed package · {name}"
+    },
+    "saveFailed": "The place could not be saved: {message}",
+    "savePlace": "Save place",
+    "subtitle": "Search the places already in your tree, or name a new one — then set its position by dropping a pin on the map.",
+    "title": "Select a place",
+    "useExisting": "Use this place",
+    "usingExisting": "Using the existing place selected below.",
+    "willCreate": "No place selected — “{name}” will be created."
   }
 }

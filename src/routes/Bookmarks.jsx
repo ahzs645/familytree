@@ -5,6 +5,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Star } from 'lucide-react';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import { useRecords } from '../lib/data/useRecords.js';
 import { saveWithChangeLog } from '../lib/changeLog.js';
@@ -12,6 +13,7 @@ import { personSummary, familySummary, placeSummary, sourceSummary } from '../mo
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { BdiText, LtrText } from '../components/BdiText.jsx';
 import { PageTitle } from '../components/ui/PageTitle.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
 
 const TYPE_DEFS = [
   { id: 'Person', labelKey: 'bookmarks.people', route: 'person', summarize: personSummary },
@@ -94,13 +96,15 @@ export default function Bookmarks() {
 
   return (
     <div className="h-full overflow-auto bg-background">
-      <div className="max-w-4xl mx-auto p-5">
+      <div className="flex min-h-full flex-col max-w-4xl mx-auto p-5">
         <header className="mb-5 flex items-center gap-3">
           <div className="flex-1">
             <PageTitle className="text-xl font-bold">{t('bookmarks.title')}</PageTitle>
-            <p className="text-sm text-muted-foreground mt-1">
-              {total === 0 ? t('bookmarks.empty') : t('bookmarks.count', { count: total })}
-            </p>
+            {total > 0 ? (
+              <p className="text-sm text-muted-foreground mt-1">
+                {t('bookmarks.count', { count: total })}
+              </p>
+            ) : null}
           </div>
           {total > 0 ? (
             <button
@@ -113,13 +117,25 @@ export default function Bookmarks() {
           ) : null}
         </header>
 
+        {total === 0 ? (
+          <EmptyState
+            className="flex-1"
+            icon={Star}
+            title={t('bookmarks.emptyTitle', { defaultValue: 'Nothing bookmarked yet' })}
+            description={t('bookmarks.emptyBody', {
+              defaultValue: 'Bookmarks are the handful of records you keep coming back to. Turn on the Bookmark switch in any person, family, place or source editor and it lands here, ready to jump straight back to.',
+            })}
+            action={{ label: t('bookmarks.emptyAction', { defaultValue: 'Browse people' }), to: '/persons' }}
+          />
+        ) : null}
+
         {TYPE_DEFS.map((typ) => {
           const items = applyOrder(groups[typ.id] || [], order[typ.id]);
           if (items.length === 0) return null;
           return (
             <section key={typ.id} className="mb-6">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">{t(typ.labelKey)} · {items.length}</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 wide:grid-cols-2 gap-2">
                 {items.map((r, index) => {
                   const s = typ.summarize(r) || {};
                   const label = s.fullName || s.familyName || s.displayName || s.name || s.title || r.recordName;

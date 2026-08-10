@@ -49,11 +49,19 @@ import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
 import { GroupBySelect } from '../components/lists/GroupBySelect.jsx';
+import { MobileFiltersMenu } from '../components/lists/MobileFiltersMenu.jsx';
 import { useGroupProfile } from '../components/lists/useGroupProfile.js';
 import { useSortProfile } from '../components/lists/useSortProfile.js';
 import { Select } from '../components/ui/Select.jsx';
 import { listToolbarSelectTriggerClass } from '../components/lists/listToolbarClasses.js';
 import { yearFromListDate } from '../lib/listGrouping.js';
+import { useIsMobile } from '../lib/useIsMobile.js';
+
+const KIND_FILTER_OPTIONS = [
+  { value: 'all', label: 'All events' },
+  { value: 'PersonEvent', label: 'Person events' },
+  { value: 'FamilyEvent', label: 'Family events' },
+];
 
 export default function Events({
   initialKindFilter = 'all',
@@ -64,6 +72,7 @@ export default function Events({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const modal = useModal();
+  const isMobile = useIsMobile();
   const [searchParams] = useSearchParams();
   const queryEventId = searchParams.get('eventId');
   const { records: personEventRecords, loading: loadingPersonEvents, reload: reloadPersonEvents } = useRecords('PersonEvent');
@@ -391,14 +400,55 @@ export default function Events({
     );
   };
 
-  const listToolbar = (
+  const filterControls = (
     <>
+      {/* Only on a phone: the desktop toolbar keeps its own uncaptioned copy
+          of this select up in the page header. */}
+      {isMobile && showKindFilter ? (
+        <label className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">{t('eventEditor.kind')}</span>
+          <select
+            aria-label="Filter events by kind"
+            value={kindFilter}
+            onChange={(e) => setKindFilter(e.target.value)}
+            className={`${listToolbarSelectTriggerClass} min-w-0`}
+          >
+            {KIND_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />
       <label className="flex items-center gap-2">
         <span className="text-xs text-muted-foreground">{t('sortProfiles.label')}</span>
         <Select value={sortProfile.sortKey} onChange={sortProfile.setSortKey} ariaLabel={t('sortProfiles.label')} options={eventSortOptions.map((option) => ({ value: option.key, label: option.label }))} triggerClassName={listToolbarSelectTriggerClass} />
       </label>
       <GroupBySelect value={groupProfile.groupKey} onChange={groupProfile.setGroupKey} options={groupOptions} />
+    </>
+  );
+
+  const createActions = (
+    <>
+      {showPersonEventCreate ? <Button size={isMobile ? 'md' : 'sm'} onClick={() => onCreate('PersonEvent')}>+ Person event</Button> : null}
+      {showFamilyEventCreate ? <Button size={isMobile ? 'md' : 'sm'} onClick={() => onCreate('FamilyEvent')}>+ Family event</Button> : null}
+    </>
+  );
+
+  // A phone got the page toolbar (title, kind filter, two create buttons) and
+  // four stacked control rows before the first event — 401px, half the screen.
+  // On a phone the page toolbar folds away, the create buttons move here, and
+  // every control including the kind filter goes behind one button. The column
+  // chooser is a popover, so it stays on desktop rather than nesting inside
+  // this one.
+  const listToolbar = isMobile ? (
+    <>
+      {createActions}
+      <MobileFiltersMenu>{filterControls}</MobileFiltersMenu>
+    </>
+  ) : (
+    <>
+      {filterControls}
       <ColumnChooser columns={listColumns} isVisible={columnVisibility.isVisible} onToggle={columnVisibility.toggle} onReset={columnVisibility.resetToDefaults} />
     </>
   );
@@ -578,9 +628,9 @@ export default function Events({
       <PageTitle className="text-sm font-bold text-foreground me-1">Events</PageTitle>
       {showKindFilter ? (
         <select aria-label="Filter events by kind" value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} className="rounded-md border border-border bg-secondary text-secondary-foreground px-2.5 py-1.5 text-xs cursor-pointer">
-          <option value="all">All events</option>
-          <option value="PersonEvent">Person events</option>
-          <option value="FamilyEvent">Family events</option>
+          {KIND_FILTER_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
         </select>
       ) : (
         <span className="text-muted-foreground text-xs">
@@ -588,8 +638,7 @@ export default function Events({
         </span>
       )}
       <div className="ms-auto flex gap-1.5">
-        {showPersonEventCreate ? <Button onClick={() => onCreate('PersonEvent')}>+ Person event</Button> : null}
-        {showFamilyEventCreate ? <Button onClick={() => onCreate('FamilyEvent')}>+ Family event</Button> : null}
+        {createActions}
       </div>
     </div>
   );
@@ -606,7 +655,7 @@ export default function Events({
           onCancel={() => setPendingPlaceEdit(null)}
         />
       )}
-      {toolbar}
+      {!isMobile && toolbar}
       {queryMessage && !active && (
         <div className={`${warningBoxClass} m-3`}>
           {queryMessage}

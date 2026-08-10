@@ -77,16 +77,18 @@ export function OptionsPanel({ viewerOptions, onChange, onClose }) {
 
   return (
     <div
-      className="absolute top-3 end-3 bottom-3 z-[26] flex w-80 flex-col overflow-hidden rounded-lg border border-border bg-card/95 text-card-foreground shadow-xl backdrop-blur-lg"
+      // max-w keeps the panel inside a 320px phone: at a fixed 20rem it was
+      // wider than the canvas it floats over once both 12px insets are counted.
+      className="absolute top-3 end-3 bottom-3 z-[26] flex w-80 max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-lg border border-border bg-card/95 text-card-foreground shadow-xl backdrop-blur-lg"
       role="dialog"
       aria-label="Interactive Tree options"
     >
       <div className="flex items-center justify-between border-b border-border bg-secondary/60 px-3.5 py-2.5">
-        <span className="text-sm font-extrabold text-secondary-foreground">Options</span>
+        <span className="text-sm font-semibold text-secondary-foreground">Options</span>
         <Button
           variant="outline"
           size="icon"
-          className="h-6 w-6 text-base text-muted-foreground"
+          className="text-base text-muted-foreground"
           onClick={onClose}
           aria-label="Close options"
         >
@@ -428,7 +430,7 @@ function SelectRow({ label, value, options, onChange }) {
         onChange={onChange}
         options={options.map((option) => ({ value: option.id, label: option.label }))}
         ariaLabel={label}
-        triggerClassName="h-7 text-xs"
+        triggerClassName="h-8 text-xs"
       />
     </div>
   );
@@ -463,7 +465,7 @@ function ColorRow({ label, value, onChange }) {
           type="color"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-7 w-9 cursor-pointer rounded-md border border-border bg-transparent p-0"
+          className="h-8 w-10 cursor-pointer rounded-md border border-border bg-transparent p-0"
         />
         <code className="font-mono text-xs font-semibold text-muted-foreground">{value}</code>
       </div>

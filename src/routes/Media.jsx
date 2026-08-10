@@ -56,6 +56,7 @@ import {
 import { AddMediaSheet, DeleteMediaSheet, EntryImageSheet } from '../components/media/MediaWorkflowSheets.jsx';
 import { useColumnVisibility } from '../components/lists/useColumnVisibility.js';
 import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
+import { MobileFiltersMenu } from '../components/lists/MobileFiltersMenu.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
 import { useSortProfile } from '../components/lists/useSortProfile.js';
@@ -66,6 +67,61 @@ const MEDIA_TYPES = ['all', 'MediaPicture', 'MediaPDF', 'MediaURL', 'MediaAudio'
 
 function iconFor(type) {
   return { MediaPicture: '🖼', MediaPDF: '📄', MediaURL: '🔗', MediaAudio: '🎵', MediaVideo: '🎬' }[type] || '📎';
+}
+
+// Singular names for a single tile. `mediaManager.types.*` are the plural
+// labels of the type filter ("Pictures"), which read wrong on one record.
+const TILE_TYPE_NAMES = {
+  MediaPicture: 'Picture',
+  MediaPDF: 'PDF',
+  MediaURL: 'Link',
+  MediaAudio: 'Audio',
+  MediaVideo: 'Video',
+};
+
+/**
+ * Whether this record's file is actually in the local store.
+ *
+ * Every path that stores a file writes `assetIds` onto the record alongside
+ * the asset — see mftpkgExtractor, gedcomImport and mediaFolderMatch — so its
+ * absence is the signal, and it is a field we already have rather than an
+ * asset query per tile. A MediaURL's "file" is its link.
+ */
+function hasStoredFile(record) {
+  if (record.recordType === 'MediaURL') return !!record.fields?.url?.value;
+  return (record.fields?.assetIds?.value || []).length > 0;
+}
+
+/**
+ * What a gallery tile shows in place of the picture.
+ *
+ * The grid has never rendered thumbnails; it printed one emoji per tile, which
+ * is a glyph the platform may not have — a tree whose media arrived without
+ * its files was 95 tiles of identical broken-glyph-and-caption with nothing to
+ * tell them apart or say what was wrong. This says what the record is, and
+ * when there is no file behind it, that too.
+ */
+function MediaTilePlaceholder({ record, size, t }) {
+  const stored = hasStoredFile(record);
+  // `pe-8` keeps the text clear of the selection checkbox pinned to the
+  // tile's top corner.
+  const box = {
+    small: 'min-h-9 ps-2 pe-8 py-1',
+    medium: 'min-h-12 ps-2.5 pe-8 py-1.5',
+    large: 'min-h-16 ps-3 pe-8 py-2',
+  }[size] || 'min-h-12 ps-2.5 pe-8 py-1.5';
+  return (
+    <div className={cn('mb-1.5 flex flex-col justify-center rounded-md border border-dashed border-border bg-muted/40', box)}>
+      <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {t(`mediaManager.typeSingular.${record.recordType}`, { defaultValue: TILE_TYPE_NAMES[record.recordType] || 'File' })}
+      </span>
+      {stored ? null : (
+        <span className="text-2xs text-muted-foreground">
+          {t('mediaManager.noStoredFile', { defaultValue: 'No file stored' })}
+        </span>
+      )}
+    </div>
+  );
 }
 
 function routeForRecord(record) {
@@ -651,37 +707,47 @@ export default function Media() {
     medium: 'min-h-[110px] p-3.5',
     large: 'min-h-[160px] p-5',
   }[galleryPrefs.thumbnailSize];
-  const thumbnailIconClass = {
-    small: 'text-[28px]',
-    medium: 'text-[38px]',
-    large: 'text-[56px]',
-  }[galleryPrefs.thumbnailSize];
+  const typeFilterOptions = MEDIA_TYPES.map((type) => ({ value: type, label: mediaTypeLabel(type) }));
+  const selectionActions = (
+    <>
+      <Button onClick={selectVisible} disabled={!filtered.length}>{t('mediaManager.actions.selectVisible')}</Button>
+      <Button onClick={clearSelection} disabled={!selectedIds.length}>{t('mediaManager.actions.clearSelection')}</Button>
+    </>
+  );
 
   return (
     <div className="flex flex-col h-full">
-      <header className="flex items-center gap-2.5 px-5 py-2.5 border-b border-border bg-card text-card-foreground flex-wrap">
-        <div className="min-w-[160px]">
-          <div className="text-sm font-bold text-foreground">{t('mediaManager.title')}</div>
-          {targetId ? (
-            <div className="text-xs text-muted-foreground">
-              {readOnlyGallery ? t('mediaManager.readOnlyGallery') : t('mediaManager.editor')} · {t('mediaManager.filteredBy', { name: subjectLabel || targetId })}
-            </div>
-          ) : (
-            <div className="text-xs text-muted-foreground">
-              {readOnlyGallery ? t('mediaManager.readOnlyReport') : t('mediaManager.subtitle')}
-            </div>
-          )}
-        </div>
-        <Select
-          value={filter}
-          onChange={setFilter}
-          options={MEDIA_TYPES.map((type) => ({ value: type, label: mediaTypeLabel(type) }))}
-          ariaLabel={t('mediaManager.filterAria')}
-          className="w-32"
-        />
+      {/* On a phone the type filter, smart filter and selection actions fold
+          into the filters menu, and the page name — which the app bar already
+          shows — gives up its row. The grouping/style and column popovers stay
+          out of the menu: a popover inside a popover on a 390px screen. */}
+      <header className={cn('flex items-center gap-2.5 border-b border-border bg-card text-card-foreground flex-wrap', isMobile ? 'px-3 py-2' : 'px-5 py-2.5')}>
+        {(!isMobile || targetId) && (
+          <div className={isMobile ? 'min-w-0' : 'min-w-[160px]'}>
+            {!isMobile && <div className="text-sm font-bold text-foreground">{t('mediaManager.title')}</div>}
+            {targetId ? (
+              <div className="text-xs text-muted-foreground">
+                {readOnlyGallery ? t('mediaManager.readOnlyGallery') : t('mediaManager.editor')} · {t('mediaManager.filteredBy', { name: subjectLabel || targetId })}
+              </div>
+            ) : (
+              <div className="text-xs text-muted-foreground">
+                {readOnlyGallery ? t('mediaManager.readOnlyReport') : t('mediaManager.subtitle')}
+              </div>
+            )}
+          </div>
+        )}
+        {!isMobile && (
+          <Select
+            value={filter}
+            onChange={setFilter}
+            options={typeFilterOptions}
+            ariaLabel={t('mediaManager.filterAria')}
+            className="w-32"
+          />
+        )}
         <GroupingStylePopover preferences={effectiveGalleryPrefs} onChange={updateMediaPresentation} />
-        <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />
-        <ColumnChooser columns={listColumns} isVisible={columnVisibility.isVisible} onToggle={columnVisibility.toggle} onReset={columnVisibility.resetToDefaults} />
+        {!isMobile && <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />}
+        {!isMobile && <ColumnChooser columns={listColumns} isVisible={columnVisibility.isVisible} onToggle={columnVisibility.toggle} onReset={columnVisibility.resetToDefaults} />}
         <span className="ms-auto text-muted-foreground text-xs">
           {t('mediaManager.itemCount', { count: filtered.length })}
           {selectedIds.length ? ` · ${t('mediaManager.selectedVisible', { visible: selectedVisibleCount, count: selectedIds.length })}` : ''}
@@ -706,8 +772,7 @@ export default function Media() {
         {targetId && (
           <Button onClick={clearSubject}>{t('mediaManager.actions.clearSubject')}</Button>
         )}
-        <Button onClick={selectVisible} disabled={!filtered.length}>{t('mediaManager.actions.selectVisible')}</Button>
-        <Button onClick={clearSelection} disabled={!selectedIds.length}>{t('mediaManager.actions.clearSelection')}</Button>
+        {!isMobile && selectionActions}
         {!readOnlyGallery && selectedIds.length > 0 && (
           <>
             <BulkLabelMenu
@@ -721,6 +786,21 @@ export default function Media() {
           </>
         )}
         {!readOnlyGallery && <Button onClick={() => openWorkflow(setAddSheetOpen)}>{t('mediaManager.actions.addMedia')}</Button>}
+        {isMobile && (
+          <MobileFiltersMenu actions={selectionActions}>
+            <label className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground whitespace-nowrap">{t('lists.columnLabels.type')}</span>
+              <Select
+                value={filter}
+                onChange={setFilter}
+                options={typeFilterOptions}
+                ariaLabel={t('mediaManager.filterAria')}
+                className="w-full"
+              />
+            </label>
+            <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />
+          </MobileFiltersMenu>
+        )}
         <MoreMenu
           items={[
             {
@@ -803,7 +883,7 @@ export default function Media() {
                     onChange={() => toggleSelected(m.recordName)}
                   />
                 </label>
-                <div className={cn(thumbnailIconClass, 'leading-none mb-1.5')}>{iconFor(m.recordType)}</div>
+                <MediaTilePlaceholder record={m} size={galleryPrefs.thumbnailSize} t={t} />
                 {columnVisibility.isVisible('title') ? <div className="text-xs text-foreground font-semibold mb-0.5 break-words">
                   {m.fields?.caption?.value || m.fields?.filename?.value || m.fields?.fileName?.value || m.fields?.url?.value || m.recordName}
                 </div> : null}

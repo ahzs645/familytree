@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { ListChecks } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import { generateId } from '../lib/ids.js';
 import { logRecordDeleted } from '../lib/changeLog.js';
@@ -87,7 +89,7 @@ export default function ToDos() {
   const [searchParams] = useSearchParams();
   const queryTodoId = searchParams.get('todoId');
   const {
-    rows: todos, active, activeId, setActiveId, values, setValues,
+    rows: todos, loading: todosLoading, active, activeId, setActiveId, values, setValues,
     dirty, saving, status, setStatus, flashStatus, onCreate, onSave: saveTodo, onToggleLock,
   } = useRecordEditor({
     recordType: 'ToDo',
@@ -296,6 +298,21 @@ export default function ToDos() {
   const statusLabel = catalogLabel(todoStatuses, 'status');
   const priorityLabel = catalogLabel(todoPriorities, 'priority');
 
+  const emptyState = (
+    <EmptyState
+      icon={ListChecks}
+      title={t('todosPage.empty.title', { defaultValue: 'Nothing on your research list yet' })}
+      description={t('todosPage.empty.body', {
+        defaultValue: 'A ToDo is the next step you owe a person or a family — order a certificate, check a date against the census, cite the source you found it in — kept where you can see what is still outstanding.',
+      })}
+      action={{ label: t('todosPage.empty.createAction', { defaultValue: 'Add a ToDo' }), onClick: onCreate }}
+      secondaryAction={{
+        label: t('todosPage.empty.wizardAction', { defaultValue: 'Suggest ToDos from my tree' }),
+        onClick: () => setWizardOpen(true),
+      }}
+    />
+  );
+
   const renderRow = (record) => (
     <div>
       {columnVisibility.isVisible('title') ? <div className="text-sm text-foreground truncate">{todoTitle(record, t('todosPage.fallbackTitle'))}</div> : null}
@@ -401,7 +418,18 @@ export default function ToDos() {
         </div>
       </section>
     </div>
-  ) : <div className="p-10 text-muted-foreground">{t('todosPage.noTodoSelected')}</div>;
+  ) : emptyState;
+
+  // "Nothing here yet" and "nothing matches what you filtered to" are
+  // different problems with different fixes, and the list pane used to answer
+  // both with "No rows". `items` is the scoped set, so an empty pane with
+  // ToDos behind it means the smart filter or the search box is hiding them.
+  const listEmptyTitle = todos.length === 0
+    ? t('todosPage.empty.listTitle', { defaultValue: 'No ToDos yet' })
+    : t('todosPage.empty.filteredTitle', { defaultValue: 'No ToDos match' });
+  const listEmptyHint = todos.length === 0
+    ? t('todosPage.empty.listHint', { defaultValue: 'New ToDos you add show up in this list.' })
+    : t('todosPage.empty.filteredHint', { defaultValue: 'Clear the search box or set the smart filter back to All records.' });
 
   return (
     <div className="flex flex-col h-full">
@@ -424,27 +452,35 @@ export default function ToDos() {
         onClose={() => setWizardOpen(false)}
       />
       <div className="flex-1 min-h-0">
-        <MasterDetailList
-          items={sortedTodos}
-          activeId={activeId}
-          onPick={setActiveId}
-          renderRow={renderRow}
-          placeholder={t('todosPage.searchPlaceholder')}
-          detail={detail}
-          toolbar={listToolbar}
-          groupBy={groupProfile.activeGroup?.key === 'none' ? null : groupProfile.activeGroup}
-          selection={selection}
-          bulkBar={(
-            <RecordBulkBar
-              selection={selection}
-              recordType="ToDo"
-              onDelete={bulkDeleteTodos}
-              exportRows={sortedTodos}
-              exportColumns={listColumns}
-              exportFilename="todos-selected"
-            />
-          )}
-        />
+        {/* With no ToDos at all there is nothing to search, scope, group or
+            select, and the two-pane layout hides the empty state behind the
+            list pane on a phone. Give the whole region to the empty state
+            until there is a first ToDo to manage. */}
+        {!todosLoading && todos.length === 0 ? emptyState : (
+          <MasterDetailList
+            items={sortedTodos}
+            activeId={activeId}
+            onPick={setActiveId}
+            renderRow={renderRow}
+            placeholder={t('todosPage.searchPlaceholder')}
+            detail={detail}
+            emptyTitle={listEmptyTitle}
+            emptyHint={listEmptyHint}
+            toolbar={listToolbar}
+            groupBy={groupProfile.activeGroup?.key === 'none' ? null : groupProfile.activeGroup}
+            selection={selection}
+            bulkBar={(
+              <RecordBulkBar
+                selection={selection}
+                recordType="ToDo"
+                onDelete={bulkDeleteTodos}
+                exportRows={sortedTodos}
+                exportColumns={listColumns}
+                exportFilename="todos-selected"
+              />
+            )}
+          />
+        )}
       </div>
     </div>
   );

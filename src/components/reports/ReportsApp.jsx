@@ -2,7 +2,7 @@
  * ReportsApp — pick a builder, pick report subjects, preview the report,
  * save the configuration, export to any supported format.
  */
-import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import React, { useEffect, useId, useState, useCallback, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Download, FileText, Minus, PanelLeftClose, PanelLeftOpen, Play, Plus, RotateCcw, RotateCw, Save, Search, Square, Trash2 } from 'lucide-react';
 import { listAllPersons, findStartPerson } from '../../lib/treeQuery.js';
@@ -139,6 +139,12 @@ export function ReportsApp() {
   const usesGenerations = !!builder?.usesGenerations;
   const generationValue = Number(options.generations ?? builder?.defaultOptions?.generations ?? 5);
   const subjectItems = useMemo(() => getSubjectItemsForBuilder(builder, { persons, stories }), [builder, persons, stories]);
+  // Booleans are collected into one labelled set; a heading and a full-width
+  // bordered box per checkbox made Person Summary's four toggles taller than
+  // every other control in the inspector put together. Selects, numbers, and
+  // text still get their own captioned field.
+  const toggleOptions = useMemo(() => (builder?.optionsSchema || []).filter((option) => option.type === 'boolean'), [builder]);
+  const valueOptions = useMemo(() => (builder?.optionsSchema || []).filter((option) => option.type !== 'boolean'), [builder]);
   const filteredBuilders = useMemo(() => {
     const query = reportSearch.trim().toLowerCase();
     if (!query) return REPORT_BUILDERS;
@@ -684,17 +690,8 @@ export function ReportsApp() {
                 </Field>
               )}
 
-              {(builder?.optionsSchema || []).map((option) => {
+              {valueOptions.map((option) => {
                 const current = options[option.key] ?? option.default;
-                if (option.type === 'boolean') {
-                  return (
-                    <Field key={option.key} label={reportOptionLabel(t, option)} wrap={false}>
-                      <label className={checkRowClass}>
-                        <input type="checkbox" checked={current !== false} onChange={(e) => updateOption(option.key, e.target.checked)} /> {reportOptionCheckbox(t, option)}
-                      </label>
-                    </Field>
-                  );
-                }
                 if (option.type === 'select') {
                   return (
                     <Field key={option.key} label={reportOptionLabel(t, option)}>
@@ -734,11 +731,22 @@ export function ReportsApp() {
                 return null;
               })}
 
-              <Field label={t('reports.header')}>
-                <label className={checkRowClass}>
-                  <input type="checkbox" checked={options.includeHeader !== false} onChange={(e) => updateOption('includeHeader', e.target.checked)} /> {t('reports.title')}
-                </label>
-              </Field>
+              <CheckboxGroup label={t('reports.ui.contentOptions', { defaultValue: 'Report content' })}>
+                <CheckboxRow
+                  label={t('reports.title')}
+                  checked={options.includeHeader !== false}
+                  onChange={(e) => updateOption('includeHeader', e.target.checked)}
+                />
+                {toggleOptions.map((option) => (
+                  <CheckboxRow
+                    key={option.key}
+                    label={reportOptionCheckbox(t, option)}
+                    checked={(options[option.key] ?? option.default) !== false}
+                    onChange={(e) => updateOption(option.key, e.target.checked)}
+                  />
+                ))}
+              </CheckboxGroup>
+
               <Field label={t('reports.presentation.language')}>
                 <Select
                   value={reportLanguage}
@@ -798,14 +806,18 @@ export function ReportsApp() {
                       ]}
                     />
                   </Field>
-                  <label className={checkRowClass}>
-                    <input type="checkbox" checked={pageStyle.repeatTableHeader !== false} onChange={(event) => setPageStyle((current) => normalizeReportPageStyle({ ...current, repeatTableHeader: event.target.checked }))} />
-                    {t('reports.presentation.repeatHeader')}
-                  </label>
-                  <label className={checkRowClass}>
-                    <input type="checkbox" checked={!!pageStyle.stripeTableRows} onChange={(event) => setPageStyle((current) => normalizeReportPageStyle({ ...current, stripeTableRows: event.target.checked }))} />
-                    {t('reports.presentation.stripedRows')}
-                  </label>
+                  <CheckboxGroup label={t('reports.presentation.tableOptions', { defaultValue: 'Tables' })}>
+                    <CheckboxRow
+                      label={t('reports.presentation.repeatHeader')}
+                      checked={pageStyle.repeatTableHeader !== false}
+                      onChange={(event) => setPageStyle((current) => normalizeReportPageStyle({ ...current, repeatTableHeader: event.target.checked }))}
+                    />
+                    <CheckboxRow
+                      label={t('reports.presentation.stripedRows')}
+                      checked={!!pageStyle.stripeTableRows}
+                      onChange={(event) => setPageStyle((current) => normalizeReportPageStyle({ ...current, stripeTableRows: event.target.checked }))}
+                    />
+                  </CheckboxGroup>
                 </>
               )}
             </InspectorSection>
@@ -912,17 +924,41 @@ export function ReportsApp() {
 /**
  * A real <label> wrapping the control, not a <span> beside it — otherwise the
  * caption is visible but the input has no accessible name.
- *
- * `wrap={false}` for rows whose children already contain their own <label>
- * (the checkbox options do), since nesting labels is invalid.
  */
-function Field({ label, children, wrap = true }) {
-  const Tag = wrap ? 'label' : 'div';
+function Field({ label, children }) {
   return (
-    <Tag className="flex min-w-0 flex-col gap-1.5">
+    <label className="flex min-w-0 flex-col gap-1.5">
       <span className="text-xs text-muted-foreground">{label}</span>
       {children}
-    </Tag>
+    </label>
+  );
+}
+
+/**
+ * One caption over one box of checkbox rows, instead of a caption plus a
+ * full-width bordered box per checkbox. Person Summary's toggles went from five
+ * headings above five boxes to a single heading above five rows.
+ *
+ * A <div role="group"> rather than a <fieldset>: the legend's special layout
+ * fights flex containers, and each row's own <label> already names its
+ * checkbox — the group only needs a name of its own.
+ */
+function CheckboxGroup({ label, children }) {
+  const labelId = useId();
+  return (
+    <div role="group" aria-labelledby={labelId} className="flex min-w-0 flex-col gap-1.5">
+      <span id={labelId} className="text-xs text-muted-foreground">{label}</span>
+      <div className="flex flex-col rounded-md border border-border bg-background px-3 py-1.5">{children}</div>
+    </div>
+  );
+}
+
+function CheckboxRow({ label, checked, onChange }) {
+  return (
+    <label className="flex min-h-8 cursor-pointer items-center gap-2 py-1 text-sm text-foreground">
+      <input type="checkbox" className="shrink-0" checked={checked} onChange={onChange} />
+      <span className="min-w-0">{label}</span>
+    </label>
   );
 }
 
@@ -1064,7 +1100,6 @@ function storySubject(record, t) {
 const eyebrowClass = 'text-xs font-bold uppercase text-muted-foreground';
 /** Native <select> styled like the shared input; kept native for the value-reset action menus. */
 const selectClass = cn(formClasses.input, 'cursor-pointer');
-const checkRowClass = cn(formClasses.input, 'flex cursor-pointer items-center gap-2');
 const microcopyClass = 'text-xs leading-snug text-muted-foreground';
 const loadingClass = 'flex h-screen items-center justify-center bg-background text-muted-foreground';
 

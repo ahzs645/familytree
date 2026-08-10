@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { APP_FUNCTIONS } from '../lib/functionCatalog.js';
 import { cn } from '../lib/utils.js';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
-import { categoryLabelKey, routeLabelKey } from '../lib/navigationLabels.js';
+import { categoryLabelKey, functionLabelKey } from '../lib/navigationLabels.js';
 
 /**
  * CommandPalette — ⌘K/Ctrl+K globally. Fuzzy-search across every route in
@@ -56,12 +56,15 @@ export function CommandPalette({ commands = [], open: controlledOpen, onOpenChan
   const allEntries = useMemo(() => {
     const routeEntries = APP_FUNCTIONS.map((fn) => ({
       id: `route:${fn.to}`,
-      label: t(routeLabelKey(fn.to) || fn.label),
+      // defaultValue matters: translate() returns the raw key when a message is
+      // missing, so a route whose nav key has not been translated yet would
+      // render as a bare key in the palette instead of its English name.
+      label: t(functionLabelKey(fn.to) || fn.label, { defaultValue: fn.label }),
       // Keep the catalog's own name searchable too: nav labels are often
       // abbreviated ("Stats") or phrased differently ("Tree"), which made
       // full names like "statistics" or "interactive tree" match nothing.
       altText: `${fn.label} ${fn.category}`,
-      section: t(categoryLabelKey(fn.category) || fn.category),
+      section: t(categoryLabelKey(fn.category) || fn.category, { defaultValue: fn.category }),
       action: () => navigate(fn.to),
     }));
     return [...commands, ...routeEntries];

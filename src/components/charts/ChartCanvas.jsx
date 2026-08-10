@@ -2,12 +2,13 @@
  * Pan/zoom SVG container shared by every chart type.
  * Children are rendered inside a <g transform="...")> that responds to wheel + drag.
  */
-import React, { useEffect, useRef, useState, useCallback, useImperativeHandle } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useImperativeHandle } from 'react';
 import { DEFAULT_THEME } from './theme.js';
 import { exportChartAsPdf, exportChartAsPng, exportChartAsSvg, printChart } from '../../lib/chartExport.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { useModal } from '../../contexts/ModalContext.jsx';
 import { Button } from '../ui/Button.jsx';
+import { CHART_FIT_MAX_SCALE, CHART_FIT_MIN_SCALE, computeFitView, fitSignature } from './fitView.js';
 
 export const ChartCanvas = React.forwardRef(function ChartCanvas(
   {
@@ -38,6 +39,10 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
   const overlayDrag = useRef(null);
   const pointers = useRef(new Map());
   const pinch = useRef(null);
+  // Content+pane signature of the last automatic framing (see "Automatic
+  // framing" below) and the frame it is scheduled on.
+  const fittedSignatureRef = useRef(null);
+  const fitRafRef = useRef(0);
 
   const emitOverlays = useCallback((next, options = {}) => {
     const { finalize = false } = options;
@@ -153,41 +158,102 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
     }
   };
 
+  // Measure the drawn content and the pane. Returns null until both are real —
+  // on the first commit the container is often still 0x0, and fitting to that
+  // would leave the chart parked off-screen.
+  const measure = useCallback(() => {
+    const svg = svgRef.current;
+    const content = contentRef.current;
+    if (!svg || !content) return null;
+    let bbox;
+    try { bbox = content.getBBox(); } catch { return null; }
+    if (!bbox || bbox.width < 1 || bbox.height < 1) return null;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return { bbox, viewport: { width: rect.width, height: rect.height } };
+  }, []);
+
   // Scale + center the drawn content inside the visible SVG. Without this the
   // view stays anchored at the top-left origin and, on small screens, a chart's
   // subject can render entirely off-screen with no way to recover via Reset.
-  const fitToContent = useCallback(() => {
-    const svg = svgRef.current;
-    const content = contentRef.current;
-    if (!svg || !content) return;
-    let bbox;
-    try { bbox = content.getBBox(); } catch { return; }
-    if (!bbox || bbox.width < 1 || bbox.height < 1) return;
-    const rect = svg.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const k = Math.min(maxZoom, Math.max(minZoom, Math.min(rect.width / bbox.width, rect.height / bbox.height) * 0.92));
-    const x = (rect.width - bbox.width * k) / 2 - bbox.x * k;
-    const y = (rect.height - bbox.height * k) / 2 - bbox.y * k;
-    setView({ x, y, k });
-  }, [minZoom, maxZoom]);
-
-  const onReset = useCallback(() => fitToContent(), [fitToContent]);
-
-  // Fit on first render and whenever the chart's top-level content changes
-  // (person / chart-type switch). Retries one frame if the SVG isn't yet
-  // measurable. Manual pan/zoom is preserved across unrelated re-renders.
-  const childCount = React.Children.count(children);
-  useEffect(() => {
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      const content = contentRef.current;
-      let bbox;
-      try { bbox = content?.getBBox(); } catch { /* not ready */ }
-      if (bbox && bbox.width >= 1 && bbox.height >= 1) fitToContent();
-      else raf2 = requestAnimationFrame(() => fitToContent());
+  // See fitView.js for why the automatic fit is capped at 1x and floored at
+  // 0.25x rather than using the wider manual zoom range.
+  const fitToContent = useCallback((premeasured = null) => {
+    const measured = premeasured || measure();
+    if (!measured) return false;
+    const next = computeFitView(measured.bbox, measured.viewport, {
+      minScale: Math.max(minZoom, CHART_FIT_MIN_SCALE),
+      maxScale: Math.min(maxZoom, CHART_FIT_MAX_SCALE),
     });
-    return () => { cancelAnimationFrame(raf1); if (raf2) cancelAnimationFrame(raf2); };
-  }, [childCount, fitToContent]);
+    if (!next) return false;
+    setView(next);
+    return true;
+  }, [measure, minZoom, maxZoom]);
+
+  const onReset = useCallback(() => {
+    // A manual Reset always refits, and records what it framed so the
+    // automatic pass below doesn't immediately repeat it.
+    const measured = measure();
+    fittedSignatureRef.current = measured ? fitSignature(measured.bbox, measured.viewport) : null;
+    fitToContent();
+  }, [fitToContent, measure]);
+
+  // --- Automatic framing -----------------------------------------------
+  // The chart frames itself once the content is measurable, and again whenever
+  // WHAT is drawn changes (new root person, new chart type, more generations)
+  // or the pane resizes. The trigger is the content bbox + pane size, not a
+  // render count: panning and zooming leave the bbox untouched, so a user's
+  // manual view survives every subsequent re-render. No animation — the first
+  // frame is simply correct, which is also the right answer for
+  // prefers-reduced-motion.
+  const autoFit = useCallback(() => {
+    // Never measure mid-gesture: getBBox forces layout, and a drag would pay
+    // for it on every pointer move.
+    if (drag.current || overlayDrag.current || pinch.current) return;
+    const measured = measure();
+    if (!measured) return;
+    const signature = fitSignature(measured.bbox, measured.viewport);
+    if (signature === fittedSignatureRef.current) return;
+    fittedSignatureRef.current = signature;
+    fitToContent(measured);
+  }, [fitToContent, measure]);
+
+  const scheduleAutoFit = useCallback(() => {
+    if (fitRafRef.current) return;
+    fitRafRef.current = requestAnimationFrame(() => {
+      fitRafRef.current = 0;
+      autoFit();
+    });
+  }, [autoFit]);
+
+  // Runs after every commit, before paint, so the chart's first frame is
+  // already framed — no flash of an off-centre view. The signature check makes
+  // all but the meaningful commits no-ops, and commits that only moved the
+  // camera skip the measurement outright: getBBox forces a layout of the whole
+  // chart, which is not something to pay for on every wheel tick of a
+  // 5,000-person tree.
+  const lastViewRef = useRef(view);
+  useLayoutEffect(() => {
+    const viewChanged = lastViewRef.current !== view;
+    lastViewRef.current = view;
+    if (viewChanged && fittedSignatureRef.current) return;
+    autoFit();
+  });
+
+  // The pane itself can change size without a re-render (first layout pass,
+  // side panel opening, rotation) — that is also a reframe. Deferred a frame so
+  // the measurement never happens inside the resize callback itself.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => scheduleAutoFit());
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, [scheduleAutoFit]);
+
+  useEffect(() => () => {
+    if (fitRafRef.current) cancelAnimationFrame(fitRafRef.current);
+  }, []);
 
   const background = page.backgroundColor || theme.background;
 
@@ -266,13 +332,15 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
           />
         </g>
       </svg>
+      {/* Zoom cluster only. SVG / PNG / Print used to sit here as well, which
+          made the canvas a third toolbar and put export under three different
+          names on one screen (here, the footer's "Export", and the More →
+          Export tab). The export actions now live in that tab alone; the
+          imperative handle still exposes every one of them to callers. */}
       <div className="absolute end-3 top-3 flex gap-1.5">
-        <Button onClick={() => setView((v) => ({ ...v, k: Math.min(maxZoom, v.k * 1.2) }))}>＋</Button>
-        <Button onClick={() => setView((v) => ({ ...v, k: Math.max(minZoom, v.k / 1.2) }))}>－</Button>
+        <Button size="icon" onClick={() => setView((v) => ({ ...v, k: Math.min(maxZoom, v.k * 1.2) }))} aria-label={t('charts.zoomIn', { defaultValue: 'Zoom in' })} title={t('charts.zoomIn', { defaultValue: 'Zoom in' })}>＋</Button>
+        <Button size="icon" onClick={() => setView((v) => ({ ...v, k: Math.max(minZoom, v.k / 1.2) }))} aria-label={t('charts.zoomOut', { defaultValue: 'Zoom out' })} title={t('charts.zoomOut', { defaultValue: 'Zoom out' })}>－</Button>
         <Button onClick={onReset}>{t('charts.reset', { defaultValue: 'Reset' })}</Button>
-        <Button onClick={onExportSvg}>SVG</Button>
-        <Button onClick={onExportPng}>PNG</Button>
-        <Button onClick={onPrint} title={t('charts.printHint')}>{t('charts.print')}</Button>
       </div>
     </div>
   );

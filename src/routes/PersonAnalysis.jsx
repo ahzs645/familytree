@@ -196,7 +196,7 @@ export default function PersonAnalysis() {
         count={scoped.rows.length}
         total={rows.length}
       />
-      <div className="grid grid-cols-2 gap-3 border-b border-border bg-card px-5 py-3 md:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 border-b border-border bg-card px-5 py-3 wide:grid-cols-6">
         {SUMMARY_KEYS.map((key) => (
           <div key={key} className="rounded-md border border-border bg-background px-3 py-2">
             <div className="text-lg font-semibold tabular-nums">{summary[key]}</div>

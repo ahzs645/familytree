@@ -100,12 +100,15 @@ export function TreeSwitcher({ collapsed = false }) {
         aria-label={t('treeSwitcher.aria', { defaultValue: 'Switch family tree' })}
         title={collapsed ? triggerLabel : undefined}
         className={cn(
-          'flex items-center gap-1.5 rounded-md border border-border bg-secondary hover:bg-accent text-foreground',
-          collapsed ? 'w-9 h-9 justify-center px-0' : 'w-full px-2.5 py-1.5 min-w-0',
+          // 32px rung (see Button.jsx SIZES) so the switcher lines up with the
+          // rest of the drawer; `border-input` because this is a control edge,
+          // not a divider.
+          'flex h-8 items-center gap-1.5 rounded-md border border-input bg-secondary hover:bg-accent text-foreground',
+          collapsed ? 'w-8 justify-center px-0' : 'w-full px-2.5 min-w-0',
         )}
       >
         {collapsed ? (
-          activeTree ? <TreeArtwork snapshot={activeTree} className="h-7 w-7" /> : <ChevronDown size={14} className="opacity-80" />
+          activeTree ? <TreeArtwork snapshot={activeTree} className="h-6 w-6" /> : <ChevronDown size={14} className="opacity-80" />
         ) : (
           <>
             {activeTree && <TreeArtwork snapshot={activeTree} className="h-6 w-6" />}

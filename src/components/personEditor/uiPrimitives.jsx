@@ -13,6 +13,8 @@
 import React from 'react';
 import { readRef } from '../../lib/schema.js';
 import { formClasses } from '../ui/formClasses.js';
+import { useEditorReadMode } from '../editors/EditorMode.jsx';
+import { EmptyFieldValue, isBlankFieldValue } from '../editors/FieldRow.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 
 export function inputClass() {
@@ -22,11 +24,20 @@ export function inputClass() {
 // The <label> wraps the control rather than sitting beside it. As a sibling it
 // named nothing, so every editor input reached assistive tech unnamed even
 // though the caption was on screen.
-export function Field({ label, children, hint }) {
+//
+// `value` is optional and opts the field into the read-mode em-dash. Read mode
+// strips the input's border and background (`.record-editor-read`), so an
+// empty Middle Name / Title / Suffix rendered as a caption above nothing and
+// the top of the person editor was mostly whitespace. When the value is blank
+// the control is replaced by a muted "—", which is the same treatment
+// FieldRow gives the other editors.
+export function Field({ label, children, hint, value }) {
+  const readMode = useEditorReadMode();
+  const showDash = readMode && value !== undefined && isBlankFieldValue(value);
   return (
     <label className="flex-1 min-w-0 block">
       <span className="block text-xs font-medium text-muted-foreground mb-1">{label}</span>
-      {children}
+      {showDash ? <EmptyFieldValue /> : children}
       {hint && <span className="block text-2xs text-muted-foreground mt-1">{hint}</span>}
     </label>
   );

@@ -1,4 +1,4 @@
-import { computeRichStatistics, loadGenealogyMetricRecords } from './genealogyMetrics.js';
+import { computeRichStatistics, loadGenealogyMetricRecords, parseMetricYear } from './genealogyMetrics.js';
 import { Gender, familySummary, personSummary, placeSummary } from '../models/index.js';
 import { readField, readRef } from './schema.js';
 
@@ -17,6 +17,8 @@ export async function computeStatistics(inputRecords = null) {
     deathsByCentury: rich.deathsByCentury.map((row) => [row.century, row.count]),
     topSurnames: rich.topSurnames.map((row) => [row.name, row.count]),
     avgLifespan: rich.lifespan.averageYears == null ? null : Math.round(rich.lifespan.averageYears),
+    // Superseded on the route by `coverage.lifespan`, which carries the
+    // denominator as well as the sample size; kept as part of this shape.
     lifespanSampleSize: rich.lifespan.sampleSize,
     withDeath: rich.totals.withDeath,
     probablyLiving: rich.totals.probablyLiving,
@@ -24,6 +26,11 @@ export async function computeStatistics(inputRecords = null) {
     noDeathDate: rich.missingData.noDeathDate,
     noPhoto: rich.missingData.noPhoto,
     countriesByCount: rich.countriesByCount.map((row) => [row.name, row.count]),
+    // Numerator/denominator for every derived figure on the Statistics route.
+    // Each entry is a `sampleCoverage` record; see genealogyMetrics.js for why
+    // a figure is marked provisional. Nothing here changes a value — it only
+    // says how much of the tree the value was computed from.
+    coverage: rich.coverage,
     rich,
   };
 }
@@ -126,10 +133,11 @@ function dateMonthName(value) {
   return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][index] || '';
 }
 
-function metricYear(value) {
-  const match = String(value || '').match(/-?\d{1,4}/);
-  return match ? Number.parseInt(match[0], 10) : null;
-}
+// Was a local copy of the old 1-to-4-digit regex, which read "18 APR 1830" as
+// year 18 — so every drilldown that filters on a year (birth century, deceased,
+// probably-living, missing dates) disagreed with the headline number above it.
+// Shares the one parser now; see genealogyMetrics.parseMetricYear.
+const metricYear = parseMetricYear;
 
 function genderBucket(gender) {
   if (gender === Gender.Male) return 'male';

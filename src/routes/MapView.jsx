@@ -6,9 +6,16 @@ import React, { useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useRecords } from '../lib/data/useRecords.js';
 import { refToRecordName } from '../lib/recordRef.js';
+import { lookupProviderLabel, placeLookupProvider } from '../lib/placeCoordinateCoverage.js';
 import { placeSummary } from '../models/index.js';
 import { Map as BaseMap } from '../components/ui/Map.jsx';
 import { MapModeSwitch } from '../components/ui/MapModeSwitch.jsx';
+import {
+  MissingCoordinatesChip,
+  MissingCoordinatesEmptyState,
+  usePlaceCoordinateCoverage,
+} from '../components/PlaceCoordinateCoverage.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
 
 function parseCoord(v) {
   if (v == null || v === '') return null;
@@ -17,11 +24,15 @@ function parseCoord(v) {
 }
 
 export default function MapView() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const scopedPersonId = searchParams.get('person') || '';
   const scopedFamilyId = searchParams.get('family') || '';
+  // Set by the batch lookup's "Show looked-up places on the map": narrows the
+  // map to the coordinates a geocoder produced so they can be checked.
+  const onlyLookedUp = searchParams.get('source') === 'lookup';
   const { records: places, loading: placesLoading } = useRecords('Place');
   const { records: coordinates, loading: coordinatesLoading } = useRecords('Coordinate');
   const { records: personEvents, loading: personEventsLoading } = useRecords('PersonEvent');
@@ -61,7 +72,7 @@ export default function MapView() {
     return ids;
   }, [families, familyEvents, personEvents, scopedFamilyId, scopedPersonId]);
 
-  const markers = useMemo(() => {
+  const { markers, geocodedCount } = useMemo(() => {
     const coordByPlace = new Map();
     for (const coord of coordinates) {
       const placeId = refToRecordName(coord.fields?.place?.value);
@@ -69,6 +80,7 @@ export default function MapView() {
     }
 
     const out = [];
+    let geocoded = 0;
     for (const p of places) {
       if (scopedPlaceIds && !scopedPlaceIds.has(p.recordName)) continue;
       const coordinateRef = refToRecordName(p.fields?.coordinate?.value);
@@ -78,17 +90,31 @@ export default function MapView() {
       const lat = parseCoord(coord?.fields?.latitude?.value ?? p.fields?.latitude?.value);
       const lng = parseCoord(coord?.fields?.longitude?.value ?? p.fields?.longitude?.value);
       if (lat == null || lng == null) continue;
+      // A coordinate a geocoder guessed and one a genealogist recorded look
+      // identical on a map. `lookupProvider` is the only thing separating them,
+      // so the popup says which it is and `?source=lookup` shows just the
+      // guesses — that is how a bad batch match is found after the fact.
+      const provider = placeLookupProvider(p);
+      if (provider) geocoded += 1;
+      if (onlyLookedUp && !provider) continue;
       const s = placeSummary(p);
+      const name = s?.displayName || s?.name || p.recordName;
       out.push({
         id: p.recordName,
         lat,
         lng,
-        popup: s?.displayName || s?.name || p.recordName,
+        popup: provider
+          ? t('mapView.markerFromLookup', {
+            name,
+            provider: lookupProviderLabel(provider),
+            defaultValue: `${name} — coordinates from ${lookupProviderLabel(provider)}`,
+          })
+          : name,
         onClick: () => navigate(`/places?placeId=${encodeURIComponent(p.recordName)}`),
       });
     }
-    return out;
-  }, [places, coordinates, navigate, scopedPlaceIds]);
+    return { markers: out, geocodedCount: geocoded };
+  }, [places, coordinates, navigate, scopedPlaceIds, onlyLookedUp, t]);
 
   // Frame the marker bounding box so spread-out places stay in view instead of
   // opening on empty ocean at the geometric midpoint. Fall back to a world view
@@ -108,18 +134,48 @@ export default function MapView() {
     };
   }, [markers]);
 
+  // Shared with /globe and /maps-diagram: one count of what cannot be drawn,
+  // one way to fix it. Silent when every place already has coordinates.
+  const coverage = usePlaceCoordinateCoverage({ places, coordinates, loading });
+  const nothingPlotted = markers.length === 0;
+  // Suppress the Map's own one-line caption when the coverage panel is about to
+  // say the same thing at greater length.
+  const coverageExplainsEmpty = nothingPlotted && coverage.canShowEmptyState;
+
   return (
     <div className="flex flex-col h-full">
       <header className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-border bg-card">
-        <strong className="text-sm">Maps</strong>
+        <strong className="text-sm">{t('mapView.title', { defaultValue: 'Maps' })}</strong>
         <MapModeSwitch activeMode="map" onModeChange={navigateMapMode} />
         <span className="text-xs text-muted-foreground">
           {loading
-            ? 'Loading places…'
-            : markers.length === 0
-              ? `No places with coordinates (${places.length} places total — add lat/long in the Places editor)`
-              : `${markers.length} of ${places.length} places plotted`}
+            ? t('mapView.loading', { defaultValue: 'Loading places…' })
+            : places.length === 0
+              ? t('mapView.noPlaces', { defaultValue: 'No places in this tree yet' })
+              : onlyLookedUp
+                ? t('mapView.plottedLookedUp', { count: markers.length, defaultValue: `${markers.length} places whose coordinates came from a lookup service` })
+                : t('mapView.plotted', { count: markers.length, total: places.length, defaultValue: `${markers.length} of ${places.length} places plotted` })}
         </span>
+        <MissingCoordinatesChip coverage={coverage} />
+        {onlyLookedUp ? (
+          <button
+            type="button"
+            onClick={() => navigate(inViews ? '/views/virtual-map' : '/map')}
+            className="inline-flex h-8 items-center rounded-md border border-input bg-secondary px-2.5 text-xs hover:bg-accent"
+          >
+            {t('mapView.showAllPlaces', { defaultValue: 'Show all places' })}
+          </button>
+        ) : geocodedCount > 0 && !loading ? (
+          // Only offered when there is something to review, and never phrased
+          // as a problem: a looked-up coordinate is usually right.
+          <button
+            type="button"
+            onClick={() => navigate(inViews ? '/views/virtual-map?source=lookup' : '/map?source=lookup')}
+            className="inline-flex h-8 items-center rounded-md border border-input bg-secondary px-2.5 text-xs hover:bg-accent"
+          >
+            {t('mapView.reviewLookedUp', { count: geocodedCount, defaultValue: `Review ${geocodedCount} looked-up` })}
+          </button>
+        ) : null}
       </header>
       <div className="flex-1 relative">
         <BaseMap
@@ -127,8 +183,9 @@ export default function MapView() {
           zoom={initial.zoom}
           bounds={initial.bounds}
           markers={markers}
-          emptyMessage={loading ? '' : 'No coordinates available. Assign coordinates to places to make them appear on the map.'}
+          emptyMessage={loading || coverageExplainsEmpty ? '' : t('mapView.empty', { defaultValue: 'No coordinates available. Assign coordinates to places to make them appear on the map.' })}
         />
+        <MissingCoordinatesEmptyState coverage={coverage} visible={nothingPlotted} />
       </div>
     </div>
   );

@@ -95,7 +95,7 @@ export function FamilySearchSourceFoldersSheet({ open, onClose }) {
 
   return (
     <Panel title="FamilySearch Source Folders" onClose={onClose} maxWidth="max-w-3xl" maxHeight="max-h-[85vh]">
-        <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] min-h-0 flex-1">
+        <div className="grid grid-cols-1 wide:grid-cols-[240px_1fr] min-h-0 flex-1">
           <aside className="min-h-0 border-b md:border-b-0 md:border-r border-border p-3 space-y-2 overflow-auto">
             <div className="flex gap-2">
               <input

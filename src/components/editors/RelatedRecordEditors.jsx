@@ -27,6 +27,7 @@ import {
   writeCitationEvidenceFields,
 } from '../../lib/citationEvidence.js';
 import { BdiText } from '../BdiText.jsx';
+import { useEditorReadMode } from './EditorMode.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { generateId } from '../../lib/ids.js';
 import { formClasses } from '../ui/formClasses.js';
@@ -115,6 +116,20 @@ function RelationRow({ rel, target, label, typeLabel, children, onRemove, onLine
       {children}
     </div>
   );
+}
+
+/**
+ * The "attach a new one" row at the foot of every related-record editor.
+ *
+ * Read mode strips form chrome and hides buttons (`.record-editor-read`), which
+ * leaves these rows as a line of orphaned select text — "Picture", "Select
+ * media…" — under an empty state, with nothing to operate. There is nothing to
+ * read in a composer, so it is not rendered at all in read mode.
+ */
+function Composer({ className, children }) {
+  const readMode = useEditorReadMode();
+  if (readMode) return null;
+  return <div className={className}>{children}</div>;
 }
 
 function mediaPictureIdentifier(record) {
@@ -229,7 +244,7 @@ export function MediaRelationsEditor({ ownerRecordName, ownerRecordType, onChang
           })}
         </div>
       )}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[130px_1fr_auto]">
+      <Composer className="grid grid-cols-1 gap-2 sm:grid-cols-[130px_1fr_auto]">
         <select value={mediaType} onChange={(e) => { setMediaType(e.target.value); setMediaId(''); }} className={inputClass} aria-label={t('related.mediaType', { defaultValue: 'Media type' })}>
           {MEDIA_TYPES.map((type) => <option key={type} value={type}>{type.replace('Media', '')}</option>)}
         </select>
@@ -242,7 +257,7 @@ export function MediaRelationsEditor({ ownerRecordName, ownerRecordType, onChang
           ))}
         </select>
         <button onClick={addRelation} disabled={!mediaId || attachedIds.has(mediaId)} className={primaryButtonClass}>{t('related.attachNow', { defaultValue: 'Attach now' })}</button>
-      </div>
+      </Composer>
     </div>
   );
 }
@@ -495,7 +510,7 @@ export function SourceCitationsEditor({ ownerRecordName, ownerRecordType, ownerR
           </div>
         </>
       )}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[130px_1fr_auto]">
+      <Composer className="grid grid-cols-1 gap-2 sm:grid-cols-[130px_1fr_auto]">
         <select value={selectedType} onChange={(e) => { setSelectedType(e.target.value); setSelectedId(''); }} className={inputClass} aria-label={ownerRole === 'source'
           ? t('related.citationTargetType', { defaultValue: 'Citation target type' })
           : t('related.citationSourceType', { defaultValue: 'Citation source type' })}>
@@ -514,7 +529,7 @@ export function SourceCitationsEditor({ ownerRecordName, ownerRecordType, ownerR
           ))}
         </select>
         <button onClick={addRelation} disabled={!selectedId || attachedIds.has(selectedId)} className={primaryButtonClass}>{t('related.attachNow', { defaultValue: 'Attach now' })}</button>
-      </div>
+      </Composer>
       {lineage && (
         <LineageDrawer lineage={lineage} onClose={() => setLineage(null)} />
       )}
@@ -709,7 +724,7 @@ export function AssociateRelationsEditor({ ownerRecordName, ownerRecordType, rel
           })}
         </div>
       )}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr_130px_auto]">
+      <Composer className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr_130px_auto]">
         <select value={typeId} onChange={(e) => setTypeId(e.target.value)} className={inputClass} aria-label={t('related.newAssociateType', { defaultValue: 'New associate relation type' })}>
           {relationTypes.map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
         </select>
@@ -719,7 +734,7 @@ export function AssociateRelationsEditor({ ownerRecordName, ownerRecordType, rel
         </select>
         <input value={newDate} onChange={(e) => setNewDate(e.target.value)} className={inputClass} placeholder={t('related.dateOptional', { defaultValue: 'Date (optional)' })} aria-label={t('related.newAssociateDate', { defaultValue: 'New associate relation date' })} />
         <button onClick={addRelation} disabled={!personId || !typeId} className={primaryButtonClass}>{t('related.attachNow', { defaultValue: 'Attach now' })}</button>
-      </div>
+      </Composer>
     </div>
   );
 }
@@ -817,12 +832,12 @@ export function NotesEditor({ ownerRecordName, ownerRecordType, onChanged }) {
           ))}
         </div>
       )}
-      <div className="flex gap-2">
+      <Composer className="flex gap-2">
         <button onClick={() => setNotes((items) => [...items, { title: '', text: '' }])} className={primaryButtonClass}>{t('related.stageNote', { defaultValue: 'Stage note' })}</button>
         <Button variant="primary" size="sm" onClick={saveNotes} disabled={saving}>
           {saving ? t('common.saving', { defaultValue: 'Saving…' }) : t('related.saveNotes', { defaultValue: 'Save notes' })}
         </Button>
-      </div>
+      </Composer>
     </div>
   );
 }

@@ -13,6 +13,12 @@ import { refToRecordName } from '../lib/recordRef.js';
 import { readConclusionType } from '../lib/schema.js';
 import { Map as MapView } from '../components/ui/Map.jsx';
 import { MapModeSwitch } from '../components/ui/MapModeSwitch.jsx';
+import {
+  MissingCoordinatesChip,
+  MissingCoordinatesEmptyState,
+  usePlaceCoordinateCoverage,
+} from '../components/PlaceCoordinateCoverage.jsx';
+import { countEventsWithPlace } from '../lib/placeCoordinateCoverage.js';
 import { VisualOptionsDrawer } from '../components/charts/VisualOptionsDrawer.jsx';
 import { ToolbarOverflow } from '../components/ui/ToolbarOverflow.jsx';
 import { useIsMobile } from '../lib/useIsMobile.js';
@@ -240,12 +246,25 @@ export default function Globe() {
     : `${filtered.length.toLocaleString()} / ${points.length.toLocaleString()} person and family event location${points.length === 1 ? '' : 's'}`;
   useSetPageMeta(isMobile ? countLine : null);
 
+  // Shared with /map and /maps-diagram: one count of what cannot be drawn, one
+  // way to fix it. Silent when every place already has coordinates.
+  const coverage = usePlaceCoordinateCoverage({ places: placeRecords, coordinates: coordRecords, loading });
+  const eventsWithPlace = useMemo(
+    () => countEventsWithPlace(personEvents, familyEvents),
+    [personEvents, familyEvents],
+  );
+  // An empty globe is only a coordinates problem when there are events naming a
+  // place at all; otherwise the honest answer is the route's own message.
+  const nothingPlotted = points.length === 0 && eventsWithPlace > 0;
+  const coverageExplainsEmpty = nothingPlotted && coverage.canShowEmptyState;
+
   return (
     <div className="flex flex-col h-full">
       <header className="flex flex-wrap items-center gap-3 border-b border-border bg-card px-3 py-2 md:px-5 md:py-3">
         <h2 className="text-base font-semibold">Maps</h2>
         <MapModeSwitch activeMode="globe" onModeChange={navigateMapMode} />
         <span className="hidden text-xs text-muted-foreground md:inline">{countLine}</span>
+        <MissingCoordinatesChip coverage={coverage} />
         {isMobile ? (
           <ToolbarOverflow label="Event types">
             {({ close }) => (
@@ -343,8 +362,9 @@ export default function Globe() {
           tileNames={visualOptions.tileNames}
           mapType={visualOptions.mapType}
           displayCurrentLocation={visualOptions.displayCurrentLocation}
-          emptyMessage={loading ? '' : 'The Virtual Globe cannot display any person or family events because no coordinates have been provided.'}
+          emptyMessage={loading || coverageExplainsEmpty ? '' : 'The Virtual Globe cannot display any person or family events because no coordinates have been provided.'}
         />
+        <MissingCoordinatesEmptyState coverage={coverage} visible={nothingPlotted} />
         <VisualOptionsDrawer
           kind="globe"
           open={optionsOpen}

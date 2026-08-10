@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { BookOpen } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { generateId } from '../lib/ids.js';
 import { saveWithChangeLog } from '../lib/changeLog.js';
 import { createWithChangeLog, deleteWithChangeLog } from '../lib/recordWrite.js';
@@ -49,7 +51,7 @@ export default function Stories() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryStoryId = searchParams.get('storyId');
   const {
-    rows: stories, active, activeId, setActiveId, values, setValues,
+    rows: stories, loading: storiesLoading, active, activeId, setActiveId, values, setValues,
     dirty, saving, status, setStatus, onCreate, onSave, onToggleLock,
   } = useRecordEditor({
     recordType: 'Story',
@@ -275,6 +277,17 @@ export default function Stories() {
     await deleteWithChangeLog(relation.recordName, 'StoryRelation');
   };
 
+  const emptyState = (
+    <EmptyState
+      icon={BookOpen}
+      title={t('stories.empty.title', { defaultValue: 'No stories written yet' })}
+      description={t('stories.empty.body', {
+        defaultValue: 'Dates and places say what happened; a story says what it was like — the emigration, the family business, the letter someone kept — written in sections you can hang photos and sources from and attach to the people it is about.',
+      })}
+      action={{ label: t('stories.empty.createAction', { defaultValue: 'Write a story' }), onClick: onCreate }}
+    />
+  );
+
   const detail = active ? (
     <div className="max-w-4xl p-3 xl:p-5">
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -401,7 +414,7 @@ export default function Stories() {
         </div>
       </section>
     </div>
-  ) : <div className="p-10 text-muted-foreground">{t('stories.noStorySelected')}</div>;
+  ) : emptyState;
 
   return (
     <div className="flex flex-col h-full">
@@ -411,7 +424,22 @@ export default function Stories() {
         <Button variant="primary" size="sm" onClick={onCreate} className="ms-auto">{t('stories.newButton')}</Button>
       </header>
       <div className="flex-1 min-h-0">
-        <MasterDetailList items={stories} activeId={activeId} onPick={setActiveId} renderRow={(s) => <div className="text-sm">{storyTitle(s, t('stories.fallbackTitle'))}</div>} placeholder={t('stories.searchPlaceholder')} detail={detail} emptyTitle={t('stories.emptyTitle')} emptyHint={t('stories.emptyHint')} />
+        {/* Nothing to search or pick from yet: give the whole region to the
+            empty state instead of hiding it behind an empty list pane. */}
+        {!storiesLoading && stories.length === 0 ? emptyState : (
+          <MasterDetailList
+            items={stories}
+            activeId={activeId}
+            onPick={setActiveId}
+            renderRow={(s) => <div className="text-sm">{storyTitle(s, t('stories.fallbackTitle'))}</div>}
+            placeholder={t('stories.searchPlaceholder')}
+            detail={detail}
+            // An empty list with stories behind it means the search box is
+            // hiding them, which is a different problem from having none.
+            emptyTitle={stories.length === 0 ? t('stories.emptyTitle') : t('stories.empty.filteredTitle', { defaultValue: 'No stories match' })}
+            emptyHint={stories.length === 0 ? t('stories.emptyHint') : t('stories.empty.filteredHint', { defaultValue: 'Clear the search box to see all your stories.' })}
+          />
+        )}
       </div>
     </div>
   );

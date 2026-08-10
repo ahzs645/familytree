@@ -45,6 +45,10 @@ import { BdiText, LtrText } from '../components/BdiText.jsx';
 import { useModal } from '../contexts/ModalContext.jsx';
 import { generateId } from '../lib/ids.js';
 import { formClasses } from '../components/ui/formClasses.js';
+// Shared with the person editor: the caption wraps the control (a bare
+// <label> with no `for` names nothing), and an empty field shows a muted
+// em-dash in read mode instead of a caption above blank space.
+import { Field } from '../components/personEditor/uiPrimitives.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { EditorModeBoundary, EditorModeControls, useEditorMode } from '../components/editors/EditorMode.jsx';
 import { ContextualActionRail } from '../components/editors/ContextualActionRail.jsx';
@@ -78,11 +82,14 @@ const MAN_ANCHOR = 'family-man';
 const WOMAN_ANCHOR = 'family-woman';
 const CHILDREN_ANCHOR = 'family-children';
 
+// `hint` is a [key, English default] pair rather than a rendered sentence: the
+// table is module-level, so it is built before any component — and therefore
+// before `t` — exists. Same shape as PersonEditor's DEEP_LINK_HINTS.
 const ADD_RELATIVE_TARGET = {
-  existingFather: { anchor: MAN_ANCHOR, hint: 'Pick the existing person to set as the father below.' },
-  existingMother: { anchor: WOMAN_ANCHOR, hint: 'Pick the existing person to set as the mother below.' },
-  existingPartner: { anchor: MAN_ANCHOR, hint: 'Pick the existing person to set as a partner below.' },
-  existingChild: { anchor: CHILDREN_ANCHOR, hint: 'Pick the existing person to add as a child below.' },
+  existingFather: { anchor: MAN_ANCHOR, hint: ['editor.family.linkHint.father', 'Pick the existing person to set as the father below.'] },
+  existingMother: { anchor: WOMAN_ANCHOR, hint: ['editor.family.linkHint.mother', 'Pick the existing person to set as the mother below.'] },
+  existingPartner: { anchor: MAN_ANCHOR, hint: ['editor.family.linkHint.partner', 'Pick the existing person to set as a partner below.'] },
+  existingChild: { anchor: CHILDREN_ANCHOR, hint: ['editor.family.linkHint.child', 'Pick the existing person to add as a child below.'] },
 };
 
 function writeChildRelType(fields, key, value) {
@@ -90,15 +97,22 @@ function writeChildRelType(fields, key, value) {
   else delete fields[key];
 }
 
-// The caption has to wrap the control, not sit beside it: a bare <label> with
-// no `for` names nothing, so every field on these screens reached assistive
-// tech unnamed even though the caption was right there on screen.
-function Field({ label, children }) {
+/** Partner slot: the picker while editing, the resolved name while reading. */
+function PartnerField({ label, editing, person, children }) {
   return (
-    <label className="flex-1 min-w-0 block">
-      <span className="block text-xs font-medium text-muted-foreground mb-1">{label}</span>
-      {children}
-    </label>
+    <Field label={label} value={person?.fullName || ''}>
+      {editing ? children : (
+        <div className="flex min-w-0 flex-wrap items-baseline gap-1.5 text-sm">
+          <BdiText>{person?.fullName}</BdiText>
+          {lifeSpanLabel(person) && (
+            <>
+              <span aria-hidden="true" className="text-muted-foreground">·</span>
+              <LtrText className="text-xs text-muted-foreground">{lifeSpanLabel(person)}</LtrText>
+            </>
+          )}
+        </div>
+      )}
+    </Field>
   );
 }
 
@@ -251,7 +265,7 @@ export default function FamilyEditor() {
   const onSave = useCallback(async () => {
     if (!family) return;
     if (isRecordLocked(family)) {
-      setStatus('Unlock this family before saving.');
+      setStatus(t('editor.family.unlockBeforeSave', { defaultValue: 'Unlock this family before saving.' }));
       return;
     }
     setSaving(true);
@@ -365,9 +379,9 @@ export default function FamilyEditor() {
 
     await reload();
     setSaving(false);
-    setStatus('Saved');
+    setStatus(t('common.saved', { defaultValue: 'Saved' }));
     setTimeout(() => setStatus(null), 1500);
-  }, [family, manId, womanId, marriageDate, children, notes, labels, refNumbers, bookmarked, isPrivate, isMarried, id, reload]);
+  }, [family, manId, womanId, marriageDate, children, notes, labels, refNumbers, bookmarked, isPrivate, isMarried, id, reload, t]);
 
   const editableSnapshot = useMemo(() => ({
     familyFields: family?.fields || {},
@@ -405,8 +419,8 @@ export default function FamilyEditor() {
   });
   useSaveShortcut(onSave, { enabled: editorMode.editing && !saving && !locked && dirty });
 
-  if (notFound) return <div className="p-10 text-muted-foreground">Family not found.</div>;
-  if (!family) return <div className="p-10 text-muted-foreground">Loading…</div>;
+  if (notFound) return <div className="p-10 text-muted-foreground">{t('editor.family.notFound', { defaultValue: 'Family not found.' })}</div>;
+  if (!family) return <div className="p-10 text-muted-foreground">{t('common.loading', { defaultValue: 'Loading…' })}</div>;
 
   const man = persons.find((p) => p.recordName === manId);
   const woman = persons.find((p) => p.recordName === womanId);
@@ -416,7 +430,11 @@ export default function FamilyEditor() {
     <EditorSectionNavProvider>
     <div className="flex flex-col h-full">
       <header className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-border bg-card">
-        <button onClick={() => guardedNavigate(-1)} className="text-xs text-muted-foreground border border-border rounded-md px-3 py-1.5 hover:bg-accent">← Back</button>
+        {/* The arrow is a glyph, not a word: it stays outside the message so
+            translators are never handed "← رجوع" to re-punctuate. */}
+        <button onClick={() => guardedNavigate(-1)} className="text-xs text-muted-foreground border border-border rounded-md px-3 py-1.5 hover:bg-accent">
+          <span aria-hidden="true">←</span> {t('common.back', { defaultValue: 'Back' })}
+        </button>
         <div className="w-full sm:w-auto">
           <FamilyPicker value={id} families={familyRecords} persons={persons} ariaLabel={t('familyPicker.jump')} onChange={(familyId) => guardedNavigate(`/family/${encodeURIComponent(familyId)}`)} />
         </div>
@@ -434,7 +452,7 @@ export default function FamilyEditor() {
             ) : (summary?.familyName && summary.familyName !== 'Family' ? (
               <BdiText>{summary.familyName}</BdiText>
             ) : (
-              <>Family · <LtrText>{family.recordName}</LtrText></>
+              <>{t('families.family', { defaultValue: 'Family' })} · <LtrText>{family.recordName}</LtrText></>
             ))}
           </h2>
         </div>
@@ -443,10 +461,11 @@ export default function FamilyEditor() {
             <span className="text-success-text text-xs">{status}</span>
           ) : dirty ? (
             <span className="inline-flex items-center gap-1.5 text-xs text-warning-text">
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500" />Unsaved changes
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500" />
+              {t('editor.unsavedChanges', { defaultValue: 'Unsaved changes' })}
             </span>
           ) : (
-            <span className="text-xs text-muted-foreground">All changes saved</span>
+            <span className="text-xs text-muted-foreground">{t('editor.allChangesSaved', { defaultValue: 'All changes saved' })}</span>
           )}
           <RecordLockButton record={family} saving={saving} onToggle={onToggleLock} />
           <EditorModeControls mode={editorMode} locked={locked} />
@@ -461,37 +480,40 @@ export default function FamilyEditor() {
           <div>
 
           {deepLinkTarget && (
-            <div className="mb-4 rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-xs text-foreground">
-              {deepLinkTarget.hint}
+            <div className="mb-4 rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-xs text-foreground" dir="auto">
+              {t(deepLinkTarget.hint[0], { defaultValue: deepLinkTarget.hint[1] })}
             </div>
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <Section title="Man" accent={ACCENTS.man} domId={MAN_ANCHOR}>
-              <Field label="Partner">
+            <Section sectionKey="man" title={t('editor.family.man', { defaultValue: 'Man' })} accent={ACCENTS.man} domId={MAN_ANCHOR}>
+              {/* PersonPicker's trigger is a <button>, which read mode hides —
+                  leaving "Partner" as a caption over nothing. Render the value
+                  itself instead when there is nothing to pick with. */}
+              <PartnerField label={t('interactiveTree.relation.Partner', { defaultValue: 'Partner' })} editing={editorMode.editing} person={man}>
                 <PersonPicker persons={persons} value={manId} onChange={setManId} />
-              </Field>
-              {man && <div className="mt-2 text-xs text-muted-foreground flex min-w-0 flex-wrap items-baseline gap-1.5"><BdiText>{man.fullName}</BdiText>{lifeSpanLabel(man) && <><span aria-hidden="true">·</span><LtrText>{lifeSpanLabel(man)}</LtrText></>}</div>}
+              </PartnerField>
+              {editorMode.editing && man && <div className="mt-2 text-xs text-muted-foreground flex min-w-0 flex-wrap items-baseline gap-1.5"><BdiText>{man.fullName}</BdiText>{lifeSpanLabel(man) && <><span aria-hidden="true">·</span><LtrText>{lifeSpanLabel(man)}</LtrText></>}</div>}
               <button onClick={() => manId && guardedNavigate(`/person/${manId}`)} disabled={!manId}
                 className="mt-3 text-xs text-interactive hover:underline disabled:opacity-50">
-                Open person editor →
+                {t('editor.family.openPersonEditor', { defaultValue: 'Open person editor' })} <span aria-hidden="true">→</span>
               </button>
             </Section>
-            <Section title="Woman" accent={ACCENTS.woman} domId={WOMAN_ANCHOR}>
-              <Field label="Partner">
+            <Section sectionKey="woman" title={t('editor.family.woman', { defaultValue: 'Woman' })} accent={ACCENTS.woman} domId={WOMAN_ANCHOR}>
+              <PartnerField label={t('interactiveTree.relation.Partner', { defaultValue: 'Partner' })} editing={editorMode.editing} person={woman}>
                 <PersonPicker persons={persons} value={womanId} onChange={setWomanId} />
-              </Field>
-              {woman && <div className="mt-2 text-xs text-muted-foreground flex min-w-0 flex-wrap items-baseline gap-1.5"><BdiText>{woman.fullName}</BdiText>{lifeSpanLabel(woman) && <><span aria-hidden="true">·</span><LtrText>{lifeSpanLabel(woman)}</LtrText></>}</div>}
+              </PartnerField>
+              {editorMode.editing && woman && <div className="mt-2 text-xs text-muted-foreground flex min-w-0 flex-wrap items-baseline gap-1.5"><BdiText>{woman.fullName}</BdiText>{lifeSpanLabel(woman) && <><span aria-hidden="true">·</span><LtrText>{lifeSpanLabel(woman)}</LtrText></>}</div>}
               <button onClick={() => womanId && guardedNavigate(`/person/${womanId}`)} disabled={!womanId}
                 className="mt-3 text-xs text-interactive hover:underline disabled:opacity-50">
-                Open person editor →
+                {t('editor.family.openPersonEditor', { defaultValue: 'Open person editor' })} <span aria-hidden="true">→</span>
               </button>
             </Section>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-5">
             <div className="min-w-0">
-              <Section title={`Children · ${children.length}`} accent={ACCENTS.children} domId={CHILDREN_ANCHOR}
+              <Section sectionKey="children" title={t('editor.family.childrenCount', { count: children.length, defaultValue: 'Children · {count}' })} accent={ACCENTS.children} domId={CHILDREN_ANCHOR}
                 controls={
                   <div className="hidden sm:block max-w-[260px]">
                     <PersonPicker persons={persons} value={null} onChange={addChild} />
@@ -502,7 +524,10 @@ export default function FamilyEditor() {
                   <PersonPicker persons={persons} value={null} onChange={addChild} />
                 </div>
                 {children.length === 0 ? (
-                  <Empty title="No children recorded" hint="Use the picker above to add a child." />
+                  <Empty
+                    title={t('persons.noChildren', { defaultValue: 'No children recorded' })}
+                    hint={t('editor.family.noChildrenHint', { defaultValue: 'Use the picker above to add a child.' })}
+                  />
                 ) : (
                   <div className="space-y-1.5">
                     {children.map((c, i) => (
@@ -518,25 +543,27 @@ export default function FamilyEditor() {
                           <div className="flex justify-end gap-1">
                             <button disabled={i === 0} onClick={() => moveChild(i, -1)} className="text-xs text-muted-foreground border border-border rounded-md h-9 w-9 sm:h-7 sm:w-7 hover:bg-accent disabled:opacity-30">↑</button>
                             <button disabled={i === children.length - 1} onClick={() => moveChild(i, 1)} className="text-xs text-muted-foreground border border-border rounded-md h-9 w-9 sm:h-7 sm:w-7 hover:bg-accent disabled:opacity-30">↓</button>
-                            <button onClick={() => guardedNavigate(`/person/${c.childRecordName}`)} className="text-xs text-interactive border border-border rounded-md px-2 py-1 hover:bg-accent">edit</button>
-                            <button onClick={() => removeChild(i)} title="Stage child removal until Save changes" className="text-destructive-text border border-border rounded-md h-9 w-9 sm:h-7 sm:w-7 text-xs hover:bg-destructive/10 ms-1">×</button>
+                            <button onClick={() => guardedNavigate(`/person/${c.childRecordName}`)} className="text-xs text-interactive border border-border rounded-md px-2 py-1 hover:bg-accent">{t('common.edit', { defaultValue: 'Edit' })}</button>
+                            <button onClick={() => removeChild(i)} title={t('editor.family.stageChildRemoval', { defaultValue: 'Stage child removal until Save changes' })} className="text-destructive-text border border-border rounded-md h-9 w-9 sm:h-7 sm:w-7 text-xs hover:bg-destructive/10 ms-1">×</button>
                           </div>
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 ps-8 text-2xs text-muted-foreground">
-                          <label className="flex items-center gap-1">to father
-                            <select value={c.fatherRelationType || ''} aria-label="Relationship to father"
+                          {/* The map parameter is `type`, not `t` — the shorter
+                              name would shadow the translator inside the JSX. */}
+                          <label className="flex items-center gap-1">{t('editor.family.toFather', { defaultValue: 'to father' })}
+                            <select value={c.fatherRelationType || ''} aria-label={t('editor.family.relationToFather', { defaultValue: 'Relationship to father' })}
                               onChange={(e) => setChildren((arr) => arr.map((x, j) => j === i ? { ...x, fatherRelationType: e.target.value } : x))}
                               className="bg-background border border-border rounded px-1.5 py-0.5 text-xs">
-                              <option value="">Biological</option>
-                              {CHILD_RELATION_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                              <option value="">{t('editor.family.childRelation.Biological', { defaultValue: 'Biological' })}</option>
+                              {CHILD_RELATION_TYPES.map((type) => <option key={type.id} value={type.id}>{t(`editor.family.childRelation.${type.id}`, { defaultValue: type.label })}</option>)}
                             </select>
                           </label>
-                          <label className="flex items-center gap-1">to mother
-                            <select value={c.motherRelationType || ''} aria-label="Relationship to mother"
+                          <label className="flex items-center gap-1">{t('editor.family.toMother', { defaultValue: 'to mother' })}
+                            <select value={c.motherRelationType || ''} aria-label={t('editor.family.relationToMother', { defaultValue: 'Relationship to mother' })}
                               onChange={(e) => setChildren((arr) => arr.map((x, j) => j === i ? { ...x, motherRelationType: e.target.value } : x))}
                               className="bg-background border border-border rounded px-1.5 py-0.5 text-xs">
-                              <option value="">Biological</option>
-                              {CHILD_RELATION_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                              <option value="">{t('editor.family.childRelation.Biological', { defaultValue: 'Biological' })}</option>
+                              {CHILD_RELATION_TYPES.map((type) => <option key={type.id} value={type.id}>{t(`editor.family.childRelation.${type.id}`, { defaultValue: type.label })}</option>)}
                             </select>
                           </label>
                         </div>
@@ -546,43 +573,52 @@ export default function FamilyEditor() {
                 )}
               </Section>
 
-              <Section title="Family Events" accent={ACCENTS.events}
-                controls={<TypePicker placeholder="Add Event" options={familyEventTypes}
-                  onPick={async (t) => {
+              <Section sectionKey="familyEvents" title={t('eventEditor.familyEvents', { defaultValue: 'Family Events' })} accent={ACCENTS.events}
+                controls={<TypePicker placeholder={t('editor.person.addEvent', { defaultValue: 'Add Event' })} options={familyEventTypes}
+                  onPick={async (pickedType) => {
                     if (isRecordLocked(family)) return;
                     const rec = {
                       recordName: uuid('fe'),
                       recordType: 'FamilyEvent',
                       fields: {
                         family: { value: refValue(id, 'Family'), type: 'REFERENCE' },
-                        conclusionType: { value: refValue(t, 'ConclusionFamilyEventType'), type: 'REFERENCE' },
+                        conclusionType: { value: refValue(pickedType, 'ConclusionFamilyEventType'), type: 'REFERENCE' },
                       },
                     };
                     await createWithChangeLog(rec);
                     await reload();
                   }} />}
               >
-                <Field label="Marriage date">
+                <Field label={t('families.marriageDate', { defaultValue: 'Marriage date' })} value={marriageDate}>
                   <DatePicker
                     value={marriageDate}
                     onChange={setMarriageDate}
                     disabled={isRecordLocked(family)}
-                    placeholder="YYYY, YYYY-MM, or YYYY-MM-DD"
+                    placeholder={t('common.datePlaceholder', { defaultValue: 'YYYY, YYYY-MM, or YYYY-MM-DD' })}
                   />
                 </Field>
                 <div className="mt-2">
-                  <EditSwitch label="Married (no further information)" checked={isMarried} onChange={setIsMarried} />
-                  <p className="text-2xs text-muted-foreground mt-1">Records that the couple married even without a date — exports as <code>1 MARR Y</code>.</p>
+                  <EditSwitch label={t('editor.family.married', { defaultValue: 'Married (no further information)' })} checked={isMarried} onChange={setIsMarried} />
+                  {/* One sentence, one message — the GEDCOM tag rode in its own
+                      <code> sibling, which an RTL reading order pulls away from
+                      the clause it belongs to. Same treatment as the person
+                      editor's "1 DEAT Y" hint. */}
+                  <p className="text-2xs text-muted-foreground mt-1" dir="auto">
+                    {t('editor.family.marriedHint', { defaultValue: 'Records that the couple married even without a date — exports as 1 MARR Y.' })}
+                  </p>
                 </div>
                 {events.length === 0 ? (
                   <div className="mt-3">
-                    <Empty title="No family events" hint="Use the menu above to add one." />
+                    <Empty
+                      title={t('editor.family.noEvents', { defaultValue: 'No family events' })}
+                      hint={t('editor.useMenuAbove', { defaultValue: 'Use the menu above to add one.' })}
+                    />
                   </div>
                 ) : (
                   <div className="mt-3 space-y-2">
                     {events.map((e) => {
                       const rawType = e.fields?.conclusionType?.value || e.fields?.eventType?.value || '';
-                      const label = labelForCatalogType(familyEventTypes, rawType, readConclusionType(e) || 'Event');
+                      const label = labelForCatalogType(familyEventTypes, rawType, readConclusionType(e) || t('eventEditor.eventFallback', { defaultValue: 'Event' }));
                       const date = e.fields?.date?.value || '';
                       const time = e.fields?.time?.value || '';
                       const extendedDetails = [
@@ -596,7 +632,7 @@ export default function FamilyEditor() {
                             <span className="text-sm">{label}{date && <span className="text-muted-foreground"> · {date}</span>}{time && <span className="text-muted-foreground"> · {time}</span>}</span>
                             {extendedDetails.length > 0 && <div className="mt-1 text-xs text-muted-foreground" dir="auto">{extendedDetails.join(' · ')}</div>}
                           </div>
-                          <button onClick={() => guardedNavigate(`/events?eventId=${encodeURIComponent(e.recordName)}`)} className="text-xs text-interactive hover:underline">open in Events</button>
+                          <button onClick={() => guardedNavigate(`/events?eventId=${encodeURIComponent(e.recordName)}`)} className="text-xs text-interactive hover:underline">{t('editor.family.openInEvents', { defaultValue: 'open in Events' })}</button>
                         </div>
                       );
                     })}
@@ -604,16 +640,19 @@ export default function FamilyEditor() {
                 )}
               </Section>
 
-              <Section title="Media" accent={ACCENTS.media}
-                controls={<button onClick={() => guardedNavigate(`/views/media-gallery?targetId=${encodeURIComponent(id)}&targetType=Family`)} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">Open Gallery</button>}>
+              <Section sectionKey="media" title={t('editor.person.media', { defaultValue: 'Media' })} accent={ACCENTS.media}
+                controls={<button onClick={() => guardedNavigate(`/views/media-gallery?targetId=${encodeURIComponent(id)}&targetType=Family`)} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.openGallery', { defaultValue: 'Open Gallery' })}</button>}>
                 <MediaRelationsEditor ownerRecordName={id} ownerRecordType="Family" onChanged={reload} />
               </Section>
 
-              <Section title="Notes" accent={ACCENTS.notes}
+              <Section sectionKey="notes" title={t('editor.person.notes', { defaultValue: 'Notes' })} accent={ACCENTS.notes}
                 controls={<button onClick={() => setNotes((a) => [...a, { text: '' }])}
-                  className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">Add Note</button>}>
+                  className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.addNote', { defaultValue: 'Add Note' })}</button>}>
                 {notes.length === 0 ? (
-                  <Empty title="No notes present" hint="Use the button above to add one." />
+                  <Empty
+                    title={t('related.noNotes', { defaultValue: 'No notes present' })}
+                    hint={t('editor.person.noNotesHint', { defaultValue: 'Use the button above to add a new note.' })}
+                  />
                 ) : notes.map((n, i) => (
                   <div key={n.recordName || i} className="mb-3">
                     <textarea value={n.text} rows={3} dir="auto"
@@ -627,49 +666,51 @@ export default function FamilyEditor() {
                 ))}
               </Section>
 
-              <Section title="Source Citations" accent={ACCENTS.sources}
-                controls={<button onClick={() => guardedNavigate('/sources')} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">Open Sources</button>}>
+              <Section sectionKey="sourceCitations" title={t('editor.person.sourceCitations', { defaultValue: 'Source Citations' })} accent={ACCENTS.sources}
+                controls={<button onClick={() => guardedNavigate('/sources')} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.openSources', { defaultValue: 'Open Sources' })}</button>}>
                 <SourceCitationsEditor ownerRecordName={id} ownerRecordType="Family" ownerRole="target" onChanged={reload} />
               </Section>
 
-              <Section title="Influential Persons" accent={ACCENTS.influential}>
+              <Section sectionKey="influentialPersons" title={t('editor.person.influentialPersons', { defaultValue: 'Influential Persons' })} accent={ACCENTS.influential}>
                 <AssociateRelationsEditor ownerRecordName={id} ownerRecordType="Family" relationTypes={INFLUENTIAL_PERSON_TYPES_FAMILY} onChanged={reload} />
               </Section>
             </div>
 
             <div>
-              <Section title="Labels" accent={ACCENTS.labels}>
+              <Section sectionKey="labels" title={t('editor.person.labels', { defaultValue: 'Labels' })} accent={ACCENTS.labels}>
                 <div className="space-y-1">
                   {labelDefs.map((def) => (
-                    <EditSwitch key={def.id} label={def.label} color={def.color}
+                    <EditSwitch key={def.id} label={t(`labels.${def.id}`, { defaultValue: def.label })} color={def.color}
                       checked={!!labels[def.id]}
                       onChange={(v) => setLabels((s) => ({ ...s, [def.id]: v }))} />
                   ))}
                 </div>
               </Section>
 
-              <Section title="Reference Numbers" accent={ACCENTS.ref}>
+              <Section sectionKey="referenceNumbers" title={t('editor.person.referenceNumbers', { defaultValue: 'Reference Numbers' })} accent={ACCENTS.ref}>
                 <div className="grid grid-cols-1 gap-3">
                   {REFERENCE_NUMBER_FIELDS.filter((f) => f.id !== 'familySearchID').map((f) => (
-                    <Field key={f.id} label={f.label}>
+                    <Field key={f.id} label={t(`editor.person.refField.${f.id}`, { defaultValue: f.label })} value={refNumbers[f.id] ?? ''}>
                       <input value={refNumbers[f.id] ?? ''} onChange={(e) => setRefNumbers((s) => ({ ...s, [f.id]: e.target.value }))} className={inputClass} />
                     </Field>
                   ))}
                 </div>
               </Section>
 
-              <Section title="Bookmarks" accent={ACCENTS.bookmarks}>
-                <EditSwitch label="Bookmarked" checked={bookmarked} onChange={setBookmarked} />
+              <Section sectionKey="bookmarks" title={t('editor.person.bookmarks', { defaultValue: 'Bookmarks' })} accent={ACCENTS.bookmarks}>
+                <EditSwitch label={t('editor.person.bookmarked', { defaultValue: 'Bookmarked' })} checked={bookmarked} onChange={setBookmarked} />
               </Section>
 
-              <Section title="Private" accent={ACCENTS.private}>
-                <EditSwitch label="Marked as Private" checked={isPrivate} onChange={setIsPrivate} />
-                <p className="text-2xs text-muted-foreground mt-2">Hidden from charts and reports when set.</p>
+              <Section sectionKey="private" title={t('editor.person.private', { defaultValue: 'Private' })} accent={ACCENTS.private}>
+                <EditSwitch label={t('editor.person.markedPrivate', { defaultValue: 'Marked as Private' })} checked={isPrivate} onChange={setIsPrivate} />
+                <p className="text-2xs text-muted-foreground mt-2" dir="auto">
+                  {t('editor.family.privateHint', { defaultValue: 'Hidden from charts and reports when set.' })}
+                </p>
               </Section>
 
-              <Section title="Last Edited" accent={ACCENTS.edited}>
-                <ReadOnly label="Change Date" value={formatTimestamp(family.fields?.mft_changeDate?.value || family.modified?.timestamp)} />
-                <ReadOnly label="Creation Date" value={formatTimestamp(family.fields?.mft_creationDate?.value || family.created?.timestamp)} />
+              <Section sectionKey="lastEdited" title={t('editor.person.lastEdited', { defaultValue: 'Last Edited' })} accent={ACCENTS.edited}>
+                <ReadOnly label={t('editor.person.changeDate', { defaultValue: 'Change Date' })} value={formatTimestamp(family.fields?.mft_changeDate?.value || family.modified?.timestamp)} />
+                <ReadOnly label={t('editor.person.creationDate', { defaultValue: 'Creation Date' })} value={formatTimestamp(family.fields?.mft_creationDate?.value || family.created?.timestamp)} />
               </Section>
             </div>
           </div>
@@ -685,11 +726,14 @@ export default function FamilyEditor() {
   );
 }
 
+// dir="auto" for the same reason the shared personEditor primitive carries it:
+// a hint whose Arabic has not landed yet is still an English sentence, and
+// inside an RTL page its full stop otherwise jumps to the wrong end.
 function Empty({ title, hint }) {
   return (
     <div className="text-center py-6">
-      <div className="text-sm text-foreground">{title}</div>
-      {hint && <div className="text-xs text-muted-foreground mt-1">{hint}</div>}
+      <div className="text-sm text-foreground" dir="auto">{title}</div>
+      {hint && <div className="text-xs text-muted-foreground mt-1" dir="auto">{hint}</div>}
     </div>
   );
 }

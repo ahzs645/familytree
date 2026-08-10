@@ -151,7 +151,6 @@ export function MoreOverlaysTab({
   bringToFront,
   sendToBack,
   distributeEvenly,
-  focusRootInCanvas,
   moveAwayFromPageCuts,
   distributeBorderToBorder,
   pageSize,
@@ -181,10 +180,12 @@ export function MoreOverlaysTab({
         <Button onClick={bringToFront} disabled={!selectedOverlayId || isReadOnly}>Bring to front</Button>
         <Button onClick={sendToBack} disabled={!selectedOverlayId || isReadOnly}>Send to back</Button>
       </div>
-      <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+      {/* "Focus root" lived here as a third name for one action: it, the old
+          footer's "Focus" and the canvas "Reset" all called ChartCanvas's
+          onReset. The canvas button is the one that survived. */}
+      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
         <Button onClick={() => distributeEvenly('horizontal')} disabled={!selectedOverlayId || isReadOnly}>Distribute H</Button>
         <Button onClick={() => distributeEvenly('vertical')} disabled={!selectedOverlayId || isReadOnly}>Distribute V</Button>
-        <Button onClick={focusRootInCanvas}>Focus root</Button>
       </div>
       <div className="mt-1.5 grid grid-cols-3 gap-1.5">
         <Button className="whitespace-normal" onClick={moveAwayFromPageCuts} disabled={isReadOnly} title={t('charts.overlays.moveAwayHint')}>{t('charts.overlays.moveAway')}</Button>

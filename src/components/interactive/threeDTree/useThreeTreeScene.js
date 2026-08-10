@@ -107,11 +107,15 @@ export function useThreeTreeScene({
     });
     connectorHitsRef.current = hits;
   };
+  // Reads the live refs, not the render closure, so a handler registered once
+  // (the Fit button, the resize observer) always frames the CURRENT tree.
   const fitBoundsForOptions = () => {
-    if (viewerOptions.appearanceMode === 'macLight' && viewerOptions.cameraMode === 'top') {
-      return layout.bounds;
+    const current = layoutRef.current || layout;
+    const options = viewerOptionsRef.current || viewerOptions;
+    if (options.appearanceMode === 'macLight' && options.cameraMode === 'top') {
+      return current.bounds;
     }
-    return layout.viewBounds || layout.bounds;
+    return current.viewBounds || current.bounds;
   };
 
   useEffect(() => {
@@ -241,6 +245,7 @@ export function useThreeTreeScene({
       cameraTweenRef,
     });
 
+    let measuredSize = { w: 0, h: 0 };
     const resize = () => {
       const { width, height } = container.getBoundingClientRect();
       const w = Math.max(1, width);
@@ -252,6 +257,17 @@ export function useThreeTreeScene({
       camera.bottom = -h / 2;
       camera.updateProjectionMatrix();
       needsRenderRef.current = true;
+      // A camera framed against a container that had no size yet (a pane that
+      // mounts hidden, or lays out a frame late) is framed against nothing.
+      // The first time real dimensions arrive, frame again — snapped, not
+      // animated, because this is still the opening view.
+      const wasUnmeasured = measuredSize.w <= 1 || measuredSize.h <= 1;
+      measuredSize = { w: width, h: height };
+      if (wasUnmeasured && width > 1 && height > 1 && !firstFitRef.current
+        && (layoutRef.current?.nodes?.length || 0) > 0) {
+        fitCamera(camera, controls, fitBoundsForOptions(), container, viewerOptions.cameraMode);
+        setZoomPercent(Math.round(camera.zoom * 100));
+      }
     };
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(container);

@@ -107,7 +107,7 @@ export default function Favorites() {
           {favoriteFunctions.length === 0 ? (
             <div className="text-sm text-muted-foreground">No favorite functions selected.</div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 wide:grid-cols-2 lg:grid-cols-3 gap-3">
               {favoriteFunctions.map((item) => (
                 <div key={item.to} className="rounded-md border border-border bg-background p-3">
                   <div className="text-2xs uppercase tracking-wide text-muted-foreground">{item.category}</div>
@@ -135,7 +135,7 @@ export default function Favorites() {
                 return (
                   <section key={type.id}>
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">{type.label} · {records.length}</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 wide:grid-cols-2 gap-2">
                       {records.map((record) => {
                         const summary = type.summarize(record) || {};
                         const label = summary.fullName || summary.familyName || summary.displayName || summary.name || summary.title || record.recordName;

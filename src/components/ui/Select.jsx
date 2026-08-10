@@ -165,7 +165,7 @@ export function Select({
         aria-controls={open ? menuId : undefined}
         aria-label={ariaLabel}
         className={cn(
-          'w-full h-10 rounded-md border border-border bg-secondary text-foreground text-sm ps-3 pe-8 text-start',
+          'w-full h-10 rounded-md border border-input bg-secondary text-foreground text-sm ps-3 pe-8 text-start',
           'outline-none focus:border-primary focus:ring-2 focus:ring-primary/20',
           'hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed',
           'inline-flex items-center relative',

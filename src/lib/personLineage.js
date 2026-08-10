@@ -63,6 +63,30 @@ export function buildPersonLineage(records = [], families = [], childRelations =
   return lineageById;
 }
 
+// Arabic patrilineal connectives. ابن/بنت open a chain for someone with no
+// given name of their own ("son/daughter of X"); بن/بنت link each further
+// generation. They are structural glue, not names — which matters when asking
+// whether a *tree* is actually Arabic: every chain contains them, even one
+// built entirely out of Latin names ("John بن Samir بن Edward").
+const SON_OF = 'ابن';
+const DAUGHTER_OF = 'بنت';
+const CHILD_OF = 'بن';
+const PATRILINEAL_CONNECTIVE_RE = new RegExp(
+  `(?:^|\\s)(?:${[SON_OF, DAUGHTER_OF, CHILD_OF].join('|')})(?=\\s|$)`,
+  'g'
+);
+
+/**
+ * The chain with its connectives removed, leaving only the recorded names.
+ * Use this — not the raw chain — to ask what script a lineage is written in.
+ */
+export function stripPatrilinealConnectives(name) {
+  return String(name || '')
+    .replace(PATRILINEAL_CONNECTIVE_RE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function buildArabicPatrilinealName(personId, helpers = {}) {
   const { firstName, gender, parentIdsFor, maxGenerations = 12 } = helpers;
   if (!personId || typeof firstName !== 'function' || typeof parentIdsFor !== 'function') return '';
@@ -84,7 +108,7 @@ function buildArabicPatrilinealName(personId, helpers = {}) {
     const fatherName = firstName(fatherId);
     if (!fatherName) return '';
     const ownGender = typeof gender === 'function' ? gender(personId) : null;
-    parts.push(`${ownGender === Gender.Female ? 'بنت' : 'ابن'} ${fatherName}`);
+    parts.push(`${ownGender === Gender.Female ? DAUGHTER_OF : SON_OF} ${fatherName}`);
     seen.add(fatherId);
     currentId = fatherId;
   }
@@ -97,7 +121,7 @@ function buildArabicPatrilinealName(personId, helpers = {}) {
     const fatherName = firstName(fatherId);
     if (!fatherName) break;
     const currentGender = typeof gender === 'function' ? gender(currentId) : null;
-    const relationWord = currentGender === Gender.Female ? 'بنت' : 'بن';
+    const relationWord = currentGender === Gender.Female ? DAUGHTER_OF : CHILD_OF;
     parts.push(`${relationWord} ${fatherName}`);
     currentId = fatherId;
   }

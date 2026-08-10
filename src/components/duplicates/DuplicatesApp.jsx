@@ -15,7 +15,9 @@ import {
 import { MergePair } from './MergePair.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { Button } from '../ui/Button.jsx';
+import { EmptyState } from '../ui/EmptyState.jsx';
 import { Select } from '../ui/Select.jsx';
+import { CheckCircle2, ScanSearch } from 'lucide-react';
 
 const SCANS = [
   { id: 'Person', run: findDuplicatePersons },
@@ -77,44 +79,97 @@ export function DuplicatesApp() {
     setScanning(false);
   }, [kind, scopedRecordId]);
 
+  const onKindChange = useCallback((nextKind) => {
+    setKind(nextKind);
+    setPairs([]);
+    setHasScanned(false);
+    const next = new URLSearchParams(searchParams);
+    next.set('kind', nextKind);
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  const kindOptions = SCANS.map((s) => ({ value: s.id, label: t(`duplicatesPage.entity.${s.id}`) }));
+  const entityLabel = t(`duplicatesPage.entity.${kind}`);
+  const kindSelectLabel = t('duplicatesPage.entityLabel', { defaultValue: 'Records to compare' });
+  const scanLabel = scanning ? t('duplicatesPage.scanning') : t('duplicatesPage.scan');
+
   return (
     <div className="flex flex-col h-full bg-background">
-      <header className="flex gap-2 items-center px-5 py-3.5 border-b border-border bg-card">
-        <Select
-          value={kind}
-          onChange={(nextKind) => {
-            setKind(nextKind);
-            setPairs([]);
-            setHasScanned(false);
-            const next = new URLSearchParams(searchParams);
-            next.set('kind', nextKind);
-            setSearchParams(next, { replace: true });
-          }}
-          options={SCANS.map((s) => ({ value: s.id, label: t(`duplicatesPage.entity.${s.id}`) }))}
-          className="w-44"
-        />
-        <Button variant="primary" size="md" onClick={onScan} disabled={scanning}>
-          {scanning ? t('duplicatesPage.scanning') : t('duplicatesPage.scan')}
-        </Button>
-        {skippedCount > 0 && (
-          <Button size="md" onClick={onClearSkipped} disabled={scanning}>
-            {t('duplicatesPage.showSkipped', { count: skippedCount })}
+      {/* Until a scan has run there are no results to manage, so the entity
+          picker and the Scan button belong in the empty state that is asking
+          for them — not stranded in a toolbar above a blank pane. The toolbar
+          takes them back once there is a result set to work through. */}
+      {hasScanned && (
+        <header className="flex gap-2 items-center px-5 py-3.5 border-b border-border bg-card">
+          <Select
+            value={kind}
+            onChange={onKindChange}
+            options={kindOptions}
+            ariaLabel={kindSelectLabel}
+            className="w-44"
+          />
+          <Button variant="primary" size="md" onClick={onScan} disabled={scanning}>
+            {scanLabel}
           </Button>
-        )}
-        <span className="ms-auto text-muted-foreground text-xs">
-          {pairs.length > 0 && t('duplicatesPage.candidateCount', { count: pairs.length })}
-        </span>
-      </header>
+          {skippedCount > 0 && pairs.length > 0 && (
+            <Button size="md" onClick={onClearSkipped} disabled={scanning}>
+              {t('duplicatesPage.showSkipped', { count: skippedCount })}
+            </Button>
+          )}
+          <span className="ms-auto text-muted-foreground text-xs">
+            {pairs.length > 0 && t('duplicatesPage.candidateCount', { count: pairs.length })}
+          </span>
+        </header>
+      )}
 
       <div className="flex-1 overflow-auto p-5">
-        {pairs.length === 0 && !scanning && (
-          <div className="text-muted-foreground text-center mt-16">
-            {hasScanned
-              ? (skippedCount > 0
-                ? t('duplicatesPage.noneFoundSkipped', { count: skippedCount })
-                : t('duplicatesPage.noneFound'))
-              : t('duplicatesPage.emptyPrompt')}
-          </div>
+        {pairs.length === 0 && hasScanned && (
+          <EmptyState
+            icon={CheckCircle2}
+            title={t('duplicatesPage.empty.cleanTitle', { defaultValue: 'No duplicates found' })}
+            description={skippedCount > 0
+              ? t('duplicatesPage.empty.cleanBodySkipped', {
+                entity: entityLabel,
+                defaultValue: 'Nothing left in your {entity} looks like the same record entered twice — the pairs you marked as different people are still hidden from this scan.',
+              })
+              : t('duplicatesPage.empty.cleanBody', {
+                entity: entityLabel,
+                defaultValue: 'Nothing in your {entity} looks like the same record entered twice. Scan again after your next import or research session.',
+              })}
+            action={{
+              label: scanning ? t('duplicatesPage.scanning') : t('duplicatesPage.empty.rescanAction', { defaultValue: 'Scan again' }),
+              onClick: onScan,
+              disabled: scanning,
+            }}
+            secondaryAction={skippedCount > 0
+              ? { label: t('duplicatesPage.showSkipped', { count: skippedCount }), onClick: onClearSkipped, disabled: scanning }
+              : null}
+          />
+        )}
+        {pairs.length === 0 && !hasScanned && (
+          <EmptyState
+            icon={ScanSearch}
+            title={t('duplicatesPage.empty.startTitle', { defaultValue: 'Find records you entered twice' })}
+            description={t('duplicatesPage.empty.startBody', {
+              defaultValue: 'A scan compares the records you pick — by name, dates, places and relatives — and lists the pairs that look like one record entered twice, so you can merge them or mark them as different people. It runs in this browser and takes a few seconds on a family-sized tree.',
+            })}
+            action={{
+              label: scanning ? t('duplicatesPage.scanning') : t('duplicatesPage.empty.startAction', { defaultValue: 'Scan for duplicates' }),
+              onClick: onScan,
+              disabled: scanning,
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">{kindSelectLabel}</span>
+              <Select
+                value={kind}
+                onChange={onKindChange}
+                options={kindOptions}
+                ariaLabel={kindSelectLabel}
+                className="w-44"
+              />
+            </div>
+          </EmptyState>
         )}
         {pairs.map((pair) => {
           return (

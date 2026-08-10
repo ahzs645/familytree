@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildArabicPatrilinealTail, buildPersonLineage, comparePersonSearchResults, matchesPersonLineageSearch } from './personLineage.js';
+import { buildArabicPatrilinealTail, buildPersonLineage, comparePersonSearchResults, matchesPersonLineageSearch, stripPatrilinealConnectives } from './personLineage.js';
 import { Gender } from '../models/index.js';
 
 describe('person lineage search', () => {
@@ -81,6 +81,16 @@ describe('person lineage search', () => {
     expect(buildArabicPatrilinealTail('احمد بن رعد بن جليل بن ابراهيم', 'احمد')).toBe('بن رعد بن جليل بن ابراهيم');
     expect(buildArabicPatrilinealTail('احمد بن رعد', 'يوسف')).toBe('احمد بن رعد');
     expect(buildArabicPatrilinealTail('', 'احمد')).toBe('');
+  });
+
+  it('strips the connectives so a chain can be judged by the names in it', () => {
+    // The connectives are always Arabic, whatever the names are — so only the
+    // stripped remainder says which script a tree is actually written in.
+    expect(stripPatrilinealConnectives('يوسف بن أحمد بن رعد')).toBe('يوسف أحمد رعد');
+    expect(stripPatrilinealConnectives('ابن أحمد بن رعد')).toBe('أحمد رعد');
+    expect(stripPatrilinealConnectives('بنت فاطمة')).toBe('فاطمة');
+    expect(stripPatrilinealConnectives('John بن Samir بن Edward')).toBe('John Samir Edward');
+    expect(stripPatrilinealConnectives('')).toBe('');
   });
 });
 

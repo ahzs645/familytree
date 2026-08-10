@@ -107,7 +107,7 @@ export default function CustomValidationSchemas() {
               {activeId ? <button onClick={remove} className="rounded-md border border-destructive px-4 py-2 text-sm text-destructive-text hover:bg-destructive/10">Delete</button> : null}
             </div>
           </div>
-          <section className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-md border border-border bg-card p-4 mb-4">
+          <section className="grid grid-cols-1 wide:grid-cols-2 gap-3 rounded-md border border-border bg-card p-4 mb-4">
             <label className="text-xs font-semibold uppercase text-muted-foreground">Name<input value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label>
             <label className="text-xs font-semibold uppercase text-muted-foreground">Severity<select value={form.severity || 'medium'} onChange={(e) => setForm({ ...form, severity: e.target.value })} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
             <label className="text-xs font-semibold uppercase text-muted-foreground">Scope<select value={form.scopeType || 'all'} onChange={(e) => setForm({ ...form, scopeType: e.target.value })} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal"><option value="all">All persons</option><option value="group">Person group</option><option value="field">Field match</option></select></label>

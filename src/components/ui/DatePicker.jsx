@@ -174,7 +174,7 @@ export function DatePicker({
         aria-expanded={open}
         aria-label={ariaLabel}
         className={cn(
-          'w-full h-10 rounded-md border border-border bg-secondary text-foreground text-sm ps-3 pe-10 text-start inline-flex items-center relative',
+          'w-full h-10 rounded-md border border-input bg-secondary text-foreground text-sm ps-3 pe-10 text-start inline-flex items-center relative',
           'outline-none focus:border-primary focus:ring-2 focus:ring-primary/20',
           'hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed'
         )}
@@ -262,7 +262,7 @@ export function DatePicker({
                   commit({ ...parsed, [field]: e.target.value });
                 }}
                 placeholder="YYYY, YYYY-MM, or YYYY-MM-DD"
-                className="w-full h-9 rounded-md border border-border bg-secondary text-xs px-2.5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                className="w-full h-9 rounded-md border border-input bg-secondary text-xs px-2.5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
               {parsed.prefix === PREFIX.INT ? (
                 <input
@@ -270,7 +270,7 @@ export function DatePicker({
                   value={parsed.phrase}
                   onChange={(e) => commit({ ...parsed, phrase: e.target.value })}
                   placeholder="Interpretation phrase, e.g. census entry"
-                  className="w-full h-9 rounded-md border border-border bg-secondary text-xs px-2.5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  className="w-full h-9 rounded-md border border-input bg-secondary text-xs px-2.5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               ) : null}
             </div>
@@ -316,14 +316,14 @@ export function DatePicker({
             <button
               type="button"
               onClick={() => pickCalendarDate(today)}
-              className="h-9 flex-1 rounded-md border border-border text-sm hover:bg-accent transition-colors"
+              className="h-9 flex-1 rounded-md border border-input text-sm hover:bg-accent transition-colors"
             >
               Today
             </button>
             <button
               type="button"
               onClick={() => { onChange?.(''); setOpen(false); }}
-              className="h-9 flex-1 rounded-md border border-border text-sm hover:bg-accent transition-colors"
+              className="h-9 flex-1 rounded-md border border-input text-sm hover:bg-accent transition-colors"
             >
               Clear
             </button>

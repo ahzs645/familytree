@@ -35,7 +35,7 @@ export function Switch({
         <span
           aria-hidden="true"
           className={cn(
-            'absolute inset-0 rounded-full border border-border bg-muted transition-colors',
+            'absolute inset-0 rounded-full border border-input bg-muted transition-colors',
             'peer-checked:border-primary peer-checked:bg-primary',
             'peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring',
           )}

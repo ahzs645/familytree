@@ -51,7 +51,7 @@ export default function Publish() {
           )}
         </section>
 
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <section className="grid grid-cols-1 wide:grid-cols-3 gap-4">
           {CARDS.map((card) => (
             <Link
               key={card.to}

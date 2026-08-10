@@ -85,6 +85,11 @@ function uuid(prefix) {
   return generateId(prefix);
 }
 
+// Section header icons are chosen by each Section's `sectionKey` (see
+// components/editors/Section.jsx). `accent` is only the dot fallback for a
+// section with no known identity, which — now that every section below passes
+// a key — never happens here. Kept so a future section without an icon still
+// gets a colour rather than nothing.
 const ACCENTS = {
   parents: 'rgb(128 128 230)',
   name: 'rgb(255 128 0)',
@@ -435,7 +440,7 @@ export default function PersonEditor() {
           <div>
 
           {context && (
-            <Section title={t('editor.person.parentsRelatives', { defaultValue: 'Parents & Relatives' })} accent={ACCENTS.parents} domId={RELATIVES_ANCHOR}>
+            <Section sectionKey="parentsRelatives" title={t('editor.person.parentsRelatives', { defaultValue: 'Parents & Relatives' })} accent={ACCENTS.parents} domId={RELATIVES_ANCHOR}>
               <ParentsBlock context={context} onPick={(rn) => guardedNavigate(`/person/${rn}`)} />
               {linkFailed && (
                 <div className="mt-3 rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-xs text-warning-text" dir="auto">
@@ -447,33 +452,47 @@ export default function PersonEditor() {
                   {deepLinkHint}
                 </div>
               )}
-              <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-[130px_1fr_auto]">
-                <select
-                  value={relativeType}
-                  onChange={(event) => setRelativeType(event.target.value)}
-                  aria-label={t('editor.person.relationType', { defaultValue: 'Relationship' })}
-                  className={inputClass()}
-                >
-                  <option value="parent">{t('editor.person.relation.parent', { defaultValue: 'Parent' })}</option>
-                  <option value="spouse">{t('editor.person.relation.spouse', { defaultValue: 'Spouse' })}</option>
-                  <option value="child">{t('editor.person.relation.child', { defaultValue: 'Child' })}</option>
-                  <option value="sibling">{t('editor.person.relation.sibling', { defaultValue: 'Sibling' })}</option>
-                </select>
-                <PersonPicker persons={allPersons.filter((person) => person.recordName !== id)} value={relativeId} onChange={setRelativeId} />
-                <button type="button" onClick={onLinkRelative} disabled={!relativeId} className="w-full sm:w-auto bg-secondary border border-border rounded-md px-3 py-1.5 text-xs hover:bg-accent disabled:opacity-50">
-                  {t('editor.person.link', { defaultValue: 'Link' })}
-                </button>
-              </div>
+              {/* The relative composer is edit-only. Read mode strips form
+                  chrome and hides buttons (`.record-editor-read`), so on a
+                  person with no parents this row collapsed to the word
+                  "Parent" — the relation select's current value, rendered as
+                  bare text under the empty state, with its picker and Link
+                  button gone. There is nothing to read here, only something to
+                  do, so it is not rendered when there is nothing to do with it. */}
+              {editorMode.editing && (
+                <div className="mt-4">
+                  <h4 className="mb-1.5 text-xs font-medium text-muted-foreground" dir="auto">
+                    {t('editor.person.linkRelative', { defaultValue: 'Link an existing relative' })}
+                  </h4>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[130px_1fr_auto]">
+                    <select
+                      value={relativeType}
+                      onChange={(event) => setRelativeType(event.target.value)}
+                      aria-label={t('editor.person.relationType', { defaultValue: 'Relationship' })}
+                      className={inputClass()}
+                    >
+                      <option value="parent">{t('editor.person.relation.parent', { defaultValue: 'Parent' })}</option>
+                      <option value="spouse">{t('editor.person.relation.spouse', { defaultValue: 'Spouse' })}</option>
+                      <option value="child">{t('editor.person.relation.child', { defaultValue: 'Child' })}</option>
+                      <option value="sibling">{t('editor.person.relation.sibling', { defaultValue: 'Sibling' })}</option>
+                    </select>
+                    <PersonPicker persons={allPersons.filter((person) => person.recordName !== id)} value={relativeId} onChange={setRelativeId} />
+                    <Button variant="secondary" size="md" onClick={onLinkRelative} disabled={!relativeId} className="w-full sm:w-auto">
+                      {t('editor.person.link', { defaultValue: 'Link' })}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </Section>
           )}
           {record?.recordName && (
-            <Section title={t('editor.person.oldestAncestors', { defaultValue: 'Oldest Ancestors' })} accent={ACCENTS.parents} collapsible defaultCollapsed persistKey="person">
+            <Section sectionKey="oldestAncestors" title={t('editor.person.oldestAncestors', { defaultValue: 'Oldest Ancestors' })} accent={ACCENTS.parents} collapsible defaultCollapsed persistKey="person">
               <OldestAncestorsWidget recordName={record.recordName} />
             </Section>
           )}
           {evidence?.row && (
-            <Section title={t('editor.person.evidenceSummary', { defaultValue: 'Evidence Summary' })} accent={ACCENTS.sources} collapsible defaultCollapsed persistKey="person">
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+            <Section sectionKey="evidenceSummary" title={t('editor.person.evidenceSummary', { defaultValue: 'Evidence Summary' })} accent={ACCENTS.sources} collapsible defaultCollapsed persistKey="person">
+              <div className="grid grid-cols-2 gap-3 wide:grid-cols-5">
                 <EvidenceMetric
                   label={t('editor.evidence.sourceState', { defaultValue: 'Source state' })}
                   value={t(`editor.evidence.state.${evidence.row.sourceState}`, { defaultValue: evidence.row.sourceState })}
@@ -498,10 +517,10 @@ export default function PersonEditor() {
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-5">
             <div className="min-w-0">
 
-              <Section title={t('editor.person.nameGender', { defaultValue: 'Name & Gender' })} accent={ACCENTS.name}>
+              <Section sectionKey="nameGender" title={t('editor.person.nameGender', { defaultValue: 'Name & Gender' })} accent={ACCENTS.name}>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {NAME_FIELDS.map((f) => (
-                    <Field key={f.id} label={t(`editor.person.field.${f.id}`, { defaultValue: f.label })}>
+                    <Field key={f.id} label={t(`editor.person.field.${f.id}`, { defaultValue: f.label })} value={values[f.id] ?? ''}>
                       <input
                         value={values[f.id] ?? ''}
                         onChange={(e) => setValues({ ...values, [f.id]: e.target.value })}
@@ -529,6 +548,7 @@ export default function PersonEditor() {
               </Section>
 
               <Section
+                sectionKey="additionalNames"
                 title={t('editor.person.additionalNames', { defaultValue: 'Additional Names' })}
                 accent={ACCENTS.additional}
                 controls={<TypePicker placeholder={t('editor.person.addName', { defaultValue: 'Add Name' })} options={nameTypes}
@@ -563,6 +583,7 @@ export default function PersonEditor() {
               </Section>
 
               <Section
+                sectionKey="events"
                 title={t('editor.person.events', { defaultValue: 'Events' })}
                 accent={ACCENTS.events}
                 controls={<TypePicker placeholder={t('editor.person.addEvent', { defaultValue: 'Add Event' })} options={eventTypes}
@@ -613,13 +634,14 @@ export default function PersonEditor() {
                 )}
               </Section>
 
-              <Section title={t('editor.person.media', { defaultValue: 'Media' })} accent={ACCENTS.media}
+              <Section sectionKey="media" title={t('editor.person.media', { defaultValue: 'Media' })} accent={ACCENTS.media}
                 controls={<button onClick={() => guardedNavigate(`/views/media-gallery?targetId=${encodeURIComponent(id)}&targetType=Person`)} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.openGallery', { defaultValue: 'Open Gallery' })}</button>}
               >
                 <MediaRelationsEditor ownerRecordName={id} ownerRecordType="Person" onChanged={reload} />
               </Section>
 
               <Section
+                sectionKey="facts"
                 title={t('editor.person.facts', { defaultValue: 'Facts' })}
                 accent={ACCENTS.facts}
                 controls={<TypePicker placeholder={t('editor.person.addFact', { defaultValue: 'Add Fact' })} options={factTypes}
@@ -655,7 +677,7 @@ export default function PersonEditor() {
                 })}
               </Section>
 
-              <Section title={t('editor.person.tribalAffiliations', { defaultValue: 'Tribal Affiliations' })} accent={ACCENTS.tribal}
+              <Section sectionKey="tribalAffiliations" title={t('editor.person.tribalAffiliations', { defaultValue: 'Tribal Affiliations' })} accent={ACCENTS.tribal}
                 collapsible defaultCollapsed persistKey="person"
                 controls={<button type="button" onClick={() => guardedNavigate('/tribal-affiliations')} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('common.open', { defaultValue: 'Open' })}</button>}
               >
@@ -679,7 +701,7 @@ export default function PersonEditor() {
                 )}
               </Section>
 
-              <Section title={t('editor.person.milkKinship', { defaultValue: 'Milk Kinship / الرضاعة' })} accent={ACCENTS.milk}
+              <Section sectionKey="milkKinship" title={t('editor.person.milkKinship', { defaultValue: 'Milk Kinship / الرضاعة' })} accent={ACCENTS.milk}
                 collapsible defaultCollapsed persistKey="person"
                 controls={<button type="button" onClick={() => setMilkKinships((rows) => [...rows, emptyMilkKinship(id)])}
                   className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.addMilkKinship', { defaultValue: 'Add Milk Kinship' })}</button>}
@@ -705,21 +727,22 @@ export default function PersonEditor() {
                 )}
               </Section>
 
-              <Section title={t('editor.person.grave', { defaultValue: 'Grave & Cemetery' })} accent={ACCENTS.grave} collapsible defaultCollapsed persistKey="person">
+              <Section sectionKey="grave" title={t('editor.person.grave', { defaultValue: 'Grave & Cemetery' })} accent={ACCENTS.grave} collapsible defaultCollapsed persistKey="person">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <Field label={t('editor.person.cemetery', { defaultValue: 'Cemetery' })}>
+                  <Field label={t('editor.person.cemetery', { defaultValue: 'Cemetery' })} value={grave.cemetery}>
                     <input value={grave.cemetery} onChange={(event) => setGrave((g) => ({ ...g, cemetery: event.target.value }))} className={inputClass()} />
                   </Field>
-                  <Field label={t('editor.person.cemeteryLocation', { defaultValue: 'Cemetery location / map link' })}>
+                  <Field label={t('editor.person.cemeteryLocation', { defaultValue: 'Cemetery location / map link' })} value={grave.cemeteryLocation}>
                     <input value={grave.cemeteryLocation} onChange={(event) => setGrave((g) => ({ ...g, cemeteryLocation: event.target.value }))} className={inputClass()} />
                   </Field>
-                  <Field label={t('editor.person.graveNumber', { defaultValue: 'Grave number' })}>
+                  <Field label={t('editor.person.graveNumber', { defaultValue: 'Grave number' })} value={grave.graveNumber}>
                     <input value={grave.graveNumber} onChange={(event) => setGrave((g) => ({ ...g, graveNumber: event.target.value }))} className={inputClass()} />
                   </Field>
                 </div>
               </Section>
 
               <Section
+                sectionKey="notes"
                 title={t('editor.person.notes', { defaultValue: 'Notes' })}
                 accent={ACCENTS.notes}
                 controls={<button onClick={() => setNotes((a) => [...a, { text: '' }])}
@@ -750,12 +773,12 @@ export default function PersonEditor() {
                 ))}
               </Section>
 
-              <Section title={t('editor.person.sourceCitations', { defaultValue: 'Source Citations' })} accent={ACCENTS.sources} domId={SOURCE_CITATIONS_ANCHOR}
+              <Section sectionKey="sourceCitations" title={t('editor.person.sourceCitations', { defaultValue: 'Source Citations' })} accent={ACCENTS.sources} domId={SOURCE_CITATIONS_ANCHOR}
                 controls={<button onClick={() => guardedNavigate('/sources')} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.openSources', { defaultValue: 'Open Sources' })}</button>}>
                 <SourceCitationsEditor ownerRecordName={id} ownerRecordType="Person" ownerRole="target" onChanged={reload} />
               </Section>
 
-              <Section title={t('editor.person.todosStoriesGroups', { defaultValue: 'ToDos, Stories & Groups' })} accent={ACCENTS.sources} collapsible defaultCollapsed persistKey="person">
+              <Section sectionKey="todosStoriesGroups" title={t('editor.person.todosStoriesGroups', { defaultValue: 'ToDos, Stories & Groups' })} accent={ACCENTS.sources} collapsible defaultCollapsed persistKey="person">
                 <RelatedList
                   items={[...related.todos, ...related.stories, ...related.groups]}
                   emptyTitle={t('editor.person.noRelatedRecords', { defaultValue: 'No related records' })}
@@ -763,7 +786,7 @@ export default function PersonEditor() {
                 />
               </Section>
 
-              <Section title={t('editor.person.influentialPersons', { defaultValue: 'Influential Persons' })} accent={ACCENTS.influential} collapsible defaultCollapsed persistKey="person"
+              <Section sectionKey="influentialPersons" title={t('editor.person.influentialPersons', { defaultValue: 'Influential Persons' })} accent={ACCENTS.influential} collapsible defaultCollapsed persistKey="person"
                 domId={INFLUENTIAL_ANCHOR} forceExpand={sectionParam === 'influential'}>
                 <AssociateRelationsEditor ownerRecordName={id} ownerRecordType="Person" relationTypes={INFLUENTIAL_PERSON_TYPES_PERSON} onChanged={reload} />
               </Section>
@@ -772,7 +795,7 @@ export default function PersonEditor() {
 
             {/* Right column */}
             <div>
-              <Section title={t('editor.person.labels', { defaultValue: 'Labels' })} accent={ACCENTS.labels}>
+              <Section sectionKey="labels" title={t('editor.person.labels', { defaultValue: 'Labels' })} accent={ACCENTS.labels}>
                 <div className="space-y-1">
                   {labelDefs.map((def) => (
                     <EditSwitch
@@ -786,10 +809,10 @@ export default function PersonEditor() {
                 </div>
               </Section>
 
-              <Section title={t('editor.person.referenceNumbers', { defaultValue: 'Reference Numbers' })} accent={ACCENTS.ref} collapsible defaultCollapsed persistKey="person">
+              <Section sectionKey="referenceNumbers" title={t('editor.person.referenceNumbers', { defaultValue: 'Reference Numbers' })} accent={ACCENTS.ref} collapsible defaultCollapsed persistKey="person">
                 <div className="grid grid-cols-1 gap-3">
                   {REFERENCE_NUMBER_FIELDS.map((f) => (
-                    <Field key={f.id} label={t(`editor.person.refField.${f.id}`, { defaultValue: f.label })}>
+                    <Field key={f.id} label={t(`editor.person.refField.${f.id}`, { defaultValue: f.label })} value={refNumbers[f.id] ?? ''}>
                       <input
                         value={refNumbers[f.id] ?? ''}
                         onChange={(e) => setRefNumbers((s) => ({ ...s, [f.id]: e.target.value }))}
@@ -800,33 +823,33 @@ export default function PersonEditor() {
                 </div>
               </Section>
 
-              <Section title={t('editor.person.bookmarks', { defaultValue: 'Bookmarks' })} accent={ACCENTS.bookmarks}>
+              <Section sectionKey="bookmarks" title={t('editor.person.bookmarks', { defaultValue: 'Bookmarks' })} accent={ACCENTS.bookmarks}>
                 <EditSwitch label={t('editor.person.bookmarked', { defaultValue: 'Bookmarked' })} checked={bookmarked} onChange={setBookmarked} />
                 <EditSwitch label={t('editor.person.startPerson', { defaultValue: 'Marked as Start Person' })} checked={isStartPerson} onChange={setIsStartPerson} />
               </Section>
 
-              <Section title={t('editor.person.private', { defaultValue: 'Private' })} accent={ACCENTS.private}>
+              <Section sectionKey="private" title={t('editor.person.private', { defaultValue: 'Private' })} accent={ACCENTS.private}>
                 <EditSwitch label={t('editor.person.markedPrivate', { defaultValue: 'Marked as Private' })} checked={isPrivate} onChange={setIsPrivate} />
                 <p className="text-2xs text-muted-foreground mt-2" dir="auto">
                   {t('editor.person.privateHint', { defaultValue: "If selected, this person won't appear in charts or reports." })}
                 </p>
               </Section>
 
-              <Section title={t('editor.person.vitalStatus', { defaultValue: 'Vital Status' })} accent={ACCENTS.grave}>
+              <Section sectionKey="vitalStatus" title={t('editor.person.vitalStatus', { defaultValue: 'Vital Status' })} accent={ACCENTS.grave}>
                 <EditSwitch label={t('editor.person.deceased', { defaultValue: 'Deceased (no further information)' })} checked={isDeceased} onChange={setIsDeceased} />
                 <p className="text-2xs text-muted-foreground mt-2" dir="auto">
                   {t('editor.person.deceasedHint', { defaultValue: 'Confirms the person has died even without a death date — keeps them out of "living person" privacy filters and exports as 1 DEAT Y.' })}
                 </p>
               </Section>
 
-              <Section title={t('editor.person.familyScope', { defaultValue: 'Family Scope' })} accent={ACCENTS.outside}>
+              <Section sectionKey="familyScope" title={t('editor.person.familyScope', { defaultValue: 'Family Scope' })} accent={ACCENTS.outside}>
                 <EditSwitch label={t('editor.person.outsideFamily', { defaultValue: 'Outside main family' })} checked={outsideFamily} onChange={setOutsideFamily} />
                 <p className="text-2xs text-muted-foreground mt-2" dir="auto">
                   {t('editor.person.outsideFamilyHint', { defaultValue: 'Use for spouses, milk relatives, friends, and invitees who should remain searchable without being treated as a core descendant branch.' })}
                 </p>
               </Section>
 
-              <Section title={t('editor.person.lastEdited', { defaultValue: 'Last Edited' })} accent={ACCENTS.edited} collapsible defaultCollapsed persistKey="person">
+              <Section sectionKey="lastEdited" title={t('editor.person.lastEdited', { defaultValue: 'Last Edited' })} accent={ACCENTS.edited} collapsible defaultCollapsed persistKey="person">
                 <ReadOnly label={t('editor.person.changeDate', { defaultValue: 'Change Date' })} value={formatTimestamp(record.fields?.mft_changeDate?.value || record.modified?.timestamp)} />
                 <ReadOnly label={t('editor.person.creationDate', { defaultValue: 'Creation Date' })} value={formatTimestamp(record.fields?.mft_creationDate?.value || record.created?.timestamp)} />
               </Section>
@@ -834,7 +857,7 @@ export default function PersonEditor() {
           </div>
 
           {context && context.families.length > 0 && (
-            <Section title={t('editor.person.partners', { defaultValue: 'Partners' })} accent={ACCENTS.partners}>
+            <Section sectionKey="partners" title={t('editor.person.partners', { defaultValue: 'Partners' })} accent={ACCENTS.partners}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {context.families.map((fam) => (
                   <button

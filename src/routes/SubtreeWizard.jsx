@@ -158,7 +158,7 @@ export default function SubtreeWizard() {
         {status ? <span className="text-muted-foreground ms-2">{status}</span> : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-3 md:min-h-0 md:flex-1 wide:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <Column
           title={`Available persons (${availablePersons.length})`}
           persons={availablePersons}

@@ -1,105 +1,70 @@
-import React, { useState } from 'react';
-import { Sheet } from './ui/Sheet.jsx';
-import { Button } from './ui/Button.jsx';
+import React from 'react';
+import { PlaceSelector } from './places/PlaceSelector.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
 
 /**
- * FreeformPlaceLookupSheet — add a place manually without geocoding.
+ * Add a place by hand: a name, the structured locality / admin / country
+ * fields, and a position.
  *
  * Mac reference: PlaceLookupAddPlaceControllerFreeformControlsSheet.nib.
- * Lets the user type structured fields (name, locality, admin regions,
- * country) plus optional lat/lon, then calls onApply with a normalized
- * place record shape.
+ *
+ * Now an adapter over {@link PlaceSelector}. The structured fields are the
+ * selector's optional detail block, so nothing this sheet could capture was
+ * lost — but two things changed on purpose. The position can now be set by
+ * dropping a pin instead of only by typing two decimals, and the geocoder is
+ * one button away rather than forbidden. (The old subtitle promised "no
+ * geocoder call will be made"; that promise was a side effect of the sheet
+ * having no lookup, not something a caller depended on. Nothing is looked up
+ * unless the user presses the button.)
+ *
+ * `onApply` still receives the same normalized payload, so Places.jsx's
+ * `onCreatePlace` is unchanged.
  */
-export function FreeformPlaceLookupSheet({ initial = {}, onApply, onCancel, title = 'Add place (freeform)' }) {
-  const [draft, setDraft] = useState(() => ({
-    name: initial.name || '',
-    locality: initial.locality || '',
-    adminLevel3: initial.adminLevel3 || '',
-    adminLevel2: initial.adminLevel2 || '',
-    adminLevel1: initial.adminLevel1 || '',
-    country: initial.country || '',
-    countryCode: initial.countryCode || '',
-    postalCode: initial.postalCode || '',
-    latitude: initial.latitude ?? '',
-    longitude: initial.longitude ?? '',
-    notes: initial.notes || '',
-  }));
-
-  const set = (key, value) => setDraft((prev) => ({ ...prev, [key]: value }));
-
-  const apply = () => {
-    const parts = [draft.name, draft.locality, draft.adminLevel3, draft.adminLevel2, draft.adminLevel1, draft.country]
-      .map((part) => String(part || '').trim())
-      .filter(Boolean);
-    const displayName = parts.join(', ');
-    onApply({
-      name: draft.name || displayName,
-      displayName,
-      locality: draft.locality,
-      adminLevel3: draft.adminLevel3,
-      adminLevel2: draft.adminLevel2,
-      adminLevel1: draft.adminLevel1,
-      country: draft.country,
-      countryCode: draft.countryCode.toUpperCase(),
-      postalCode: draft.postalCode,
-      latitude: draft.latitude === '' ? null : Number(draft.latitude),
-      longitude: draft.longitude === '' ? null : Number(draft.longitude),
-      notes: draft.notes,
-      source: 'freeform',
-    });
-  };
-
-  const field = (name, label, props = {}) => (
-    <label className="block">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <input
-        {...props}
-        value={draft[name]}
-        onChange={(event) => set(name, event.target.value)}
-        className="w-full h-9 mt-1 rounded-md border border-border bg-secondary px-2 text-xs"
-      />
-    </label>
-  );
-
+export function FreeformPlaceLookupSheet({ initial = {}, onApply, onCancel, title }) {
+  const { t } = useTranslation();
   return (
-    <Sheet
-      title={title}
-      subtitle="Fill in place details manually. No geocoder call will be made."
-      footer={(
-        <>
-          <button type="button" onClick={onCancel} className="border border-border rounded-md px-3 py-1.5 text-xs hover:bg-accent">Cancel</button>
-          <Button variant="primary" size="sm" onClick={apply} disabled={!draft.name && !draft.locality && !draft.country}>Save place</Button>
-        </>
-      )}
-    >
-      {field('name', 'Place name (display)')}
-      <div className="grid grid-cols-2 gap-2">
-        {field('locality', 'Locality (city / town)')}
-        {field('postalCode', 'Postal code')}
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        {field('adminLevel3', 'County / district')}
-        {field('adminLevel2', 'State / province')}
-        {field('adminLevel1', 'Region')}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        {field('country', 'Country')}
-        {field('countryCode', 'ISO code (US, GB…)', { maxLength: 3, style: { textTransform: 'uppercase' } })}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        {field('latitude', 'Latitude', { type: 'number', step: 'any' })}
-        {field('longitude', 'Longitude', { type: 'number', step: 'any' })}
-      </div>
-      <label className="block">
-        <span className="text-xs text-muted-foreground">Notes</span>
-        <textarea
-          rows={2}
-          value={draft.notes}
-          onChange={(e) => set('notes', e.target.value)}
-          className="w-full mt-1 rounded-md border border-border bg-secondary px-2 py-1.5 text-xs"
-        />
-      </label>
-    </Sheet>
+    <PlaceSelector
+      title={title || t('placeSelector.freeformTitle', { defaultValue: 'Add place' })}
+      subtitle={t('placeSelector.freeformSubtitle', {
+        defaultValue: 'Name the place and fill in whatever details you know. Drop a pin on the map to record where it is.',
+      })}
+      allowExisting={false}
+      showDetailFields
+      initialName={initial.name || ''}
+      initialCoordinates={
+        initial.latitude != null && initial.longitude != null
+          ? { latitude: initial.latitude, longitude: initial.longitude }
+          : null
+      }
+      submitLabel={t('placeSelector.savePlace', { defaultValue: 'Save place' })}
+      onSubmit={(selection) => {
+        const details = selection.details || {};
+        const parts = [
+          selection.name,
+          details.locality,
+          details.adminLevel3,
+          details.adminLevel2,
+          details.adminLevel1,
+          details.country,
+        ].map((part) => String(part || '').trim()).filter(Boolean);
+        onApply?.({
+          name: selection.name || parts.join(', '),
+          displayName: parts.join(', '),
+          locality: details.locality || '',
+          adminLevel3: details.adminLevel3 || '',
+          adminLevel2: details.adminLevel2 || '',
+          adminLevel1: details.adminLevel1 || '',
+          country: details.country || '',
+          countryCode: String(details.countryCode || '').toUpperCase(),
+          postalCode: details.postalCode || '',
+          latitude: selection.latitude,
+          longitude: selection.longitude,
+          notes: details.notes || '',
+          source: selection.candidate ? 'lookup' : 'freeform',
+        });
+      }}
+      onCancel={onCancel}
+    />
   );
 }
 

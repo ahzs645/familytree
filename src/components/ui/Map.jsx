@@ -3,6 +3,11 @@
  * tile service, render markers, and forward clicks so callers can set
  * coordinates from the map.
  *
+ * Every basemap asset comes from a remote host, so an offline user or a
+ * blocked CDN would otherwise leave a blank canvas: see the basemap failure
+ * detection below, which surfaces a retry banner and keeps the app's own
+ * marker/cluster/heat/connection layers drawn.
+ *
  * Usage:
  *   <Map center={[lon, lat]} zoom={9} markers={[{lng, lat, id, onClick}]} onClick={handler} />
  */
@@ -10,6 +15,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useTheme } from '../../contexts/ThemeContext.jsx';
+import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { useIsMobile } from '../../lib/useIsMobile.js';
 import { cn } from '../../lib/utils.js';
 import { Button } from './Button.jsx';
@@ -84,6 +90,34 @@ const CONNECTION_ARROW_LAYER_ID = 'ctw-marker-connection-arrows';
 const SUN_SOURCE_ID = 'ctw-sun-night-source';
 const SUN_LAYER_ID = 'ctw-sun-night';
 const MAPLIBRE_RTL_TEXT_PLUGIN_URL = 'https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js';
+
+// Everything above this line is fetched from a remote host: the Carto style
+// JSON, the Esri raster tiles, the openmaptiles glyphs, the RTL plugin. All of
+// it fails together when the user is offline or a proxy blocks the CDN, and
+// MapLibre funnels every one of those failures through a single, very liberal
+// `error` event. Two signals are treated as "the basemap is gone":
+//   * the style itself never loads — MapLibre then has nothing to draw at all;
+//   * a sustained run of source/tile errors with no basemap tile ever arriving.
+// A single failed tile is neither: MapLibre does not even fire `error` for a
+// 404 tile (it falls back to the parent tile), so the ones that do arrive are
+// real transport failures — but one of those still just means a request was
+// cancelled mid-pan or a CDN edge hiccuped.
+const BASEMAP_STYLE_GRACE_MS = 800;
+const BASEMAP_STYLE_TIMEOUT_MS = 12000;
+const BASEMAP_TILE_ERROR_WINDOW_MS = 8000;
+const BASEMAP_TILE_ERROR_THRESHOLD = 4;
+
+// Sources this component adds itself. They are local GeoJSON, so their errors
+// say nothing about whether the basemap host is reachable.
+const APP_SOURCE_IDS = new Set([CLUSTER_SOURCE_ID, HEAT_SOURCE_ID, CONNECTION_SOURCE_ID, SUN_SOURCE_ID]);
+
+// Request-free style installed when the remote style could not be fetched.
+// MapLibre never fires `load` for a style that never arrived, so without this
+// the marker / cluster / heat / connection layers would never be added either
+// and the user would lose their data along with the backdrop.
+function offlineFallbackStyle() {
+  return { version: 8, sources: {}, layers: [] };
+}
 
 let rtlTextPluginRequested = false;
 
@@ -478,6 +512,7 @@ export function Map({
   emptyMessage = '',
 }) {
   const { theme } = useTheme();
+  const { t } = useTranslation();
   const isMobile = useIsMobile();
   const [preferences, setPreferences] = useState(DEFAULT_MAP_PREFERENCES);
   const containerRef = useRef(null);
@@ -486,6 +521,19 @@ export function Map({
   const navControlRef = useRef(null);
   const isMobileRef = useRef(isMobile);
   const [ready, setReady] = useState(false);
+  // 'ok' · 'failed' (the remote basemap could not be reached) · 'unavailable'
+  // (the map engine itself never started, e.g. no WebGL context).
+  const [basemapStatus, setBasemapStatus] = useState('ok');
+  // Bumped by the retry button so the style effect re-attempts the same style.
+  const [basemapAttempt, setBasemapAttempt] = useState(0);
+  const basemapWatchRef = useRef({
+    styleLoaded: false,
+    fallbackActive: false,
+    tileOk: false,
+    tileErrors: [],
+    graceTimer: null,
+    styleTimer: null,
+  });
   // A dark basemap is forced when an active heat map requests "always dark".
   const forceDarkBasemap = Boolean(heatmap?.enabled && heatmap?.darkHeatMap);
   const styleKey = useMemo(
@@ -493,6 +541,10 @@ export function Map({
     [theme, preferences, mapType, forceDarkBasemap]
   );
   const styleUrl = useMemo(() => resolveStyle(styleKey), [styleKey]);
+  // Identity of the current basemap attempt. The layer effects below re-add
+  // their sources whenever the style is rebuilt; a retry rebuilds it without
+  // changing the style key, so the attempt counter rides along.
+  const styleGeneration = `${styleKey}#${basemapAttempt}`;
   const useSourceClustering = showMarkers && preferences.markerClustering && markers.length >= 60 && !markers.some((marker) => marker.draggable);
   const markerData = useMemo(() => geojsonForMarkers(markers), [markers]);
   const connectionData = useMemo(() => geojsonForConnections(connections), [connections]);
@@ -515,22 +567,133 @@ export function Map({
     setPreferences(saved);
   }, []);
 
+  // Report a dead basemap. A style that never loaded leaves MapLibre with
+  // nothing to draw, so a local empty style is swapped in: `load` then fires,
+  // and the markers, clusters, heat and connection layers are still added — on
+  // a blank backdrop instead of vanishing with the basemap. A tile-only failure
+  // keeps its style (background colour, and any layer that did arrive), so
+  // there is nothing to replace.
+  const failBasemap = useCallback((reason) => {
+    const watch = basemapWatchRef.current;
+    if (watch.fallbackActive) return;
+    watch.fallbackActive = true;
+    if (watch.graceTimer) { clearTimeout(watch.graceTimer); watch.graceTimer = null; }
+    if (watch.styleTimer) { clearTimeout(watch.styleTimer); watch.styleTimer = null; }
+    setBasemapStatus('failed');
+    if (reason !== 'style') return;
+    const map = mapRef.current;
+    if (!map) return;
+    try { map.setStyle(offlineFallbackStyle()); } catch { /* map already torn down */ }
+  }, []);
+
+  // Start (or restart) failure detection for a fresh attempt at the remote
+  // style: on mount, on every basemap swap, and on retry.
+  const beginBasemapAttempt = useCallback(() => {
+    const watch = basemapWatchRef.current;
+    if (watch.graceTimer) clearTimeout(watch.graceTimer);
+    if (watch.styleTimer) clearTimeout(watch.styleTimer);
+    watch.styleLoaded = false;
+    watch.fallbackActive = false;
+    watch.tileOk = false;
+    watch.tileErrors = [];
+    watch.graceTimer = null;
+    // A style request that never settles (captive portal, stalled proxy) emits
+    // no error event at all, so the "no style ever arrived" case is timed out
+    // explicitly rather than waited on forever.
+    watch.styleTimer = setTimeout(() => {
+      watch.styleTimer = null;
+      if (!watch.styleLoaded) failBasemap('style');
+    }, BASEMAP_STYLE_TIMEOUT_MS);
+    setBasemapStatus((current) => (current === 'unavailable' ? current : 'ok'));
+  }, [failBasemap]);
+
+  const retryBasemap = useCallback(() => {
+    setBasemapAttempt((attempt) => attempt + 1);
+  }, []);
+
   // Initialize map once.
   useEffect(() => {
     if (!containerRef.current) return;
     ensureRtlTextPlugin();
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: styleUrl,
-      center,
-      zoom,
-      interactive,
-      renderWorldCopies: !projection,
-    });
+    beginBasemapAttempt();
+    let map;
+    try {
+      map = new maplibregl.Map({
+        container: containerRef.current,
+        style: styleUrl,
+        center,
+        zoom,
+        interactive,
+        renderWorldCopies: !projection,
+      });
+    } catch {
+      // No WebGL context, or the container disappeared mid-construction. There
+      // is no map object to listen to, so report it straight away.
+      const watch = basemapWatchRef.current;
+      if (watch.styleTimer) { clearTimeout(watch.styleTimer); watch.styleTimer = null; }
+      setBasemapStatus('unavailable');
+      return;
+    }
     mapRef.current = map;
-    // On phones the +/- control shares the top-right with nothing useful while
-    // the custom control bar sits along the bottom edge; drop it to the
-    // bottom-right so the two clusters don't collide. (Desktop keeps top-right.)
+
+    // MapLibre routes every failed request through `error`. Source and tile
+    // failures carry the id of the source that failed; a style, sprite or
+    // glyph failure does not — that is the only discriminator the event gives.
+    const onMapError = (event) => {
+      const watch = basemapWatchRef.current;
+      if (watch.fallbackActive) return;
+      const sourceId = event?.sourceId;
+      if (sourceId && APP_SOURCE_IDS.has(sourceId)) return;
+      if (!sourceId) {
+        // Sprites and glyphs also fail this way, but only ever after the style
+        // has loaded (MapLibre fires `style.load` synchronously at the end of
+        // parsing, before any of those requests can settle), so `styleLoaded`
+        // already rules them out. The short debounce is for the rest: a failed
+        // basemap normally produces two of these back to back — the
+        // constructor's own load and the setStyle that follows it — and a
+        // swap-in-flight can trail one error from the style being replaced.
+        if (watch.styleLoaded || watch.graceTimer) return;
+        watch.graceTimer = setTimeout(() => {
+          watch.graceTimer = null;
+          if (!watch.styleLoaded) failBasemap('style');
+        }, BASEMAP_STYLE_GRACE_MS);
+        return;
+      }
+      const now = Date.now();
+      watch.tileErrors = watch.tileErrors.filter((at) => now - at <= BASEMAP_TILE_ERROR_WINDOW_MS);
+      watch.tileErrors.push(now);
+      if (!watch.tileOk && watch.tileErrors.length >= BASEMAP_TILE_ERROR_THRESHOLD) failBasemap('tiles');
+    };
+
+    // One basemap tile arriving proves the host is reachable, which retires the
+    // tile-error path for this attempt and covers the network coming back.
+    const onMapData = (event) => {
+      if (event?.dataType !== 'source' || !event.tile) return;
+      if (event.sourceId && APP_SOURCE_IDS.has(event.sourceId)) return;
+      const watch = basemapWatchRef.current;
+      watch.tileOk = true;
+      watch.tileErrors = [];
+    };
+
+    const onStyleLoad = () => {
+      const watch = basemapWatchRef.current;
+      // The local fallback style fires this too; only a style that brought
+      // layers with it means a real basemap loaded.
+      let layerCount = 0;
+      try { layerCount = map.getStyle()?.layers?.length || 0; } catch { /* style torn down */ }
+      if (watch.fallbackActive || layerCount === 0) return;
+      watch.styleLoaded = true;
+      if (watch.graceTimer) { clearTimeout(watch.graceTimer); watch.graceTimer = null; }
+      if (watch.styleTimer) { clearTimeout(watch.styleTimer); watch.styleTimer = null; }
+    };
+
+    map.on('error', onMapError);
+    map.on('data', onMapData);
+    map.on('style.load', onStyleLoad);
+    // Phones put +/- at the bottom-right, within thumb reach and stacked over
+    // MapLibre's own attribution, which already lives in that corner. Our
+    // chrome is all top-anchored (see the overlay stack in the render), so the
+    // corner is theirs alone. Desktop keeps the conventional top-right.
     const navControl = new maplibregl.NavigationControl({ showCompass: !!projection });
     navControlRef.current = navControl;
     map.addControl(navControl, isMobileRef.current ? 'bottom-right' : 'top-right');
@@ -560,6 +723,9 @@ export function Map({
     return () => {
       resizeObserver.disconnect();
       if (projectionTimer) clearTimeout(projectionTimer);
+      const watch = basemapWatchRef.current;
+      if (watch.graceTimer) { clearTimeout(watch.graceTimer); watch.graceTimer = null; }
+      if (watch.styleTimer) { clearTimeout(watch.styleTimer); watch.styleTimer = null; }
       map.remove();
       mapRef.current = null;
       setReady(false);
@@ -579,16 +745,27 @@ export function Map({
   }, [isMobile]);
 
   // Swap basemap when the theme/preferences change. setStyle resets the projection,
-  // so re-apply it once the new style finishes loading.
+  // so re-apply it once the new style finishes loading. Also the retry path:
+  // `basemapAttempt` re-runs this with the same style so a recovered network
+  // (or a corrected proxy) gets a second chance at the very same URL.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    beginBasemapAttempt();
     map.setStyle(styleUrl);
     if (projection && typeof map.setProjection === 'function') {
       const reapply = () => { try { map.setProjection(projection); } catch { /* ignore */ } };
       map.once('styledata', reapply);
     }
-  }, [styleUrl, projection]);
+  }, [styleUrl, projection, basemapAttempt, beginBasemapAttempt]);
+
+  // A basemap that died while the browser was offline can come back on its own
+  // once the connection returns; everything else is the retry button.
+  useEffect(() => {
+    if (basemapStatus !== 'failed' || typeof window === 'undefined') return undefined;
+    window.addEventListener('online', retryBasemap);
+    return () => window.removeEventListener('online', retryBasemap);
+  }, [basemapStatus, retryBasemap]);
 
   // Forward clicks.
   useEffect(() => {
@@ -677,7 +854,7 @@ export function Map({
       unbindLayerEvents();
       try { removeClusterLayers(map); } catch { /* map removed */ }
     };
-  }, [markers, markerData, ready, styleUrl, useSourceClustering]);
+  }, [markers, markerData, ready, styleGeneration, useSourceClustering]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -699,7 +876,7 @@ export function Map({
       cancelled = true;
       try { removeHeatLayer(map); } catch { /* map removed */ }
     };
-  }, [heatmap, markerData, markers.length, ready, styleUrl]);
+  }, [heatmap, markerData, markers.length, ready, styleGeneration]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -719,7 +896,7 @@ export function Map({
       cancelled = true;
       try { removeConnectionLayer(map); } catch { /* map removed */ }
     };
-  }, [connectionData, connections.length, connectionOptions, ready, styleUrl]);
+  }, [connectionData, connections.length, connectionOptions, ready, styleGeneration]);
 
   // Sun simulation (night-side shading) + tile-name localization.
   useEffect(() => {
@@ -740,7 +917,7 @@ export function Map({
       cancelled = true;
       try { removeSunLayer(map); } catch { /* map removed */ }
     };
-  }, [sunMode, tileNames, ready, styleUrl]);
+  }, [sunMode, tileNames, ready, styleGeneration]);
 
   // "Display current location" — drop a you-are-here marker via the Geolocation
   // API. Permission denial / unavailable geolocation degrades silently.
@@ -876,67 +1053,115 @@ export function Map({
 
   return (
     <div className={cn('relative h-full w-full', className)}>
-      <div ref={containerRef} className="absolute inset-0" />
+      {/* `h-full w-full`, NOT `absolute inset-0`. MapLibre puts its own
+          `.maplibregl-map { position: relative }` on this element, and that
+          stylesheet is imported after Tailwind's — same specificity, later
+          source order, so it wins. The element stopped being absolutely
+          positioned, `inset-0` no longer sized it, and the map collapsed to
+          0px tall at every viewport while its canvas kept a stale buffer.
+          Sizing from the parent's height sidesteps the fight entirely. */}
+      <div ref={containerRef} className="h-full w-full" />
       {emptyMessage && markers.length === 0 ? (
         <div className="pointer-events-none absolute inset-x-4 top-1/2 z-10 mx-auto max-w-md -translate-y-1/2 rounded-md border border-border bg-card/95 p-4 text-center text-sm text-muted-foreground shadow-lg backdrop-blur">
           {emptyMessage}
         </div>
       ) : null}
-      {showControls ? (
-        <div
-          className="absolute start-3 end-3 bottom-3 md:end-auto md:bottom-auto md:top-3 z-10 flex flex-wrap items-center gap-2 rounded-md border border-border bg-card/95 px-2.5 py-2 text-xs shadow-lg backdrop-blur max-w-full md:max-w-[calc(100%-120px)]"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <label className="sr-only" htmlFor="map-basemap">Basemap</label>
-          <select
-            id="map-basemap"
-            value={preferences.basemap}
-            onChange={(event) => updatePreference({ basemap: event.target.value })}
-            className="h-9 sm:h-8 rounded-md border border-border bg-secondary px-2 text-xs text-foreground"
-            title="Basemap style"
+      {/* One top-anchored stack for everything this component floats over the
+          canvas, on every viewport. MapLibre owns the bottom-right corner —
+          its attribution lives there permanently (a licence requirement, so it
+          must not be covered) and the +/- cluster joins it on phones. The
+          control bar used to dock to `bottom-3` on phones with `inset-x`, i.e.
+          exactly on top of both. Keeping our chrome at the top and theirs at
+          the bottom means the two can never meet. */}
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-stretch gap-2 wide:end-auto wide:max-w-[calc(100%-8rem)]">
+        {showControls ? (
+          <div
+            // Wraps rather than scrolling sideways. Scrolling saved a row of
+            // map height, but it left the last control sliced down the middle
+            // at the edge of the bar — and a label cut mid-word reads as a
+            // broken layout, not as an invitation to swipe. Every control is
+            // one height (40px on touch, 32px on desktop) so a wrapped row
+            // lines up with the first instead of looking like a spill.
+            className="pointer-events-auto flex w-full flex-wrap items-center gap-2 rounded-md border border-border bg-card/95 px-2.5 py-2 text-xs shadow-lg backdrop-blur wide:w-auto"
+            onClick={(event) => event.stopPropagation()}
           >
-            <option value="auto">Auto</option>
-            <option value="positron">Light</option>
-            <option value="voyager">Voyager</option>
-            <option value="dark">Dark</option>
-          </select>
-          <label className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-md border border-border bg-secondary px-2 text-foreground" title="Toggle map labels">
-            <input
-              type="checkbox"
-              checked={preferences.showLabels}
-              onChange={(event) => updatePreference({ showLabels: event.target.checked })}
-            />
-            Labels
-          </label>
-          {markers.length >= 60 ? (
-            <label className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-md border border-border bg-secondary px-2 text-foreground" title="Cluster nearby markers">
+            <label className="sr-only" htmlFor="map-basemap">{t('map.controls.basemap', { defaultValue: 'Basemap' })}</label>
+            <select
+              id="map-basemap"
+              value={preferences.basemap}
+              onChange={(event) => updatePreference({ basemap: event.target.value })}
+              className="h-10 shrink-0 rounded-md border border-input bg-secondary px-2 text-xs text-foreground fine:h-8"
+              title={t('map.controls.basemapHint', { defaultValue: 'Basemap style' })}
+            >
+              <option value="auto">{t('map.controls.basemapAuto', { defaultValue: 'Auto' })}</option>
+              <option value="positron">{t('map.controls.basemapLight', { defaultValue: 'Light' })}</option>
+              <option value="voyager">{t('map.controls.basemapVoyager', { defaultValue: 'Voyager' })}</option>
+              <option value="dark">{t('map.controls.basemapDark', { defaultValue: 'Dark' })}</option>
+            </select>
+            <label className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-input bg-secondary px-2 text-foreground fine:h-8" title={t('map.controls.labelsHint', { defaultValue: 'Toggle map labels' })}>
               <input
                 type="checkbox"
-                checked={preferences.markerClustering}
-                onChange={(event) => updatePreference({ markerClustering: event.target.checked })}
+                checked={preferences.showLabels}
+                onChange={(event) => updatePreference({ showLabels: event.target.checked })}
               />
-              Cluster
+              {t('map.controls.labels', { defaultValue: 'Labels' })}
             </label>
-          ) : null}
-          <Button
-            variant="secondary"
-            onClick={resetView}
-            className="h-9 sm:h-8 px-2 py-0"
-            title="Reset zoom and center"
+            {markers.length >= 60 ? (
+              <label className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-input bg-secondary px-2 text-foreground fine:h-8" title={t('map.controls.clusterHint', { defaultValue: 'Cluster nearby markers' })}>
+                <input
+                  type="checkbox"
+                  checked={preferences.markerClustering}
+                  onChange={(event) => updatePreference({ markerClustering: event.target.checked })}
+                />
+                {t('map.controls.cluster', { defaultValue: 'Cluster' })}
+              </label>
+            ) : null}
+            <Button
+              variant="secondary"
+              onClick={resetView}
+              className="h-10 shrink-0 px-2 py-0 fine:h-8"
+              title={t('map.controls.resetHint', { defaultValue: 'Reset zoom and center' })}
+            >
+              {t('map.controls.reset', { defaultValue: 'Reset' })}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={recenterNearMarker}
+              disabled={markers.length === 0}
+              className="h-10 shrink-0 px-2 py-0 fine:h-8"
+              title={t('map.controls.nearCenterHint', { defaultValue: 'Recenter to the marker nearest the current map center' })}
+            >
+              {t('map.controls.nearCenter', { defaultValue: 'Near center' })}
+            </Button>
+          </div>
+        ) : null}
+        {basemapStatus !== 'ok' ? (
+          // Never swallows pointer events: the markers, clusters and connection
+          // lines underneath are what still works without a basemap, so they
+          // stay visible and clickable.
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none flex max-w-md flex-wrap items-center justify-center gap-2 rounded-md border border-border bg-card/95 px-3 py-2 text-center text-xs text-muted-foreground shadow-lg backdrop-blur"
           >
-            Reset
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={recenterNearMarker}
-            disabled={markers.length === 0}
-            className="h-9 sm:h-8 px-2 py-0"
-            title="Recenter to the marker nearest the current map center"
-          >
-            Near center
-          </Button>
-        </div>
-      ) : null}
+            <span>
+              {basemapStatus === 'unavailable'
+                ? t('map.basemapError.unavailable', { defaultValue: 'The map could not load in this browser. Reload the page to try again.' })
+                : t('map.basemapError.message', { defaultValue: 'Background map could not load — you may be offline, or the tile service is unreachable. Places are still plotted in their correct positions.' })}
+            </span>
+            {basemapStatus === 'failed' ? (
+              <Button
+                variant="secondary"
+                onClick={retryBasemap}
+                className="pointer-events-auto h-10 px-2 py-0 fine:h-8"
+                title={t('map.basemapError.retryHint', { defaultValue: 'Try loading the background map again' })}
+              >
+                {t('map.basemapError.retry', { defaultValue: 'Retry' })}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import {
   findInstalledGeoName,
   searchInstalledGeographicPackages,
 } from './geographicPackages.js';
+import { coordinateFields } from '../components/places/placeCoordinates.js';
 
 const MAP_PREFS_KEY = 'mapPreferences';
 export const MAP_PREFERENCES_EVENT = 'cloudtreeweb:map-preferences-changed';
@@ -53,6 +54,80 @@ export async function saveMapPreferences(prefs) {
   return next;
 }
 
+/**
+ * Nominatim's usage policy caps an application like this one at an absolute
+ * maximum of one request per second from a single source, and a burst gets the
+ * user's IP blocked rather than throttled. Every network geocoder call in this
+ * module goes through `throttleGeocoderRequest()` first; hits served from an
+ * installed geographic package are local and exempt.
+ */
+export const GEOCODER_MIN_INTERVAL_MS = 1000;
+
+let geocoderMinIntervalMs = GEOCODER_MIN_INTERVAL_MS;
+let geocoderLastRequestAt = 0;
+// Serialized rather than "check the clock and go": two lookups started in the
+// same tick would both read the same elapsed time and both fire immediately.
+let geocoderQueue = Promise.resolve();
+
+/**
+ * Test seam. Production code never calls this — it exists so suites can assert
+ * the spacing without waiting a real second per request.
+ * @param {{ minIntervalMs?: number }} options
+ */
+export function configureGeocoderThrottle({ minIntervalMs } = {}) {
+  geocoderMinIntervalMs = Number.isFinite(minIntervalMs) && minIntervalMs >= 0
+    ? minIntervalMs
+    : GEOCODER_MIN_INTERVAL_MS;
+  geocoderLastRequestAt = 0;
+  geocoderQueue = Promise.resolve();
+}
+
+function throttleGeocoderRequest() {
+  const turn = geocoderQueue.then(async () => {
+    const wait = geocoderMinIntervalMs - (Date.now() - geocoderLastRequestAt);
+    if (wait > 0) await new Promise((resolve) => { setTimeout(resolve, wait); });
+    geocoderLastRequestAt = Date.now();
+  });
+  geocoderQueue = turn.then(() => {}, () => {});
+  return turn;
+}
+
+/**
+ * Nominatim and GeoNames both want to know who is calling. In a browser that
+ * identification is the automatic `Referer` and `User-Agent`, which cannot be
+ * replaced from `fetch` without turning a simple cross-origin GET into a
+ * preflighted one — and a failed OPTIONS would take out geocoding entirely.
+ * So the explicit identifier is sent only off the browser (tests, any future
+ * server-side caller), where it is honoured and costs nothing.
+ */
+export const GEOCODER_USER_AGENT = 'CloudTreeWeb/1.0 (family tree web app; place lookup)';
+
+function geocoderRequestHeaders() {
+  const headers = { Accept: 'application/json' };
+  if (typeof window === 'undefined') headers['User-Agent'] = GEOCODER_USER_AGENT;
+  return headers;
+}
+
+/**
+ * An HTTP failure the caller can branch on. 429 (too many requests) and 403
+ * (blocked) both mean "stop asking" — grinding through the rest of a batch
+ * after one is how a temporary throttle becomes a lasting block.
+ */
+export function geocoderHttpError(service, status) {
+  const rateLimited = status === 429 || status === 403;
+  const error = new Error(rateLimited
+    ? `${service} is rate limiting this app (HTTP ${status}). Stop and try again in a few minutes.`
+    : `${service} failed (${status})`);
+  error.status = status;
+  error.rateLimited = rateLimited;
+  return error;
+}
+
+/** True for the errors that mean "no more requests", not "this one place failed". */
+export function isGeocoderRateLimit(error) {
+  return Boolean(error?.rateLimited);
+}
+
 export async function lookupPlaceCandidates(query, { limit = 5 } = {}) {
   const q = String(query || '').trim();
   if (!q) return [];
@@ -72,10 +147,9 @@ export async function lookupPlaceCandidates(query, { limit = 5 } = {}) {
   if (typeof navigator !== 'undefined' && navigator.languages?.length) {
     url.searchParams.set('accept-language', navigator.languages.join(','));
   }
-  const response = await fetch(url.toString(), {
-    headers: { Accept: 'application/json' },
-  });
-  if (!response.ok) throw new Error(`Place lookup failed (${response.status})`);
+  await throttleGeocoderRequest();
+  const response = await fetch(url.toString(), { headers: geocoderRequestHeaders() });
+  if (!response.ok) throw geocoderHttpError('Place lookup', response.status);
   const rows = await response.json();
   return rows.map(normalizeNominatimCandidate).filter(Boolean);
 }
@@ -92,8 +166,9 @@ export async function lookupGeoNameId(geoNameID) {
   const url = new URL('https://secure.geonames.org/getJSON');
   url.searchParams.set('geonameId', id);
   url.searchParams.set('username', 'demo');
-  const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`GeoName lookup failed (${response.status})`);
+  await throttleGeocoderRequest();
+  const response = await fetch(url.toString(), { headers: geocoderRequestHeaders() });
+  if (!response.ok) throw geocoderHttpError('GeoName lookup', response.status);
   const row = await response.json();
   if (row.status?.message) throw new Error(row.status.message);
   return normalizeGeoNamesCandidate({ ...row, geonameId: id });
@@ -318,8 +393,9 @@ async function searchGeoNameIdForName(name) {
   url.searchParams.set('q', q);
   url.searchParams.set('maxRows', '1');
   url.searchParams.set('username', 'demo');
-  const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`GeoName search failed (${response.status})`);
+  await throttleGeocoderRequest();
+  const response = await fetch(url.toString(), { headers: geocoderRequestHeaders() });
+  if (!response.ok) throw geocoderHttpError('GeoName search', response.status);
   const data = await response.json();
   if (data.status?.message) throw new Error(data.status.message);
   const row = (data.geonames || [])[0];
@@ -338,7 +414,18 @@ export async function batchLookupMissingGeoNames({ limit = 10 } = {}) {
     const label = placeLookupLabel(place);
     if (!label) continue;
     let geonameId = null;
-    try { geonameId = await searchGeoNameIdForName(label); } catch { geonameId = null; }
+    try {
+      geonameId = await searchGeoNameIdForName(label);
+    } catch (error) {
+      // "This place has no match" is worth skipping past. "The service has cut
+      // us off" is not — the loop used to swallow both identically and keep
+      // hammering the endpoint that had just said stop.
+      if (isGeocoderRateLimit(error)) {
+        error.changed = changed;
+        throw error;
+      }
+      geonameId = null;
+    }
     if (!geonameId) continue;
     await saveWithChangeLog({
       ...place,
@@ -353,6 +440,14 @@ export async function batchLookupMissingGeoNames({ limit = 10 } = {}) {
   return changed;
 }
 
+/**
+ * Unattended tree-wide fill: takes the first candidate for every unplotted
+ * place and writes it. A geocoder guesses, so prefer the reviewed path —
+ * `BatchPlaceLookupSheet`, which shows every candidate before it is saved and
+ * is what the map routes and Database Maintenance open. Whatever writes the
+ * coordinate stamps `lookupProvider` on the Place, which is how the maps later
+ * tell a guessed coordinate from one that came out of the source file.
+ */
 export async function batchLookupMissingCoordinates({ limit = 10 } = {}) {
   const db = getAppDataClient().records;
   const [places, coords] = await Promise.all([
@@ -371,7 +466,15 @@ export async function batchLookupMissingCoordinates({ limit = 10 } = {}) {
     if (placesWithCoords.has(place.recordName) || readRef(place.fields?.coordinate)) continue;
     const label = placeLookupLabel(place);
     if (!label) continue;
-    const candidates = await lookupPlaceCandidates(label, { limit: 1 });
+    let candidates;
+    try {
+      candidates = await lookupPlaceCandidates(label, { limit: 1 });
+    } catch (error) {
+      // Carry the partial result out with the failure so a caller can still
+      // report what was written before the service refused.
+      error.changed = changed;
+      throw error;
+    }
     const candidate = candidates[0];
     if (!candidate) continue;
     const coordinate = buildCoordinateRecord(place.recordName, candidate);
@@ -391,13 +494,21 @@ export async function batchLookupMissingCoordinates({ limit = 10 } = {}) {
 }
 
 export function buildCoordinateRecord(placeRecordName, candidate) {
+  // Writes the decimal pair AND the eight DMS columns, via the one helper that
+  // defines both. A geocoded coordinate used to be stored as decimals alone,
+  // which reads back fine in this app but is invisible to MacFamilyTree — it
+  // reads ZCOORDINATE's degrees/minutes/seconds/hemisphere columns. A place
+  // located here and then opened there would have appeared unplotted.
+  const fields = coordinateFields(candidate?.latitude, candidate?.longitude) || {
+    latitude: { value: candidate.latitude, type: 'DOUBLE' },
+    longitude: { value: candidate.longitude, type: 'DOUBLE' },
+  };
   return {
     recordName: generateId('coord-lookup'),
     recordType: 'Coordinate',
     fields: {
       place: { value: refValue(placeRecordName, 'Place'), type: 'REFERENCE' },
-      latitude: { value: candidate.latitude, type: 'DOUBLE' },
-      longitude: { value: candidate.longitude, type: 'DOUBLE' },
+      ...fields,
       provider: { value: candidate.provider || 'lookup', type: 'STRING' },
       providerId: { value: candidate.providerId || candidate.geoNameID || '', type: 'STRING' },
     },
