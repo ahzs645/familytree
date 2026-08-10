@@ -45,6 +45,10 @@ import { BdiText, LtrText } from '../components/BdiText.jsx';
 import { useModal } from '../contexts/ModalContext.jsx';
 import { generateId } from '../lib/ids.js';
 import { formClasses } from '../components/ui/formClasses.js';
+// Shared with the person editor: the caption wraps the control (a bare
+// <label> with no `for` names nothing), and an empty field shows a muted
+// em-dash in read mode instead of a caption above blank space.
+import { Field } from '../components/personEditor/uiPrimitives.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { EditorModeBoundary, EditorModeControls, useEditorMode } from '../components/editors/EditorMode.jsx';
 import { ContextualActionRail } from '../components/editors/ContextualActionRail.jsx';
@@ -90,15 +94,22 @@ function writeChildRelType(fields, key, value) {
   else delete fields[key];
 }
 
-// The caption has to wrap the control, not sit beside it: a bare <label> with
-// no `for` names nothing, so every field on these screens reached assistive
-// tech unnamed even though the caption was right there on screen.
-function Field({ label, children }) {
+/** Partner slot: the picker while editing, the resolved name while reading. */
+function PartnerField({ label, editing, person, children }) {
   return (
-    <label className="flex-1 min-w-0 block">
-      <span className="block text-xs font-medium text-muted-foreground mb-1">{label}</span>
-      {children}
-    </label>
+    <Field label={label} value={person?.fullName || ''}>
+      {editing ? children : (
+        <div className="flex min-w-0 flex-wrap items-baseline gap-1.5 text-sm">
+          <BdiText>{person?.fullName}</BdiText>
+          {lifeSpanLabel(person) && (
+            <>
+              <span aria-hidden="true" className="text-muted-foreground">·</span>
+              <LtrText className="text-xs text-muted-foreground">{lifeSpanLabel(person)}</LtrText>
+            </>
+          )}
+        </div>
+      )}
+    </Field>
   );
 }
 
@@ -467,21 +478,24 @@ export default function FamilyEditor() {
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <Section title="Man" accent={ACCENTS.man} domId={MAN_ANCHOR}>
-              <Field label="Partner">
+            <Section sectionKey="man" title="Man" accent={ACCENTS.man} domId={MAN_ANCHOR}>
+              {/* PersonPicker's trigger is a <button>, which read mode hides —
+                  leaving "Partner" as a caption over nothing. Render the value
+                  itself instead when there is nothing to pick with. */}
+              <PartnerField label="Partner" editing={editorMode.editing} person={man}>
                 <PersonPicker persons={persons} value={manId} onChange={setManId} />
-              </Field>
-              {man && <div className="mt-2 text-xs text-muted-foreground flex min-w-0 flex-wrap items-baseline gap-1.5"><BdiText>{man.fullName}</BdiText>{lifeSpanLabel(man) && <><span aria-hidden="true">·</span><LtrText>{lifeSpanLabel(man)}</LtrText></>}</div>}
+              </PartnerField>
+              {editorMode.editing && man && <div className="mt-2 text-xs text-muted-foreground flex min-w-0 flex-wrap items-baseline gap-1.5"><BdiText>{man.fullName}</BdiText>{lifeSpanLabel(man) && <><span aria-hidden="true">·</span><LtrText>{lifeSpanLabel(man)}</LtrText></>}</div>}
               <button onClick={() => manId && guardedNavigate(`/person/${manId}`)} disabled={!manId}
                 className="mt-3 text-xs text-interactive hover:underline disabled:opacity-50">
                 Open person editor →
               </button>
             </Section>
-            <Section title="Woman" accent={ACCENTS.woman} domId={WOMAN_ANCHOR}>
-              <Field label="Partner">
+            <Section sectionKey="woman" title="Woman" accent={ACCENTS.woman} domId={WOMAN_ANCHOR}>
+              <PartnerField label="Partner" editing={editorMode.editing} person={woman}>
                 <PersonPicker persons={persons} value={womanId} onChange={setWomanId} />
-              </Field>
-              {woman && <div className="mt-2 text-xs text-muted-foreground flex min-w-0 flex-wrap items-baseline gap-1.5"><BdiText>{woman.fullName}</BdiText>{lifeSpanLabel(woman) && <><span aria-hidden="true">·</span><LtrText>{lifeSpanLabel(woman)}</LtrText></>}</div>}
+              </PartnerField>
+              {editorMode.editing && woman && <div className="mt-2 text-xs text-muted-foreground flex min-w-0 flex-wrap items-baseline gap-1.5"><BdiText>{woman.fullName}</BdiText>{lifeSpanLabel(woman) && <><span aria-hidden="true">·</span><LtrText>{lifeSpanLabel(woman)}</LtrText></>}</div>}
               <button onClick={() => womanId && guardedNavigate(`/person/${womanId}`)} disabled={!womanId}
                 className="mt-3 text-xs text-interactive hover:underline disabled:opacity-50">
                 Open person editor →
@@ -491,7 +505,7 @@ export default function FamilyEditor() {
 
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-5">
             <div className="min-w-0">
-              <Section title={`Children · ${children.length}`} accent={ACCENTS.children} domId={CHILDREN_ANCHOR}
+              <Section sectionKey="children" title={`Children · ${children.length}`} accent={ACCENTS.children} domId={CHILDREN_ANCHOR}
                 controls={
                   <div className="hidden sm:block max-w-[260px]">
                     <PersonPicker persons={persons} value={null} onChange={addChild} />
@@ -546,7 +560,7 @@ export default function FamilyEditor() {
                 )}
               </Section>
 
-              <Section title="Family Events" accent={ACCENTS.events}
+              <Section sectionKey="familyEvents" title="Family Events" accent={ACCENTS.events}
                 controls={<TypePicker placeholder="Add Event" options={familyEventTypes}
                   onPick={async (t) => {
                     if (isRecordLocked(family)) return;
@@ -562,7 +576,7 @@ export default function FamilyEditor() {
                     await reload();
                   }} />}
               >
-                <Field label="Marriage date">
+                <Field label="Marriage date" value={marriageDate}>
                   <DatePicker
                     value={marriageDate}
                     onChange={setMarriageDate}
@@ -604,12 +618,12 @@ export default function FamilyEditor() {
                 )}
               </Section>
 
-              <Section title="Media" accent={ACCENTS.media}
+              <Section sectionKey="media" title="Media" accent={ACCENTS.media}
                 controls={<button onClick={() => guardedNavigate(`/views/media-gallery?targetId=${encodeURIComponent(id)}&targetType=Family`)} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">Open Gallery</button>}>
                 <MediaRelationsEditor ownerRecordName={id} ownerRecordType="Family" onChanged={reload} />
               </Section>
 
-              <Section title="Notes" accent={ACCENTS.notes}
+              <Section sectionKey="notes" title="Notes" accent={ACCENTS.notes}
                 controls={<button onClick={() => setNotes((a) => [...a, { text: '' }])}
                   className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">Add Note</button>}>
                 {notes.length === 0 ? (
@@ -627,18 +641,18 @@ export default function FamilyEditor() {
                 ))}
               </Section>
 
-              <Section title="Source Citations" accent={ACCENTS.sources}
+              <Section sectionKey="sourceCitations" title="Source Citations" accent={ACCENTS.sources}
                 controls={<button onClick={() => guardedNavigate('/sources')} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">Open Sources</button>}>
                 <SourceCitationsEditor ownerRecordName={id} ownerRecordType="Family" ownerRole="target" onChanged={reload} />
               </Section>
 
-              <Section title="Influential Persons" accent={ACCENTS.influential}>
+              <Section sectionKey="influentialPersons" title="Influential Persons" accent={ACCENTS.influential}>
                 <AssociateRelationsEditor ownerRecordName={id} ownerRecordType="Family" relationTypes={INFLUENTIAL_PERSON_TYPES_FAMILY} onChanged={reload} />
               </Section>
             </div>
 
             <div>
-              <Section title="Labels" accent={ACCENTS.labels}>
+              <Section sectionKey="labels" title="Labels" accent={ACCENTS.labels}>
                 <div className="space-y-1">
                   {labelDefs.map((def) => (
                     <EditSwitch key={def.id} label={def.label} color={def.color}
@@ -648,26 +662,26 @@ export default function FamilyEditor() {
                 </div>
               </Section>
 
-              <Section title="Reference Numbers" accent={ACCENTS.ref}>
+              <Section sectionKey="referenceNumbers" title="Reference Numbers" accent={ACCENTS.ref}>
                 <div className="grid grid-cols-1 gap-3">
                   {REFERENCE_NUMBER_FIELDS.filter((f) => f.id !== 'familySearchID').map((f) => (
-                    <Field key={f.id} label={f.label}>
+                    <Field key={f.id} label={f.label} value={refNumbers[f.id] ?? ''}>
                       <input value={refNumbers[f.id] ?? ''} onChange={(e) => setRefNumbers((s) => ({ ...s, [f.id]: e.target.value }))} className={inputClass} />
                     </Field>
                   ))}
                 </div>
               </Section>
 
-              <Section title="Bookmarks" accent={ACCENTS.bookmarks}>
+              <Section sectionKey="bookmarks" title="Bookmarks" accent={ACCENTS.bookmarks}>
                 <EditSwitch label="Bookmarked" checked={bookmarked} onChange={setBookmarked} />
               </Section>
 
-              <Section title="Private" accent={ACCENTS.private}>
+              <Section sectionKey="private" title="Private" accent={ACCENTS.private}>
                 <EditSwitch label="Marked as Private" checked={isPrivate} onChange={setIsPrivate} />
                 <p className="text-2xs text-muted-foreground mt-2">Hidden from charts and reports when set.</p>
               </Section>
 
-              <Section title="Last Edited" accent={ACCENTS.edited}>
+              <Section sectionKey="lastEdited" title="Last Edited" accent={ACCENTS.edited}>
                 <ReadOnly label="Change Date" value={formatTimestamp(family.fields?.mft_changeDate?.value || family.modified?.timestamp)} />
                 <ReadOnly label="Creation Date" value={formatTimestamp(family.fields?.mft_creationDate?.value || family.created?.timestamp)} />
               </Section>

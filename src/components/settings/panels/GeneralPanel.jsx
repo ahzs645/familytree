@@ -13,6 +13,12 @@ export default function GeneralPanel() {
             value={theme}
             onChange={setTheme}
             options={[
+              // 'system' is the persisted default (see ThemeContext's
+              // normalizeThemePreference), so it leads the list: the control
+              // opens on its own default instead of falling through to the
+              // Select placeholder, and the way back to "follow the OS" sits in
+              // a fixed, predictable spot once a user has picked light or dark.
+              { value: 'system', label: t('settingsPage.general.themeSystem', { defaultValue: 'System' }) },
               { value: 'light', label: t('settingsPage.general.themeLight') },
               { value: 'dark', label: t('settingsPage.general.themeDark') },
             ]}

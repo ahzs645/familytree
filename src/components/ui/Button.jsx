@@ -20,13 +20,19 @@ import { cn } from '../../lib/utils.js';
  * `buttonClasses()` is exported for elements that must look like a button but
  * aren't one (e.g. <label> for file inputs, router <Link>).
  */
+// Bordered variants use `border-input`, not `border-border`. The two tokens
+// used to be the same value; they were split because `--border` is a
+// decorative hairline (card edges, table rules) that should stay quiet, while
+// the edge of a button is what identifies it as a control and has to clear the
+// 3:1 of WCAG 1.4.11. An `outline` button outlined at 1.24:1 was not a visible
+// button.
 const VARIANTS = {
   primary: 'bg-primary text-primary-foreground border border-transparent hover:bg-primary/90',
-  secondary: 'bg-secondary text-secondary-foreground border border-border hover:bg-accent',
-  outline: 'bg-transparent text-foreground border border-border hover:bg-accent',
+  secondary: 'bg-secondary text-secondary-foreground border border-input hover:bg-accent',
+  outline: 'bg-transparent text-foreground border border-input hover:bg-accent',
   ghost: 'bg-transparent text-foreground border border-transparent hover:bg-accent',
   destructive: 'bg-destructive text-destructive-foreground border border-transparent hover:bg-destructive/90',
-  destructiveOutline: 'bg-transparent text-destructive-text border border-border hover:bg-destructive/10',
+  destructiveOutline: 'bg-transparent text-destructive-text border border-input hover:bg-destructive/10',
 };
 
 /**

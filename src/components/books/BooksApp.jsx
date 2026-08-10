@@ -396,7 +396,11 @@ export function BooksApp() {
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <header className="flex flex-wrap items-center gap-1.5 border-b border-border bg-card px-4 py-3">
+      {/* One wrapping row of ~22 controls reads as a wall, and an inline group
+          caption could wrap away from the group it introduces ("Publish:" ended
+          a row while its buttons started the next). Each cluster is its own
+          flex item, so a caption can only wrap together with its controls. */}
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-3">
         <input
           aria-label={t('books.bookTitle')}
           value={book.title}
@@ -419,56 +423,70 @@ export function BooksApp() {
           {t('books.preview.title')}
         </Button>
         <div className={`${optionsOpen ? 'contents' : 'hidden'} sm:contents`}>
-        <Button size="md" variant={dirty ? 'primary' : 'secondary'} onClick={onSave}><Save size={14} /> {t('common.save')}</Button>
-        <Button size="md" onClick={() => setAssistantOpen(true)}><Plus size={14} /> {t('books.newBook')}</Button>
-        <select
-          aria-label={t('books.newFromTemplateAria')}
-          value=""
-          onChange={(e) => { if (e.target.value) onTemplate(e.target.value); }}
-          className={cn(controlClass, 'min-w-[150px]')}
-          title={t('books.newFromTemplateAria')}
-        >
-          <option value="">{t('books.newFromTemplate')}</option>
-          {BOOK_TEMPLATES.map((template) => <option key={template.id} value={template.id}>{t(template.labelKey)}</option>)}
-        </select>
-        <select aria-label={t('books.loadSavedAria')} value="" onChange={(e) => e.target.value && onLoad(e.target.value)} className={cn(controlClass, 'min-w-[140px]')}>
-          <option value="">{t('books.loadSaved')}</option>
-          {savedBooks.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
-        </select>
-        {savedBooks.length > 0 && (
-          <select aria-label={t('books.deleteSavedAria')} value="" onChange={(e) => e.target.value && onDelete(e.target.value)} className={cn(controlClass, 'min-w-[100px]')}>
-            <option value="">{t('books.deleteAction')}</option>
-            {savedBooks.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
-          </select>
-        )}
-        <select aria-label={t('books.bookTheme')} value={book.themeId || DEFAULT_BOOK_THEME_ID} onChange={(event) => setBook((current) => ({ ...current, themeId: event.target.value }))} className={cn(controlClass, 'min-w-[130px]')}>
-          {BOOK_THEME_PRESETS.map((theme) => <option key={theme.id} value={theme.id}>{t(theme.labelKey)}</option>)}
-        </select>
-        <PresentationSettingsControls
-          value={normalizeBookPresentationSettings(book.presentationSettings).pageStyle}
-          onChange={updateBookPageStyle}
-        />
-        <span className="ms-auto text-xs text-muted-foreground">
-          {t('books.export')}:
-        </span>
-        {EXPORT_FORMATS.map((f) => (
-          <Button size="md" key={f.id} onClick={() => onExport(f.id)}><FileText size={14} /> {t(`books.exportFormats.${f.id}`, { defaultValue: f.label })}</Button>
-        ))}
-        <span className="ms-2 text-xs text-muted-foreground">
-          {t('books.publish')}:
-        </span>
-        <label className="inline-flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={includeWebsite}
-            onChange={(e) => setIncludeWebsite(e.target.checked)}
-          />
-          {t('books.includeWebsite')}
-        </label>
-        <Button size="md" onClick={onWebHTML} disabled={busy}><FileDown size={14} /> {t('books.webHtml')}</Button>
-        <Button size="md" onClick={onPDF} disabled={busy}><Printer size={14} /> {t('books.savePdf')}</Button>
-        <Button size="md" onClick={onBundle} disabled={busy}><BookOpen size={14} /> {includeWebsite ? t('books.websiteBundle') : t('books.bookBundle')}</Button>
-        {busy && controllerRef.current && <Button size="md" onClick={() => controllerRef.current?.abort()}>{t('common.cancel')}</Button>}
+          <ToolbarGroup>
+            <Button size="md" variant={dirty ? 'primary' : 'secondary'} onClick={onSave}><Save size={14} /> {t('common.save')}</Button>
+            <Button size="md" onClick={() => setAssistantOpen(true)}><Plus size={14} /> {t('books.newBook')}</Button>
+            <select
+              aria-label={t('books.newFromTemplateAria')}
+              value=""
+              onChange={(e) => { if (e.target.value) onTemplate(e.target.value); }}
+              className={cn(controlClass, 'min-w-[150px]')}
+              title={t('books.newFromTemplateAria')}
+            >
+              <option value="">{t('books.newFromTemplate')}</option>
+              {BOOK_TEMPLATES.map((template) => <option key={template.id} value={template.id}>{t(template.labelKey)}</option>)}
+            </select>
+            <select aria-label={t('books.loadSavedAria')} value="" onChange={(e) => e.target.value && onLoad(e.target.value)} className={cn(controlClass, 'min-w-[140px]')}>
+              <option value="">{t('books.loadSaved')}</option>
+              {savedBooks.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
+            </select>
+            {savedBooks.length > 0 && (
+              <select aria-label={t('books.deleteSavedAria')} value="" onChange={(e) => e.target.value && onDelete(e.target.value)} className={cn(controlClass, 'min-w-[100px]')}>
+                <option value="">{t('books.deleteAction')}</option>
+                {savedBooks.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
+              </select>
+            )}
+          </ToolbarGroup>
+
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+            {/* The theme select showed "Pure" with nothing saying what "Pure" was. */}
+            <label className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-2xs text-muted-foreground">{t('books.bookTheme')}</span>
+              <select
+                aria-label={t('books.bookTheme')}
+                value={book.themeId || DEFAULT_BOOK_THEME_ID}
+                onChange={(event) => setBook((current) => ({ ...current, themeId: event.target.value }))}
+                className={cn(controlClass, 'min-w-[130px]')}
+              >
+                {BOOK_THEME_PRESETS.map((theme) => <option key={theme.id} value={theme.id}>{t(theme.labelKey)}</option>)}
+              </select>
+            </label>
+            <PresentationSettingsControls
+              value={normalizeBookPresentationSettings(book.presentationSettings).pageStyle}
+              onChange={updateBookPageStyle}
+            />
+          </div>
+
+          <ToolbarGroup label={t('books.export')} className="ms-auto">
+            {EXPORT_FORMATS.map((f) => (
+              <Button size="md" key={f.id} onClick={() => onExport(f.id)}><FileText size={14} /> {t(`books.exportFormats.${f.id}`, { defaultValue: f.label })}</Button>
+            ))}
+          </ToolbarGroup>
+
+          <ToolbarGroup label={t('books.publish')}>
+            <label className="inline-flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={includeWebsite}
+                onChange={(e) => setIncludeWebsite(e.target.checked)}
+              />
+              {t('books.includeWebsite')}
+            </label>
+            <Button size="md" onClick={onWebHTML} disabled={busy}><FileDown size={14} /> {t('books.webHtml')}</Button>
+            <Button size="md" onClick={onPDF} disabled={busy}><Printer size={14} /> {t('books.savePdf')}</Button>
+            <Button size="md" onClick={onBundle} disabled={busy}><BookOpen size={14} /> {includeWebsite ? t('books.websiteBundle') : t('books.bookBundle')}</Button>
+            {busy && controllerRef.current && <Button size="md" onClick={() => controllerRef.current?.abort()}>{t('common.cancel')}</Button>}
+          </ToolbarGroup>
         </div>
       </header>
 
@@ -578,6 +596,23 @@ export function BooksApp() {
           onCancel={() => setAssistantOpen(false)}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * One cluster of the header toolbar. The caption is inside the cluster, so a
+ * wrap moves caption and controls together — as a bare sibling in the toolbar
+ * it could end one row while the group it names started the next.
+ */
+function ToolbarGroup({ label, className, children }) {
+  return (
+    <div
+      className={cn('flex flex-wrap items-center gap-1.5', className)}
+      {...(label ? { role: 'group', 'aria-label': label } : null)}
+    >
+      {label ? <span className="text-xs text-muted-foreground">{label}:</span> : null}
+      {children}
     </div>
   );
 }

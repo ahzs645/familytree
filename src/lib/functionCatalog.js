@@ -1,59 +1,42 @@
-export const APP_FUNCTIONS = [
-  { to: '/tree', label: 'Interactive Tree', category: 'Edit' },
-  { to: '/persons', label: 'Edit Persons', category: 'Edit' },
-  { to: '/person/new', label: 'Add Person', category: 'Edit' },
-  { to: '/groups', label: 'Edit Person Groups', category: 'Edit' },
-  { to: '/families', label: 'Edit Families', category: 'Edit' },
-  { to: '/places', label: 'Edit Places', category: 'Edit' },
-  { to: '/sources', label: 'Edit Sources', category: 'Edit' },
-  { to: '/stories', label: 'Edit Stories', category: 'Edit' },
-  { to: '/author', label: 'Author Information', category: 'Edit' },
-  { to: '/familysearch', label: 'FamilySearch', category: 'Edit' },
-  { to: '/web-search', label: 'Web Search', category: 'Edit' },
-  { to: '/media', label: 'Edit Media', category: 'Edit' },
-  { to: '/todos', label: 'Edit ToDo List', category: 'Edit' },
-  { to: '/research', label: 'Research Assistant', category: 'Edit' },
-  { to: '/search', label: 'Search', category: 'Edit' },
-  { to: '/search-and-replace', label: 'Search and Replace', category: 'Edit' },
-  { to: '/repositories', label: 'Source Repositories', category: 'Edit' },
-  { to: '/subtree', label: 'Subtree', category: 'Edit' },
-  { to: '/maintenance', label: 'Database Maintenance', category: 'Edit' },
-  { to: '/custom-validation', label: 'Custom Validation Schemas', category: 'Edit' },
-  { to: '/change-log', label: 'Change Log', category: 'Edit' },
+/**
+ * The command palette's / Settings' view of the destination catalogue.
+ *
+ * This module used to carry its own hand-written list of routes, which drifted
+ * from the sidebar's list in navigationConfig.js. It now derives everything
+ * from the one catalogue there, so ⌘K can never lose a sidebar destination and
+ * the two surfaces cannot be edited apart. Add routes to `APP_DESTINATIONS`.
+ *
+ * Intentionally free of `lucide-react` and every other UI import: this file is
+ * pulled in by `appPreferences.js`, which runs outside React.
+ */
+import { APP_DESTINATIONS, FUNCTION_CATEGORY_ORDER } from './navigationConfig.js';
 
-  { to: '/charts', label: 'Charts', category: 'Charts' },
-  { to: '/saved-charts', label: 'Saved Charts', category: 'Charts' },
-  { to: '/chart-split', label: 'Split Chart', category: 'Charts' },
+const categoryRank = (category) => {
+  const index = FUNCTION_CATEGORY_ORDER.indexOf(category);
+  return index === -1 ? FUNCTION_CATEGORY_ORDER.length : index;
+};
 
-  { to: '/views/virtual-map', label: 'Maps', category: 'Views' },
-  { to: '/views/media-gallery', label: 'Media Gallery', category: 'Views' },
-  { to: '/views/family-quiz', label: 'Family Quiz', category: 'Views' },
-
-  { to: '/reports', label: 'Reports', category: 'Reports' },
-  { to: '/lists', label: 'Lists', category: 'Lists' },
-  { to: '/statistics', label: 'Statistics', category: 'Lists' },
-  { to: '/plausibility-list', label: 'Plausibility List', category: 'Lists' },
-  { to: '/marriages', label: 'Marriage List', category: 'Lists' },
-  { to: '/family-events', label: 'Family Events', category: 'Lists' },
-  { to: '/facts', label: 'Facts List', category: 'Lists' },
-  { to: '/anniversaries', label: 'Anniversary List', category: 'Lists' },
-  { to: '/distinctive-persons', label: 'Distinctive Persons', category: 'Lists' },
-  { to: '/person-analysis', label: 'Person Analysis', category: 'Lists' },
-  { to: '/lds-ordinances', label: 'LDS Ordinances', category: 'Lists' },
-  { to: '/reference-numbering', label: 'Reference Numbering', category: 'Lists' },
-
-  { to: '/publish', label: 'Publish', category: 'Publish' },
-  { to: '/websites', label: 'Websites', category: 'Publish' },
-  { to: '/books', label: 'Family Tree Book', category: 'Publish' },
-  { to: '/export', label: 'Import and Export', category: 'Publish' },
-  { to: '/backup', label: 'Backup and Restore', category: 'Publish' },
-
-  { to: '/favorites', label: 'Favorites', category: 'Favorites' },
-  { to: '/bookmarks', label: 'Bookmarks', category: 'Favorites' },
-  { to: '/labels', label: 'Labels', category: 'Favorites' },
-  { to: '/settings', label: 'Settings', category: 'Favorites' },
-  { to: '/actions', label: 'Actions', category: 'Tools' },
-];
+/**
+ * Every destination, as the palette and the Settings pickers want it: no
+ * icons, a long-form `label` for search text and for the pickers' English
+ * fallback, and ordered by category so the flat "start view" <select> still
+ * reads in clusters.
+ *
+ * Both surfaces render `t(routeLabelKey(to) || label)`, so `label` is the
+ * fallback name rather than the displayed one; it stays the long form ("Edit
+ * Persons") because the palette also searches it verbatim.
+ */
+export const APP_FUNCTIONS = APP_DESTINATIONS
+  // Pair with the catalogue index so ties keep sidebar order without leaning
+  // on Array#sort stability.
+  .map((item, index) => [index, item])
+  .sort(([ai, a], [bi, b]) => categoryRank(a.category) - categoryRank(b.category) || ai - bi)
+  .map(([, item]) => ({
+    to: item.to,
+    label: item.functionLabel || item.label,
+    category: item.category,
+    ...(item.unavailable ? { unavailable: true } : null),
+  }));
 
 export const DEFAULT_FAVORITE_FUNCTIONS = [
   '/tree',

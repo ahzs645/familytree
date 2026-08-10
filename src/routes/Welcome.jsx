@@ -111,17 +111,6 @@ export default function Welcome() {
           </p>
         </section>
 
-        <section className="mb-6 rounded-xl border border-border bg-card p-5 sm:p-6">
-          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-            {t('import.title', { defaultValue: 'Import family tree' })}
-          </div>
-          <h2 className="text-lg font-semibold mb-2">Open an existing tree</h2>
-          <p className="text-sm text-muted-foreground leading-relaxed mb-4">
-            Import a MacFamilyTree package, GEDCOM file, or backup instead of starting from scratch.
-          </p>
-          <ImportDropZone onImported={onImported} />
-        </section>
-
         <ol className="flex items-center gap-2 mb-6 text-xs text-muted-foreground" aria-label={t('onboarding.stepsAria', { defaultValue: 'Onboarding steps' })}>
           <li className={step === 1 ? 'font-semibold text-foreground' : ''}>1. {t('onboarding.step1Label', { defaultValue: 'Tree name' })}</li>
           <li aria-hidden>·</li>
@@ -250,6 +239,23 @@ export default function Welcome() {
             </div>
           )}
         </form>
+
+        {/* The other way in, after the primary task rather than before it.
+            This used to sit above the wizard wrapped in its own card with its
+            own eyebrow and its own heading — three headings deep, all saying
+            "import" — which pushed step 1 below ~1,400px of alternative path on
+            a phone. One heading now, and the drop zone brings its own. */}
+        <section className="mt-8 border-t border-border pt-5">
+          <h2 className="mb-1 text-sm font-semibold">
+            {t('onboarding.openExistingTitle', { defaultValue: 'Already have a tree?' })}
+          </h2>
+          <p className="mb-3 text-sm text-muted-foreground leading-relaxed">
+            {t('onboarding.openExistingBody', {
+              defaultValue: 'Import a MacFamilyTree package, GEDCOM file, or backup instead of starting from scratch.',
+            })}
+          </p>
+          <ImportDropZone onImported={onImported} />
+        </section>
       </div>
     </div>
   );

@@ -3,9 +3,9 @@ import { runPlausibilityChecks } from './plausibility.js';
 import { readConclusionType, readField, readRef } from './schema.js';
 import { personSummary, familySummary, placeSummary, sourceSummary, genderLabel, NO_NAME } from '../models/index.js';
 import { parseEventDate, formatEventDate } from '../utils/formatDate.js';
-import { compareStrings, getCurrentLocalization, localeWithExtensions } from './i18n.js';
+import { compareStrings, getCurrentLocalization, languageCode, localeWithExtensions } from './i18n.js';
 import { loadResearchCompleteness } from './researchCompleteness.js';
-import { buildPersonLineage } from './personLineage.js';
+import { buildPersonLineage, stripPatrilinealConnectives } from './personLineage.js';
 import {
   FAMILY_EVENT_TYPES,
   labelForCatalogType,
@@ -86,6 +86,43 @@ export async function loadPersonRows() {
     })
     .filter(Boolean)
     .sort((a, b) => compareStrings(a.fullName, b.fullName));
+}
+
+const ARABIC_SCRIPT_RE = /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufefc]/;
+
+/**
+ * Fraction of person rows whose patrilineal descriptor is written in Arabic.
+ *
+ * Note the connectives are stripped first: buildPersonLineage attaches بن/بنت
+ * to *any* recorded father chain, so an all-Latin English tree also produces
+ * an `arabicPatrilinealName` for most of its people ("John بن Samir"). Only the
+ * names inside the chain say whether a tree is genuinely Arabic.
+ */
+export function patrilinealNameShare(rows = []) {
+  const total = rows.length;
+  if (!total) return 0;
+  let arabic = 0;
+  for (const row of rows) {
+    const names = stripPatrilinealConnectives(row?.arabicPatrilinealName);
+    if (names && ARABIC_SCRIPT_RE.test(names)) arabic += 1;
+  }
+  return arabic / total;
+}
+
+// A fifth of the tree is enough: real Arabic trees sit far above it (the
+// reference MacFamilyTree database scores 0.83 across 836 people) and a Latin
+// tree scores 0, so the gap is wide enough not to need a delicate threshold.
+export const PATRILINEAL_TREE_SHARE = 0.2;
+
+/**
+ * Whether the Arabic lineage name is worth showing by default for this tree.
+ * True when the reader is working in Arabic / RTL, or when the tree's own
+ * records are patrilineal. False for an all-Latin English tree, where the
+ * descriptor is a mechanical artefact rather than how anyone names people.
+ */
+export function isPatrilinealNameTree(rows = [], localization = getCurrentLocalization()) {
+  if (languageCode(localization?.locale) === 'ar' || localization?.direction === 'rtl') return true;
+  return patrilinealNameShare(rows) >= PATRILINEAL_TREE_SHARE;
 }
 
 export async function loadMarriageRows() {

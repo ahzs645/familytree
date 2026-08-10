@@ -59,20 +59,40 @@
     --secondary: 220 14% 96%;
     --secondary-foreground: 222 14% 11%;
     --muted: 220 14% 96%;
-    --muted-foreground: 220 9% 46%;
+    /* 45%, not 46%: on `--muted` (the fill this pairs with most often — table
+       group headers, chips, code) 46% landed on 4.42:1, just under the 4.5
+       body-text minimum. One point of lightness buys 4.58:1 there and 5.03:1
+       on the page. */
+    --muted-foreground: 220 9% 45%;
     --accent: 220 14% 96%;
     --accent-foreground: 222 14% 11%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
     --destructive-text: 0 72% 42%;
-    --success: 160 84% 39%;
+    /* `success` / `warning` are solid fills and status dots — non-text UI, so
+       they owe 3:1 against the page (WCAG 1.4.11). The bright versions of both
+       (39% / 50% lightness) sat at 2.59:1 and 2.14:1 on white: a green or amber
+       dot that a sighted user reads as "a dot" but a low-vision one reads as
+       nothing. Darkened to clear 3:1. `*-text` is the separate, darker token
+       for anything that is actually type; it is unchanged. */
+    --success: 160 84% 34%;
     --success-foreground: 0 0% 100%;
     --success-text: 158 64% 28%;
-    --warning: 38 92% 50%;
+    --warning: 38 92% 41%;
     --warning-foreground: 26 83% 14%;
     --warning-text: 28 80% 31%;
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
+    /* `border` and `input` were the same grey doing two different jobs, and the
+       shared value was tuned for the decorative one: 1.24:1, invisible as a
+       control boundary. They are split by role now.
+         --border  hairlines, dividers, card edges. Decoration, not a control
+                   boundary, so 1.4.11 does not apply; darkened enough to read
+                   as a line without turning every card into a wireframe.
+         --input   the boundary that *is* the control (an unchecked checkbox is
+                   nothing but this border). Owes 3:1 against whatever it sits
+                   on: 3.48:1 on the page/card, 3.17:1 on a muted or selected
+                   row. */
+    --border: 220 13% 84%;
+    --input: 220 13% 56%;
     --ring: var(--interactive);
     --radius: 0.5rem;
   }
@@ -103,8 +123,11 @@
     --warning: 38 92% 55%;
     --warning-foreground: 224 24% 7%;
     --warning-text: 43 96% 70%;
-    --border: 224 14% 22%;
-    --input: 224 14% 22%;
+    /* Same split as light. Dark `--input` is measured against `--card` (11%),
+       the lightest surface a control sits on and therefore the worst case:
+       3.21:1 on a muted row, 3.81:1 on a card, 4.13:1 on the page. */
+    --border: 224 14% 26%;
+    --input: 224 14% 49%;
     --ring: var(--interactive);
   }
 
@@ -249,8 +272,11 @@ input[type="checkbox"]:not(.sr-only) {
 input[type="radio"]:not(.sr-only) {
   border-radius: 9999px;
 }
-input[type="checkbox"]:not(.sr-only)::before,
-input[type="radio"]:not(.sr-only)::before {
+/* The tick / dot lives on ::after, not ::before. ::before is reserved as the
+ * touch hit-area overlay (see the `pointer: coarse` block at the bottom of this
+ * file) — the control has two pseudo-elements and needs both. */
+input[type="checkbox"]:not(.sr-only)::after,
+input[type="radio"]:not(.sr-only)::after {
   content: "";
   width: 0.625rem;
   height: 0.625rem;
@@ -258,10 +284,10 @@ input[type="radio"]:not(.sr-only)::before {
   transform: scale(0);
   transition: transform 100ms ease-out;
 }
-input[type="checkbox"]:not(.sr-only)::before {
+input[type="checkbox"]:not(.sr-only)::after {
   clip-path: polygon(14% 44%, 0 59%, 40% 100%, 100% 19%, 84% 4%, 39% 69%);
 }
-input[type="radio"]:not(.sr-only)::before {
+input[type="radio"]:not(.sr-only)::after {
   border-radius: 9999px;
 }
 input[type="checkbox"]:not(.sr-only):checked,
@@ -269,8 +295,8 @@ input[type="radio"]:not(.sr-only):checked {
   border-color: hsl(var(--primary));
   background: hsl(var(--primary));
 }
-input[type="checkbox"]:not(.sr-only):checked::before,
-input[type="radio"]:not(.sr-only):checked::before {
+input[type="checkbox"]:not(.sr-only):checked::after,
+input[type="radio"]:not(.sr-only):checked::after {
   transform: scale(1);
 }
 input[type="checkbox"]:not(.sr-only):disabled,
@@ -320,19 +346,62 @@ input[type="radio"]:not(.sr-only):disabled {
    *
    * `summary` is here because a <details> disclosure is a real target — the
    * Persons filter and the Heritage Tree overflow are both one — and it matches
-   * none of the selectors above. */
+   * none of the selectors above.
+   *
+   * Unlike min-height, min-width can make something *smaller* than its content
+   * when the element is a flex item — see the `.no-scrollbar` exception below
+   * before widening this selector. */
   button,
   [role="button"],
   summary {
     min-width: 40px;
   }
 
+  /* A horizontally scrolling strip is the one place `min-width` actively
+   * hurts. On a flex item it replaces `min-width: auto`, and `auto` is what
+   * gives the item its min-content floor — without it the item shrinks below
+   * its own label and the text overlaps its neighbour. `.no-scrollbar` marks
+   * exactly those strips (editor section nav, chart option tabs, template
+   * tabs); their buttons are text chips already wider than 40px, so putting
+   * the floor back costs no touch target. Narrowing where `min-width` applies,
+   * not widening it. */
+  .no-scrollbar button,
+  .no-scrollbar [role="button"],
+  .no-scrollbar summary {
+    min-width: auto;
+  }
+
   /* The label wrapping a checkbox is usually the real target, but the box
-   * itself has to be gettable when it stands alone in a table cell. */
+   * itself has to be gettable when it stands alone in a table cell — and list-
+   * row selection is the most-tapped control in the app.
+   *
+   * Grow the target, not the drawing. A 40x40 painted checkbox reads as a
+   * broken image, so the box stays 24px and ::before extends the *hit* area
+   * 8px past every edge of it. A pseudo-element is part of its originating
+   * element for hit testing, so a tap in the outset toggles the box; it paints
+   * nothing. (The insets are -9px, not -8: an absolutely positioned child is
+   * placed against its container's padding box, which the 1px border makes
+   * 22px wide. 22 + 9 + 9 = 40, i.e. 8px clear of the 24px border box.)
+   *
+   * The matching `margin-block` is what keeps that overlay honest. An outset
+   * alone is out of flow, so in a dense list two rows' overlays would sit on
+   * top of each other and the lower row would silently win the tap. The 8px
+   * margins make the checkbox's own margin box 40px tall, so the row that
+   * contains it is at least 40px tall too, and no two outsets can meet.
+   * Horizontal outset is left unreserved on purpose: what sits beside a
+   * checkbox is its own <label> text (same target) or cell padding. */
   input[type="checkbox"]:not(.sr-only),
   input[type="radio"]:not(.sr-only) {
+    position: relative;
     width: 1.5rem;
     height: 1.5rem;
+    margin-block: 8px;
+  }
+  input[type="checkbox"]:not(.sr-only)::before,
+  input[type="radio"]:not(.sr-only)::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
   }
 
   input[type="range"] {

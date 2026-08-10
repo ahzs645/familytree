@@ -1167,7 +1167,7 @@
       "attachMedia": "Attach media folder…",
       "choose": "Choose GEDCOM or GedZip…",
       "conflictSummary": "Conflict summary: GEDCOM records are imported with new local IDs, so existing records are not overwritten.",
-      "counts": "{persons} persons · {families} families · {sources} sources · {issues} issue(s)",
+      "counts": "Persons {persons} · Families {families} · Sources {sources} · Issues {issues}",
       "description": "Merge .ged, .uged, .uged16, or GedZip .zip files from another tool. Records are added with new local IDs.",
       "importReviewed": "Import reviewed GEDCOM",
       "line": "Line {line}",
@@ -1176,7 +1176,10 @@
       "modeLenient": "Lenient",
       "modeReview": "Review warnings",
       "modeStrict": "Strict",
-      "moreIssues": "+{count} more issue(s) — resolve blocking errors or switch to Lenient mode to proceed.",
+      "moreIssues": {
+        "one": "+{count} more issue — resolve blocking errors or switch to Lenient mode to proceed.",
+        "other": "+{count} more issues — resolve blocking errors or switch to Lenient mode to proceed."
+      },
       "review": "GEDCOM review",
       "title": "GEDCOM / GedZip import"
     },
@@ -1992,14 +1995,20 @@
       "useEntryImage": "Use as Entry Image"
     },
     "add": {
-      "addButton": "Add {count} file(s)",
+      "addButton": {
+        "one": "Add {count} file",
+        "other": "Add {count} files"
+      },
       "adding": "Adding…",
       "chooseContainer": "Choose a record…",
       "container": "Target record",
       "containerType": "Record type",
       "dropMessage": "Drag files here or click to select files…",
       "fileTypes": "Pictures, PDFs, audio, and video",
-      "filesChosen": "{count} file(s) selected",
+      "filesChosen": {
+        "one": "{count} file selected",
+        "other": "{count} files selected"
+      },
       "selected": "Media to add to “{name}”",
       "subtitle": "Choose the record that will contain the new media, then select files.",
       "title": "Add Media"
@@ -2028,7 +2037,7 @@
       "everywhere": "Delete media record and file everywhere",
       "everywhereHint": "Removes every relation, the stored file, and the media record. This cannot be undone.",
       "fromRecord": "Remove from record",
-      "summary": "{mediaCount} media record(s), referenced {referenceCount} time(s).",
+      "summary": "Media records: {mediaCount}. References: {referenceCount}.",
       "title": "Delete Media…",
       "working": "Updating…"
     },
@@ -2081,27 +2090,45 @@
       "unknownDate": "Unknown date"
     },
     "imageEditorTitle": "Edit & Enhance Picture",
-    "itemCount": "{count} item(s)",
+    "itemCount": {
+      "one": "{count} item",
+      "other": "{count} items"
+    },
     "readOnlyGallery": "Read-only gallery",
     "readOnlyReport": "Read-only gallery report",
     "selectItem": "Select {name}",
     "selectedVisible": "{visible}/{count} selected visible",
     "status": {
-      "added": "Added {count} media record(s) to {name}.",
+      "added": {
+        "one": "Added {count} media record to {name}.",
+        "other": "Added {count} media records to {name}."
+      },
       "addedUrl": "Added URL media record.",
       "adding": "Adding media files…",
       "addingUrl": "Adding URL…",
       "cropped": "Image cropped.",
       "cropping": "Cropping image…",
-      "deleted": "Deleted {count} media record(s) everywhere.",
-      "detached": "Removed {count} media relation(s).",
+      "deleted": {
+        "one": "Deleted {count} media record everywhere.",
+        "other": "Deleted {count} media records everywhere."
+      },
+      "detached": {
+        "one": "Removed {count} media relation.",
+        "other": "Removed {count} media relations."
+      },
       "editReadFailed": "Edited image could not be read.",
       "entryImageSet": "Set the entry image for {name}.",
-      "exported": "Exported {count} file(s).",
+      "exported": {
+        "one": "Exported {count} file.",
+        "other": "Exported {count} files."
+      },
       "exporting": "Exporting selected media…",
       "imageEditFailed": "Image edit failed: {message}",
       "imageUpdated": "Image updated.",
-      "matched": "Matched {count} media file(s).",
+      "matched": {
+        "one": "Matched {count} media file.",
+        "other": "Matched {count} media files."
+      },
       "matching": "Matching media folder…",
       "noExportableFiles": "The selected records have no exportable local files or URLs.",
       "noLocalAsset": "No local media asset is available to open.",
@@ -2112,7 +2139,7 @@
       "rotating": "Rotating image…",
       "saved": "Saved",
       "savingEdit": "Saving edited image…",
-      "unlockDelete": "Unlock the selected media record(s) before deleting.",
+      "unlockDelete": "Unlock the selected media before deleting.",
       "unlockEdit": "Unlock this media record before editing its image.",
       "unlockReplace": "Unlock this media record before replacing its file.",
       "unlockSave": "Unlock this media record before saving."
@@ -2276,7 +2303,7 @@
     "slideshow": "Slideshow",
     "smartFilters": "Smart filters",
     "sources": "Sources",
-    "statistics": "Stats",
+    "statistics": "Statistics",
     "stories": "Stories",
     "subtree": "Subtree",
     "templates": "Templates",

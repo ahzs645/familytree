@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Dna } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { readRef } from '../lib/schema.js';
 import { personSummary } from '../models/index.js';
 import { MasterDetailList } from '../components/editors/MasterDetailList.jsx';
@@ -13,6 +15,7 @@ import { RecordLockButton } from '../components/editors/RecordLockButton.jsx';
 import { useRecordEditor } from '../components/editors/useRecordEditor.js';
 import { useRecords } from '../lib/data/useRecords.js';
 import { PageTitle } from '../components/ui/PageTitle.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
 
 const TEST_TYPES = ['Autosomal', 'ATDNA', 'Y-DNA', 'MTDNA', 'mtDNA', 'X-DNA', 'Other'];
 const STATUS_VALUES = ['Ordered', 'Processing', 'Complete', 'Needs Review', 'Archived'];
@@ -31,10 +34,11 @@ function personLabel(record) {
 }
 
 export default function DNAResults() {
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const queryDnaId = searchParams.get('dnaId');
   const {
-    rows: results, active, activeId, setActiveId, values, setValues,
+    rows: results, loading: resultsLoading, active, activeId, setActiveId, values, setValues,
     dirty, saving, status, onCreate, onSave, onDelete, onToggleLock,
   } = useRecordEditor({
     recordType: 'DNATestResult',
@@ -69,6 +73,17 @@ export default function DNAResults() {
       </div>
     );
   };
+
+  const emptyState = (
+    <EmptyState
+      icon={Dna}
+      title={t('dnaPage.empty.title', { defaultValue: 'No DNA tests recorded' })}
+      description={t('dnaPage.empty.body', {
+        defaultValue: 'Keep each test beside the person who took it — lab, kit number, haplogroup, shared centimorgans — so a match you were sent two years ago still means something when a paper trail finally catches up with it.',
+      })}
+      action={{ label: t('dnaPage.empty.createAction', { defaultValue: 'Add a DNA test' }), onClick: onCreate }}
+    />
+  );
 
   const activePerson = personById.get(values.person);
   const detailMode = dnaDetailMode(values.testType);
@@ -171,7 +186,7 @@ export default function DNAResults() {
         <textarea value={values.note || ''} rows={6} onChange={(e) => setValues({ ...values, note: e.target.value })} className={formClasses.textarea} />
       </section>
     </div>
-  ) : <div className="p-10 text-muted-foreground">No DNA result selected.</div>;
+  ) : emptyState;
 
   return (
     <div className="flex flex-col h-full">
@@ -181,16 +196,24 @@ export default function DNAResults() {
         <Button variant="primary" size="sm" onClick={onCreate} className="ms-auto">+ New</Button>
       </header>
       <div className="flex-1 min-h-0">
-        <MasterDetailList
-          items={results}
-          activeId={activeId}
-          onPick={setActiveId}
-          renderRow={renderRow}
-          placeholder="Search DNA results..."
-          detail={detail}
-          emptyTitle="No DNA results yet"
-          emptyHint="Tap + New to add a DNA test result."
-        />
+        {/* Nothing to search or pick from yet: give the whole region to the
+            empty state instead of hiding it behind an empty list pane. */}
+        {!resultsLoading && results.length === 0 ? emptyState : (
+          <MasterDetailList
+            items={results}
+            activeId={activeId}
+            onPick={setActiveId}
+            renderRow={renderRow}
+            placeholder="Search DNA results..."
+            detail={detail}
+            emptyTitle={results.length === 0
+              ? t('dnaPage.empty.listTitle', { defaultValue: 'No DNA results yet' })
+              : t('dnaPage.empty.filteredTitle', { defaultValue: 'No DNA results match' })}
+            emptyHint={results.length === 0
+              ? t('dnaPage.empty.listHint', { defaultValue: 'Tests you add show up in this list.' })
+              : t('dnaPage.empty.filteredHint', { defaultValue: 'Clear the search box to see all your tests.' })}
+          />
+        )}
       </div>
     </div>
   );

@@ -125,7 +125,15 @@ export function EditorSectionNavBar({ className }) {
             scrollChipIntoView(s.id);
           }}
           className={cn(
-            'snap-start whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors',
+            // `shrink-0` is load-bearing. A flex item won't normally shrink past
+            // its min-content width — for nowrap text that's the whole label —
+            // but the `pointer: coarse` touch-target rule in index.css sets
+            // `min-width: 40px` on every button, which replaces the implicit
+            // `min-width: auto` supplying that floor. Without this, every chip
+            // collapses to 40px on touch while its label keeps painting at full
+            // width, smearing the labels over each other instead of letting the
+            // strip scroll.
+            'shrink-0 snap-start whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors',
             s.id === activeId
               ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground hover:bg-accent hover:text-foreground'

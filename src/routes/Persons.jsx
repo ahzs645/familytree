@@ -8,7 +8,7 @@ import { useActivePerson } from '../contexts/ActivePersonContext.jsx';
 import { compareStrings, formatInteger, getCurrentLocalization } from '../lib/i18n.js';
 import { buildPersonContext } from '../lib/personContext.js';
 import { downloadRowsAsCsv, downloadRowsAsJson } from '../lib/listExport.js';
-import { loadPersonRows } from '../lib/listData.js';
+import { isPatrilinealNameTree, loadPersonRows } from '../lib/listData.js';
 import { useIsMobile } from '../lib/useIsMobile.js';
 import { Select } from '../components/ui/Select.jsx';
 import { useListSelection } from '../components/lists/useListSelection.js';
@@ -39,7 +39,10 @@ const ME_PERSON_STORAGE_KEY = 'cloudtreeweb:mePersonId';
 
 const LIST_COLUMN_DEFS = [
   { key: 'fullName', labelKey: 'persons.columns.fullName', alwaysVisible: true },
-  { key: 'arabicPatrilinealName', labelKey: 'persons.columns.arabicPatrilinealName' },
+  // Off unless the tree is actually patrilineal — see isPatrilinealNameTree.
+  // A father chain is built for any tree with recorded parents, so leaving this
+  // on by default put "بن Samir" under every English name in an English tree.
+  { key: 'arabicPatrilinealName', labelKey: 'persons.columns.arabicPatrilinealName', defaultVisible: false },
   { key: 'lifespan', labelKey: 'persons.columns.lifespan' },
   { key: 'outsideFamily', labelKey: 'persons.columns.outsideFamilyMarker' },
   { key: 'bookmarked', labelKey: 'persons.columns.bookmarkedMarker' },
@@ -54,10 +57,31 @@ const LIST_COLUMN_DEFS = [
 
 export default function Persons() {
   const { t } = useTranslation();
-  const [persons, setPersons] = useState([]);
-  const [activeId, setActiveId] = useState(null);
+  const [rows, setRows] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const loaded = await loadPersonRows();
+      if (!cancelled) setRows(loaded);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!rows) return <div className="p-10 text-muted-foreground">{t('persons.loading')}</div>;
+  return <PersonsPage initialPersons={rows} />;
+}
+
+// Split from the loader above so the page mounts with its rows already in hand.
+// useColumnVisibility freezes — and immediately persists — its visibility map on
+// mount, and the Arabic lineage column's default is derived from those rows, so
+// the rows have to exist before this component's first render.
+function PersonsPage({ initialPersons }) {
+  const { t } = useTranslation();
+  const [persons, setPersons] = useState(initialPersons);
   const [context, setContext] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
   const [mobilePane, setMobilePane] = useState('list');
   const [mePersonId, setMePersonId] = useState(() => {
@@ -70,7 +94,11 @@ export default function Persons() {
   const [kinshipById, setKinshipById] = useState(new Map());
   const isMobile = useIsMobile();
   const { recordName: sharedActivePersonId, setActivePerson } = useActivePerson();
-  const initialSharedActivePersonId = useRef(sharedActivePersonId);
+  const [activeId, setActiveId] = useState(() => (
+    initialPersons.some((person) => person.id === sharedActivePersonId)
+      ? sharedActivePersonId
+      : initialPersons.find((person) => person.startPerson)?.id || initialPersons[0]?.id || null
+  ));
   const navigate = useNavigate();
   const modal = useModal();
   const localization = getCurrentLocalization();
@@ -98,30 +126,29 @@ export default function Persons() {
     if (isMobile) setMobilePane('detail');
   };
 
+  // Publish the row the page opened on; subsequent picks go through pick().
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const rows = await loadPersonRows();
-      if (cancelled) return;
-      setPersons(rows);
-      const initialSharedId = initialSharedActivePersonId.current;
-      const initialId = rows.some((person) => person.id === initialSharedId)
-        ? initialSharedId
-        : rows.find((person) => person.startPerson)?.id || rows[0]?.id || null;
-      setActiveId(initialId);
-      if (initialId) setActivePerson(initialId);
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // Initial route load only; subsequent picks are handled by pick().
+    if (activeId) setActivePerson(activeId);
+    // Mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // An Arabic tree keeps its lineage column; an all-Latin English tree, where
+  // the chain is a mechanical artefact, does not. Either way the column chooser
+  // can turn it back on, and "Reset defaults" lands on the same answer because
+  // it reads defaultVisible from this same list.
+  const patrilinealTree = useMemo(
+    () => isPatrilinealNameTree(initialPersons, localization),
+    [initialPersons, localizationKey]
+  );
   const listColumns = useMemo(
-    () => LIST_COLUMN_DEFS.map((c) => ({ key: c.key, label: t(c.labelKey), alwaysVisible: c.alwaysVisible, defaultVisible: c.defaultVisible })),
-    [t]
+    () => LIST_COLUMN_DEFS.map((c) => ({
+      key: c.key,
+      label: t(c.labelKey),
+      alwaysVisible: c.alwaysVisible,
+      defaultVisible: c.key === 'arabicPatrilinealName' ? patrilinealTree : c.defaultVisible,
+    })),
+    [t, patrilinealTree]
   );
   const columnVisibility = useColumnVisibility('persons', listColumns);
   const report = useListReportOptions();
@@ -246,8 +273,6 @@ export default function Persons() {
   // The phone's app bar shows this under the page name, so the page does not
   // need a row for it.
   useSetPageMeta(isMobile ? summaryLine : null);
-
-  if (loading) return <div className="p-10 text-muted-foreground">{t('persons.loading')}</div>;
 
   const filterOptions = [
     { value: 'all', label: t('persons.all') },
@@ -475,8 +500,11 @@ export default function Persons() {
                       <BdiText>{kinshipById.get(active.id).label}</BdiText>
                     </div>
                   ) : null}
-                  {active.arabicPatrilinealName && !active.nameIsPatrilineal ? (
-                    <div className="mt-2 text-sm text-muted-foreground" dir="rtl">
+                  {/* Same rule and same bidi handling as the list row: shown
+                      when the lineage column is on, and left to follow the
+                      surrounding direction instead of forcing RTL. */}
+                  {columnVisibility.isVisible('arabicPatrilinealName') && active.arabicPatrilinealName && !active.nameIsPatrilineal ? (
+                    <div className="mt-2 text-sm text-muted-foreground">
                       <BdiText>{active.arabicPatrilinealName}</BdiText>
                     </div>
                   ) : null}

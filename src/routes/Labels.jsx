@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Tags } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import { readLabel, readRef } from '../lib/schema.js';
 import { recordDisplayLabel } from '../components/editors/RelatedRecordEditors.jsx';
@@ -16,6 +18,7 @@ import { useRecords } from '../lib/data/useRecords.js';
 import { deleteWithChangeLog, stringField } from '../lib/recordWrite.js';
 import { toCssHexColor } from '../lib/labelColors.js';
 import { PageTitle } from '../components/ui/PageTitle.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
 
 function labelName(record) {
   return readLabel(record).name || record.recordName;
@@ -52,11 +55,12 @@ function labelApplyValues(record, values) {
 }
 
 export default function Labels() {
+  const { t } = useTranslation();
   const modal = useModal();
   const [searchParams] = useSearchParams();
   const queryLabelId = searchParams.get('labelId');
   const {
-    rows: labels, active, activeId, setActiveId, values, setValues,
+    rows: labels, loading: labelsLoading, active, activeId, setActiveId, values, setValues,
     dirty, saving, status, setStatus, onCreate, onSave, onToggleLock,
   } = useRecordEditor({
     recordType: 'Label',
@@ -114,6 +118,17 @@ export default function Labels() {
       </div>
     );
   };
+
+  const emptyState = (
+    <EmptyState
+      icon={Tags}
+      title={t('labelsPage.empty.title', { defaultValue: 'No labels yet' })}
+      description={t('labelsPage.empty.body', {
+        defaultValue: 'A label is a colour you can put on any record — Verified, Needs a source, Ask Aunt Mary — and then use to pick those records out again from a list of thousands.',
+      })}
+      action={{ label: t('labelsPage.empty.createAction', { defaultValue: 'Create a label' }), onClick: onCreate }}
+    />
+  );
 
   const detail = active ? (
     <div className="p-5 max-w-3xl">
@@ -175,7 +190,7 @@ export default function Labels() {
         )}
       </section>
     </div>
-  ) : <div className="p-10 text-muted-foreground">No label selected.</div>;
+  ) : emptyState;
 
   return (
     <div className="flex flex-col h-full">
@@ -185,14 +200,24 @@ export default function Labels() {
         <Button variant="primary" size="sm" onClick={onCreate} className="ms-auto">+ New</Button>
       </header>
       <div className="flex-1 min-h-0">
-        <MasterDetailList
-          items={labels}
-          activeId={activeId}
-          onPick={setActiveId}
-          renderRow={renderRow}
-          placeholder="Search labels..."
-          detail={detail}
-        />
+        {/* Nothing to search or pick from yet: give the whole region to the
+            empty state instead of hiding it behind an empty list pane. */}
+        {!labelsLoading && labels.length === 0 ? emptyState : (
+          <MasterDetailList
+            items={labels}
+            activeId={activeId}
+            onPick={setActiveId}
+            renderRow={renderRow}
+            placeholder="Search labels..."
+            detail={detail}
+            emptyTitle={labels.length === 0
+              ? t('labelsPage.empty.listTitle', { defaultValue: 'No labels yet' })
+              : t('labelsPage.empty.filteredTitle', { defaultValue: 'No labels match' })}
+            emptyHint={labels.length === 0
+              ? t('labelsPage.empty.listHint', { defaultValue: 'Labels you create show up in this list.' })
+              : t('labelsPage.empty.filteredHint', { defaultValue: 'Clear the search box to see all your labels.' })}
+          />
+        )}
       </div>
     </div>
   );

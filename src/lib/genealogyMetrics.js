@@ -1,18 +1,59 @@
 import { Gender } from '../models/index.js';
 import { getAppDataClient } from './data/AppDataClient.js';
+import { formatInteger, getCurrentLocalization, languageCode, resolveLocalization } from './i18n.js';
+import { yearFromListDate } from './listGrouping.js';
 import { refToRecordName } from './recordRef.js';
 import { readField } from './schema.js';
 import { sosaGeneration, sosaRelation } from './sosa.js';
 
 const DEFAULT_LIMIT = 100000;
 
-function parseMetricYear(value) {
+/**
+ * Pull the year out of whatever the importer stored — `18 APR 1830`,
+ * `ABT 1925`, `BET 1830 AND 1840`, `1830-04-18`, or a bare `1830`.
+ *
+ * GEDCOM dates lead with the day, so "the first run of digits" is the *day*,
+ * not the year: `18 APR 1830` used to parse as year 18, which turned every
+ * lifespan negative and filed the whole tree under the "1th century".
+ * `yearFromListDate` is the shared parser the list views already use; it
+ * requires 3-4 digits, so day and month numbers can never win. listGrouping.js
+ * imports nothing, so reusing it here introduces no cycle.
+ */
+export function parseMetricYear(value) {
   if (value == null) return null;
   const raw = typeof value === 'object' && 'value' in value ? value.value : value;
-  const match = String(raw ?? '').match(/-?\d{1,4}/);
-  if (!match) return null;
-  const year = Number.parseInt(match[0], 10);
-  return Number.isFinite(year) ? year : null;
+  return yearFromListDate(raw);
+}
+
+/** English ordinal suffixes keyed by the categories `Intl.PluralRules` returns. */
+const EN_ORDINAL_SUFFIXES = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
+
+/**
+ * Format a century number the way the current language writes it: "21st" in
+ * English, plain localized digits everywhere else. An ordinal suffix is an
+ * English-only concern — appending "th" to Vietnamese or Arabic would be
+ * wrong — so the suffix is derived from `Intl.PluralRules(..., 'ordinal')`
+ * and only when the UI language is actually English.
+ *
+ * @param {unknown} century
+ * @param {object} [localization]
+ */
+export function formatCenturyOrdinal(century, localization = getCurrentLocalization()) {
+  // Century buckets arrive as strings ("19") from the metric maps, so guard
+  // the blank case explicitly — Number('') is 0, which would print "0th".
+  const raw = typeof century === 'string' ? century.trim() : century;
+  if (raw == null || raw === '') return '';
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return String(raw);
+  const resolved = resolveLocalization(localization);
+  const digits = formatInteger(value, resolved);
+  if (languageCode(resolved.locale) !== 'en') return digits;
+  try {
+    const category = new Intl.PluralRules(resolved.locale, { type: 'ordinal' }).select(value);
+    return `${digits}${EN_ORDINAL_SUFFIXES[category] || EN_ORDINAL_SUFFIXES.other}`;
+  } catch {
+    return `${digits}${EN_ORDINAL_SUFFIXES.other}`;
+  }
 }
 
 export async function loadGenealogyMetricRecords(options = {}) {

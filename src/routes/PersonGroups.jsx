@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { UsersRound } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { readRef, writeRef } from '../lib/schema.js';
 import { personSummary } from '../models/index.js';
 import { MasterDetailList } from '../components/editors/MasterDetailList.jsx';
@@ -44,7 +46,7 @@ export default function PersonGroups() {
   const [searchParams] = useSearchParams();
   const queryGroupId = searchParams.get('groupId');
   const {
-    rows: groups, active, activeId, setActiveId, values, setValues,
+    rows: groups, loading: groupsLoading, active, activeId, setActiveId, values, setValues,
     dirty, saving, status, setStatus, onCreate, onSave, onToggleLock,
   } = useRecordEditor({
     recordType: 'PersonGroup',
@@ -130,6 +132,17 @@ export default function PersonGroups() {
     await deleteWithChangeLog(rel.recordName, 'PersonGroupRelation');
   };
 
+  const emptyState = (
+    <EmptyState
+      icon={UsersRound}
+      title={t('personGroups.empty.title', { defaultValue: 'No groups yet' })}
+      description={t('personGroups.empty.body', {
+        defaultValue: 'A group gathers people your tree does not otherwise connect — everyone who sailed on the same passage, the households in one parish register, the cousins you are still trying to place — and colours them wherever they appear.',
+      })}
+      action={{ label: t('personGroups.empty.createAction', { defaultValue: 'Create a group' }), onClick: onCreate }}
+    />
+  );
+
   const detail = active ? (
     <div className="p-5 max-w-3xl">
       <div className="flex items-center gap-2 mb-4">
@@ -167,7 +180,7 @@ export default function PersonGroups() {
         </div>
       </section>
     </div>
-  ) : <div className="p-10 text-muted-foreground">No group selected.</div>;
+  ) : emptyState;
 
   return (
     <div className="flex flex-col h-full">
@@ -177,7 +190,24 @@ export default function PersonGroups() {
         <Button variant="primary" size="sm" onClick={onCreate} className="ms-auto">+ New</Button>
       </header>
       <div className="flex-1 min-h-0">
-        <MasterDetailList items={groups} activeId={activeId} onPick={setActiveId} renderRow={(g) => <div className="text-sm">{groupName(g)}</div>} placeholder="Search groups..." detail={detail} emptyTitle="No groups yet" emptyHint="Tap + New to create a group." />
+        {/* Nothing to search or pick from yet: give the whole region to the
+            empty state instead of hiding it behind an empty list pane. */}
+        {!groupsLoading && groups.length === 0 ? emptyState : (
+          <MasterDetailList
+            items={groups}
+            activeId={activeId}
+            onPick={setActiveId}
+            renderRow={(g) => <div className="text-sm">{groupName(g)}</div>}
+            placeholder="Search groups..."
+            detail={detail}
+            emptyTitle={groups.length === 0
+              ? t('personGroups.empty.listTitle', { defaultValue: 'No groups yet' })
+              : t('personGroups.empty.filteredTitle', { defaultValue: 'No groups match' })}
+            emptyHint={groups.length === 0
+              ? t('personGroups.empty.listHint', { defaultValue: 'Groups you create show up in this list.' })
+              : t('personGroups.empty.filteredHint', { defaultValue: 'Clear the search box to see all your groups.' })}
+          />
+        )}
       </div>
       <RelativesSelectionSheet
         open={relativeSheetOpen}

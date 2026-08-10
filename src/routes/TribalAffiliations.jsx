@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Landmark } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { buildSeedImportPlan, IRAQI_TRIBES_SEED } from '../lib/arabicTribesDataPackage.js';
 import { saveWithChangeLog } from '../lib/changeLog.js';
 import { applyValuesToRecord, createWithChangeLog, deleteWithChangeLog } from '../lib/recordWrite.js';
@@ -27,6 +29,7 @@ import { useRecordEditor } from '../components/editors/useRecordEditor.js';
 import { useRecords } from '../lib/data/useRecords.js';
 import { useModal } from '../contexts/ModalContext.jsx';
 import { PageTitle } from '../components/ui/PageTitle.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
 
 const AFFILIATION_FIELDS = ['name', 'arabicName', 'englishName', 'level', 'confidence', 'notes', 'evidenceText'];
 const AFFILIATION_REF_FIELDS = { parentAffiliation: 'TribalAffiliation' };
@@ -57,6 +60,7 @@ function compareAffiliationRecords(a, b) {
 }
 
 export default function TribalAffiliations() {
+  const { t } = useTranslation();
   const modal = useModal();
   const {
     active: activeRecord, activeId, setActiveId, values, setValues,
@@ -76,6 +80,10 @@ export default function TribalAffiliations() {
   const { records: factRecords } = useRecords('PersonFact');
   const { records: personRecords } = useRecords('Person');
   const [model, setModel] = useState(EMPTY_MODEL);
+  // The model is assembled asynchronously from four cached tables, so
+  // `affiliations.length === 0` is also true for the frames before the first
+  // assembly finishes. Only an assembled-and-still-empty model is empty.
+  const [modelLoaded, setModelLoaded] = useState(false);
   const [personId, setPersonId] = useState('');
   const [memberDrafts, setMemberDrafts] = useState({});
 
@@ -91,7 +99,7 @@ export default function TribalAffiliations() {
       Person: personRecords,
     };
     loadTribalAffiliationModel({ query: async (type) => ({ records: byType[type] || [] }) })
-      .then((next) => { if (!cancelled) setModel(next); });
+      .then((next) => { if (!cancelled) { setModel(next); setModelLoaded(true); } });
     return () => { cancelled = true; };
   }, [affiliationRecords, relationRecords, factRecords, personRecords]);
 
@@ -240,6 +248,21 @@ export default function TribalAffiliations() {
     </div>
   );
 
+  const emptyState = (
+    <EmptyState
+      icon={Landmark}
+      title={t('tribalAffiliations.empty.title', { defaultValue: 'No tribal affiliations yet' })}
+      description={t('tribalAffiliations.empty.body', {
+        defaultValue: 'Record the tribe, clan and house a family belongs to, nested from the confederation down, and say for each person how sure you are and which source says so.',
+      })}
+      action={{ label: t('tribalAffiliations.empty.createAction', { defaultValue: 'Add an affiliation' }), onClick: onCreate }}
+      secondaryAction={{
+        label: t('tribalAffiliations.empty.seedAction', { defaultValue: 'Start from the Iraqi tribes list' }),
+        onClick: importIraqiSeed,
+      }}
+    />
+  );
+
   const detail = active ? (
     <div className="max-w-5xl p-3 xl:p-5">
       <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -361,7 +384,7 @@ export default function TribalAffiliations() {
         </section>
       )}
     </div>
-  ) : <div className="p-10 text-muted-foreground">No tribal affiliation selected.</div>;
+  ) : emptyState;
 
   return (
     <div className="flex flex-col h-full">
@@ -375,14 +398,24 @@ export default function TribalAffiliations() {
         </div>
       </header>
       <div className="flex-1 min-h-0">
-        <MasterDetailList
-          items={model.affiliations}
-          activeId={activeId}
-          onPick={setActiveId}
-          renderRow={renderRow}
-          placeholder="Search tribal affiliations..."
-          detail={detail}
-        />
+        {/* Nothing to search or pick from yet: give the whole region to the
+            empty state instead of hiding it behind an empty list pane. */}
+        {modelLoaded && model.affiliations.length === 0 ? emptyState : (
+          <MasterDetailList
+            items={model.affiliations}
+            activeId={activeId}
+            onPick={setActiveId}
+            renderRow={renderRow}
+            placeholder="Search tribal affiliations..."
+            detail={detail}
+            emptyTitle={model.affiliations.length === 0
+              ? t('tribalAffiliations.empty.listTitle', { defaultValue: 'No affiliations yet' })
+              : t('tribalAffiliations.empty.filteredTitle', { defaultValue: 'No affiliations match' })}
+            emptyHint={model.affiliations.length === 0
+              ? t('tribalAffiliations.empty.listHint', { defaultValue: 'Affiliations you add show up in this list.' })
+              : t('tribalAffiliations.empty.filteredHint', { defaultValue: 'Clear the search box to see all your affiliations.' })}
+          />
+        )}
       </div>
     </div>
   );

@@ -3,12 +3,17 @@
  *
  * The manifest is a flat list of `{ path, loader, alias?, children? }` entries
  * that App.jsx unrolls into <Route> elements. Aliases are rendered as
- * <Navigate replace /> so old URLs keep redirecting (e.g. `/marriages` →
- * `/marriage-list`). Children belong to the nested <Views> outlet.
+ * <Navigate replace /> so old URLs keep redirecting (e.g. `/about` →
+ * `/author`); note that `<Navigate to="…">` drops the query string, so a
+ * redirect that has to carry search params needs a component instead (see the
+ * `/views` entries). Children belong to the nested <Settings> outlet.
  */
 import { lazy } from 'react';
 
 const lazyRoute = (importer) => lazy(importer);
+
+// Shared identity so `memoLazy` hands both `/views` entries the same component.
+const legacyViewsRedirect = () => import('./Views.jsx');
 
 export const ROUTE_MANIFEST = [
   { path: 'welcome', loader: () => import('./Welcome.jsx') },
@@ -40,23 +45,26 @@ export const ROUTE_MANIFEST = [
   { path: 'maps-diagram', loader: () => import('./MapsDiagram.jsx') },
   { path: 'statistic-maps', loader: () => import('./MapsDiagram.jsx') },
 
-  {
-    path: 'views',
-    loader: () => import('./Views.jsx'),
-    indexRedirect: 'virtual-map',
-    children: [
-      { path: 'virtual-map', loader: () => import('./MapView.jsx') },
-      { path: 'map', alias: '../virtual-map' },
-      { path: 'virtual-globe', loader: () => import('./Globe.jsx') },
-      { path: 'globe', alias: '../virtual-globe' },
-      { path: 'statistic-maps', loader: () => import('./MapsDiagram.jsx') },
-      { path: 'maps-diagram', alias: '../statistic-maps' },
-      { path: 'media-gallery', loader: () => import('./Media.jsx') },
-      { path: 'media', alias: '../media-gallery' },
-      { path: 'family-quiz', loader: () => import('./Quiz.jsx') },
-      { path: 'quiz', alias: '../family-quiz' },
-    ],
-  },
+  // Retired `/views/*` shell. Every screen it framed is a top-level route in
+  // this manifest (`/map`, `/globe`, `/maps-diagram`, `/media`, `/quiz`), so
+  // the parallel copies are gone and the old URLs redirect instead. Views.jsx
+  // does the mapping rather than an `alias` entry because `alias` renders a
+  // bare <Navigate to="…"> and would drop `?targetId=…&targetType=…` — which
+  // six editors still send to `/views/media-gallery`.
+  //
+  // Enumerated rather than matched with a `views/*` splat so the surface stays
+  // exactly the one the old shell answered — anything else under /views still
+  // falls through to NotFound, as it did before — and so React Router's
+  // v7_relativeSplatPath warning stays out of the console. Views.jsx knows the
+  // same slugs; navigationConfig.test.js asserts the two lists agree.
+  ...[
+    'views',
+    'views/virtual-map', 'views/map',
+    'views/virtual-globe', 'views/globe',
+    'views/statistic-maps', 'views/maps-diagram',
+    'views/media-gallery', 'views/media',
+    'views/family-quiz', 'views/quiz',
+  ].map((path) => ({ path, loader: legacyViewsRedirect })),
 
   { path: 'saved-charts', loader: () => import('./SavedCharts.jsx') },
   { path: 'chart-split', loader: () => import('./ChartSplitWizard.jsx') },

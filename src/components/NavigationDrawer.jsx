@@ -5,7 +5,16 @@
  * collapsible groups defined in lib/navigationConfig.js. Drawer can be
  * rail-collapsed to a 56px icon strip; clicking a group icon in rail
  * mode auto-expands the drawer and opens that group.
- */
+ *
+ * Density: every control in here sits on the 32px compact rung (`h-8`, the
+ * same rung as Button `sm` / `icon` — see ui/Button.jsx). This was the one
+ * surface on every screen that was on no rung at all: nav rows derived their
+ * height from `py-1.5` and landed on 30px, the icon buttons on 28px. Height is
+ * declared rather than derived from padding so a row cannot drift off the rung
+ * again. It costs 2px per row and nothing else — the list area is still
+ * `flex-1 overflow-y-auto`, so the drawer is as tall as its content and no
+ * taller, and a 32px row inside `mx-1` is 48px wide, which the 56px rail
+ * holds with room to spare. */
 import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Sun, Moon, Search } from 'lucide-react';
@@ -107,7 +116,7 @@ export function NavigationDrawer({
           type="button"
           onClick={onToggleCollapsed}
           className={cn(
-            'flex items-center justify-center w-7 h-7 rounded text-muted-foreground hover:bg-accent hover:text-foreground',
+            'flex items-center justify-center w-8 h-8 rounded text-muted-foreground hover:bg-accent hover:text-foreground',
             collapsed && 'mx-auto'
           )}
           title={collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
@@ -133,8 +142,8 @@ export function NavigationDrawer({
             className={cn(
               'flex items-center rounded-md border border-border bg-secondary/60 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors',
               collapsed
-                ? 'justify-center w-7 h-7 mx-auto'
-                : 'gap-2 w-full px-2 py-1.5'
+                ? 'justify-center w-8 h-8 mx-auto'
+                : 'gap-2 w-full h-8 px-2'
             )}
             title={t('commandPalette.ariaLabel', { defaultValue: 'Search commands' })}
             aria-label={t('commandPalette.ariaLabel', { defaultValue: 'Search commands' })}
@@ -214,7 +223,7 @@ export function NavigationDrawer({
           <button
             type="button"
             onClick={toggle}
-            className="flex items-center justify-center w-7 h-7 rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="flex items-center justify-center w-8 h-8 rounded text-muted-foreground hover:bg-accent hover:text-foreground"
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
@@ -236,7 +245,7 @@ export function NavigationDrawer({
             <button
               type="button"
               onClick={toggle}
-              className="flex items-center justify-center w-7 h-7 rounded text-muted-foreground hover:bg-accent hover:text-foreground flex-shrink-0"
+              className="flex items-center justify-center w-8 h-8 rounded text-muted-foreground hover:bg-accent hover:text-foreground flex-shrink-0"
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
@@ -246,7 +255,7 @@ export function NavigationDrawer({
               value={localization.locale}
               onChange={setLocale}
               className="flex-1 min-w-0"
-              triggerClassName="h-7 rounded ps-1.5 pe-7 text-xs"
+              triggerClassName="h-8 rounded ps-1.5 pe-7 text-xs"
               ariaLabel={t('settings.language')}
             />
           </div>
@@ -265,7 +274,7 @@ function GroupHeader({ group, collapsed, open, active, onActivate }) {
       type="button"
       onClick={onActivate}
       className={cn(
-        'flex items-center w-full mx-1 px-2 py-1.5 rounded-md text-[12px] font-semibold uppercase tracking-wide transition-colors',
+        'flex items-center w-full mx-1 h-8 px-2 rounded-md text-[12px] font-semibold uppercase tracking-wide transition-colors',
         // Carve enough horizontal space inside the rail
         collapsed ? 'justify-center w-[calc(100%-8px)]' : 'gap-2',
         active
@@ -304,7 +313,7 @@ function NavItem({ link, collapsed, indented, emphasized, pathname }) {
       className={({ isActive }) => {
         const active = isActive || isLinkActive(link, pathname);
         return cn(
-          'relative flex items-center gap-2 mx-1 px-2 py-1.5 rounded-md text-[13px] transition-colors',
+          'relative flex items-center gap-2 mx-1 h-8 px-2 rounded-md text-[13px] transition-colors',
           collapsed && 'justify-center',
           indented && !collapsed && 'ms-3 me-1',
           active

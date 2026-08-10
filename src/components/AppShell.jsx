@@ -11,7 +11,7 @@ import { useTheme } from '../contexts/ThemeContext.jsx';
 import { APP_PREFERENCES_EVENT, getAppPreferences } from '../lib/appPreferences.js';
 import { applyDocumentLocalization, resolveLocalization } from '../lib/i18n.js';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
-import { routeLabelKey } from '../lib/navigationLabels.js';
+import { routeFallbackLabel, routeLabelKey } from '../lib/navigationLabels.js';
 import { downloadBackup } from '../lib/backup.js';
 import { useIsMobile } from '../lib/useIsMobile.js';
 import { cn } from '../lib/utils.js';
@@ -253,8 +253,9 @@ function usePageTitle() {
   const { pathname } = useLocation();
   const path = pathname.replace(/\/+$/, '') || '/';
   const key = routeLabelKey(path) || routeLabelKey(`/${path.split('/')[1] || ''}`);
-  // Unlisted routes (record editors, wizards) fall back to their first segment.
-  const fallback = path === '/' ? 'Home' : (path.split('/')[1] || 'Page').replace(/-/g, ' ');
+  // Unlisted routes (record editors, wizards) fall back to a written name, not
+  // to their URL slug — the mobile title bar shows this string to the reader.
+  const fallback = routeFallbackLabel(path);
   return { title: key ? t(key, { defaultValue: fallback }) : fallback, isHome: path === '/' };
 }
 

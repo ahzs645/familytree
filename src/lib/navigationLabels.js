@@ -1,3 +1,5 @@
+import { MESSAGE_CATALOGS } from './translate.js';
+
 const ROUTE_LABEL_KEYS = {
   '/': 'nav.home',
   '/anniversaries': 'nav.anniversaries',
@@ -84,12 +86,38 @@ const ROUTE_LABEL_KEYS = {
   '/tree-layout': 'nav.treeLayout',
   '/content-download': 'nav.contentDownload',
   '/edit-controllers': 'nav.editControllers',
+  // Record editors and the onboarding wizard. Nothing links to them from the
+  // nav, but the shell still has to name the page — and without a key here it
+  // named them after the URL: "person", "family", "welcome". `/person` covers
+  // `/person/:id` through the caller's segment lookup; `/person/new` keeps its
+  // own entry because an exact path is matched first and "New Person" is a
+  // different page from the editor it opens into.
+  '/person': 'nav.personEditor',
+  '/person/new': 'nav.newPerson',
+  '/family': 'nav.familyEditor',
+  '/welcome': 'nav.welcome',
+};
+
+/**
+ * English page names for the routes above that have no nav link to borrow a
+ * label from, plus the roots that need a name that is not their slug.
+ *
+ * These are the `defaultValue` the shell hands to `t()`, so the titles read
+ * correctly before the matching `nav.*` catalog entries land.
+ */
+const ROUTE_LABEL_FALLBACKS = {
+  '/': 'Home',
+  '/person': 'Person',
+  '/person/new': 'New Person',
+  '/family': 'Family',
+  '/welcome': 'Welcome',
 };
 
 const CATEGORY_KEYS = {
   Charts: 'categories.charts',
   Edit: 'categories.edit',
   Favorites: 'categories.favorites',
+  General: 'categories.general',
   Tools: 'categories.tools',
   Lists: 'categories.lists',
   Publish: 'categories.publish',
@@ -97,10 +125,59 @@ const CATEGORY_KEYS = {
   Views: 'categories.views',
 };
 
-export function routeLabelKey(route) {
-  return ROUTE_LABEL_KEYS[route] || null;
+/**
+ * Whether the English catalog — the one `translate()` itself falls back to —
+ * has a message for `key`.
+ *
+ * `translate()` returns the raw key when a message is missing and the caller
+ * passed no `defaultValue`, and not every caller can pass one: the command
+ * palette renders `t(routeLabelKey(fn.to) || fn.label)`. So a route listed
+ * above whose catalog entry has not landed yet would surface as the literal
+ * string "nav.newPerson" in the palette.
+ */
+function resolves(key) {
+  return String(key).split('.').reduce((cursor, part) => (
+    cursor && Object.prototype.hasOwnProperty.call(cursor, part) ? cursor[part] : undefined
+  ), MESSAGE_CATALOGS.en) != null;
 }
 
+/**
+ * The `nav.*` key naming `route`, or null when there is none — including when
+ * the key exists here but has no message yet, so callers fall back to their own
+ * label instead of printing a key at the reader.
+ */
+export function routeLabelKey(route) {
+  const key = ROUTE_LABEL_KEYS[route] || null;
+  return key && resolves(key) ? key : null;
+}
+
+/** Title-case a URL slug: "search-and-replace" → "Search And Replace". */
+function titleCaseSlug(slug) {
+  return slug.replace(/-+/g, ' ').replace(/\S+/g, (word) => word[0].toUpperCase() + word.slice(1));
+}
+
+/**
+ * The English name for `path` when no catalog entry resolves: the exact path,
+ * else its first segment, else the slug title-cased — so an unlabelled future
+ * route reads as a name ("Smart Filters") rather than as a URL ("smart
+ * filters").
+ */
+export function routeFallbackLabel(path) {
+  const clean = String(path || '').replace(/\/+$/, '') || '/';
+  const segment = clean.split('/')[1] || '';
+  return ROUTE_LABEL_FALLBACKS[clean]
+    || ROUTE_LABEL_FALLBACKS[`/${segment}`]
+    || titleCaseSlug(segment || 'Page');
+}
+
+/**
+ * The `categories.*` key naming a palette section, or null when there is none —
+ * including when the key is listed here but has no message yet, for the same
+ * reason `routeLabelKey` guards: the palette renders
+ * `t(categoryLabelKey(c) || c)`, so an untranslated section would print
+ * "categories.general" at the reader instead of "General".
+ */
 export function categoryLabelKey(category) {
-  return CATEGORY_KEYS[category] || null;
+  const key = CATEGORY_KEYS[category] || null;
+  return key && resolves(key) ? key : null;
 }

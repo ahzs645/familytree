@@ -3,7 +3,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { computeStatistics, statisticsDrilldown } from '../lib/statistics.js';
-import { loadGenealogyMetricRecords } from '../lib/genealogyMetrics.js';
+import { formatCenturyOrdinal, loadGenealogyMetricRecords } from '../lib/genealogyMetrics.js';
 import { humanizeType } from '../utils/humanizeType.js';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { StatisticsDrilldownSheet } from '../components/charts/StatisticsDrilldownSheet.jsx';
@@ -43,7 +43,7 @@ function HBar({ value, max, label, onClick }) {
 }
 
 export default function Statistics() {
-  const { t } = useTranslation();
+  const { t, localization } = useTranslation();
   const [stats, setStats] = useState(null);
   const [records, setRecords] = useState(null);
   const [drilldown, setDrilldown] = useState(null);
@@ -71,6 +71,12 @@ export default function Statistics() {
     if (!records) return;
     setDrilldown({ title, rows: statisticsDrilldown(records, criterion) });
   };
+  // The ordinal ("21st" vs "21th") is baked into the number, not the message,
+  // so translations never have to carry English ordinal grammar.
+  const centuryLabel = (century) => t('statistics.centuryLabel', {
+    century: formatCenturyOrdinal(century, localization),
+    defaultValue: '{century} c.',
+  });
 
   return (
     <div className="h-full overflow-auto bg-background">
@@ -111,7 +117,7 @@ export default function Statistics() {
             {stats.birthsByCentury.length === 0 ? (
               <div className="text-sm text-muted-foreground italic">{t('statistics.noBirthDates')}</div>
             ) : stats.birthsByCentury.map(([c, v]) => (
-              <HBar key={c} label={t('statistics.century', { century: c })} value={v} max={maxBirthCentury} onClick={() => openDrilldown(t('statistics.century', { century: c }), { kind: 'birthCentury', value: c })} />
+              <HBar key={c} label={centuryLabel(c)} value={v} max={maxBirthCentury} onClick={() => openDrilldown(centuryLabel(c), { kind: 'birthCentury', value: c })} />
             ))}
           </Card>
         </div>

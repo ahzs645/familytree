@@ -164,6 +164,78 @@ describe('buildInteractiveLayout', () => {
     });
   });
 
+  it('places the focused person’s partner and children (no parents recorded)', () => {
+    // Regression: with no parent family there was no branch to build, and the
+    // family-graph path had no descendant pass at all — so a person with a
+    // partner and three children rendered as one lonely node.
+    const familyGraph = {
+      rootId: 'root',
+      rootFamilyId: null,
+      nodes: [
+        graphNode('root', ['root']),
+        graphNode('partner', ['partner-family']),
+        graphNode('child-a', ['descendant']),
+        graphNode('child-b', ['descendant']),
+        graphNode('child-c', ['descendant']),
+      ],
+      families: [
+        { id: 'union', parents: ['root', 'partner'], children: ['child-a', 'child-b', 'child-c'] },
+      ],
+    };
+
+    const layout = buildInteractiveLayout(null, null, 'root', familyGraph);
+    const nodes = nodeById(layout);
+
+    expect([...nodes.keys()].sort()).toEqual(['child-a', 'child-b', 'child-c', 'partner', 'root']);
+    expect(nodes.get('root')).toMatchObject({ featured: true, generation: 0 });
+    expect(nodes.get('partner')).toMatchObject({ generation: 0 });
+    expect(nodes.get('partner').x).not.toBe(nodes.get('root').x);
+    for (const id of ['child-a', 'child-b', 'child-c']) {
+      expect(nodes.get(id).generation).toBe(1);
+    }
+    // The children sit on their own row, spread around the couple.
+    const childXs = ['child-a', 'child-b', 'child-c'].map((id) => nodes.get(id).x);
+    expect(new Set(childXs).size).toBe(3);
+    // The connector pass picks the family up now that both ends are visible.
+    const familyLinks = layout.links.filter((link) => link.familyId === 'union');
+    expect(familyLinks.length).toBeGreaterThan(0);
+    const connected = new Set(familyLinks.flatMap((link) => link.nodeIds || []));
+    for (const id of ['root', 'partner', 'child-a', 'child-b', 'child-c']) {
+      expect([...connected]).toContain(id);
+    }
+    // And the framing covers both rows, not just the root.
+    expect(layout.viewBounds.maxY - layout.viewBounds.minY).toBeGreaterThan(0);
+    expect(layout.bands.map((band) => band.generation).sort((a, b) => a - b)).toEqual([0, 1]);
+  });
+
+  it('keeps ancestors and the root’s own family in the same layout', () => {
+    const familyGraph = {
+      rootId: 'root',
+      rootFamilyId: 'root-family',
+      nodes: [
+        graphNode('root', ['root']),
+        graphNode('father', ['ancestor-parent']),
+        graphNode('mother', ['ancestor-parent']),
+        graphNode('partner', ['partner-family']),
+        graphNode('child', ['descendant']),
+      ],
+      families: [
+        { id: 'root-family', parents: ['father', 'mother'], children: ['root'] },
+        { id: 'union', parents: ['root', 'partner'], children: ['child'] },
+      ],
+    };
+
+    const layout = buildInteractiveLayout(null, null, 'root', familyGraph);
+    const nodes = nodeById(layout);
+
+    expect(nodes.get('father').generation).toBe(-1);
+    expect(nodes.get('partner').generation).toBe(0);
+    expect(nodes.get('child').generation).toBe(1);
+    // The partner is a full-size figure beside the root, not a minified sibling.
+    expect(nodes.get('partner').scale).toBe(1);
+    expect(layout.bands.map((band) => band.generation).sort((a, b) => a - b)).toEqual([-1, 0, 1]);
+  });
+
   it('applies sibling minification to collateral figures only', () => {
     const familyGraph = {
       rootId: 'root',

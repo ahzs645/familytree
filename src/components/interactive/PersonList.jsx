@@ -210,8 +210,14 @@ export function PersonList({ persons, activeId, onPick, selection = null, onTogg
                         {shortPersonId(p.recordName)}
                       </div>
                     ) : null}
-                    {showColumn('arabicPatrilinealName') && p.arabicPatrilinealName && !p.nameIsPatrilineal ? (
-                      <div className="text-xs text-muted-foreground [direction:rtl] text-start">
+                    {/* Reads as a continuation of the name above it: no forced
+                        direction, so the line starts where every other line in
+                        the row starts — left in an LTR list, right in an RTL
+                        one. <BdiText> is a `<bdi dir="auto">`, which keeps the
+                        mixed Arabic/Latin run from reordering its neighbours
+                        while still shaping itself correctly. */}
+                    {showColumn('arabicPatrilinealName') && !p.nameIsPatrilineal && (p.arabicPatrilinealTail || p.arabicPatrilinealName) ? (
+                      <div className="text-xs text-muted-foreground">
                         <BdiText>{p.arabicPatrilinealTail || p.arabicPatrilinealName}</BdiText>
                       </div>
                     ) : null}
@@ -223,11 +229,6 @@ export function PersonList({ persons, activeId, onPick, selection = null, onTogg
                     ) : null}
                     {showColumn('startPerson') && p.startPerson ? (
                       <div className="text-2xs font-semibold text-interactive">✓ {t('persons.startPerson')}</div>
-                    ) : null}
-                    {queryText && !p.nameIsPatrilineal && (p.arabicPatrilinealTail || p.arabicPatrilinealName) ? (
-                      <div className="mt-0.5 text-2xs text-muted-foreground [direction:rtl] text-start">
-                        <BdiText>{p.arabicPatrilinealTail || p.arabicPatrilinealName}</BdiText>
-                      </div>
                     ) : null}
                   </div>
                 </div>

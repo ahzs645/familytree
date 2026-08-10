@@ -560,6 +560,46 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
     addNode(rootId, 0, 0, 'root', 900);
   }
 
+  // --- The focused person's own family (partner + children) ----------------
+  // The ancestor pass above only ever walks UPWARD from the root, so nothing
+  // here placed the root's partner or children even though the family graph
+  // carries them (`partner-family` at generation 0, `descendant` at 1). The
+  // result was a tree missing its whole descendant half — and, for a person
+  // with no recorded parents (no rootFamily, so the branch pass never ran at
+  // all), a single node on screen for someone with a partner and three
+  // children. Place them beside/below the root; the connector routing pass
+  // below then draws the couple bar and the child drops for free.
+  const rootAnchor = placedById.get(rootId);
+  if (rootAnchor) {
+    const rootAnchorX = rootAnchor.x;
+    const ownUnions = (familiesByParent.get(rootId) || []).filter((family) => family.id !== rootFamily?.id);
+    ownUnions.forEach((family, index) => {
+      const partnerId = (family.parents || []).find((id) => id !== rootId && sourceNodes.has(id));
+      const childIds = (family.children || []).filter((id) => sourceNodes.has(id) && id !== rootId);
+      if (!partnerId && childIds.length === 0) return;
+      // Alternate partners either side of the root, stepping outward for a
+      // third and further union.
+      const side = index % 2 === 0 ? 1 : -1;
+      const lane = Math.floor(index / 2);
+      let coupleCenterX = rootAnchorX;
+      if (partnerId) {
+        const placedPartner = placedById.get(partnerId);
+        const partnerX = placedPartner
+          ? placedPartner.x
+          : rootAnchorX + side * (PARTNER_GAP + lane * SIBLING_GAP);
+        if (!placedPartner) {
+          addNode(partnerId, 0, partnerX, family.id, 85, { lineage: false, scale: 1 });
+        }
+        coupleCenterX = (rootAnchorX + partnerX) / 2;
+      }
+      const unplaced = childIds.filter((id) => !placedById.has(id));
+      unplaced.forEach((childId, childIndex) => {
+        const offset = (childIndex - (unplaced.length - 1) / 2) * SIBLING_GAP;
+        addNode(childId, 1, coupleCenterX + offset, family.id, 60, { lineage: true, scale: 1 });
+      });
+    });
+  }
+
   // Safety net: resolve any residual same-row overlap (e.g. pedigree-collapse
   // duplicates collapsing into one node). Push apart preserving order, then
   // optionally recentre the row on its natural midpoint ("Adjust Parent

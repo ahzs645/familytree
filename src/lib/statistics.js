@@ -1,4 +1,4 @@
-import { computeRichStatistics, loadGenealogyMetricRecords } from './genealogyMetrics.js';
+import { computeRichStatistics, loadGenealogyMetricRecords, parseMetricYear } from './genealogyMetrics.js';
 import { Gender, familySummary, personSummary, placeSummary } from '../models/index.js';
 import { readField, readRef } from './schema.js';
 
@@ -126,10 +126,11 @@ function dateMonthName(value) {
   return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][index] || '';
 }
 
-function metricYear(value) {
-  const match = String(value || '').match(/-?\d{1,4}/);
-  return match ? Number.parseInt(match[0], 10) : null;
-}
+// Was a local copy of the old 1-to-4-digit regex, which read "18 APR 1830" as
+// year 18 — so every drilldown that filters on a year (birth century, deceased,
+// probably-living, missing dates) disagreed with the headline number above it.
+// Shares the one parser now; see genealogyMetrics.parseMetricYear.
+const metricYear = parseMetricYear;
 
 function genderBucket(gender) {
   if (gender === Gender.Male) return 'male';
