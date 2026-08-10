@@ -8,6 +8,7 @@ import {
   findInstalledGeoName,
   searchInstalledGeographicPackages,
 } from './geographicPackages.js';
+import { coordinateFields } from '../components/places/placeCoordinates.js';
 
 const MAP_PREFS_KEY = 'mapPreferences';
 export const MAP_PREFERENCES_EVENT = 'cloudtreeweb:map-preferences-changed';
@@ -493,13 +494,21 @@ export async function batchLookupMissingCoordinates({ limit = 10 } = {}) {
 }
 
 export function buildCoordinateRecord(placeRecordName, candidate) {
+  // Writes the decimal pair AND the eight DMS columns, via the one helper that
+  // defines both. A geocoded coordinate used to be stored as decimals alone,
+  // which reads back fine in this app but is invisible to MacFamilyTree — it
+  // reads ZCOORDINATE's degrees/minutes/seconds/hemisphere columns. A place
+  // located here and then opened there would have appeared unplotted.
+  const fields = coordinateFields(candidate?.latitude, candidate?.longitude) || {
+    latitude: { value: candidate.latitude, type: 'DOUBLE' },
+    longitude: { value: candidate.longitude, type: 'DOUBLE' },
+  };
   return {
     recordName: generateId('coord-lookup'),
     recordType: 'Coordinate',
     fields: {
       place: { value: refValue(placeRecordName, 'Place'), type: 'REFERENCE' },
-      latitude: { value: candidate.latitude, type: 'DOUBLE' },
-      longitude: { value: candidate.longitude, type: 'DOUBLE' },
+      ...fields,
       provider: { value: candidate.provider || 'lookup', type: 'STRING' },
       providerId: { value: candidate.providerId || candidate.geoNameID || '', type: 'STRING' },
     },

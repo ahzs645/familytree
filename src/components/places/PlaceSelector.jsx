@@ -17,9 +17,14 @@
  *   2. Create a new place from the typed name (optionally with the structured
  *      locality / admin / country detail fields).
  *   3. Drop a pin on the map, and drag it to adjust.
- *   4. Geocode the name and pick from the candidates, which drops the pin for
- *      you — `lookupPlaceCandidates` from lib/placeGeocoding.js, the same
- *      lookup the batch tool uses.
+ *   4. Geocode the name and pick from the candidates — `lookupPlaceCandidates`
+ *      from lib/placeGeocoding.js, the same lookup the batch tool uses, which
+ *      tries installed offline geographic packages before the network. Every
+ *      candidate is previewed as a marker the moment the list appears, because
+ *      for a genealogy place name the top text match is regularly in the wrong
+ *      country and a list of names cannot show you that. The list and the map
+ *      are one control: hovering or focusing a row grows its marker, clicking
+ *      a marker selects its row, and nothing is written until the user commits.
  *
  * The pin is the single source of truth for the position: a candidate sets it,
  * a click sets it, a drag moves it, and the two number fields edit it. That
@@ -77,6 +82,46 @@ function emptyDetails() {
     locality: '', postalCode: '', adminLevel3: '', adminLevel2: '', adminLevel1: '',
     country: '', countryCode: '', notes: '',
   };
+}
+
+/**
+ * The bounding box of a candidate set, in ui/Map.jsx's `[[minLng, minLat],
+ * [maxLng, maxLat]]` shape. A single candidate (or several at the same spot)
+ * gets a small pad so `fitBounds` has a box with area to work with instead of
+ * a degenerate point.
+ */
+function candidateBounds(candidates = []) {
+  const points = candidates
+    .map((candidate) => [parseLongitude(candidate.longitude), parseLatitude(candidate.latitude)])
+    .filter(([lng, lat]) => lng != null && lat != null);
+  if (!points.length) return null;
+  const lngs = points.map(([lng]) => lng);
+  const lats = points.map(([, lat]) => lat);
+  const pad = 0.05;
+  let [minLng, maxLng] = [Math.min(...lngs), Math.max(...lngs)];
+  let [minLat, maxLat] = [Math.min(...lats), Math.max(...lats)];
+  if (minLng === maxLng) { minLng -= pad; maxLng += pad; }
+  if (minLat === maxLat) { minLat -= pad; maxLat += pad; }
+  return [[minLng, minLat], [maxLng, maxLat]];
+}
+
+function sameBounds(a, b) {
+  if (!a || !b) return a === b;
+  return a.flat().join(',') === b.flat().join(',');
+}
+
+/** Which service produced a candidate — an installed package, or the network. */
+function providerLabel(candidate, t) {
+  const provider = String(candidate?.provider || '');
+  if (provider === 'offline-geonames') {
+    return candidate.packageId
+      ? t('placeSelector.providers.offlineNamed', { defaultValue: 'Installed package · {name}', name: candidate.packageId })
+      : t('placeSelector.providers.offline', { defaultValue: 'Installed geographic package' });
+  }
+  if (provider === 'nominatim') return t('placeSelector.providers.nominatim', { defaultValue: 'OpenStreetMap · online' });
+  if (provider === 'geonames') return t('placeSelector.providers.geonames', { defaultValue: 'GeoNames · online' });
+  if (provider === 'manual') return t('placeSelector.providers.manual', { defaultValue: 'Set by hand' });
+  return provider || t('placeLookup.candidates.notAvailable');
 }
 
 /**
@@ -196,7 +241,7 @@ export function PlaceSelector({
     setDraft({ latitude: '', longitude: '' });
     const known = coordinateIndex.get(record.recordName);
     setPin(known ? { latitude: known.latitude, longitude: known.longitude } : null);
-    if (known) setMapView({ center: [known.longitude, known.latitude], zoom: PIN_ZOOM });
+    if (known) setMapView({ center: [known.longitude, known.latitude], zoom: PIN_ZOOM, bounds: null });
   }, [coordinateIndex]);
 
   // Hydrate once from the `placeId` prop, as soon as the records arrive.
@@ -233,15 +278,6 @@ export function PlaceSelector({
   }, []);
 
   const hasPin = pin != null && Number.isFinite(pin.latitude) && Number.isFinite(pin.longitude);
-
-  const markers = useMemo(() => (hasPin ? [{
-    id: 'place-selector-pin',
-    lat: pin.latitude,
-    lng: pin.longitude,
-    draggable: true,
-    popup: t('placeSelector.pinLabel', { defaultValue: 'Selected location' }),
-    onDragEnd: setPinFromMap,
-  }] : []), [hasPin, pin, setPinFromMap, t]);
 
   const editCoordinate = (axis, raw) => {
     setDraft((current) => ({ ...current, [axis]: raw }));
@@ -290,13 +326,21 @@ export function PlaceSelector({
   const chosenName = nameForms[Math.min(nameFormIndex, Math.max(0, nameForms.length - 1))]?.name
     || selectedCandidate?.name || '';
 
-  const applyCandidate = (candidate, nameOverride) => {
+  /**
+   * Commit a candidate: it becomes the pin.
+   *
+   * `frame: false` is the auto-apply path — the candidate list has just
+   * arrived and the map is showing the whole set of suggestions, so moving the
+   * camera onto one of them would hide the others before the user has had a
+   * chance to compare them.
+   */
+  const applyCandidate = (candidate, { nameOverride = '', frame = true } = {}) => {
     const latitude = parseLatitude(candidate.latitude);
     const longitude = parseLongitude(candidate.longitude);
     if (latitude != null && longitude != null) {
       setPin({ latitude, longitude });
       setDraft({ latitude: '', longitude: '' });
-      setMapView({ center: [longitude, latitude], zoom: PIN_ZOOM });
+      if (frame) setMapView({ center: [longitude, latitude], zoom: PIN_ZOOM, bounds: null });
     }
     setAppliedCandidate(candidate);
     setError('');
@@ -339,11 +383,67 @@ export function PlaceSelector({
     const first = candidates[0];
     setCandidateId(first.candidateId);
     setNameFormIndex(0);
-    if (!pinRef.current) applyCandidate(first);
+    if (!pinRef.current) applyCandidate(first, { frame: false });
     // applyCandidate is recreated every render; the guard above is what keeps
     // this from looping.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [candidates, candidateId]);
+
+  // Frame the whole result set. Deliberately keyed on the identity of the
+  // candidate *set*, not on the highlighted row: re-fitting every time the
+  // user moves between rows would make comparing them impossible.
+  const candidateSetKey = candidates.map((candidate) => candidate.candidateId).join('|');
+  useEffect(() => {
+    const box = candidateBounds(candidates);
+    // An empty result set leaves the camera alone rather than resetting it —
+    // clearing the frame here would yank the map back to its old centre in the
+    // gap between pressing "look up" and the results arriving.
+    if (!box) return;
+    setMapView((current) => (sameBounds(current.bounds, box) ? current : { ...current, bounds: box }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidateSetKey]);
+
+  /**
+   * The map layer. Every candidate is drawn as a provisional marker — smaller,
+   * translucent, and in the interactive colour rather than the brand one — the
+   * moment the list appears, so "Kut, Iraq" and "Kut, Uttar Pradesh" are told
+   * apart by where they are and not by reading the second line of each row.
+   * Clicking one selects its row; the row's hover/focus enlarges its marker.
+   *
+   * The committed pin is drawn last (MapLibre stacks markers in DOM order) so
+   * it always sits above the suggestions, and it is the only draggable one.
+   */
+  const markers = useMemo(() => {
+    const preview = candidates.flatMap((candidate) => {
+      const lat = parseLatitude(candidate.latitude);
+      const lng = parseLongitude(candidate.longitude);
+      if (lat == null || lng == null) return [];
+      const active = candidate.candidateId === candidateId || candidate.candidateId === hoveredCandidateId;
+      return [{
+        id: `candidate-${candidate.candidateId}`,
+        lat,
+        lng,
+        color: active ? 'hsl(var(--interactive))' : 'hsl(var(--interactive) / 0.45)',
+        size: active ? 16 : 11,
+        popup: candidate.displayName || candidate.name,
+        onClick: () => chooseCandidate(candidate),
+      }];
+    });
+    if (!hasPin) return preview;
+    return [...preview, {
+      id: 'place-selector-pin',
+      lat: pin.latitude,
+      lng: pin.longitude,
+      size: 20,
+      color: 'hsl(var(--primary))',
+      draggable: true,
+      popup: t('placeSelector.pinLabel', { defaultValue: 'Selected location' }),
+      onDragEnd: setPinFromMap,
+    }];
+    // chooseCandidate closes over render-scoped state but is only ever invoked
+    // from a click, so the closure is always the one the user is looking at.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidates, candidateId, hoveredCandidateId, hasPin, pin, setPinFromMap, t]);
 
   const displayName = query.trim();
   const canSubmit = !busy && (selectedPlaceId ? true : (allowCreate && !!displayName));
@@ -373,6 +473,16 @@ export function PlaceSelector({
     try {
       if (selectedRecord) {
         let place = selectedRecord;
+        // Choosing a place without touching its position must not rewrite its
+        // Coordinate record — that would stamp a change date on every place
+        // anyone ever picked.
+        const unchanged = hasPin
+          ? existingCoordinate?.latitude === pin.latitude && existingCoordinate?.longitude === pin.longitude
+          : !existingCoordinate;
+        if (unchanged) {
+          onSubmit?.(buildPayload(place, existingCoordinate?.record || null));
+          return;
+        }
         const coordinate = await savePlaceCoordinate({
           placeId: place.recordName,
           latitude: hasPin ? pin.latitude : null,
@@ -543,10 +653,18 @@ export function PlaceSelector({
               <div className="max-h-64 space-y-2 overflow-y-auto">
                 {candidates.map((candidate) => {
                   const checked = candidate.candidateId === candidateId;
+                  const highlighted = checked || candidate.candidateId === hoveredCandidateId;
                   return (
                     <label
                       key={candidate.candidateId}
-                      className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${checked ? 'border-primary bg-primary/10' : 'border-border hover:bg-accent'}`}
+                      // Hover and focus are the same signal on the map, so a
+                      // keyboard user tabbing the list sees the same marker
+                      // grow that a mouse user sees.
+                      onMouseEnter={() => setHoveredCandidateId(candidate.candidateId)}
+                      onMouseLeave={() => setHoveredCandidateId((current) => (current === candidate.candidateId ? '' : current))}
+                      onFocus={() => setHoveredCandidateId(candidate.candidateId)}
+                      onBlur={() => setHoveredCandidateId((current) => (current === candidate.candidateId ? '' : current))}
+                      className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${checked ? 'border-primary bg-primary/10' : highlighted ? 'border-interactive bg-accent' : 'border-border hover:bg-accent'}`}
                     >
                       <input
                         type="radio"
@@ -561,6 +679,9 @@ export function PlaceSelector({
                         <span dir="auto" className="mt-0.5 block text-xs text-muted-foreground">{candidate.displayName}</span>
                         <span className="mt-1 block text-2xs text-muted-foreground">
                           {featureLabel(candidate, t)} · {formatCoordinatePair(candidate.latitude, candidate.longitude)}
+                        </span>
+                        <span className="mt-0.5 block text-2xs text-muted-foreground">
+                          {providerLabel(candidate, t)}
                         </span>
                       </span>
                     </label>
@@ -620,12 +741,31 @@ export function PlaceSelector({
             <MapView
               center={mapView.center}
               zoom={mapView.zoom}
+              bounds={mapView.bounds}
               markers={markers}
               onClick={setPinFromMap}
               showControls={false}
-              emptyMessage={hasPin ? '' : t('placeSelector.mapEmpty', { defaultValue: 'Click anywhere on the map to drop a pin here.' })}
+              emptyMessage={hasPin || candidates.length ? '' : t('placeSelector.mapEmpty', { defaultValue: 'Click anywhere on the map to drop a pin here.' })}
             />
           </div>
+          {/* The legend sits below the map, in normal flow. Everything floating
+              over the canvas belongs to ui/Map.jsx: its own chrome is one
+              top-anchored stack, and the bottom-right corner is MapLibre's
+              attribution and zoom cluster. */}
+          {candidates.length > 0 && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-full border border-background" style={{ background: 'hsl(var(--interactive) / 0.45)' }} aria-hidden="true" />
+                {t('placeSelector.legendSuggestion', { defaultValue: 'Suggestion — click to choose it' })}
+              </span>
+              {hasPin && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-3 w-3 rounded-full border border-background" style={{ background: 'hsl(var(--primary))' }} aria-hidden="true" />
+                  {t('placeSelector.legendPin', { defaultValue: 'The position that will be saved' })}
+                </span>
+              )}
+            </p>
+          )}
           <p className="mt-1 text-2xs text-muted-foreground">
             {t('placeSelector.mapHint', {
               defaultValue: 'Click the map to drop a pin, drag it to fine-tune. The pin works even when the background map cannot load — the numbers below are what gets saved.',
@@ -727,7 +867,7 @@ function CandidateDetails({ candidate, nameForms, nameFormIndex, onChooseNameFor
         <dt className="text-muted-foreground">{t('placeLookup.candidates.population')}</dt>
         <dd>{population || t('placeLookup.candidates.notAvailable')}</dd>
         <dt className="text-muted-foreground">{t('placeLookup.candidates.provider')}</dt>
-        <dd>{candidate.provider}{candidate.packageId ? ` · ${candidate.packageId}` : ''}</dd>
+        <dd>{providerLabel(candidate, t)}</dd>
         {candidate.geoNameID ? (
           <>
             <dt className="text-muted-foreground">{t('placeLookup.candidates.geoNameId')}</dt>

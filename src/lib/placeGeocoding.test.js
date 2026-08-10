@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyPlaceLookupCandidate,
+  buildCoordinateRecord,
   candidateDisplayName,
   configureGeocoderThrottle,
   GEOCODER_MIN_INTERVAL_MS,
@@ -9,6 +10,7 @@ import {
   normalizeNominatimCandidate,
   normalizeOfflineCandidate,
 } from './placeGeocoding.js';
+import { readCoordinateValues } from '../components/places/placeCoordinates.js';
 
 // The offline package store is IndexedDB-backed; with none installed the search
 // rejects, which is the path that falls through to the network provider.
@@ -146,5 +148,41 @@ describe('network geocoder rate limiting', () => {
     vi.stubGlobal('fetch', fetchSpy);
     expect(await lookupPlaceCandidates('   ')).toEqual([]);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('coordinate records built from a geocoder candidate', () => {
+  // The app reads the decimal pair; MacFamilyTree reads ZCOORDINATE's
+  // degrees/minutes/seconds/hemisphere columns. A record carrying only the
+  // former is invisible on the other side of a round trip.
+  it('writes the DMS columns alongside the decimal pair', () => {
+    const record = buildCoordinateRecord('place-1', {
+      latitude: 33.340556,
+      longitude: 44.400879,
+      provider: 'nominatim',
+      providerId: '98182',
+    });
+    expect(record.fields.latitude.value).toBe(33.340556);
+    expect(record.fields.latitudeDegrees.value).toBe(33);
+    expect(record.fields.latitudeMinutes.value).toBe(20);
+    expect(record.fields.latitudeIsSouth.value).toBe(0);
+    expect(record.fields.longitudeDegrees.value).toBe(44);
+    expect(record.fields.longitudeIsWest.value).toBe(0);
+    expect(readCoordinateValues(record)).toEqual({ latitude: 33.340556, longitude: 44.400879 });
+  });
+
+  it('records the hemisphere as a flag, not a sign, in the DMS columns', () => {
+    const record = buildCoordinateRecord('place-2', { latitude: -33.86882, longitude: -151.20929 });
+    expect(record.fields.latitudeDegrees.value).toBe(33);
+    expect(record.fields.latitudeIsSouth.value).toBe(1);
+    expect(record.fields.longitudeDegrees.value).toBe(151);
+    expect(record.fields.longitudeIsWest.value).toBe(1);
+    expect(readCoordinateValues(record)).toEqual({ latitude: -33.86882, longitude: -151.20929 });
+  });
+
+  it('still produces a usable record when a candidate has no position', () => {
+    const record = buildCoordinateRecord('place-3', { latitude: null, longitude: null });
+    expect(record.recordType).toBe('Coordinate');
+    expect(record.fields.latitudeDegrees).toBeUndefined();
   });
 });
