@@ -18,31 +18,7 @@ import { MenuItem, ToolbarOverflow } from '../ui/ToolbarOverflow.jsx';
 import { cn } from '../../lib/utils.js';
 import { localizeNoName } from '../../lib/personDisplayName.js';
 
-/**
- * The dock collapses on any viewport that cannot spare the height — not just a
- * narrow one. Measured: the expanded dock was 22% of a 390x844 phone, 29% of a
- * 360x780 one, and 66% of the same phone turned landscape (844x390). Width
- * alone would have left the worst case uncollapsed, so the rule is width OR
- * height, matching the layout breakpoint's move to count a short viewport as
- * mobile.
- */
-const COMPACT_VIEWPORT_QUERY = '(max-width: 767px), (max-height: 500px)';
 const DOCK_STATE_STORAGE_KEY = 'cloudtreeweb:interactive-tree-dock';
-
-function useMediaQuery(query) {
-  const [matches, setMatches] = useState(() => (
-    typeof window === 'undefined' ? false : window.matchMedia(query).matches
-  ));
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const mql = window.matchMedia(query);
-    const update = () => setMatches(mql.matches);
-    update();
-    mql.addEventListener('change', update);
-    return () => mql.removeEventListener('change', update);
-  }, [query]);
-  return matches;
-}
 
 // `null` means "the user has never said" — the dock then follows the viewport.
 function readDockPreference() {
@@ -89,11 +65,15 @@ export function ThreeDTreeView({
   const [controlsVisible, setControlsVisible] = useState(true);
   const [optionsPanelOpen, setOptionsPanelOpen] = useState(false);
   const [presentationMode, setPresentationMode] = useState(false);
-  // Dock collapse: an explicit choice is remembered and wins everywhere; with
-  // no choice on record the dock follows the viewport (see the query above).
-  const compactViewport = useMediaQuery(COMPACT_VIEWPORT_QUERY);
+  // Dock collapse. An explicit choice is remembered and wins on every
+  // viewport; with no choice on record the dock follows `useIsMobile`, which
+  // is width OR height ((max-width:767px),(max-height:500px)) — deliberately
+  // the shared boundary rather than a second one. Height matters more than
+  // width here: the expanded dock was 22% of a 390x844 phone but 66% of the
+  // same phone in landscape, and a width-only rule would have left the worst
+  // case uncollapsed.
   const [dockPreference, setDockPreference] = useState(readDockPreference);
-  const dockCollapsed = dockPreference ?? compactViewport;
+  const dockCollapsed = dockPreference ?? isMobile;
   const setDockCollapsed = useCallback((next) => {
     setDockPreference(next);
     try {
@@ -334,8 +314,11 @@ export function ThreeDTreeView({
               </>
             )}
           </ToolbarOverflow>
-          <Button onClick={() => onReturnToFamilyTree?.()}>
-            {t('interactiveTree.returnToFamilyTree')}
+          {/* min-w-0 + truncate rather than a nowrap strip: the row guarantees
+              the two bars never meet, and this guarantees a long translation
+              shrinks instead of pushing the toolbar under the zoom cluster. */}
+          <Button className="min-w-0" onClick={() => onReturnToFamilyTree?.()}>
+            <span className="truncate">{t('interactiveTree.returnToFamilyTree')}</span>
           </Button>
         </div>
         <div
@@ -426,18 +409,16 @@ export function ThreeDTreeView({
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/[0.45] text-sm text-muted-foreground">{t('interactiveTree.loading')}</div>
       )}
       {!loading && !hasTree && (
+        // Same rungs as the rest of the app: a 16px semibold heading over 14px
+        // body, and a real Button rather than a hand-rolled one.
         <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-6 text-center text-foreground">
-          <div className="text-lg font-extrabold text-foreground">{t('interactiveTree.emptyTitle')}</div>
-          <div className="max-w-[420px] text-sm font-semibold leading-snug text-muted-foreground">
+          <div className="text-base font-semibold text-foreground">{t('interactiveTree.emptyTitle')}</div>
+          <div className="max-w-[420px] text-sm leading-snug text-muted-foreground">
             {t('interactiveTree.emptyMessage')}
           </div>
-          <button
-            type="button"
-            className="mt-1.5 h-9 cursor-pointer rounded-md border border-primary/40 bg-primary/[0.12] px-4 text-sm font-bold text-foreground"
-            onClick={() => onAddRelative?.({ relation: 'new', anchorId: '' })}
-          >
+          <Button variant="primary" size="md" className="mt-1.5" onClick={() => onAddRelative?.({ relation: 'new', anchorId: '' })}>
             {t('interactiveTree.addFirstPerson')}
-          </button>
+          </Button>
         </div>
       )}
       {hoverCard && !contextMenu && (

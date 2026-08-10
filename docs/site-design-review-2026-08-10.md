@@ -1,5 +1,14 @@
 # Site design review — desktop & mobile — 2026-08-10
 
+> **Status:** every finding below has been fixed on this branch. See
+> [§5 What was fixed](#5-what-was-fixed) for the after-numbers, the four
+> additional defects the fix pass turned up, and what is deliberately still
+> open. The findings themselves describe the state *before* those changes.
+>
+> Fixes were verified against the **real reference tree**
+> (`family_tree_arabic.mftpkg`, 836 persons / 282 families / 6,598 records),
+> not the synthetic fixture the review was written against.
+
 A full pass over the interface at two viewports, with data loaded. Every claim
 below was measured in a real browser against a real dataset, not inferred from
 reading the code; where a finding has a root cause in the source it is cited
@@ -467,3 +476,114 @@ mobile grid.)
     the `/views/*` duplicates (§2.9).
 16. Checkbox touch targets to 40px (§3.2); bring the sidebar onto the documented
     control rungs (§3.3).
+
+---
+
+## 5. What was fixed
+
+All seventeen findings are closed. Verified against the **real reference tree**
+(`family_tree_arabic.mftpkg` — 836 persons, 282 families, 6,598 records), not
+the synthetic fixture the review was written against, by
+`scripts/screenshots/_review/verify-fixes.mjs` — one automated check per
+finding, 17/17 passing. Full suite: 728 tests, clean typecheck, clean
+production build.
+
+### The numbers
+
+| | Before | After |
+|---|---|---|
+| Editor section chips (phone) | 40px boxes, 41–134px labels | intrinsic width, none squeezed |
+| `/places` chrome above first row (phone) | 292px | **196px** |
+| `/sources` | 309px | **196px** |
+| `/events` | 401px | **196px** |
+| Average lifespan | 10 yrs | **64 yrs** |
+| Births by century | "1th c." | 19th / 20th / 21st c. |
+| Checkbox hit area (touch) | 24×24 | **42×42** (painted box still 24) |
+| Landscape `/persons`, first row | y=486 in a 390px viewport | **y=211** |
+| Token contrast pairs failing | 5 | **0 of 48** |
+| Sidebar ↔ palette disagreement | 21 routes | **0** (palette ⊇ sidebar, pinned by a test) |
+| Catalog keys with no call site | 20 | **0** |
+| i18n keys missing from a catalog | 95 | **0** |
+
+### Notes on individual fixes
+
+- **1.1** `shrink-0` on the chips. The coarse-pointer block additionally exempts
+  `.no-scrollbar` strips, so the `min-width` trap cannot recur on the other
+  horizontal scrollers.
+- **1.3** `parseMetricYear` delegates to the existing `yearFromListDate`. The
+  drilldown filters in `statistics.js` carried a *second* copy of the same bad
+  regex and were fixed with it — the headline numbers alone would have left
+  clicking a bar still filtering on year 18.
+- **1.4** The default is derived per tree: Arabic/RTL locale, or ≥20% of rows
+  carrying a patrilineal chain whose names are in Arabic script *once the
+  connectives are stripped*. The naive test ("does a chain exist") does not
+  work — a chain is built for any tree with recorded parents, including an
+  all-Latin one.
+- **2.6** Two latent Arabic bugs surfaced here and were fixed with it: section
+  header icons were selected by regex-matching the **English** title, so no
+  section in an Arabic UI had one; and the collapse-state key slugified with
+  `[^a-z0-9]`, so every Arabic section shared the key `untitled` and collapsing
+  one collapsed them all.
+- **2.9** The invariant is palette ⊇ sidebar, not equality — equality would have
+  forced nine more entries into an already 54-item drawer. `/views/*` redirects
+  preserve query strings; the manifest's `alias` mechanism would have dropped
+  the `?targetId=` six editors send.
+- **3.1** Splitting `--input` from `--border` was only half the fix: `border-input`
+  had **zero usages**, so every control still drew the 1.24:1 decorative token.
+  Form classes, `Button` variants, `Select`, `DatePicker`, `Switch`, the list
+  toolbars and the tree switcher now use it. `--border` stays quiet at 1.48:1 —
+  WCAG 1.4.11 governs boundaries that identify a control, not card edges, and
+  dragging all 861 divider usages to 3:1 would outline every card like a
+  wireframe.
+
+## 6. Found while fixing — not in the original review
+
+- **A phone in landscape got the desktop layout.** 844×390 passed the
+  width-only `(max-width: 767px)` test, so the desktop shell rendered into
+  390px of height: the first of 836 rows sat at y=486 and no row was visible.
+  Fixing it needed both halves — `useIsMobile` *and* Tailwind's `md:` screen —
+  because a JS-only change would leave every `hidden md:block` route header
+  matching on width and painting the desktop header inside the compact shell.
+  `src/lib/useIsMobile.test.js` pins them as complements. Credit: this was
+  finding 02 of a parallel interface review; the desktop-only review missed it
+  by never testing landscape.
+- **`useColumnVisibility` persisted the whole column map on first mount**, so
+  any later change to a `defaultVisible` — including 1.4's — could never reach
+  a user who had already opened the list. It now stores only explicit choices,
+  under a versioned key, because the old full-map entries cannot be
+  distinguished from deliberate ones.
+- **The en/ar parity test was skipping 55 namespaces.** `flattenKeys` treated
+  any object containing a message named `"other"` as a plural form set and
+  stopped descending — `nav.*` among them. The catalogs turned out to be
+  genuinely aligned, so tightening it cost nothing and the guard is now real.
+- **Persons filed 32 nameless people under "N"** — the first letter of the
+  placeholder "No name recorded", and a different letter in every locale.
+- **`/welcome`** put the import path *above* the wizard, three cards deep with
+  three headings all meaning "import", two of them hard-coded English on the
+  app's onboarding screen.
+- **A width-only `sm:inline` label** on the New person / New family buttons
+  disagreed with the height-aware `isMobile` that sizes them, so a landscape
+  phone rendered a 41px label inside a 40px icon button.
+
+## 7. Deliberately still open
+
+- **Arabic for the 95 new strings is machine-authored** and wants a native
+  reviewer. Specific calls flagged during translation: the catalog is itself
+  inconsistent about "label" (تسمية on page surfaces, تصنيف in the record
+  layer — the new strings follow تسمية); "confederation" (الاتحاد القبلي) had
+  no precedent at all; "inspector" is الفاحص in the tree and مفتش الكائن in
+  charts.
+- **`FamilyEditor.jsx` is almost entirely hard-coded English**, as are the
+  field labels on Labels / DNA / Groups / Tribal affiliations. A second full
+  editor that Arabic users see untranslated is a bigger job than this pass.
+- **Seven duplicate-loader routes** (`/marriage-list` ≡ `/marriages`, …) mount
+  two component instances for one screen. Converting them to aliases would
+  drop query params for the same reason `/views/*` could not use `alias`.
+- **`/events` renders all 879 rows** with no virtualization. Fine at this size;
+  worth watching for the trees this app targets.
+- **`.record-editor-read` hides `button`s wholesale**, which is why read mode
+  can still orphan a label wherever a control is a button (`PersonPicker`,
+  `DatePicker`). Two instances were patched; the durable fix is a
+  `data-read-action` opt-in.
+- **The `<select>` chevron is a hardcoded `#888c94`** data-URI, not a token, so
+  it follows neither the theme nor the accent override.

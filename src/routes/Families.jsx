@@ -199,7 +199,11 @@ export default function Families() {
             title={t('families.newFamily', { defaultValue: 'New family' })}
           >
             <Users size={15} className="flex-shrink-0" />
-            <span className="hidden sm:inline">{t('families.newFamily', { defaultValue: 'New family' })}</span>
+            {/* Follows isMobile, not `sm:`. The button collapses to an icon on the
+          same boundary, and `sm:` is width-only — on a landscape phone it
+          matched while the button was already icon-sized, so the label
+          rendered outside its 40px box. */}
+      {!isMobile && <span>{t('families.newFamily', { defaultValue: 'New family' })}</span>}
           </button>
         )}
       />

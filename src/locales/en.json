@@ -518,7 +518,6 @@
     },
     "find": "Find",
     "exportFailed": "The chart could not be exported.",
-    "focus": "Focus",
     "generations": "Gen",
     "groupBy": "Group by",
     "lastName": "Last Name",
@@ -674,12 +673,9 @@
     },
     "personLabel": "PERSON",
     "personNotFound": "Person not found.",
-    "print": "Print",
     "printFailed": "Could not open the print view.",
-    "printHint": "Opens a print view — choose “Save as PDF” there to get a file.",
     "reset": "Reset",
     "savePdf": "Save PDF",
-    "share": "Share",
     "smartFilters": "Smart Filters",
     "tab": {
       "export": "Export",
@@ -689,7 +685,15 @@
       "page": "Page",
       "view": "View"
     },
-    "type": "Type"
+    "type": "Type",
+    "noAncestors": {
+      "addParents": "Add parents",
+      "description": "This chart draws the parents, grandparents and earlier generations of the selected person. None are recorded yet, so there is nothing to plot.",
+      "showDescendants": "Show descendants instead",
+      "title": "No ancestors recorded"
+    },
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
   },
   "savedCharts": {
     "copy": "Copy",
@@ -1702,7 +1706,6 @@
     "title": "Import family tree"
   },
   "interactiveTree": {
-    "actions": "Actions...",
     "addBrother": "Add Brother",
     "addDaughter": "Add Daughter",
     "addDaughterWith": "Add Daughter with {name}",
@@ -1721,7 +1724,6 @@
     "backToList": "Back to person list",
     "background": "Background",
     "backgroundStyleAria": "Background style",
-    "camera": "Camera",
     "children": "Children",
     "customBackgroundColorAria": "Custom background color",
     "deleteFamily": "Delete Family…",
@@ -1736,13 +1738,10 @@
     "fit": "Fit",
     "flatViewerLabel": "Flat Interactive Tree",
     "focusOnPerson": "Focus on Person",
-    "header": "Header",
     "heading": "Interactive Tree",
-    "inspector": "Inspector",
     "loading": "Loading tree...",
     "loadingTree": "Loading tree…",
     "matchesFamilySearch": "Matches on FamilySearch",
-    "nav": "Nav",
     "navChild": "Child",
     "navParent": "Parent",
     "navPartner": "Partner",
@@ -1759,8 +1758,6 @@
     "parents": "Parents",
     "partnerFallback": "partner",
     "partners": "Partners",
-    "people": "People",
-    "personList": "Person List",
     "pickFromList": "Pick a person from the list.",
     "presentationBadge": "Presentation — press Esc to exit",
     "relation": {
@@ -1778,7 +1775,6 @@
     "selectFamily": "Select Family…",
     "showInfo": "Show Info",
     "sizeToFit": "Size to Fit",
-    "style": "Style",
     "treeZoomAria": "Tree zoom",
     "unnamedPerson": "Unnamed person",
     "view": {
@@ -1791,7 +1787,15 @@
     },
     "viewMode": "Tree view mode",
     "zoomIn": "Zoom in",
-    "zoomOut": "Zoom out"
+    "zoomOut": "Zoom out",
+    "hideDock": "Hide tree panel",
+    "showDock": "Show tree panel",
+    "showHeader": "Show header",
+    "showInspector": "Show inspector",
+    "showNavigation": "Show navigation",
+    "showPeople": "Show person list",
+    "treeMenu": "Tree menu",
+    "zoom": "Zoom"
   },
   "labels": {
     "Important": "Important",

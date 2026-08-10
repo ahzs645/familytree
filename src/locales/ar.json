@@ -542,7 +542,6 @@
     },
     "find": "بحث",
     "exportFailed": "تعذّر تصدير المخطط.",
-    "focus": "تركيز",
     "generations": "أجيال",
     "groupBy": "التجميع حسب",
     "lastName": "اسم العائلة",
@@ -702,12 +701,9 @@
     },
     "personLabel": "الشخص",
     "personNotFound": "لم يتم العثور على الشخص.",
-    "print": "طباعة",
     "printFailed": "تعذّر فتح معاينة الطباعة.",
-    "printHint": "يفتح معاينة طباعة — اختر «حفظ كملف PDF» هناك للحصول على ملف.",
     "reset": "إعادة تعيين",
     "savePdf": "حفظ PDF",
-    "share": "مشاركة",
     "smartFilters": "المرشّحات الذكية",
     "tab": {
       "export": "تصدير",
@@ -717,7 +713,15 @@
       "page": "الصفحة",
       "view": "العرض"
     },
-    "type": "النوع"
+    "type": "النوع",
+    "noAncestors": {
+      "addParents": "إضافة الوالدين",
+      "description": "يرسم هذا المخطط والدَي الشخص المحدَّد وأجداده والأجيال الأقدم. لم يُسجَّل أي منهم بعد، فلا يوجد ما يُرسم.",
+      "showDescendants": "عرض الأحفاد بدلاً من ذلك",
+      "title": "لا يوجد أسلاف مسجّلون"
+    },
+    "zoomIn": "تكبير",
+    "zoomOut": "تصغير"
   },
   "savedCharts": {
     "copy": "نسخ",
@@ -1821,7 +1825,6 @@
     "title": "استيراد شجرة العائلة"
   },
   "interactiveTree": {
-    "actions": "إجراءات...",
     "addBrother": "إضافة أخ",
     "addDaughter": "إضافة ابنة",
     "addDaughterWith": "إضافة ابنة مع {name}",
@@ -1840,7 +1843,6 @@
     "backToList": "العودة إلى قائمة الأشخاص",
     "background": "الخلفية",
     "backgroundStyleAria": "نمط الخلفية",
-    "camera": "الكاميرا",
     "children": "الأبناء",
     "customBackgroundColorAria": "لون خلفية مخصص",
     "deleteFamily": "حذف العائلة…",
@@ -1855,13 +1857,10 @@
     "fit": "ملاءمة",
     "flatViewerLabel": "الشجرة التفاعلية المسطحة",
     "focusOnPerson": "التركيز على الشخص",
-    "header": "الترويسة",
     "heading": "الشجرة التفاعلية",
-    "inspector": "الفاحص",
     "loading": "جارٍ تحميل الشجرة...",
     "loadingTree": "جارٍ تحميل الشجرة…",
     "matchesFamilySearch": "التطابقات على FamilySearch",
-    "nav": "تنقل",
     "navChild": "الابن",
     "navParent": "الوالد",
     "navPartner": "الشريك",
@@ -1878,8 +1877,6 @@
     "parents": "الوالدان",
     "partnerFallback": "الشريك",
     "partners": "الشركاء",
-    "people": "الأشخاص",
-    "personList": "قائمة الأشخاص",
     "pickFromList": "اختر شخصاً من القائمة.",
     "presentationBadge": "عرض تقديمي — اضغط Esc للخروج",
     "relation": {
@@ -1897,7 +1894,6 @@
     "selectFamily": "اختيار العائلة…",
     "showInfo": "عرض المعلومات",
     "sizeToFit": "ملاءمة الحجم",
-    "style": "النمط",
     "treeZoomAria": "تكبير الشجرة",
     "unnamedPerson": "شخص بلا اسم",
     "view": {
@@ -1910,7 +1906,15 @@
     },
     "viewMode": "نمط عرض الشجرة",
     "zoomIn": "تكبير",
-    "zoomOut": "تصغير"
+    "zoomOut": "تصغير",
+    "hideDock": "إخفاء لوحة الشجرة",
+    "showDock": "إظهار لوحة الشجرة",
+    "showHeader": "إظهار الترويسة",
+    "showInspector": "إظهار الفاحص",
+    "showNavigation": "إظهار التنقل",
+    "showPeople": "إظهار قائمة الأشخاص",
+    "treeMenu": "قائمة الشجرة",
+    "zoom": "التكبير"
   },
   "labels": {
     "Important": "مهم",

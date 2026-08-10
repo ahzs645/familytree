@@ -816,8 +816,11 @@ export function ChartsApp() {
                 defaultValue: 'This chart draws the parents, grandparents and earlier generations of the selected person. None are recorded yet, so there is nothing to plot.',
               })}
               action={{
+                // The person editor's relatives section — it both creates a new
+                // parent and links an existing one, and the deep link scrolls
+                // straight to it.
                 label: t('charts.noAncestors.addParents', { defaultValue: 'Add parents' }),
-                onClick: () => rootId && navigate(`/person/${encodeURIComponent(rootId)}?addRelative=father`),
+                onClick: () => rootId && navigate(`/person/${encodeURIComponent(rootId)}?addRelative=existingParent`),
               }}
               secondaryAction={{
                 label: t('charts.noAncestors.showDescendants', { defaultValue: 'Show descendants instead' }),
