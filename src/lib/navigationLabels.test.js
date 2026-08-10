@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routeFallbackLabel, routeLabelKey } from './navigationLabels.js';
+import { functionLabelKey, routeFallbackLabel, routeLabelKey } from './navigationLabels.js';
 import { APP_FUNCTIONS } from './functionCatalog.js';
 import { NAV_GROUPS, NAV_PINNED } from './navigationConfig.js';
 import { translate } from './translate.js';
@@ -56,8 +56,13 @@ describe('routeLabelKey', () => {
     }
   });
 
+  // The palette lists destinations as actions, so it resolves through
+  // `functionLabelKey`. `/person/new` is the one route whose action label
+  // ("Add Person") differs from its page name ("New Person"); reading the
+  // page-title key here would put the wrong words in the palette.
   it('keeps the command palette entry for /person/new on its catalog label', () => {
     const addPerson = APP_FUNCTIONS.find((fn) => fn.to === '/person/new');
-    expect(translate(routeLabelKey(addPerson.to) || addPerson.label)).toBe('Add Person');
+    expect(translate(functionLabelKey(addPerson.to) || addPerson.label)).toBe('Add Person');
+    expect(pageTitle('/person/new')).toBe('New Person');
   });
 });

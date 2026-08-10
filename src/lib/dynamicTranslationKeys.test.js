@@ -76,3 +76,42 @@ describe('translation keys built at runtime', () => {
     expect(gaps, `present in en, missing from ar:\n  ${gaps.join('\n  ')}`).toEqual([]);
   });
 });
+
+/**
+ * The other half of the same blind spot: a key held in a lookup table rather
+ * than written into the `t()` call — `{ '/person': 'nav.personEditor' }`, or
+ * `t(mode.key)` over an array of `{ key, label }`. There is no `t(` for a
+ * scanner to anchor on, so these went missing too: the mode switch that is the
+ * only route into the Globe view read English in an Arabic UI, and so did the
+ * page titles for the person and family editors.
+ *
+ * A string is treated as a key when it is dotted AND its first segment is an
+ * existing top-level namespace, which is precise enough that the exceptions
+ * below are the complete set across the codebase.
+ */
+const NOT_TRANSLATION_KEYS = new Set([
+  'app.drawer.collapsed',      // localStorage key
+  'app.drawer.openGroups.v2',  // localStorage key
+  'bookmarks.order',           // localStorage key
+  'smartScopes.js',            // filename
+  'statistics.html',           // filename, written by the website export
+]);
+
+describe('translation keys held in lookup tables', () => {
+  it('resolves every key-shaped literal in an existing namespace', () => {
+    const namespaces = new Set(Object.keys(MESSAGE_CATALOGS.en));
+    const KEY_SHAPED = /['"`]([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_/-]+)+)['"`]/g;
+    const missing = new Map();
+    for (const file of sourceFiles()) {
+      for (const match of readFileSync(file, 'utf8').matchAll(KEY_SHAPED)) {
+        const key = match[1];
+        if (NOT_TRANSLATION_KEYS.has(key)) continue;
+        if (!namespaces.has(key.split('.')[0])) continue;
+        if (resolve(MESSAGE_CATALOGS.en, key) !== undefined) continue;
+        if (!missing.has(key)) missing.set(key, file);
+      }
+    }
+    const report = [...missing].map(([key, file]) => `${key} (${file})`);
+    expect(report, `key-shaped literals with no catalog entry:\n  ${report.join('\n  ')}`).toEqual([]);
+  });
+});

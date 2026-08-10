@@ -371,6 +371,26 @@ input[type="radio"]:not(.sr-only):disabled {
     min-width: auto;
   }
 
+  /* MapLibre draws its own controls and anchors them to the canvas edge, so
+   * growing them pushes them *off* it. The attribution's disclosure toggle is
+   * a 24px <summary>; the global minimum inflated it to 40x40, and since it
+   * sits flush with the bottom edge the extra 16px hung below the viewport —
+   * a half-drawn circle overlapping the credits on every phone. Attribution is
+   * a licence requirement, so it has to render whole. */
+  .maplibregl-ctrl-attrib summary,
+  .maplibregl-ctrl-attrib button {
+    min-width: auto;
+    min-height: auto;
+  }
+
+  /* The zoom cluster is a genuine target and was only 29px, so size it up
+   * properly rather than exempting it. It is anchored bottom-right and stacks
+   * upward, so growing it moves it away from the edge, not through it. */
+  .maplibregl-ctrl-group button {
+    width: 40px;
+    height: 40px;
+  }
+
   /* The label wrapping a checkbox is usually the real target, but the box
    * itself has to be gettable when it stands alone in a table cell — and list-
    * row selection is the most-tapped control in the app.

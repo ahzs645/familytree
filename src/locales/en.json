@@ -145,6 +145,7 @@
     "/marriages": "Marriage List",
     "/media": "Edit Media",
     "/person-analysis": "Person Analysis",
+    "/person/new": "Add Person",
     "/persons": "Edit Persons",
     "/places": "Edit Places",
     "/plausibility-list": "Plausibility List",
@@ -485,7 +486,8 @@
     "publish": "Publish",
     "reports": "Reports",
     "tools": "Tools",
-    "views": "Views"
+    "views": "Views",
+    "general": "General"
   },
   "charts": {
     "allPersons": "All Persons",
@@ -1202,7 +1204,13 @@
       "toFather": "to father",
       "toMother": "to mother",
       "unlockBeforeSave": "Unlock this family before saving.",
-      "woman": "Woman"
+      "woman": "Woman",
+      "linkHint": {
+        "father": "Pick the existing person to set as the father below.",
+        "mother": "Pick the existing person to set as the mother below.",
+        "partner": "Pick the existing person to set as a partner below.",
+        "child": "Pick the existing person to add as a child below."
+      }
     }
   },
   "exportPage": {
@@ -2340,6 +2348,7 @@
     "export": "Import & export",
     "facts": "Facts list",
     "families": "Families",
+    "familyEditor": "Family",
     "familyEvents": "Family events",
     "familyQuiz": "Family Quiz",
     "familySearch": "FamilySearch",
@@ -2364,8 +2373,10 @@
     "media": "Media Gallery",
     "mobileMenu": "Open navigation menu",
     "navigate": "Navigate",
+    "newPersonPage": "New Person",
     "other": "Other",
     "personAnalysis": "Person analysis",
+    "personEditor": "Person",
     "personGroups": "Person groups",
     "persons": "Persons",
     "places": "Places",
@@ -2395,6 +2406,7 @@
     "views": "Views",
     "webSearch": "Web Search",
     "websites": "Websites",
+    "welcome": "Welcome",
     "workspace": "Workspace",
     "worldHistory": "World history"
   },
@@ -4533,7 +4545,10 @@
     "openPlaces": "Open Places"
   },
   "mapMode": {
-    "label": "Map mode"
+    "globe": "Globe",
+    "label": "Map mode",
+    "map": "Map",
+    "statistics": "Statistics"
   },
   "mapView": {
     "empty": "No coordinates available. Assign coordinates to places to make them appear on the map.",

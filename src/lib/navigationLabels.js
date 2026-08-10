@@ -93,7 +93,13 @@ const ROUTE_LABEL_KEYS = {
   // own entry because an exact path is matched first and "New Person" is a
   // different page from the editor it opens into.
   '/person': 'nav.personEditor',
-  '/person/new': 'nav.newPerson',
+  // Named for the page, not the action. The command palette used to resolve
+  // through this same table, so one key had to serve both an action ("Add
+  // Person") and a page name ("New Person") — it cannot. While neither entry
+  // existed in the catalog the collision was invisible, because each surface
+  // silently fell back to its own English default. Actions now read
+  // functionLabelKey instead; see below.
+  '/person/new': 'nav.newPersonPage',
   '/family': 'nav.familyEditor',
   '/welcome': 'nav.welcome',
 };
@@ -132,8 +138,8 @@ const CATEGORY_KEYS = {
  * `translate()` returns the raw key when a message is missing and the caller
  * passed no `defaultValue`, and not every caller can pass one: the command
  * palette renders `t(routeLabelKey(fn.to) || fn.label)`. So a route listed
- * above whose catalog entry has not landed yet would surface as the literal
- * string "nav.newPerson" in the palette.
+ * above whose catalog entry has not landed yet would surface as a literal
+ * key string in the palette.
  */
 function resolves(key) {
   return String(key).split('.').reduce((cursor, part) => (
@@ -149,6 +155,19 @@ function resolves(key) {
 export function routeLabelKey(route) {
   const key = ROUTE_LABEL_KEYS[route] || null;
   return key && resolves(key) ? key : null;
+}
+
+/**
+ * The key naming `route` *as an action* — what the command palette and the
+ * Functions settings panel list. A destination's `functionLabel` is allowed to
+ * differ from its nav label ("Add Person" vs "New Person"), so an action
+ * surface that reads the page-title key gets the wrong words; `appFunctions.*`
+ * is where those entries live. Falls back to the page-title key for the many
+ * routes where the two coincide.
+ */
+export function functionLabelKey(route) {
+  const key = `appFunctions.${route}`;
+  return resolves(key) ? key : routeLabelKey(route);
 }
 
 /** Title-case a URL slug: "search-and-replace" → "Search And Replace". */
