@@ -277,3 +277,53 @@ describe('Map basemap failure state', () => {
     }
   });
 });
+
+/**
+ * MapLibre owns the bottom-right corner of the canvas: its attribution lives
+ * there permanently (a licence requirement, so covering it is not a style
+ * choice) and on phones the +/- cluster joins it. This component's own chrome
+ * used to dock to `bottom-3` across the full width on phones, i.e. exactly on
+ * top of both.
+ *
+ * jsdom computes no layout, so this asserts the property that actually broke:
+ * the class contract that anchors our chrome to the top. A layout measurement
+ * across real viewports lives in the review harness; this is the part that can
+ * regress from a one-word edit to a class string.
+ */
+describe('Map chrome placement', () => {
+  // `renderMap` returns testing-library queries scoped to the container, not
+  // the container itself; these assertions are about structure, so they walk
+  // up from the one control with a stable id.
+  const basemapSelect = () => document.querySelector('#map-basemap');
+  const chromeStack = () => basemapSelect()?.closest('div.absolute');
+
+  it('anchors its own controls to the top, leaving the bottom corner to MapLibre', async () => {
+    await renderMap({ showControls: true });
+    const stack = chromeStack();
+    expect(stack).toBeTruthy();
+    expect(stack.className).toContain('top-3');
+    // Any bottom docking here would land on the attribution and the zoom cluster.
+    expect(stack.className).not.toMatch(/(^|\s|:)bottom-/);
+  });
+
+  it('keeps the basemap failure banner in that same top stack', async () => {
+    const { view, map } = await renderMap({ showControls: true });
+    await emit(map, 'error', { error: new Error('Failed to fetch') });
+    await advance(2000);
+    const banner = view.getByRole('status');
+    expect(chromeStack().contains(banner)).toBe(true);
+  });
+
+  it('lets the control bar scroll sideways rather than grow a second row', async () => {
+    // A wrapping bar cost ~180px of an 844px phone screen for controls most
+    // sessions never touch; the row scrolls instead, and its children keep
+    // their natural width inside the scroller.
+    await renderMap({ showControls: true });
+    const bar = basemapSelect().closest('div.flex');
+    expect(bar.className).toContain('overflow-x-auto');
+    // `md:flex-wrap` is intended — desktop has room for a second row. An
+    // unprefixed `flex-wrap` is the regression, because it applies to phones.
+    expect(bar.className).not.toMatch(/(^|\s)flex-wrap/);
+    expect(basemapSelect().className).toContain('shrink-0');
+  });
+});

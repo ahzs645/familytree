@@ -787,7 +787,8 @@
     "unknown": "Unknown",
     "value": "Value",
     "noFamilyDataYet": "No family tree loaded yet. Import a .mftpkg file to get started.",
-    "goToImport": "Open the import page"
+    "goToImport": "Open the import page",
+    "datePlaceholder": "YYYY, YYYY-MM, or YYYY-MM-DD"
   },
   "constants": {
     "additionalNameDisplay": {
@@ -1177,7 +1178,32 @@
     "saveShortcut": "Save (⌘/Ctrl+S)",
     "sectionsNav": "Editor sections",
     "unsavedChanges": "Unsaved changes",
-    "useMenuAbove": "Use the menu above to add one."
+    "useMenuAbove": "Use the menu above to add one.",
+    "family": {
+      "childRelation": {
+        "Biological": "Biological",
+        "Adopted": "Adopted",
+        "Step": "Step",
+        "Foster": "Foster"
+      },
+      "childrenCount": "Children · {count}",
+      "man": "Man",
+      "married": "Married (no further information)",
+      "marriedHint": "Records that the couple married even without a date — exports as 1 MARR Y.",
+      "noChildrenHint": "Use the picker above to add a child.",
+      "noEvents": "No family events",
+      "notFound": "Family not found.",
+      "openInEvents": "open in Events",
+      "openPersonEditor": "Open person editor",
+      "privateHint": "Hidden from charts and reports when set.",
+      "relationToFather": "Relationship to father",
+      "relationToMother": "Relationship to mother",
+      "stageChildRemoval": "Stage child removal until Save changes",
+      "toFather": "to father",
+      "toMother": "to mother",
+      "unlockBeforeSave": "Unlock this family before saving.",
+      "woman": "Woman"
+    }
   },
   "exportPage": {
     "backup": {
@@ -2210,7 +2236,14 @@
       "all": "All",
       "unknown": "Media"
     },
-    "noStoredFile": "No file stored"
+    "noStoredFile": "No file stored",
+    "typeSingular": {
+      "MediaPicture": "Picture",
+      "MediaPDF": "PDF",
+      "MediaURL": "Link",
+      "MediaAudio": "Audio",
+      "MediaVideo": "Video"
+    }
   },
   "merge": {
     "apply": "Apply merge",
@@ -3354,7 +3387,21 @@
       },
       "subtitle": "Review each candidate before coordinates and the chosen name are saved. Installed geographic packages are searched first, then the network provider.",
       "summary": "{total} missing coordinates · {selected} selected",
-      "title": "Find Missing Coordinates"
+      "title": "Find Missing Coordinates",
+      "appliedRow": "{label} → {name} ({coordinates}) from {provider}",
+      "appliedTitle": "Coordinates written for {count} places",
+      "noneNamed": "No place with a name is missing coordinates.",
+      "offlineHint": "This browser reports no network connection. Only installed geographic packages can be searched; anything not in them will fail until you are back online.",
+      "paced": "Waiting a moment — the lookup service allows about one place per second.",
+      "progress": "Reviewed {done} of {total}",
+      "rateLimited": "The place lookup service is rate limiting this app and the run has stopped. Wait a few minutes before trying the rest — the places already reviewed are saved.",
+      "remoteNote": "Online lookups go to OpenStreetMap’s Nominatim service at about one place per second, and a match is a guess about a name — check each one before you accept it.",
+      "resume": "Continue with {count} places",
+      "showOnMap": "Show looked-up places on the map",
+      "stop": "Stop",
+      "stopped": "Stopped after {done} places. The rest are untouched and still selected.",
+      "unnamed": "{count} more places have no coordinates and no name to search for. Give them a name in Places first.",
+      "unreachable": "Could not reach the place lookup service. Check your connection — the same block that stops map tiles loading also stops lookups — then try again. Nothing was changed."
     },
     "candidates": {
       "appliedPreview": "Will apply: {name}",
@@ -3881,7 +3928,25 @@
     "totalPersons": "Total persons",
     "withDeathDate": "With death date",
     "years": "{count} yrs",
-    "centuryLabel": "{century} c."
+    "centuryLabel": "{century} c.",
+    "basisWithReason": "{basis} — {reason}",
+    "coverage": "Coverage",
+    "coverageBirthDate": "Birth date",
+    "coverageCaveat": "Anything below that depends on dates is derived from those records alone. Figures marked provisional are exact for the records they cover but describe too little of the tree to stand for it.",
+    "coverageDeathDate": "Death date",
+    "coverageDetail": "{percent}% · {missing} missing",
+    "coverageOpenMissing": "{label} — show {count} records",
+    "coveragePhoto": "Photo",
+    "coverageSummary": "{birth} of {total} people have a birth date and {death} have a death date.",
+    "coverageValue": "{have} / {total}",
+    "provisional": "Provisional",
+    "provisionalReasonSample": "fewer than {min} records contributed",
+    "provisionalReasonShare": "under {min}% of the tree contributed",
+    "provisionalTitle": "This figure is exact for the records it covers, but too few of them contributed for it to describe the whole tree.",
+    "basisPeople": "Based on {sample} of {total} people",
+    "basisPeopleAll": "Based on all {total} people",
+    "basisPlaces": "Based on {sample} of {total} places",
+    "basisPlacesAll": "Based on all {total} places"
   },
   "contactImport": {
     "anchor": "Relationship anchor",
@@ -4285,6 +4350,46 @@
       "listHint": "Tests you add show up in this list.",
       "listTitle": "No DNA results yet",
       "title": "No DNA tests recorded"
+    },
+    "datePlaceholder": "YYYY, YYYY-MM, or YYYY-MM-DD",
+    "field": {
+      "centimorgans": "Shared cM",
+      "codingRegion": "Coding region",
+      "kitNumber": "Kit / reference number",
+      "lab": "Lab / provider",
+      "markers": "Markers / SNPs",
+      "matchCount": "Match count",
+      "rawDataFile": "Raw data file",
+      "rawDataSource": "Raw data source",
+      "relationshipEstimate": "Relationship estimate",
+      "segments": "Segments",
+      "snpDifferences": "SNP differences",
+      "strMarkerCount": "STR marker count",
+      "terminalSnp": "Terminal SNP",
+      "testDate": "Test date",
+      "testName": "Test name",
+      "ystrMarkers": "Y-STR markers"
+    },
+    "linkedTo": "Linked to {name}",
+    "newName": "New DNA Test",
+    "rowSubtitleWithPerson": "{type} - {person}",
+    "searchPlaceholder": "Search DNA results...",
+    "section": {
+      "atdna": "ATDNA Details",
+      "mtdna": "MTDNA Details",
+      "resultSummary": "Result Summary",
+      "ydna": "Y-DNA Details"
+    },
+    "testType": {
+      "autosomal": "Autosomal",
+      "other": "Other"
+    },
+    "status": {
+      "ordered": "Ordered",
+      "processing": "Processing",
+      "complete": "Complete",
+      "needsReview": "Needs Review",
+      "archived": "Archived"
     }
   },
   "labelsPage": {
@@ -4296,7 +4401,16 @@
       "listHint": "Labels you create show up in this list.",
       "listTitle": "No labels yet",
       "title": "No labels yet"
-    }
+    },
+    "assignedRecords": "Assigned Records",
+    "assignmentCount": "{count} assignments",
+    "deleteConfirm": "Delete this label?",
+    "deleteTitle": "Delete label",
+    "deleteWithAssignmentsConfirm": "Delete this label and remove {count} label assignments?",
+    "newName": "New Label",
+    "noAssignments": "No records currently use this label.",
+    "searchPlaceholder": "Search labels...",
+    "unlockBeforeDelete": "Unlock this label before deleting."
   },
   "map": {
     "basemapError": {
@@ -4304,6 +4418,22 @@
       "retry": "Retry",
       "retryHint": "Try loading the background map again",
       "unavailable": "The map could not load in this browser. Reload the page to try again."
+    },
+    "controls": {
+      "basemap": "Basemap",
+      "basemapAuto": "Auto",
+      "basemapDark": "Dark",
+      "basemapHint": "Basemap style",
+      "basemapLight": "Light",
+      "basemapVoyager": "Voyager",
+      "cluster": "Cluster",
+      "clusterHint": "Cluster nearby markers",
+      "labels": "Labels",
+      "labelsHint": "Toggle map labels",
+      "nearCenter": "Near center",
+      "nearCenterHint": "Recenter to the marker nearest the current map center",
+      "reset": "Reset",
+      "resetHint": "Reset zoom and center"
     }
   },
   "personGroups": {
@@ -4315,7 +4445,21 @@
       "listHint": "Groups you create show up in this list.",
       "listTitle": "No groups yet",
       "title": "No groups yet"
-    }
+    },
+    "addNow": "Add now",
+    "deleteConfirm": "Delete this group? Members keep their records — only the group and its memberships are removed.",
+    "deleteTitle": "Delete group",
+    "field": {
+      "name": "Group name"
+    },
+    "memberSelectLabel": "Group member person",
+    "membersHeading": "Members · {count}",
+    "newName": "New Group",
+    "noMembers": "No members.",
+    "removeNow": "Remove now",
+    "searchPlaceholder": "Search groups...",
+    "unlockBeforeDelete": "Unlock this group before deleting.",
+    "unlockBeforeEditMembers": "Unlock this group before editing members."
   },
   "tribalAffiliations": {
     "empty": {
@@ -4327,6 +4471,129 @@
       "listTitle": "No affiliations yet",
       "seedAction": "Start from the Iraqi tribes list",
       "title": "No tribal affiliations yet"
+    },
+    "affiliation": "Affiliation",
+    "createAndSave": "Create & Save",
+    "deleteConfirm": "Delete this tribal affiliation and its memberships?",
+    "deleteTitle": "Delete tribal affiliation",
+    "derivedBadge": "Derived from imported facts",
+    "field": {
+      "arabicName": "Arabic name",
+      "confidence": "Confidence",
+      "englishName": "English name",
+      "level": "Level",
+      "parentAffiliation": "Parent affiliation"
+    },
+    "fromDate": "From",
+    "fromDateLabel": "Membership from date",
+    "importSeed": "Import Iraqi Seed",
+    "importedFactBadge": "Imported fact",
+    "materializedNote": "Created from imported person fact values.",
+    "membersHeading": "Members · {count}",
+    "newName": "New affiliation",
+    "noMembers": "No members.",
+    "noParent": "No parent",
+    "personToAdd": "Person to add",
+    "rolePlaceholder": "Role / note",
+    "rowSummary": "{level} · {count} members",
+    "rowSummaryImported": "{level} · {count} members · imported fact",
+    "searchPlaceholder": "Search tribal affiliations...",
+    "seedAlreadyImported": "Iraqi seed already imported",
+    "seedImported": "Imported {count} Iraqi seed affiliations",
+    "sourceEvidence": "Source evidence",
+    "sourceRefWithPage": "{source} · page index {page}",
+    "toDate": "To",
+    "toDateLabel": "Membership to date",
+    "unlockBeforeDelete": "Unlock this tribal affiliation before deleting.",
+    "level": {
+      "confederation": "Confederation",
+      "tribe": "Tribe",
+      "clan": "Clan",
+      "branch": "Branch",
+      "house": "House / family"
+    },
+    "confidence": {
+      "unknown": "Unknown",
+      "claimed": "Claimed",
+      "family-tradition": "Family tradition",
+      "documented": "Documented",
+      "conflicting": "Conflicting"
     }
+  },
+  "mapCoverage": {
+    "chipHint": "Look up coordinates for the places that have none. Every match is shown for review before anything is saved.",
+    "dismiss": "Hide this suggestion",
+    "dismissHint": "Hide this suggestion. The toolbar keeps its link to the batch lookup.",
+    "emptyAllMissing": "None of the {total} places in this tree have coordinates, so there is nothing to draw. Look them up in bulk, or add them one at a time in Places.",
+    "emptySomeMissing": "{missing} of {total} places have no coordinates, and the places that do have them are not on this map. Look the missing ones up in bulk, or add them one at a time in Places.",
+    "emptyTitle": "Nothing to plot yet",
+    "findCoordinates": "Find missing coordinates…",
+    "missingMany": "{count} places have no coordinates",
+    "missingOne": "1 place has no coordinates",
+    "openPlaces": "Open Places"
+  },
+  "mapMode": {
+    "label": "Map mode"
+  },
+  "mapView": {
+    "empty": "No coordinates available. Assign coordinates to places to make them appear on the map.",
+    "loading": "Loading places…",
+    "markerFromLookup": "{name} — coordinates from {provider}",
+    "noPlaces": "No places in this tree yet",
+    "plotted": "{count} of {total} places plotted",
+    "plottedLookedUp": "{count} places whose coordinates came from a lookup service",
+    "reviewLookedUp": "Review {count} looked-up",
+    "showAllPlaces": "Show all places",
+    "title": "Maps"
+  },
+  "placeSelector": {
+    "clearCoordinates": "Clear coordinates",
+    "coordinatesMissing": "No coordinates yet — click the map below to drop a pin, or use Look Up Place.",
+    "coordinatesSet": "Coordinates set: {coordinates} — drag the map pin or edit the numbers to correct them.",
+    "createPlace": "Create place",
+    "detailsToggle": "Locality, region and country",
+    "existingHeading": "Places already in this tree",
+    "fields": {
+      "adminLevel1": "Region",
+      "adminLevel2": "State / province",
+      "adminLevel3": "County / district",
+      "country": "Country",
+      "countryCode": "ISO code (US, GB…)",
+      "locality": "Locality (city / town)",
+      "notes": "Notes",
+      "postalCode": "Postal code"
+    },
+    "freeformSubtitle": "Name the place and fill in whatever details you know. Drop a pin on the map to record where it is.",
+    "freeformTitle": "Add place",
+    "hasCoordinates": "Coordinates set",
+    "latitude": "Latitude",
+    "legendPin": "The position that will be saved",
+    "legendSuggestion": "Suggestion — click to choose it",
+    "longitude": "Longitude",
+    "lookup": "Look up coordinates by name",
+    "lookupNeedsName": "Type a place name first, then look it up.",
+    "mapEmpty": "Click anywhere on the map to drop a pin here.",
+    "mapHint": "Click the map to drop a pin, drag it to fine-tune. The pin works even when the background map cannot load — the numbers below are what gets saved.",
+    "moreResults": "Showing the first {shown} of {total} places — keep typing to narrow the list.",
+    "nameLabel": "Place name — search existing, or type a new one",
+    "nameLabelSimple": "Place name",
+    "noCoordinates": "No coordinates yet",
+    "nothingChosen": "Choose a place below, or type a name to create one.",
+    "pinLabel": "Selected location",
+    "positionHeading": "Position",
+    "providers": {
+      "geonames": "GeoNames · online",
+      "manual": "Set by hand",
+      "nominatim": "OpenStreetMap · online",
+      "offline": "Installed geographic package",
+      "offlineNamed": "Installed package · {name}"
+    },
+    "saveFailed": "The place could not be saved: {message}",
+    "savePlace": "Save place",
+    "subtitle": "Search the places already in your tree, or name a new one — then set its position by dropping a pin on the map.",
+    "title": "Select a place",
+    "useExisting": "Use this place",
+    "usingExisting": "Using the existing place selected below.",
+    "willCreate": "No place selected — “{name}” will be created."
   }
 }

@@ -30,3 +30,33 @@ describe('translation catalogs', () => {
     expect(translate('persons.summary', { visible: '٢', total: '٥' }, { localization: { locale: 'ar' } })).toBe('٢ من ٥');
   });
 });
+
+describe('catalog values are catalog text, not source code', () => {
+  // `t(key, { defaultValue: `${a} of ${b}` })` is a template literal evaluated
+  // at runtime, so the fallback is correct — but a tool that harvests those
+  // defaults into the catalog by reading the source captures the unevaluated
+  // text. The catalog then wins over the fallback and the UI renders a literal
+  // `${markers.length}`. Four keys reached this state before it was caught.
+  it('has no unevaluated template expressions', () => {
+    for (const [locale, catalog] of Object.entries(MESSAGE_CATALOGS)) {
+      const offenders = Object.entries(flattenKeys(catalog))
+        .filter(([, value]) => typeof value === 'string' && value.includes('${'));
+      expect(offenders, `${locale}: \${...} survives in ${offenders.map(([k]) => k).join(', ')}`).toEqual([]);
+    }
+  });
+
+  // interpolate() substitutes {name}; anything else in braces is printed
+  // verbatim, so a mismatched placeholder is a visible defect rather than a
+  // silently empty string.
+  it('uses only simple {name} placeholders', () => {
+    const BRACED = /\{([^}]*)\}/g;
+    for (const [locale, catalog] of Object.entries(MESSAGE_CATALOGS)) {
+      for (const [key, value] of Object.entries(flattenKeys(catalog))) {
+        if (typeof value !== 'string') continue;
+        for (const [, inner] of value.matchAll(BRACED)) {
+          expect(inner, `${locale}: ${key} has placeholder {${inner}}`).toMatch(/^\w+$/);
+        }
+      }
+    }
+  });
+});

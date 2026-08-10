@@ -830,7 +830,8 @@
     "unknown": "غير معروف",
     "value": "القيمة",
     "noFamilyDataYet": "لم يتم تحميل أي شجرة عائلة بعد. استورد ملف ‎.mftpkg للبدء.",
-    "goToImport": "فتح صفحة الاستيراد"
+    "goToImport": "فتح صفحة الاستيراد",
+    "datePlaceholder": "YYYY أو YYYY-MM أو YYYY-MM-DD"
   },
   "constants": {
     "additionalNameDisplay": {
@@ -1191,7 +1192,7 @@
       "noRelatedRecords": "لا توجد سجلات مرتبطة",
       "noRelatedRecordsHint": "تظهر هنا المهام والقصص والمجموعات المستوردة المرتبطة بهذا الشخص.",
       "noTribalAffiliations": "لا توجد انتماءات قبلية",
-      "noTribalAffiliationsHint": "أضف العشيرة أو القبيلة أو الفرع أو البيت من صفحة الانتماءات القبلية.",
+      "noTribalAffiliationsHint": "أضف العشيرة أو القبيلة أو الفخذ أو البيت من صفحة الانتماءات القبلية.",
       "notFound": "لم يتم العثور على الشخص.",
       "note": "ملاحظة",
       "notes": "الملاحظات",
@@ -1231,7 +1232,32 @@
     "saveShortcut": "حفظ (⌘/Ctrl+S)",
     "sectionsNav": "أقسام المحرر",
     "unsavedChanges": "تغييرات غير محفوظة",
-    "useMenuAbove": "استخدم القائمة أعلاه لإضافة عنصر."
+    "useMenuAbove": "استخدم القائمة أعلاه لإضافة عنصر.",
+    "family": {
+      "childRelation": {
+        "Biological": "بيولوجي",
+        "Adopted": "بالتبنّي",
+        "Step": "ربيب/ربيبة",
+        "Foster": "بالكفالة"
+      },
+      "childrenCount": "الأبناء · {count}",
+      "man": "الرجل",
+      "married": "متزوّجان (بدون معلومات إضافية)",
+      "marriedHint": "يؤكّد زواج الزوجين حتى بدون تاريخ زواج — ويُصدَّر بالصيغة 1 MARR Y.",
+      "noChildrenHint": "استخدم أداة الاختيار أعلاه لإضافة ابن أو ابنة.",
+      "noEvents": "لا توجد أحداث عائلية",
+      "notFound": "لم يتم العثور على العائلة.",
+      "openInEvents": "فتح في الأحداث",
+      "openPersonEditor": "فتح محرّر الشخص",
+      "privateHint": "عند التحديد، لن تظهر هذه العائلة في المخططات أو التقارير.",
+      "relationToFather": "صلة القرابة بالأب",
+      "relationToMother": "صلة القرابة بالأم",
+      "stageChildRemoval": "إزالة الابن — لا تُطبَّق إلا عند «حفظ التغييرات»",
+      "toFather": "للأب",
+      "toMother": "للأم",
+      "unlockBeforeSave": "افتح قفل هذه العائلة قبل الحفظ.",
+      "woman": "المرأة"
+    }
   },
   "exportPage": {
     "backup": {
@@ -2313,7 +2339,14 @@
       "all": "الكل",
       "unknown": "وسائط"
     },
-    "noStoredFile": "بلا ملف مخزن"
+    "noStoredFile": "بلا ملف مخزن",
+    "typeSingular": {
+      "MediaPicture": "صورة",
+      "MediaPDF": "PDF",
+      "MediaURL": "رابط",
+      "MediaAudio": "صوت",
+      "MediaVideo": "فيديو"
+    }
   },
   "merge": {
     "apply": "تطبيق الدمج",
@@ -3497,7 +3530,21 @@
       },
       "subtitle": "راجع كل مرشح قبل حفظ الإحداثيات والاسم المختار. يجري البحث أولاً في الحزم الجغرافية المثبتة ثم عبر مزود الشبكة.",
       "summary": "{total} بلا إحداثيات · {selected} محدد",
-      "title": "البحث عن الإحداثيات الناقصة"
+      "title": "البحث عن الإحداثيات الناقصة",
+      "appliedRow": "{label} ← {name} ({coordinates}) من {provider}",
+      "appliedTitle": "حُفظت إحداثيات {count} من الأماكن",
+      "noneNamed": "لا يوجد مكان له اسم وتنقصه الإحداثيات.",
+      "offlineHint": "يُبلّغ هذا المتصفح بعدم وجود اتصال بالشبكة. لا يمكن البحث إلا في الحزم الجغرافية المثبتة، وسيفشل كل ما ليس فيها حتى تعود إلى الاتصال.",
+      "paced": "انتظار لحظة — تسمح خدمة البحث بمكان واحد تقريبًا في الثانية.",
+      "progress": "تمت مراجعة {done} من {total}",
+      "rateLimited": "خدمة البحث عن الأماكن تحدّ من معدل طلبات هذا التطبيق، وقد توقّف التشغيل. انتظر بضع دقائق قبل محاولة الباقي — والأماكن التي رُوجعت بالفعل محفوظة.",
+      "remoteNote": "تذهب عمليات البحث عبر الإنترنت إلى خدمة Nominatim التابعة لـ OpenStreetMap بمعدل مكان واحد تقريبًا في الثانية، والمطابقة تخمين مبني على الاسم — تحقّق من كل واحدة قبل قبولها.",
+      "resume": "متابعة {count} من الأماكن",
+      "showOnMap": "عرض الأماكن المبحوث عنها على الخريطة",
+      "stop": "إيقاف",
+      "stopped": "تم الإيقاف بعد {done} من الأماكن. لم يُمسّ الباقي وما زال محددًا.",
+      "unnamed": "{count} من الأماكن الأخرى بلا إحداثيات وبلا اسم يمكن البحث به. امنحها اسمًا في صفحة الأماكن أولًا.",
+      "unreachable": "تعذّر الوصول إلى خدمة البحث عن الأماكن. تحقّق من اتصالك — فالحجب نفسه الذي يمنع تحميل الخريطة يمنع عمليات البحث أيضًا — ثم أعد المحاولة. لم يتغيّر شيء."
     },
     "candidates": {
       "appliedPreview": "سيُطبّق: {name}",
@@ -4028,7 +4075,25 @@
     "totalPersons": "إجمالي الأشخاص",
     "withDeathDate": "لديهم تاريخ وفاة",
     "years": "{count} سنة",
-    "centuryLabel": "القرن {century}"
+    "centuryLabel": "القرن {century}",
+    "basisWithReason": "{basis} — {reason}",
+    "coverage": "التغطية",
+    "coverageBirthDate": "تاريخ الميلاد",
+    "coverageCaveat": "كل ما يلي مما يعتمد على التواريخ مستمدّ من تلك السجلات وحدها. والأرقام المُعلَّمة بأنها مبدئية دقيقة تمامًا للسجلات التي تشملها، لكنها تصف من الشجرة أقلّ من أن تنوب عنها.",
+    "coverageDeathDate": "تاريخ الوفاة",
+    "coverageDetail": "{percent}٪ · ينقص {missing}",
+    "coverageOpenMissing": "{label} — عرض {count} من السجلات",
+    "coveragePhoto": "الصورة",
+    "coverageSummary": "{birth} من {total} شخص لديهم تاريخ ميلاد و{death} لديهم تاريخ وفاة.",
+    "coverageValue": "{have} / {total}",
+    "provisional": "مبدئي",
+    "provisionalReasonSample": "ساهم أقلّ من {min} سجلًا",
+    "provisionalReasonShare": "ساهم أقلّ من {min}٪ من الشجرة",
+    "provisionalTitle": "هذا الرقم دقيق تمامًا للسجلات التي يشملها، لكنّ ما ساهم منها أقلّ من أن يصف الشجرة كلها.",
+    "basisPeople": "استنادًا إلى {sample} من الأشخاص وعددهم {total}",
+    "basisPeopleAll": "استنادًا إلى الأشخاص جميعًا وعددهم {total}",
+    "basisPlaces": "استنادًا إلى {sample} من الأماكن وعددها {total}",
+    "basisPlacesAll": "استنادًا إلى الأماكن جميعًا وعددها {total}"
   },
   "contactImport": {
     "anchor": "الشخص المرجعي للعلاقة",
@@ -4440,6 +4505,46 @@
       "listHint": "تظهر الاختبارات التي تضيفها في هذه القائمة.",
       "listTitle": "لا توجد نتائج DNA بعد",
       "title": "لا توجد اختبارات DNA مسجّلة"
+    },
+    "datePlaceholder": "YYYY أو YYYY-MM أو YYYY-MM-DD",
+    "field": {
+      "centimorgans": "السنتيمورغانات المشتركة (cM)",
+      "codingRegion": "المنطقة المشفِّرة",
+      "kitNumber": "رقم العدّة / الرقم المرجعي",
+      "lab": "المختبر / المزوّد",
+      "markers": "الواسمات / SNPs",
+      "matchCount": "عدد التطابقات",
+      "rawDataFile": "ملف البيانات الخام",
+      "rawDataSource": "مصدر البيانات الخام",
+      "relationshipEstimate": "صلة القرابة المُقدَّرة",
+      "segments": "المقاطع المشتركة",
+      "snpDifferences": "اختلافات SNP",
+      "strMarkerCount": "عدد واسمات STR",
+      "terminalSnp": "SNP النهائي",
+      "testDate": "تاريخ الاختبار",
+      "testName": "اسم الاختبار",
+      "ystrMarkers": "واسمات Y-STR"
+    },
+    "linkedTo": "مرتبط بـ {name}",
+    "newName": "اختبار DNA جديد",
+    "rowSubtitleWithPerson": "{type} · {person}",
+    "searchPlaceholder": "ابحث في نتائج DNA...",
+    "section": {
+      "atdna": "تفاصيل ATDNA",
+      "mtdna": "تفاصيل MTDNA",
+      "resultSummary": "ملخّص النتيجة",
+      "ydna": "تفاصيل Y-DNA"
+    },
+    "testType": {
+      "autosomal": "DNA جسمي",
+      "other": "أخرى"
+    },
+    "status": {
+      "ordered": "تم الطلب",
+      "processing": "قيد المعالجة",
+      "complete": "مكتمل",
+      "needsReview": "بحاجة إلى مراجعة",
+      "archived": "مؤرشف"
     }
   },
   "labelsPage": {
@@ -4451,7 +4556,30 @@
       "listHint": "التسميات التي تنشئها تظهر في هذه القائمة.",
       "listTitle": "لا توجد تسميات بعد",
       "title": "لا توجد تسميات بعد"
-    }
+    },
+    "assignedRecords": "السجلات المعيَّنة",
+    "assignmentCount": {
+      "zero": "بلا تعيينات",
+      "one": "تعيين واحد",
+      "two": "تعيينان",
+      "few": "{count} تعيينات",
+      "many": "{count} تعييناً",
+      "other": "{count} تعيين"
+    },
+    "deleteConfirm": "حذف هذه التسمية؟",
+    "deleteTitle": "حذف التسمية",
+    "deleteWithAssignmentsConfirm": {
+      "zero": "حذف هذه التسمية؟",
+      "one": "حذف هذه التسمية وإزالة تعيين واحد لها؟",
+      "two": "حذف هذه التسمية وإزالة تعيينين لها؟",
+      "few": "حذف هذه التسمية وإزالة {count} تعيينات لها؟",
+      "many": "حذف هذه التسمية وإزالة {count} تعييناً لها؟",
+      "other": "حذف هذه التسمية وإزالة {count} تعيين لها؟"
+    },
+    "newName": "تسمية جديدة",
+    "noAssignments": "لا توجد سجلات تستخدم هذه التسمية حالياً.",
+    "searchPlaceholder": "ابحث في التسميات...",
+    "unlockBeforeDelete": "ألغِ قفل هذه التسمية قبل الحذف."
   },
   "map": {
     "basemapError": {
@@ -4459,6 +4587,22 @@
       "retry": "إعادة المحاولة",
       "retryHint": "إعادة محاولة تحميل الخريطة الأساسية",
       "unavailable": "تعذّر تحميل الخريطة في هذا المتصفح. أعد تحميل الصفحة للمحاولة مرة أخرى."
+    },
+    "controls": {
+      "basemap": "الخريطة الأساسية",
+      "basemapAuto": "تلقائي",
+      "basemapDark": "داكنة",
+      "basemapHint": "نمط الخريطة الأساسية",
+      "basemapLight": "فاتحة",
+      "basemapVoyager": "Voyager",
+      "cluster": "تجميع",
+      "clusterHint": "تجميع العلامات المتقاربة",
+      "labels": "التسميات",
+      "labelsHint": "إظهار تسميات الخريطة أو إخفاؤها",
+      "nearCenter": "الأقرب للمركز",
+      "nearCenterHint": "إعادة التوسيط على أقرب علامة إلى مركز الخريطة الحالي",
+      "reset": "إعادة تعيين",
+      "resetHint": "إعادة تعيين التكبير والتوسيط"
     }
   },
   "personGroups": {
@@ -4470,7 +4614,21 @@
       "listHint": "تظهر المجموعات التي تنشئها في هذه القائمة.",
       "listTitle": "لا توجد مجموعات بعد",
       "title": "لا توجد مجموعات بعد"
-    }
+    },
+    "addNow": "إضافة الآن",
+    "deleteConfirm": "حذف هذه المجموعة؟ يحتفظ الأعضاء بسجلاتهم — تُحذف المجموعة وعضوياتها فقط.",
+    "deleteTitle": "حذف المجموعة",
+    "field": {
+      "name": "اسم المجموعة"
+    },
+    "memberSelectLabel": "عضو المجموعة",
+    "membersHeading": "الأعضاء · {count}",
+    "newName": "مجموعة جديدة",
+    "noMembers": "لا يوجد أعضاء.",
+    "removeNow": "إزالة الآن",
+    "searchPlaceholder": "ابحث في المجموعات...",
+    "unlockBeforeDelete": "ألغِ قفل هذه المجموعة قبل الحذف.",
+    "unlockBeforeEditMembers": "ألغِ قفل هذه المجموعة قبل تعديل الأعضاء."
   },
   "tribalAffiliations": {
     "empty": {
@@ -4482,6 +4640,150 @@
       "listTitle": "لا توجد انتماءات بعد",
       "seedAction": "البدء من قائمة القبائل العراقية",
       "title": "لا توجد انتماءات قبلية بعد"
+    },
+    "affiliation": "الانتماء",
+    "createAndSave": "إنشاء وحفظ",
+    "deleteConfirm": "حذف هذا الانتماء القبلي وعضوياته؟",
+    "deleteTitle": "حذف الانتماء القبلي",
+    "derivedBadge": "مشتق من حقائق مستوردة",
+    "field": {
+      "arabicName": "الاسم العربي",
+      "confidence": "درجة الثقة",
+      "englishName": "الاسم الإنجليزي",
+      "level": "المستوى",
+      "parentAffiliation": "الانتماء الأعلى"
+    },
+    "fromDate": "من",
+    "fromDateLabel": "تاريخ بداية العضوية",
+    "importSeed": "استيراد القبائل العراقية",
+    "importedFactBadge": "حقيقة مستوردة",
+    "materializedNote": "أُنشئ من قيم حقائق الأشخاص المستوردة.",
+    "membersHeading": "الأعضاء · {count}",
+    "newName": "انتماء جديد",
+    "noMembers": "لا يوجد أعضاء.",
+    "noParent": "بلا انتماء أعلى",
+    "personToAdd": "الشخص المراد إضافته",
+    "rolePlaceholder": "الدور / ملاحظة",
+    "rowSummary": {
+      "zero": "{level} · بلا أعضاء",
+      "one": "{level} · عضو واحد",
+      "two": "{level} · عضوان",
+      "few": "{level} · {count} أعضاء",
+      "many": "{level} · {count} عضواً",
+      "other": "{level} · {count} عضو"
+    },
+    "rowSummaryImported": {
+      "zero": "{level} · بلا أعضاء · حقيقة مستوردة",
+      "one": "{level} · عضو واحد · حقيقة مستوردة",
+      "two": "{level} · عضوان · حقيقة مستوردة",
+      "few": "{level} · {count} أعضاء · حقيقة مستوردة",
+      "many": "{level} · {count} عضواً · حقيقة مستوردة",
+      "other": "{level} · {count} عضو · حقيقة مستوردة"
+    },
+    "searchPlaceholder": "ابحث في الانتماءات القبلية...",
+    "seedAlreadyImported": "القبائل العراقية مستوردة مسبقاً",
+    "seedImported": {
+      "zero": "لم تُستورد أي انتماءات من القبائل العراقية",
+      "one": "استُورد انتماء واحد من القبائل العراقية",
+      "two": "استُورد انتماءان من القبائل العراقية",
+      "few": "استُوردت {count} انتماءات من القبائل العراقية",
+      "many": "استُورد {count} انتماءً من القبائل العراقية",
+      "other": "استُورد {count} انتماء من القبائل العراقية"
+    },
+    "sourceEvidence": "دليل المصدر",
+    "sourceRefWithPage": "{source} · فهرس الصفحة {page}",
+    "toDate": "إلى",
+    "toDateLabel": "تاريخ نهاية العضوية",
+    "unlockBeforeDelete": "ألغِ قفل هذا الانتماء القبلي قبل الحذف.",
+    "level": {
+      "confederation": "اتحاد قبلي",
+      "tribe": "قبيلة",
+      "clan": "عشيرة",
+      "branch": "فخذ",
+      "house": "بيت / أسرة"
+    },
+    "confidence": {
+      "unknown": "غير معروف",
+      "claimed": "منسوب",
+      "family-tradition": "رواية عائلية",
+      "documented": "موثَّق",
+      "conflicting": "متعارض"
     }
+  },
+  "mapCoverage": {
+    "chipHint": "ابحث عن إحداثيات الأماكن التي لا إحداثيات لها. يُعرض كل تطابق للمراجعة قبل حفظ أي شيء.",
+    "dismiss": "إخفاء هذا الاقتراح",
+    "dismissHint": "إخفاء هذا الاقتراح. يبقى رابط البحث الدفعي عن الأماكن في شريط الأدوات.",
+    "emptyAllMissing": "ما من مكان واحد من أصل {total} في هذه الشجرة له إحداثيات، فلا شيء يمكن عرضه. ابحث عنها دفعةً واحدة، أو أضِف الإحداثيات واحدةً تلو الأخرى في صفحة الأماكن.",
+    "emptySomeMissing": "{missing} من {total} مكان بلا إحداثيات، والأماكن التي لها إحداثيات ليست على هذه الخريطة. ابحث عن الناقصة دفعةً واحدة، أو أضِف الإحداثيات واحدةً تلو الأخرى في صفحة الأماكن.",
+    "emptyTitle": "لا يوجد ما يُعرض على الخريطة بعد",
+    "findCoordinates": "البحث عن الإحداثيات الناقصة…",
+    "missingMany": "{count} من الأماكن بلا إحداثيات",
+    "missingOne": "مكان واحد بلا إحداثيات",
+    "openPlaces": "فتح الأماكن"
+  },
+  "mapMode": {
+    "label": "وضع الخريطة"
+  },
+  "mapView": {
+    "empty": "لا تتوفر إحداثيات. عيّن إحداثيات للأماكن لتظهر على الخريطة.",
+    "loading": "جارٍ تحميل الأماكن…",
+    "markerFromLookup": "{name} — إحداثيات من {provider}",
+    "noPlaces": "لا توجد أماكن في هذه الشجرة بعد",
+    "plotted": "{count} من {total} مكان على الخريطة",
+    "plottedLookedUp": "{count} من الأماكن جاءت إحداثياتها من خدمة بحث",
+    "reviewLookedUp": "مراجعة {count} من نتائج البحث",
+    "showAllPlaces": "عرض جميع الأماكن",
+    "title": "الخرائط"
+  },
+  "placeSelector": {
+    "clearCoordinates": "مسح الإحداثيات",
+    "coordinatesMissing": "بلا إحداثيات بعد — انقر على الخريطة أدناه لوضع دبوس، أو استخدم «البحث عن المكان».",
+    "coordinatesSet": "الإحداثيات محددة: {coordinates} — اسحب الدبوس على الخريطة أو عدّل الأرقام لتصحيحها.",
+    "createPlace": "إنشاء مكان",
+    "detailsToggle": "المحلة والإقليم والدولة",
+    "existingHeading": "الأماكن الموجودة في هذه الشجرة",
+    "fields": {
+      "adminLevel1": "الإقليم",
+      "adminLevel2": "الولاية / المحافظة",
+      "adminLevel3": "المقاطعة / القضاء",
+      "country": "الدولة",
+      "countryCode": "رمز ISO (US، GB…)",
+      "locality": "المحلة (مدينة / بلدة)",
+      "notes": "الملاحظات",
+      "postalCode": "الرمز البريدي"
+    },
+    "freeformSubtitle": "سمِّ المكان واملأ ما تعرفه من تفاصيل. ضع دبوساً على الخريطة لتسجيل موضعه.",
+    "freeformTitle": "إضافة مكان",
+    "hasCoordinates": "الإحداثيات محددة",
+    "latitude": "خط العرض",
+    "legendPin": "الموضع الذي سيُحفظ",
+    "legendSuggestion": "اقتراح — انقر لاختياره",
+    "longitude": "خط الطول",
+    "lookup": "البحث عن الإحداثيات بالاسم",
+    "lookupNeedsName": "اكتب اسم المكان أولاً ثم ابحث عنه.",
+    "mapEmpty": "انقر على أي نقطة في الخريطة لوضع دبوس هنا.",
+    "mapHint": "انقر على الخريطة لوضع دبوس، واسحبه لضبط موضعه بدقة. يعمل الدبوس حتى إذا تعذّر تحميل الخريطة الأساسية — والأرقام أدناه هي ما يُحفظ.",
+    "moreResults": "تُعرض أول {shown} أماكن من أصل {total} — تابع الكتابة لتضييق القائمة.",
+    "nameLabel": "اسم المكان — ابحث في الموجود أو اكتب اسماً جديداً",
+    "nameLabelSimple": "اسم المكان",
+    "noCoordinates": "بلا إحداثيات بعد",
+    "nothingChosen": "اختر مكاناً أدناه، أو اكتب اسماً لإنشاء مكان جديد.",
+    "pinLabel": "الموقع المحدد",
+    "positionHeading": "الموضع",
+    "providers": {
+      "geonames": "GeoNames · عبر الإنترنت",
+      "manual": "ضُبط يدوياً",
+      "nominatim": "OpenStreetMap · عبر الإنترنت",
+      "offline": "حزمة جغرافية مثبتة",
+      "offlineNamed": "حزمة مثبتة · {name}"
+    },
+    "saveFailed": "تعذّر حفظ المكان: {message}",
+    "savePlace": "حفظ المكان",
+    "subtitle": "ابحث في الأماكن الموجودة في شجرتك، أو اكتب اسم مكان جديد — ثم حدّد موضعه بوضع دبوس على الخريطة.",
+    "title": "اختيار مكان",
+    "useExisting": "استخدام هذا المكان",
+    "usingExisting": "سيُستخدم المكان الموجود المحدد أدناه.",
+    "willCreate": "لم يُحدد أي مكان — سيُنشأ «{name}»."
   }
 }
