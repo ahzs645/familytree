@@ -690,9 +690,10 @@ export function Map({
     map.on('error', onMapError);
     map.on('data', onMapData);
     map.on('style.load', onStyleLoad);
-    // On phones the +/- control shares the top-right with nothing useful while
-    // the custom control bar sits along the bottom edge; drop it to the
-    // bottom-right so the two clusters don't collide. (Desktop keeps top-right.)
+    // Phones put +/- at the bottom-right, within thumb reach and stacked over
+    // MapLibre's own attribution, which already lives in that corner. Our
+    // chrome is all top-anchored (see the overlay stack in the render), so the
+    // corner is theirs alone. Desktop keeps the conventional top-right.
     const navControl = new maplibregl.NavigationControl({ showCompass: !!projection });
     navControlRef.current = navControl;
     map.addControl(navControl, isMobileRef.current ? 'bottom-right' : 'top-right');
@@ -1052,95 +1053,113 @@ export function Map({
 
   return (
     <div className={cn('relative h-full w-full', className)}>
-      <div ref={containerRef} className="absolute inset-0" />
+      {/* `h-full w-full`, NOT `absolute inset-0`. MapLibre puts its own
+          `.maplibregl-map { position: relative }` on this element, and that
+          stylesheet is imported after Tailwind's — same specificity, later
+          source order, so it wins. The element stopped being absolutely
+          positioned, `inset-0` no longer sized it, and the map collapsed to
+          0px tall at every viewport while its canvas kept a stale buffer.
+          Sizing from the parent's height sidesteps the fight entirely. */}
+      <div ref={containerRef} className="h-full w-full" />
       {emptyMessage && markers.length === 0 ? (
         <div className="pointer-events-none absolute inset-x-4 top-1/2 z-10 mx-auto max-w-md -translate-y-1/2 rounded-md border border-border bg-card/95 p-4 text-center text-sm text-muted-foreground shadow-lg backdrop-blur">
           {emptyMessage}
         </div>
       ) : null}
-      {basemapStatus !== 'ok' ? (
-        // Sits over the canvas without ever swallowing pointer events: the
-        // markers, clusters and connection lines underneath are what still
-        // works without a basemap, so they stay visible and clickable. Placed
-        // opposite the control bar (which is bottom on phones, top on desktop)
-        // so the two never overlap.
-        <div
-          role="status"
-          aria-live="polite"
-          className="pointer-events-none absolute inset-x-3 top-3 md:top-auto md:bottom-3 z-20 mx-auto flex max-w-md flex-wrap items-center justify-center gap-2 rounded-md border border-border bg-card/95 px-3 py-2 text-center text-xs text-muted-foreground shadow-lg backdrop-blur"
-        >
-          <span>
-            {basemapStatus === 'unavailable'
-              ? t('map.basemapError.unavailable', { defaultValue: 'The map could not load in this browser. Reload the page to try again.' })
-              : t('map.basemapError.message', { defaultValue: 'Background map could not load — you may be offline, or the tile service is unreachable. Places are still plotted in their correct positions.' })}
-          </span>
-          {basemapStatus === 'failed' ? (
-            <Button
-              variant="secondary"
-              onClick={retryBasemap}
-              className="pointer-events-auto h-9 sm:h-8 px-2 py-0"
-              title={t('map.basemapError.retryHint', { defaultValue: 'Try loading the background map again' })}
-            >
-              {t('map.basemapError.retry', { defaultValue: 'Retry' })}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-      {showControls ? (
-        <div
-          className="absolute start-3 end-3 bottom-3 md:end-auto md:bottom-auto md:top-3 z-10 flex flex-wrap items-center gap-2 rounded-md border border-border bg-card/95 px-2.5 py-2 text-xs shadow-lg backdrop-blur max-w-full md:max-w-[calc(100%-120px)]"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <label className="sr-only" htmlFor="map-basemap">Basemap</label>
-          <select
-            id="map-basemap"
-            value={preferences.basemap}
-            onChange={(event) => updatePreference({ basemap: event.target.value })}
-            className="h-9 sm:h-8 rounded-md border border-border bg-secondary px-2 text-xs text-foreground"
-            title="Basemap style"
+      {/* One top-anchored stack for everything this component floats over the
+          canvas, on every viewport. MapLibre owns the bottom-right corner —
+          its attribution lives there permanently (a licence requirement, so it
+          must not be covered) and the +/- cluster joins it on phones. The
+          control bar used to dock to `bottom-3` on phones with `inset-x`, i.e.
+          exactly on top of both. Keeping our chrome at the top and theirs at
+          the bottom means the two can never meet. */}
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-stretch gap-2 md:end-auto md:max-w-[calc(100%-8rem)]">
+        {showControls ? (
+          <div
+            // Scrolls sideways rather than wrapping on a phone: a second row
+            // would eat another 40px of map for controls most sessions never
+            // touch. Children are `shrink-0` so they keep their natural width
+            // inside the scroller instead of being squeezed to fit.
+            className="pointer-events-auto flex w-full items-center gap-2 overflow-x-auto rounded-md border border-border bg-card/95 px-2.5 py-2 text-xs shadow-lg backdrop-blur md:w-auto md:flex-wrap md:overflow-visible"
+            onClick={(event) => event.stopPropagation()}
           >
-            <option value="auto">Auto</option>
-            <option value="positron">Light</option>
-            <option value="voyager">Voyager</option>
-            <option value="dark">Dark</option>
-          </select>
-          <label className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-md border border-border bg-secondary px-2 text-foreground" title="Toggle map labels">
-            <input
-              type="checkbox"
-              checked={preferences.showLabels}
-              onChange={(event) => updatePreference({ showLabels: event.target.checked })}
-            />
-            Labels
-          </label>
-          {markers.length >= 60 ? (
-            <label className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-md border border-border bg-secondary px-2 text-foreground" title="Cluster nearby markers">
+            <label className="sr-only" htmlFor="map-basemap">{t('map.controls.basemap', { defaultValue: 'Basemap' })}</label>
+            <select
+              id="map-basemap"
+              value={preferences.basemap}
+              onChange={(event) => updatePreference({ basemap: event.target.value })}
+              className="h-9 shrink-0 rounded-md border border-input bg-secondary px-2 text-xs text-foreground sm:h-8"
+              title={t('map.controls.basemapHint', { defaultValue: 'Basemap style' })}
+            >
+              <option value="auto">{t('map.controls.basemapAuto', { defaultValue: 'Auto' })}</option>
+              <option value="positron">{t('map.controls.basemapLight', { defaultValue: 'Light' })}</option>
+              <option value="voyager">{t('map.controls.basemapVoyager', { defaultValue: 'Voyager' })}</option>
+              <option value="dark">{t('map.controls.basemapDark', { defaultValue: 'Dark' })}</option>
+            </select>
+            <label className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-input bg-secondary px-2 text-foreground sm:h-8" title={t('map.controls.labelsHint', { defaultValue: 'Toggle map labels' })}>
               <input
                 type="checkbox"
-                checked={preferences.markerClustering}
-                onChange={(event) => updatePreference({ markerClustering: event.target.checked })}
+                checked={preferences.showLabels}
+                onChange={(event) => updatePreference({ showLabels: event.target.checked })}
               />
-              Cluster
+              {t('map.controls.labels', { defaultValue: 'Labels' })}
             </label>
-          ) : null}
-          <Button
-            variant="secondary"
-            onClick={resetView}
-            className="h-9 sm:h-8 px-2 py-0"
-            title="Reset zoom and center"
+            {markers.length >= 60 ? (
+              <label className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-input bg-secondary px-2 text-foreground sm:h-8" title={t('map.controls.clusterHint', { defaultValue: 'Cluster nearby markers' })}>
+                <input
+                  type="checkbox"
+                  checked={preferences.markerClustering}
+                  onChange={(event) => updatePreference({ markerClustering: event.target.checked })}
+                />
+                {t('map.controls.cluster', { defaultValue: 'Cluster' })}
+              </label>
+            ) : null}
+            <Button
+              variant="secondary"
+              onClick={resetView}
+              className="h-9 shrink-0 px-2 py-0 sm:h-8"
+              title={t('map.controls.resetHint', { defaultValue: 'Reset zoom and center' })}
+            >
+              {t('map.controls.reset', { defaultValue: 'Reset' })}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={recenterNearMarker}
+              disabled={markers.length === 0}
+              className="h-9 shrink-0 px-2 py-0 sm:h-8"
+              title={t('map.controls.nearCenterHint', { defaultValue: 'Recenter to the marker nearest the current map center' })}
+            >
+              {t('map.controls.nearCenter', { defaultValue: 'Near center' })}
+            </Button>
+          </div>
+        ) : null}
+        {basemapStatus !== 'ok' ? (
+          // Never swallows pointer events: the markers, clusters and connection
+          // lines underneath are what still works without a basemap, so they
+          // stay visible and clickable.
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none flex max-w-md flex-wrap items-center justify-center gap-2 rounded-md border border-border bg-card/95 px-3 py-2 text-center text-xs text-muted-foreground shadow-lg backdrop-blur"
           >
-            Reset
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={recenterNearMarker}
-            disabled={markers.length === 0}
-            className="h-9 sm:h-8 px-2 py-0"
-            title="Recenter to the marker nearest the current map center"
-          >
-            Near center
-          </Button>
-        </div>
-      ) : null}
+            <span>
+              {basemapStatus === 'unavailable'
+                ? t('map.basemapError.unavailable', { defaultValue: 'The map could not load in this browser. Reload the page to try again.' })
+                : t('map.basemapError.message', { defaultValue: 'Background map could not load — you may be offline, or the tile service is unreachable. Places are still plotted in their correct positions.' })}
+            </span>
+            {basemapStatus === 'failed' ? (
+              <Button
+                variant="secondary"
+                onClick={retryBasemap}
+                className="pointer-events-auto h-9 px-2 py-0 sm:h-8"
+                title={t('map.basemapError.retryHint', { defaultValue: 'Try loading the background map again' })}
+              >
+                {t('map.basemapError.retry', { defaultValue: 'Retry' })}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

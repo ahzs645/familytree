@@ -56,6 +56,70 @@ export function formatCenturyOrdinal(century, localization = getCurrentLocalizat
   }
 }
 
+/**
+ * Sample-size floor below which a derived figure stops being stable. 30 is the
+ * usual rule-of-thumb for treating a sample mean as settled; below it a single
+ * record swings the answer by whole units. On a tree where six people have both
+ * a birth and a death date, one child who died at two drags the "average
+ * lifespan" down by nine years, and nothing about the rendered number says so.
+ */
+export const MIN_REPRESENTATIVE_SAMPLE = 30;
+
+/**
+ * Share-of-population floor. A figure can be fed by hundreds of records and
+ * still describe almost none of the tree: 81 dated births out of 836 people is
+ * a confident-looking chart of under a tenth of the family. One in ten is the
+ * line because it is a share a user can restate ("fewer than one person in ten
+ * contributed to this") rather than an arbitrary cutoff.
+ */
+export const MIN_REPRESENTATIVE_SHARE = 0.1;
+
+/**
+ * How much of the tree a derived figure actually saw.
+ *
+ * Every number on the Statistics page is exact for the records it covers, but
+ * "average lifespan" over six records and "total persons" over 836 are not the
+ * same kind of claim and must not be presented as though they were. A coverage
+ * record travels with each derived figure so the UI can print the denominator
+ * beside the value and mark the ones that cannot carry a headline.
+ *
+ * `provisional` is true when the figure is BOTH incomplete AND either fed by
+ * fewer than `MIN_REPRESENTATIVE_SAMPLE` records or by less than
+ * `MIN_REPRESENTATIVE_SHARE` of the records it claims to describe.
+ *
+ * Incompleteness is a required part of the test. When every relevant record
+ * contributed there is no unseen remainder to be wrong about — the figure is
+ * the exact value for the whole population, not an estimate of it — so a
+ * complete figure is never provisional, however small the tree is. Without
+ * that clause a five-person tree with five fully dated people would have its
+ * own exact average flagged as unreliable.
+ *
+ * @param {number} sample     records that contributed to the figure
+ * @param {number} population records the figure claims to describe
+ * @param {string} [unit]     what the population is counted in, for the label
+ */
+export function sampleCoverage(sample, population, unit = 'records') {
+  const contributed = Math.max(0, Math.trunc(Number(sample) || 0));
+  const total = Math.max(0, Math.trunc(Number(population) || 0));
+  const complete = contributed >= total;
+  const share = total > 0 ? contributed / total : 0;
+  const smallSample = contributed < MIN_REPRESENTATIVE_SAMPLE;
+  const lowShare = total > 0 && share < MIN_REPRESENTATIVE_SHARE;
+  return {
+    unit,
+    sample: contributed,
+    population: total,
+    missing: Math.max(0, total - contributed),
+    share,
+    percent: percentage(contributed, total),
+    complete,
+    provisional: !complete && (smallSample || lowShare),
+    // Small sample wins when both apply: "too few records" is the stronger
+    // objection, and it is the one the reader can act on by adding dates.
+    reason: complete ? null : smallSample ? 'smallSample' : lowShare ? 'lowShare' : null,
+  };
+}
+
 export async function loadGenealogyMetricRecords(options = {}) {
   const db = getAppDataClient().records;
   const query = (recordType) => db.query(recordType, { limit: DEFAULT_LIMIT }).then((r) => r.records || []);
@@ -140,13 +204,25 @@ export function computeRichStatistics(records = {}) {
   let noPhoto = 0;
   let remarriagePersons = 0;
   let personsWithParents = 0;
+  // Denominators for the derived figures below. Each one is the number of
+  // records that *could* have contributed, so the UI can say "6 of 836" rather
+  // than presenting a six-record average as a fact about the whole tree.
+  let personsWithSurname = 0;
+  let livingCandidates = 0;
+  let marriageAgeSlots = 0;
+  let parentChildSlots = 0;
+  let placesWithCountry = 0;
+  let marriageDateSlots = 0;
+  const occupationPersons = new Set();
 
   for (const person of persons) {
     const fields = person.fields || {};
     const genderKey = genderBucket(fields.gender?.value);
     genderCounts[genderKey]++;
     increment(firstNameBySex[genderKey], readField(person, ['firstName', 'cached_firstName']));
-    increment(surnameCounts, readField(person, ['lastName', 'surname']));
+    const surname = readField(person, ['lastName', 'surname']);
+    increment(surnameCounts, surname);
+    if (String(surname || '').trim()) personsWithSurname++;
 
     const by = personBirthYear(person);
     const dy = personDeathYear(person);
@@ -164,22 +240,41 @@ export function computeRichStatistics(records = {}) {
       }
     } else {
       noDeathDate++;
-      if (by != null && thisYear - by < 110) probablyLiving++;
+      // "Probably living" can only ever be decided for someone with a birth
+      // year — an undated person is neither counted nor ruled out — so the
+      // pool it is drawn from is the dated-and-undeceased one, not everybody.
+      if (by != null) {
+        livingCandidates++;
+        if (thisYear - by < 110) probablyLiving++;
+      }
     }
     if (!fields.thumbnailFileIdentifier?.value) noPhoto++;
     if ((indexes.parentFamiliesByChild.get(person.recordName) || []).length) personsWithParents++;
   }
 
+  // Occupations are counted per mention but their denominator is per person:
+  // "12 of 836 people have an occupation recorded" is the honest framing of a
+  // chart that otherwise looks like a survey of the whole family's trades.
+  const noteOccupationPerson = (record) => {
+    const personId = refToRecordName(record?.fields?.person?.value);
+    if (personId) occupationPersons.add(personId);
+  };
   for (const fact of facts) {
     const type = String(readField(fact, ['factType', 'conclusionType', 'type'], '')).toLowerCase();
-    if (type.includes('occupation')) increment(occupationCounts, readField(fact, ['value', 'description', 'title']));
+    if (type.includes('occupation')) {
+      increment(occupationCounts, readField(fact, ['value', 'description', 'title']));
+      noteOccupationPerson(fact);
+    }
   }
   for (const event of personEvents) {
     const type = String(readField(event, ['conclusionType', 'eventType'], '')).toLowerCase();
     const place = eventPlaceLabel(event, records.placesById);
     if (type.includes('birth')) increment(birthPlaceCounts, place);
     if (type.includes('death')) increment(deathPlaceCounts, place);
-    if (type.includes('occupation')) increment(occupationCounts, readField(event, ['description', 'value']));
+    if (type.includes('occupation')) {
+      increment(occupationCounts, readField(event, ['description', 'value']));
+      noteOccupationPerson(event);
+    }
   }
 
   const marriagesByPerson = new Map();
@@ -195,18 +290,23 @@ export function computeRichStatistics(records = {}) {
     const marriageDate = readField(family, ['cached_marriageDate', 'marriageDate']);
     const placeName = readField(family, ['cached_marriagePlace', 'marriagePlace', 'placeName']);
     increment(marriagePlaceCounts, placeName);
+    marriageDateSlots++;
     incrementDateParts(marriageMonthCounts, marriageWeekdayCounts, marriageDate);
-    if (marriageYear != null) {
-      for (const spouseId of [manId, womanId]) {
-        const spouse = indexes.personsById.get(spouseId);
-        const birthYear = personBirthYear(spouse);
-        if (birthYear != null) pushBounded(ageAtMarriage, marriageYear - birthYear, 12, 100);
-      }
+    for (const spouseId of [manId, womanId]) {
+      if (!spouseId) continue;
+      // Counted whether or not the dates are there: this is the denominator,
+      // the number of spouses an age-at-marriage could have been computed for.
+      marriageAgeSlots++;
+      if (marriageYear == null) continue;
+      const birthYear = personBirthYear(indexes.personsById.get(spouseId));
+      if (birthYear != null) pushBounded(ageAtMarriage, marriageYear - birthYear, 12, 100);
     }
     for (const { childId } of children) {
       const childBirth = personBirthYear(indexes.personsById.get(childId));
-      if (childBirth == null) continue;
       for (const parentId of [manId, womanId]) {
+        if (!parentId) continue;
+        parentChildSlots++;
+        if (childBirth == null) continue;
         const parentBirth = personBirthYear(indexes.personsById.get(parentId));
         if (parentBirth != null) pushBounded(parentChildAgeGaps, childBirth - parentBirth, 10, 80);
       }
@@ -217,6 +317,7 @@ export function computeRichStatistics(records = {}) {
     const type = String(readField(familyEvent, ['conclusionType', 'eventType'], '')).toLowerCase();
     if (type.includes('marriage')) {
       increment(marriagePlaceCounts, eventPlaceLabel(familyEvent, records.placesById));
+      marriageDateSlots++;
       incrementDateParts(marriageMonthCounts, marriageWeekdayCounts, readField(familyEvent, ['date', 'cached_date']));
     }
   }
@@ -224,6 +325,7 @@ export function computeRichStatistics(records = {}) {
   for (const place of places) {
     const label = readField(place, ['country']) || splitLast(readField(place, ['cached_normallocationString', 'cached_normalLocationString', 'cached_standardizedLocationString', 'placeName']));
     increment(countryCounts, label);
+    if (String(label || '').trim()) placesWithCountry++;
   }
   for (const family of families) {
     const relation = readField(family, ['relation', 'relationshipType', 'familyType']);
@@ -235,6 +337,33 @@ export function computeRichStatistics(records = {}) {
     deathDate: percentage(persons.length - noDeathDate, persons.length),
     photo: percentage(persons.length - noPhoto, persons.length),
     parentFamily: percentage(personsWithParents, persons.length),
+  };
+
+  // One coverage record per derived figure, keyed the same way the figure is.
+  // `completeness` above is the same idea as a bare percentage and is kept for
+  // the report builders; this carries the numerator and denominator themselves,
+  // which is what a reader needs in order to judge the number.
+  const withBirthDate = persons.length - noBirthDate;
+  const coverage = {
+    // Field-level coverage — exact counts, the basis of everything else.
+    birthDate: sampleCoverage(withBirthDate, persons.length, 'people'),
+    deathDate: sampleCoverage(withDeath, persons.length, 'people'),
+    photo: sampleCoverage(persons.length - noPhoto, persons.length, 'people'),
+    parentFamily: sampleCoverage(personsWithParents, persons.length, 'people'),
+    // Derived figures. Gender and children-per-family read every record, so
+    // they come back complete and are never marked provisional.
+    gender: sampleCoverage(persons.length, persons.length, 'people'),
+    surnames: sampleCoverage(personsWithSurname, persons.length, 'people'),
+    lifespan: sampleCoverage(lifespanN, persons.length, 'people'),
+    probablyLiving: sampleCoverage(livingCandidates, persons.length, 'people'),
+    birthsByCentury: sampleCoverage(withBirthDate, persons.length, 'people'),
+    deathsByCentury: sampleCoverage(withDeath, persons.length, 'people'),
+    occupations: sampleCoverage(occupationPersons.size, persons.length, 'people'),
+    countries: sampleCoverage(placesWithCountry, places.length, 'places'),
+    childrenPerFamily: sampleCoverage(families.length, families.length, 'families'),
+    ageAtMarriage: sampleCoverage(ageAtMarriage.length, marriageAgeSlots, 'spouses'),
+    parentChildAgeGaps: sampleCoverage(parentChildAgeGaps.length, parentChildSlots, 'parentChildLinks'),
+    marriageMonths: sampleCoverage(countTotal(marriageMonthCounts), marriageDateSlots, 'marriages'),
   };
 
   return {
@@ -269,6 +398,7 @@ export function computeRichStatistics(records = {}) {
     lifespan: { averageYears: lifespanN > 0 ? lifespanSum / lifespanN : null, sampleSize: lifespanN },
     missingData: { noBirthDate, noDeathDate, noPhoto },
     completeness,
+    coverage,
   };
 }
 
@@ -394,6 +524,13 @@ function monthNumber(value) {
 
 function monthName(month) {
   return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][month - 1] || String(month);
+}
+
+/** Total of a count map — the sample size behind a histogram of that map. */
+function countTotal(map) {
+  let total = 0;
+  for (const count of map.values()) total += count;
+  return total;
 }
 
 function topPairs(map, limit = 12) {

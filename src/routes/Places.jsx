@@ -19,8 +19,6 @@ import {
   LABELS,
   REFERENCE_NUMBER_FIELDS,
   formatTimestamp,
-  dmsLat,
-  dmsLon,
 } from '../lib/catalogs.js';
 import { resolveLabelDefinitions } from '../lib/labels.js';
 import { MasterDetailList } from '../components/editors/MasterDetailList.jsx';
@@ -41,6 +39,13 @@ import {
   placeDetailsFromComponents,
   saveMapPreferences,
 } from '../lib/placeGeocoding.js';
+import {
+  coordinateRecordFor,
+  coordinateRefField,
+  formatDms,
+  loadPlaceCoordinate,
+  readCoordinateValues,
+} from '../components/places/placeCoordinates.js';
 import { useModal } from '../contexts/ModalContext.jsx';
 import { isRecordLocked } from '../lib/recordLock.js';
 import { SaveStatus } from '../components/editors/SaveStatus.jsx';
@@ -127,15 +132,16 @@ async function reconcilePlaceSideRecords(placeId, vals, coordPlan, setCoordinate
 
   if (coordPlan?.save) {
     const { existing, recordName, latitude, longitude } = coordPlan.save;
-    const next = {
-      ...(existing || { recordName, recordType: 'Coordinate' }),
-      fields: {
-        ...existing?.fields,
-        place: { value: refValue(placeId, 'Place'), type: 'REFERENCE' },
-        latitude: { value: latitude, type: 'DOUBLE' },
-        longitude: { value: longitude, type: 'DOUBLE' },
-      },
-    };
+    // Both representations, always: the decimal pair the app reads and the DMS
+    // columns MacFamilyTree's ZCOORDINATE stores. See
+    // components/places/placeCoordinates.js for why writing only the decimals
+    // is lossy on the way back out to .mftpkg.
+    const next = coordinateRecordFor({
+      placeId,
+      latitude,
+      longitude,
+      existing: existing || { recordName, recordType: 'Coordinate', fields: {} },
+    });
     if (existing) await saveWithChangeLog(next);
     else await createWithChangeLog(next);
     setCoordinate(next);
@@ -314,7 +320,7 @@ export default function Places() {
     let coordPlan = null;
     if (hasCoord) {
       const recordName = coordinate?.recordName || generateId('coord');
-      if (!coordinate) nextFields.coordinate = { value: refValue(recordName, 'Coordinate'), type: 'REFERENCE' };
+      if (!coordinate) nextFields.coordinate = coordinateRefField(recordName);
       coordPlan = { save: { existing: coordinate, recordName, latitude: latNum, longitude: lonNum } };
     } else if (coordinate) {
       delete nextFields.coordinate;
@@ -368,18 +374,14 @@ export default function Places() {
     for (const [key, field] of [['locality', 'locality'], ['adminLevel1', 'adminLevel1'], ['country', 'country'], ['postalCode', 'postalCode'], ['notes', 'note']]) {
       if (payload[key]) record.fields[field] = { value: String(payload[key]), type: 'STRING' };
     }
-    if (Number.isFinite(payload.latitude) && Number.isFinite(payload.longitude)) {
-      const coord = {
-        recordName: generateId('coord'),
-        recordType: 'Coordinate',
-        fields: {
-          place: { value: refValue(record.recordName, 'Place'), type: 'REFERENCE' },
-          latitude: { value: payload.latitude, type: 'DOUBLE' },
-          longitude: { value: payload.longitude, type: 'DOUBLE' },
-        },
-      };
+    const coord = coordinateRecordFor({
+      placeId: record.recordName,
+      latitude: payload.latitude,
+      longitude: payload.longitude,
+    });
+    if (coord) {
       await createWithChangeLog(coord);
-      record.fields.coordinate = { value: refValue(coord.recordName, 'Coordinate'), type: 'REFERENCE' };
+      record.fields.coordinate = coordinateRefField(coord.recordName);
     }
     await createWithChangeLog(record);
     setActiveId(record.recordName);
@@ -480,25 +482,20 @@ export default function Places() {
       const labels = {};
       for (const def of LABELS) labels[def.id] = labelled.has(def.id);
 
-      // Load the Coordinate record: either the direct ref on Place, or a Coordinate
-      // whose `place` ref points back here.
-      const coordRef = refToRecordName(record.fields?.coordinate?.value);
-      let coord = coordRef ? await data.records.get(coordRef) : null;
-      if (!coord) {
-        const { records } = await data.records.query('Coordinate', {
-          referenceField: 'place', referenceValue: activeId, limit: 5,
-        });
-        coord = records[0] || null;
-      }
+      // Load the Coordinate record: either the direct ref on Place, or a
+      // Coordinate whose `place` ref points back here.
+      const coord = await loadPlaceCoordinate(activeId, record);
       if (cancelled) return;
       setCoordinate(coord);
-      const roundCoord = (v) => (typeof v === 'number' ? Number(v.toFixed(6)).toString() : '');
+      // readCoordinateValues prefers the decimal pair and falls back to the DMS
+      // columns, so a record imported without decimals still shows a position.
+      const point = readCoordinateValues(coord);
       setValues((current) => ({
         ...current,
         details,
         labels,
-        latitude: roundCoord(coord?.fields?.latitude?.value),
-        longitude: roundCoord(coord?.fields?.longitude?.value),
+        latitude: point ? String(point.latitude) : '',
+        longitude: point ? String(point.longitude) : '',
       }));
     })();
     return () => { cancelled = true; };
@@ -718,14 +715,28 @@ export default function Places() {
 
       <div id="missing-coordinates">
         <Section title="Coordinate" accent={ACCENTS.coord}>
+        {/* Say plainly whether this place is on the map at all. Two empty
+            number fields read as "nothing here yet" only if you already know
+            what they are for; most of this tree's places have no position and
+            the editor never said so. */}
+        <div className={`mb-3 text-xs ${hasPoint ? 'text-success-text' : 'text-muted-foreground'}`}>
+          {hasPoint
+            ? t('placeSelector.coordinatesSet', {
+              defaultValue: 'Coordinates set: {coordinates} — drag the map pin or edit the numbers to correct them.',
+              coordinates: `${formatDms(lat, 'N', 'S')} ${formatDms(lng, 'E', 'W')}`,
+            })
+            : t('placeSelector.coordinatesMissing', {
+              defaultValue: 'No coordinates yet — click the map below to drop a pin, or use Look Up Place.',
+            })}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Latitude">
             <input value={values.latitude || ''} onChange={(e) => setValues((v) => ({ ...v, latitude: e.target.value }))} className={inputClass} />
-            {hasPoint && <div className="text-2xs text-muted-foreground mt-1">{dmsLat(lat)}</div>}
+            {hasPoint && <div className="text-2xs text-muted-foreground mt-1">{formatDms(lat, 'N', 'S')}</div>}
           </Field>
           <Field label="Longitude">
             <input value={values.longitude || ''} onChange={(e) => setValues((v) => ({ ...v, longitude: e.target.value }))} className={inputClass} />
-            {hasPoint && <div className="text-2xs text-muted-foreground mt-1">{dmsLon(lng)}</div>}
+            {hasPoint && <div className="text-2xs text-muted-foreground mt-1">{formatDms(lng, 'E', 'W')}</div>}
           </Field>
         </div>
         <div className="flex flex-wrap gap-2 mt-3">

@@ -35,9 +35,11 @@ const AFFILIATION_FIELDS = ['name', 'arabicName', 'englishName', 'level', 'confi
 const AFFILIATION_REF_FIELDS = { parentAffiliation: 'TribalAffiliation' };
 const EMPTY_MODEL = { affiliations: [], memberships: [], people: [] };
 
-function optionLabel(record) {
+// `levelLabel` is passed in rather than read from the module so the level
+// vocabulary (confederation → tribe → clan → branch → house) stays translated.
+function optionLabel(record, levelLabel) {
   if (!record) return '';
-  return `${affiliationName(record)} (${affiliationLevelLabel(readField(record, ['level'], 'clan'))})`;
+  return `${affiliationName(record)} (${levelLabel(readField(record, ['level'], 'clan'))})`;
 }
 
 function toAffiliationValues(record) {
@@ -86,6 +88,14 @@ export default function TribalAffiliations() {
   const [modelLoaded, setModelLoaded] = useState(false);
   const [personId, setPersonId] = useState('');
   const [memberDrafts, setMemberDrafts] = useState({});
+
+  // The level and certainty vocabularies live in lib/tribalAffiliations.js as
+  // id → English label pairs; translate by id and fall back to that label so
+  // the two lists never drift apart.
+  const levelLabel = (level) => t(`tribalAffiliations.level.${level}`, { defaultValue: affiliationLevelLabel(level) });
+  const confidenceLabel = (confidence) => t(`tribalAffiliations.confidence.${confidence}`, {
+    defaultValue: affiliationConfidenceLabel(confidence),
+  });
 
   // The list mixes real records with affiliations derived from imported person
   // facts, so rebuild the view model from the cached tables whenever they change.
@@ -147,7 +157,10 @@ export default function TribalAffiliations() {
   }, [members]);
 
   const onCreate = async () => {
-    const record = createAffiliationRecord({ name: 'New affiliation', level: 'clan' });
+    const record = createAffiliationRecord({
+      name: t('tribalAffiliations.newName', { defaultValue: 'New affiliation' }),
+      level: 'clan',
+    });
     await createWithChangeLog(record);
     setActiveId(record.recordName);
   };
@@ -155,12 +168,15 @@ export default function TribalAffiliations() {
   const importIraqiSeed = async () => {
     const plan = buildSeedImportPlan(model.affiliations, IRAQI_TRIBES_SEED);
     if (plan.records.length === 0) {
-      flashStatus('Iraqi seed already imported');
+      flashStatus(t('tribalAffiliations.seedAlreadyImported', { defaultValue: 'Iraqi seed already imported' }));
       return;
     }
     for (const record of plan.records) await createWithChangeLog(record);
     setActiveId(plan.records[0].recordName);
-    flashStatus(`Imported ${plan.records.length} Iraqi seed affiliations`);
+    flashStatus(t('tribalAffiliations.seedImported', {
+      count: plan.records.length,
+      defaultValue: 'Imported {count} Iraqi seed affiliations',
+    }));
   };
 
   const materializeActive = async () => {
@@ -169,7 +185,7 @@ export default function TribalAffiliations() {
       name: active.name,
       level: active.level,
       confidence: active.confidence,
-      notes: 'Created from imported person fact values.',
+      notes: t('tribalAffiliations.materializedNote', { defaultValue: 'Created from imported person fact values.' }),
     });
     const record = applyValuesToRecord(
       base,
@@ -185,7 +201,7 @@ export default function TribalAffiliations() {
     if (!active) return;
     if (active.virtual) {
       await materializeActive();
-      flashStatus('Saved');
+      flashStatus(t('common.saved', { defaultValue: 'Saved' }));
       return;
     }
     await onSaveRecord();
@@ -194,12 +210,16 @@ export default function TribalAffiliations() {
   const onDelete = async () => {
     if (!active || active.virtual || !activeRecord) return;
     if (isRecordLocked(activeRecord)) {
-      setStatus('Unlock this tribal affiliation before deleting.');
+      setStatus(t('tribalAffiliations.unlockBeforeDelete', {
+        defaultValue: 'Unlock this tribal affiliation before deleting.',
+      }));
       return;
     }
-    const ok = await modal.confirm('Delete this tribal affiliation and its memberships?', {
-      title: 'Delete tribal affiliation',
-      okLabel: 'Delete',
+    const ok = await modal.confirm(t('tribalAffiliations.deleteConfirm', {
+      defaultValue: 'Delete this tribal affiliation and its memberships?',
+    }), {
+      title: t('tribalAffiliations.deleteTitle', { defaultValue: 'Delete tribal affiliation' }),
+      okLabel: t('common.delete', { defaultValue: 'Delete' }),
       destructive: true,
     });
     if (!ok) return;
@@ -238,15 +258,22 @@ export default function TribalAffiliations() {
     await deleteWithChangeLog(member.relation.recordName, 'TribalAffiliationRelation');
   };
 
-  const renderRow = (item) => (
-    <div>
-      <div className="text-sm text-foreground truncate">{item.name}</div>
-      <div className="text-xs text-muted-foreground">
-        {affiliationLevelLabel(item.level)} · {model.memberships.filter((member) => member.affiliationId === item.recordName).length} member{model.memberships.filter((member) => member.affiliationId === item.recordName).length === 1 ? '' : 's'}
-        {item.virtual ? ' · imported fact' : ''}
+  const renderRow = (item) => {
+    // One string per line: an RTL reader gets "clan · 3 members · imported
+    // fact" reordered as a unit instead of three fragments in source order.
+    const count = model.memberships.filter((member) => member.affiliationId === item.recordName).length;
+    const params = { level: levelLabel(item.level), count };
+    return (
+      <div>
+        <div className="text-sm text-foreground truncate">{item.name}</div>
+        <div className="text-xs text-muted-foreground">
+          {item.virtual
+            ? t('tribalAffiliations.rowSummaryImported', { ...params, defaultValue: '{level} · {count} members · imported fact' })
+            : t('tribalAffiliations.rowSummary', { ...params, defaultValue: '{level} · {count} members' })}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const emptyState = (
     <EmptyState
@@ -267,8 +294,12 @@ export default function TribalAffiliations() {
     <div className="max-w-5xl p-3 xl:p-5">
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <h2 className="min-w-0 flex-1 basis-full break-words text-base font-semibold xl:basis-auto">{active.name}</h2>
-        <span className="text-xs text-muted-foreground">{affiliationLevelLabel(active.level)}</span>
-        {active.virtual && <span className="text-xs rounded bg-secondary px-2 py-1">Derived from imported facts</span>}
+        <span className="text-xs text-muted-foreground">{levelLabel(active.level)}</span>
+        {active.virtual && (
+          <span className="text-xs rounded bg-secondary px-2 py-1">
+            {t('tribalAffiliations.derivedBadge', { defaultValue: 'Derived from imported facts' })}
+          </span>
+        )}
         <span className="xl:ms-auto">
           {active.virtual
             ? (status ? <span className="text-xs text-success-text">{status}</span> : null)
@@ -276,92 +307,117 @@ export default function TribalAffiliations() {
         </span>
         {!active.virtual && <RecordLockButton record={activeRecord} saving={saving} onToggle={onToggleLock} />}
         {!active.virtual && (
-          <button onClick={onDelete} disabled={isRecordLocked(activeRecord)} className="text-destructive-text border border-border rounded-md px-3 py-1.5 text-xs hover:bg-destructive/10 disabled:opacity-50">Delete</button>
+          <button onClick={onDelete} disabled={isRecordLocked(activeRecord)} className="text-destructive-text border border-border rounded-md px-3 py-1.5 text-xs hover:bg-destructive/10 disabled:opacity-50">
+            {t('common.delete', { defaultValue: 'Delete' })}
+          </button>
         )}
         <Button
           variant="primary"
           size="md"
           onClick={onSave}
           disabled={active.virtual ? saving : (saving || isRecordLocked(activeRecord) || !dirty)}
-          title="Save (⌘/Ctrl+S)"
+          title={t('editor.saveShortcut', { defaultValue: 'Save (⌘/Ctrl+S)' })}
         >
-          {saving ? 'Saving...' : active.virtual ? 'Create & Save' : 'Save'}
+          {saving
+            ? t('common.saving', { defaultValue: 'Saving…' })
+            : active.virtual
+              ? t('tribalAffiliations.createAndSave', { defaultValue: 'Create & Save' })
+              : t('common.save', { defaultValue: 'Save' })}
         </Button>
       </div>
 
       <section className="border border-border rounded-md bg-card p-3 mb-4">
-        <h3 className="text-sm font-semibold mb-3">Affiliation</h3>
+        <h3 className="text-sm font-semibold mb-3">{t('tribalAffiliations.affiliation', { defaultValue: 'Affiliation' })}</h3>
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          <FieldRow label="Name"><input value={values.name || ''} onChange={(e) => setValues({ ...values, name: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Arabic name"><input dir="rtl" value={values.arabicName || ''} onChange={(e) => setValues({ ...values, arabicName: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="English name"><input value={values.englishName || ''} onChange={(e) => setValues({ ...values, englishName: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Level">
+          <FieldRow label={t('reports.terms.name', { defaultValue: 'Name' })}><input value={values.name || ''} onChange={(e) => setValues({ ...values, name: e.target.value })} className={formClasses.input} /></FieldRow>
+          <FieldRow label={t('tribalAffiliations.field.arabicName', { defaultValue: 'Arabic name' })}><input dir="rtl" value={values.arabicName || ''} onChange={(e) => setValues({ ...values, arabicName: e.target.value })} className={formClasses.input} /></FieldRow>
+          <FieldRow label={t('tribalAffiliations.field.englishName', { defaultValue: 'English name' })}><input value={values.englishName || ''} onChange={(e) => setValues({ ...values, englishName: e.target.value })} className={formClasses.input} /></FieldRow>
+          <FieldRow label={t('tribalAffiliations.field.level', { defaultValue: 'Level' })}>
             <select value={values.level || 'clan'} onChange={(e) => setValues({ ...values, level: e.target.value })} className={formClasses.input}>
-              {TRIBAL_AFFILIATION_LEVELS.map((level) => <option key={level.id} value={level.id}>{level.label}</option>)}
+              {TRIBAL_AFFILIATION_LEVELS.map((level) => <option key={level.id} value={level.id}>{levelLabel(level.id)}</option>)}
             </select>
           </FieldRow>
-          <FieldRow label="Parent affiliation">
+          <FieldRow label={t('tribalAffiliations.field.parentAffiliation', { defaultValue: 'Parent affiliation' })}>
             <select value={values.parentAffiliation || ''} onChange={(e) => setValues({ ...values, parentAffiliation: e.target.value })} className={formClasses.input}>
-              <option value="">No parent</option>
+              <option value="">{t('tribalAffiliations.noParent', { defaultValue: 'No parent' })}</option>
               {realAffiliations.filter((item) => item.recordName !== active.recordName).map((item) => (
-                <option key={item.recordName} value={item.recordName}>{optionLabel(item.record)}</option>
+                <option key={item.recordName} value={item.recordName}>{optionLabel(item.record, levelLabel)}</option>
               ))}
             </select>
           </FieldRow>
-          <FieldRow label="Confidence">
+          <FieldRow label={t('tribalAffiliations.field.confidence', { defaultValue: 'Confidence' })}>
             <select value={values.confidence || 'unknown'} onChange={(e) => setValues({ ...values, confidence: e.target.value })} className={formClasses.input}>
-              {TRIBAL_CONFIDENCE.map((confidence) => <option key={confidence.id} value={confidence.id}>{confidence.label}</option>)}
+              {TRIBAL_CONFIDENCE.map((confidence) => <option key={confidence.id} value={confidence.id}>{confidenceLabel(confidence.id)}</option>)}
             </select>
           </FieldRow>
         </div>
         {(active.dataPackageSourceId || active.evidenceText || values.evidenceText) && (
           <div className="mt-3 rounded-md border border-border/70 bg-secondary/30 p-3">
-            <div className="text-xs font-semibold mb-2">Source evidence</div>
+            <div className="text-xs font-semibold mb-2">{t('tribalAffiliations.sourceEvidence', { defaultValue: 'Source evidence' })}</div>
             {active.dataPackageSourceId && (
               <div className="text-xs text-muted-foreground mb-2">
-                {active.dataPackageSourceId}
-                {active.dataPackagePageIndex !== '' && active.dataPackagePageIndex !== undefined ? ` · page index ${active.dataPackagePageIndex}` : ''}
+                {active.dataPackagePageIndex !== '' && active.dataPackagePageIndex !== undefined
+                  ? t('tribalAffiliations.sourceRefWithPage', {
+                    source: active.dataPackageSourceId,
+                    page: active.dataPackagePageIndex,
+                    defaultValue: '{source} · page index {page}',
+                  })
+                  : active.dataPackageSourceId}
               </div>
             )}
             <textarea rows={3} value={values.evidenceText || ''} onChange={(e) => setValues({ ...values, evidenceText: e.target.value })} className={formClasses.textarea} />
           </div>
         )}
-        <FieldRow label="Notes"><textarea rows={4} value={values.notes || ''} onChange={(e) => setValues({ ...values, notes: e.target.value })} className={formClasses.textarea} /></FieldRow>
+        <FieldRow label={t('editor.person.notes', { defaultValue: 'Notes' })}><textarea rows={4} value={values.notes || ''} onChange={(e) => setValues({ ...values, notes: e.target.value })} className={formClasses.textarea} /></FieldRow>
       </section>
 
       <section className="border border-border rounded-md bg-card p-3 mb-4">
-        <h3 className="text-sm font-semibold mb-3">Members · {members.length}</h3>
+        <h3 className="text-sm font-semibold mb-3">
+          {t('tribalAffiliations.membersHeading', { count: members.length, defaultValue: 'Members · {count}' })}
+        </h3>
         <div className="space-y-2 mb-3">
-          {members.length === 0 ? <div className="text-sm text-muted-foreground">No members.</div> : members.map((member) => {
+          {members.length === 0 ? (
+            <div className="text-sm text-muted-foreground">{t('tribalAffiliations.noMembers', { defaultValue: 'No members.' })}</div>
+          ) : members.map((member) => {
             const draft = memberDrafts[member.relation.recordName] || {};
             return (
               <div key={member.relation.recordName} className="rounded-md bg-secondary/30 border border-border/60 p-2.5">
                 <div className="flex items-center gap-2">
                   <span className="text-sm flex-1 min-w-0 truncate">{member.person?.label || member.personId}</span>
-                  <span className="text-xs text-muted-foreground">{member.virtual ? 'Imported fact' : affiliationConfidenceLabel(member.confidence)}</span>
-                  {!member.virtual && <button onClick={() => removeMember(member)} className="text-xs text-destructive-text">Remove</button>}
+                  <span className="text-xs text-muted-foreground">
+                    {member.virtual
+                      ? t('tribalAffiliations.importedFactBadge', { defaultValue: 'Imported fact' })
+                      : confidenceLabel(member.confidence)}
+                  </span>
+                  {!member.virtual && (
+                    <button onClick={() => removeMember(member)} className="text-xs text-destructive-text">
+                      {t('common.remove', { defaultValue: 'Remove' })}
+                    </button>
+                  )}
                 </div>
                 {!member.virtual && (
                   <div className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-[minmax(0,1fr)_130px_120px_120px_auto]">
-                    <input value={draft.role || ''} onChange={(e) => setMemberDrafts((state) => ({ ...state, [member.relation.recordName]: { ...draft, role: e.target.value } }))} className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-xs" placeholder="Role / note" />
+                    <input value={draft.role || ''} onChange={(e) => setMemberDrafts((state) => ({ ...state, [member.relation.recordName]: { ...draft, role: e.target.value } }))} className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-xs" placeholder={t('tribalAffiliations.rolePlaceholder', { defaultValue: 'Role / note' })} />
                     <select value={draft.confidence || 'unknown'} onChange={(e) => setMemberDrafts((state) => ({ ...state, [member.relation.recordName]: { ...draft, confidence: e.target.value } }))} className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-xs">
-                      {TRIBAL_CONFIDENCE.map((confidence) => <option key={confidence.id} value={confidence.id}>{confidence.label}</option>)}
+                      {TRIBAL_CONFIDENCE.map((confidence) => <option key={confidence.id} value={confidence.id}>{confidenceLabel(confidence.id)}</option>)}
                     </select>
                     <DatePicker
                       value={draft.fromDate || ''}
                       onChange={(value) => setMemberDrafts((state) => ({ ...state, [member.relation.recordName]: { ...draft, fromDate: value } }))}
-                      placeholder="From"
-                      ariaLabel="Membership from date"
+                      placeholder={t('tribalAffiliations.fromDate', { defaultValue: 'From' })}
+                      ariaLabel={t('tribalAffiliations.fromDateLabel', { defaultValue: 'Membership from date' })}
                       className="text-xs"
                     />
                     <DatePicker
                       value={draft.toDate || ''}
                       onChange={(value) => setMemberDrafts((state) => ({ ...state, [member.relation.recordName]: { ...draft, toDate: value } }))}
-                      placeholder="To"
-                      ariaLabel="Membership to date"
+                      placeholder={t('tribalAffiliations.toDate', { defaultValue: 'To' })}
+                      ariaLabel={t('tribalAffiliations.toDateLabel', { defaultValue: 'Membership to date' })}
                       className="text-xs"
                     />
-                    <button onClick={() => saveMember(member)} className="border border-border rounded-md px-2.5 py-1.5 text-xs hover:bg-accent">Save</button>
+                    <button onClick={() => saveMember(member)} className="border border-border rounded-md px-2.5 py-1.5 text-xs hover:bg-accent">
+                      {t('common.save', { defaultValue: 'Save' })}
+                    </button>
                   </div>
                 )}
               </div>
@@ -369,17 +425,19 @@ export default function TribalAffiliations() {
           })}
         </div>
         <div className="grid grid-cols-1 gap-2 xl:grid-cols-[minmax(0,1fr)_auto]">
-          <select aria-label="Person to add" value={personId} onChange={(e) => setPersonId(e.target.value)} className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-sm">
-            <option value="">Select person...</option>
+          <select aria-label={t('tribalAffiliations.personToAdd', { defaultValue: 'Person to add' })} value={personId} onChange={(e) => setPersonId(e.target.value)} className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-sm">
+            <option value="">{t('related.selectPerson', { defaultValue: 'Select person…' })}</option>
             {model.people.map((person) => <option key={person.record.recordName} value={person.record.recordName}>{person.label}</option>)}
           </select>
-          <button onClick={addMember} disabled={!personId} className="bg-secondary border border-border rounded-md px-3 py-1.5 text-xs disabled:opacity-50">Add</button>
+          <button onClick={addMember} disabled={!personId} className="bg-secondary border border-border rounded-md px-3 py-1.5 text-xs disabled:opacity-50">
+            {t('common.add', { defaultValue: 'Add' })}
+          </button>
         </div>
       </section>
 
       {!active.virtual && (
         <section className="min-w-0 rounded-md border border-border bg-card p-3 [&>div>div.grid]:grid-cols-1 xl:[&>div>div.grid]:grid-cols-[130px_minmax(0,1fr)_auto]">
-          <h3 className="text-sm font-semibold mb-3">Sources</h3>
+          <h3 className="text-sm font-semibold mb-3">{t('nav.sources', { defaultValue: 'Sources' })}</h3>
           <SourceCitationsEditor ownerRecordName={active.recordName} ownerRecordType="TribalAffiliation" />
         </section>
       )}
@@ -389,12 +447,14 @@ export default function TribalAffiliations() {
   return (
     <div className="flex flex-col h-full">
       <header className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-border bg-card">
-        <PageTitle className="text-base font-semibold">Tribal Affiliations</PageTitle>
+        <PageTitle className="text-base font-semibold">{t('editor.person.tribalAffiliations', { defaultValue: 'Tribal Affiliations' })}</PageTitle>
         <span className="text-xs text-muted-foreground">{model.affiliations.length}</span>
         {status && <span className="text-xs text-success-text">{status}</span>}
         <div className="ms-auto flex flex-wrap items-center gap-2">
-          <button onClick={importIraqiSeed} className="inline-flex h-8 items-center border border-border rounded-md px-3 text-xs hover:bg-accent">Import Iraqi Seed</button>
-          <Button variant="primary" size="sm" onClick={onCreate}>+ New</Button>
+          <button onClick={importIraqiSeed} className="inline-flex h-8 items-center border border-border rounded-md px-3 text-xs hover:bg-accent">
+            {t('tribalAffiliations.importSeed', { defaultValue: 'Import Iraqi Seed' })}
+          </button>
+          <Button variant="primary" size="sm" onClick={onCreate}>{t('simpleCrud.new', { defaultValue: '+ New' })}</Button>
         </div>
       </header>
       <div className="flex-1 min-h-0">
@@ -406,7 +466,7 @@ export default function TribalAffiliations() {
             activeId={activeId}
             onPick={setActiveId}
             renderRow={renderRow}
-            placeholder="Search tribal affiliations..."
+            placeholder={t('tribalAffiliations.searchPlaceholder', { defaultValue: 'Search tribal affiliations...' })}
             detail={detail}
             emptyTitle={model.affiliations.length === 0
               ? t('tribalAffiliations.empty.listTitle', { defaultValue: 'No affiliations yet' })

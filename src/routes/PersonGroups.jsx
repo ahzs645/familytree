@@ -54,7 +54,7 @@ export default function PersonGroups() {
     idPrefix: 'grp',
     fields: GROUP_FIELDS,
     labelOf: groupName,
-    createValues: () => ({ name: 'New Group' }),
+    createValues: () => ({ name: t('personGroups.newName', { defaultValue: 'New Group' }) }),
     toValues: groupToValues,
   });
   const { records: relations } = useRecords('PersonGroupRelation');
@@ -83,19 +83,29 @@ export default function PersonGroups() {
   const onDelete = useCallback(async () => {
     if (!active) return;
     if (isRecordLocked(active)) {
-      setStatus('Unlock this group before deleting.');
+      setStatus(t('personGroups.unlockBeforeDelete', { defaultValue: 'Unlock this group before deleting.' }));
       return;
     }
-    if (!(await modal.confirm('Delete this group? Members keep their records — only the group and its memberships are removed.', { title: 'Delete group', okLabel: 'Delete', destructive: true }))) return;
+    const confirmed = await modal.confirm(
+      t('personGroups.deleteConfirm', {
+        defaultValue: 'Delete this group? Members keep their records — only the group and its memberships are removed.',
+      }),
+      {
+        title: t('personGroups.deleteTitle', { defaultValue: 'Delete group' }),
+        okLabel: t('common.delete', { defaultValue: 'Delete' }),
+        destructive: true,
+      },
+    );
+    if (!confirmed) return;
     for (const rel of memberRelations) {
       await deleteWithChangeLog(rel.recordName, 'PersonGroupRelation');
     }
     await deleteWithChangeLog(active.recordName, 'PersonGroup');
-  }, [active, memberRelations, modal, setStatus]);
+  }, [active, memberRelations, modal, setStatus, t]);
 
   const addRelativeSet = async (ids) => {
     if (isRecordLocked(active)) {
-      setStatus('Unlock this group before editing members.');
+      setStatus(t('personGroups.unlockBeforeEditMembers', { defaultValue: 'Unlock this group before editing members.' }));
       return;
     }
     if (!activeId) return;
@@ -116,7 +126,7 @@ export default function PersonGroups() {
 
   const addMember = async () => {
     if (isRecordLocked(active)) {
-      setStatus('Unlock this group before editing members.');
+      setStatus(t('personGroups.unlockBeforeEditMembers', { defaultValue: 'Unlock this group before editing members.' }));
       return;
     }
     if (!activeId || !personId || memberRelations.some((r) => readRef(r.fields?.person) === personId)) return;
@@ -126,7 +136,7 @@ export default function PersonGroups() {
 
   const removeMember = async (rel) => {
     if (isRecordLocked(active)) {
-      setStatus('Unlock this group before editing members.');
+      setStatus(t('personGroups.unlockBeforeEditMembers', { defaultValue: 'Unlock this group before editing members.' }));
       return;
     }
     await deleteWithChangeLog(rel.recordName, 'PersonGroupRelation');
@@ -149,31 +159,41 @@ export default function PersonGroups() {
         <h2 className="text-base font-semibold truncate">{groupName(active)}</h2>
         <span className="ms-auto"><SaveStatus status={status} dirty={dirty} /></span>
         <RecordLockButton record={active} saving={saving} onToggle={onToggleLock} />
-        <button onClick={onDelete} disabled={isRecordLocked(active)} className="text-destructive-text border border-border rounded-md px-3 py-1.5 text-xs hover:bg-destructive/10 disabled:opacity-50">Delete</button>
-        <Button variant="primary" size="md" onClick={onSave} disabled={saving || isRecordLocked(active) || !dirty} title="Save (⌘/Ctrl+S)">
-          {saving ? 'Saving...' : 'Save'}
+        <button onClick={onDelete} disabled={isRecordLocked(active)} className="text-destructive-text border border-border rounded-md px-3 py-1.5 text-xs hover:bg-destructive/10 disabled:opacity-50">
+          {t('common.delete', { defaultValue: 'Delete' })}
+        </button>
+        <Button variant="primary" size="md" onClick={onSave} disabled={saving || isRecordLocked(active) || !dirty} title={t('editor.saveShortcut', { defaultValue: 'Save (⌘/Ctrl+S)' })}>
+          {saving ? t('common.saving', { defaultValue: 'Saving…' }) : t('common.save', { defaultValue: 'Save' })}
         </Button>
       </div>
-      <FieldRow label="Group name"><input value={values.name || ''} onChange={(e) => setValues({ ...values, name: e.target.value })} className={formClasses.input} /></FieldRow>
-      <FieldRow label="Color"><input value={values.color || ''} onChange={(e) => setValues({ ...values, color: e.target.value })} className={formClasses.input} /></FieldRow>
-      <FieldRow label="Description"><textarea rows={4} value={values.description || ''} onChange={(e) => setValues({ ...values, description: e.target.value })} className={formClasses.textarea} /></FieldRow>
+      <FieldRow label={t('personGroups.field.name', { defaultValue: 'Group name' })}><input value={values.name || ''} onChange={(e) => setValues({ ...values, name: e.target.value })} className={formClasses.input} /></FieldRow>
+      <FieldRow label={t('charts.objectInspector.color', { defaultValue: 'Color' })}><input value={values.color || ''} onChange={(e) => setValues({ ...values, color: e.target.value })} className={formClasses.input} /></FieldRow>
+      <FieldRow label={t('reports.terms.description', { defaultValue: 'Description' })}><textarea rows={4} value={values.description || ''} onChange={(e) => setValues({ ...values, description: e.target.value })} className={formClasses.textarea} /></FieldRow>
 
       <section className="mt-6 border border-border rounded-md p-3 bg-card">
-        <h3 className="text-sm font-semibold mb-3">Members · {members.length}</h3>
+        <h3 className="text-sm font-semibold mb-3">
+          {t('personGroups.membersHeading', { count: members.length, defaultValue: 'Members · {count}' })}
+        </h3>
         <div className="space-y-2 mb-3">
-          {members.length === 0 ? <div className="text-sm text-muted-foreground">No members.</div> : members.map(({ rel, person }) => (
+          {members.length === 0 ? (
+            <div className="text-sm text-muted-foreground">{t('personGroups.noMembers', { defaultValue: 'No members.' })}</div>
+          ) : members.map(({ rel, person }) => (
             <div key={rel.recordName} className="flex items-center gap-2 bg-secondary/40 rounded-md p-2">
               <span className="text-sm flex-1">{person?.summary.fullName || readRef(rel.fields?.person)}</span>
-              <button onClick={() => removeMember(rel)} className="text-xs text-destructive-text">Remove now</button>
+              <button onClick={() => removeMember(rel)} className="text-xs text-destructive-text">
+                {t('personGroups.removeNow', { defaultValue: 'Remove now' })}
+              </button>
             </div>
           ))}
         </div>
         <div className="grid grid-cols-[1fr_auto] gap-2">
-          <select value={personId} onChange={(e) => setPersonId(e.target.value)} className="bg-background border border-border rounded-md px-2 py-1.5 text-sm" aria-label="Group member person">
-            <option value="">Select person...</option>
+          <select value={personId} onChange={(e) => setPersonId(e.target.value)} className="bg-background border border-border rounded-md px-2 py-1.5 text-sm" aria-label={t('personGroups.memberSelectLabel', { defaultValue: 'Group member person' })}>
+            <option value="">{t('related.selectPerson', { defaultValue: 'Select person…' })}</option>
             {persons.map(({ rec, summary }) => <option key={rec.recordName} value={rec.recordName}>{summary.fullName}</option>)}
           </select>
-          <button onClick={addMember} className="bg-secondary border border-border rounded-md px-3 py-1.5 text-xs">Add now</button>
+          <button onClick={addMember} className="bg-secondary border border-border rounded-md px-3 py-1.5 text-xs">
+            {t('personGroups.addNow', { defaultValue: 'Add now' })}
+          </button>
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
           <button onClick={() => setRelativeSheetOpen(true)} className="bg-secondary border border-border rounded-md px-3 py-1.5 text-xs">{t('relativeSelection.addSetToGroup')}</button>
@@ -185,9 +205,9 @@ export default function PersonGroups() {
   return (
     <div className="flex flex-col h-full">
       <header className="flex items-center gap-3 px-5 py-3 border-b border-border bg-card">
-        <PageTitle className="text-base font-semibold">Person Groups</PageTitle>
+        <PageTitle className="text-base font-semibold">{t('nav.personGroups', { defaultValue: 'Person groups' })}</PageTitle>
         <span className="text-xs text-muted-foreground">{groups.length}</span>
-        <Button variant="primary" size="sm" onClick={onCreate} className="ms-auto">+ New</Button>
+        <Button variant="primary" size="sm" onClick={onCreate} className="ms-auto">{t('simpleCrud.new', { defaultValue: '+ New' })}</Button>
       </header>
       <div className="flex-1 min-h-0">
         {/* Nothing to search or pick from yet: give the whole region to the
@@ -198,7 +218,7 @@ export default function PersonGroups() {
             activeId={activeId}
             onPick={setActiveId}
             renderRow={(g) => <div className="text-sm">{groupName(g)}</div>}
-            placeholder="Search groups..."
+            placeholder={t('personGroups.searchPlaceholder', { defaultValue: 'Search groups...' })}
             detail={detail}
             emptyTitle={groups.length === 0
               ? t('personGroups.empty.listTitle', { defaultValue: 'No groups yet' })

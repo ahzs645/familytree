@@ -19,6 +19,16 @@ import { useTranslation } from '../contexts/LocalizationContext.jsx';
 
 const TEST_TYPES = ['Autosomal', 'ATDNA', 'Y-DNA', 'MTDNA', 'mtDNA', 'X-DNA', 'Other'];
 const STATUS_VALUES = ['Ordered', 'Processing', 'Complete', 'Needs Review', 'Archived'];
+// Only the prose entries get a message key; ATDNA/Y-DNA/MTDNA/mtDNA/X-DNA are
+// standard assay abbreviations that read the same in every locale.
+const TEST_TYPE_KEYS = { Autosomal: 'autosomal', Other: 'other' };
+const STATUS_KEYS = {
+  Ordered: 'ordered',
+  Processing: 'processing',
+  Complete: 'complete',
+  'Needs Review': 'needsReview',
+  Archived: 'archived',
+};
 const DNA_FIELDS = [
   'testName', 'testType', 'status', 'lab', 'date', 'kitNumber', 'haplogroup', 'markers', 'matchCount', 'note',
   'rawDataFileName', 'rawDataSource', 'centimorgans', 'segments', 'relationshipEstimate', 'mtdnaHVR1', 'mtdnaHVR2',
@@ -47,8 +57,18 @@ export default function DNAResults() {
     fields: DNA_FIELDS,
     refFields: { person: 'Person' },
     labelOf: dnaLabel,
-    createValues: () => ({ testName: 'New DNA Test', testType: 'Autosomal', status: 'Complete' }),
+    createValues: () => ({
+      testName: t('dnaPage.newName', { defaultValue: 'New DNA Test' }),
+      testType: 'Autosomal',
+      status: 'Complete',
+    }),
   });
+  const testTypeLabel = (type) => (TEST_TYPE_KEYS[type]
+    ? t(`dnaPage.testType.${TEST_TYPE_KEYS[type]}`, { defaultValue: type })
+    : type);
+  const statusLabel = (value) => (STATUS_KEYS[value]
+    ? t(`dnaPage.status.${STATUS_KEYS[value]}`, { defaultValue: value })
+    : value);
   const { records: personRecords } = useRecords('Person');
   const persons = useMemo(
     () => [...personRecords].sort((a, b) => personLabel(a).localeCompare(personLabel(b))),
@@ -68,7 +88,13 @@ export default function DNAResults() {
       <div>
         <div className="text-sm text-foreground truncate">{dnaLabel(record)}</div>
         <div className="text-xs text-muted-foreground">
-          {record.fields?.testType?.value || 'DNA'}{person ? ` - ${personLabel(person)}` : ''}
+          {person
+            ? t('dnaPage.rowSubtitleWithPerson', {
+              type: testTypeLabel(record.fields?.testType?.value || 'DNA'),
+              person: personLabel(person),
+              defaultValue: '{type} - {person}',
+            })
+            : testTypeLabel(record.fields?.testType?.value || 'DNA')}
         </div>
       </div>
     );
@@ -93,96 +119,98 @@ export default function DNAResults() {
         <h2 className="text-base font-semibold truncate">{dnaLabel(active)}</h2>
         <span className="ms-auto"><SaveStatus status={status} dirty={dirty} /></span>
         <RecordLockButton record={active} saving={saving} onToggle={onToggleLock} />
-        <button onClick={onDelete} disabled={isRecordLocked(active)} className="ms-auto text-destructive-text border border-border rounded-md px-3 py-1.5 text-xs hover:bg-destructive/10 disabled:opacity-50">Delete</button>
-        <Button variant="primary" size="md" onClick={onSave} disabled={saving || isRecordLocked(active) || !dirty} title="Save (⌘/Ctrl+S)">
-          {saving ? 'Saving...' : 'Save'}
+        <button onClick={onDelete} disabled={isRecordLocked(active)} className="ms-auto text-destructive-text border border-border rounded-md px-3 py-1.5 text-xs hover:bg-destructive/10 disabled:opacity-50">
+          {t('common.delete', { defaultValue: 'Delete' })}
+        </button>
+        <Button variant="primary" size="md" onClick={onSave} disabled={saving || isRecordLocked(active) || !dirty} title={t('editor.saveShortcut', { defaultValue: 'Save (⌘/Ctrl+S)' })}>
+          {saving ? t('common.saving', { defaultValue: 'Saving…' }) : t('common.save', { defaultValue: 'Save' })}
         </Button>
       </div>
 
       <section className="border border-border rounded-md bg-card p-3 mb-4">
-        <h3 className="text-sm font-semibold mb-3">Test</h3>
+        <h3 className="text-sm font-semibold mb-3">{t('reports.terms.test', { defaultValue: 'Test' })}</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <FieldRow label="Test name"><input value={values.testName || ''} onChange={(e) => setValues({ ...values, testName: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Person">
+          <FieldRow label={t('dnaPage.field.testName', { defaultValue: 'Test name' })}><input value={values.testName || ''} onChange={(e) => setValues({ ...values, testName: e.target.value })} className={formClasses.input} /></FieldRow>
+          <FieldRow label={t('glossary.person', { defaultValue: 'Person' })}>
             <select value={values.person || ''} onChange={(e) => setValues({ ...values, person: e.target.value })} className={formClasses.input}>
-              <option value="">No person linked</option>
+              <option value="">{t('ldsOrdinances.noPerson', { defaultValue: 'No person linked' })}</option>
               {persons.map((person) => <option key={person.recordName} value={person.recordName}>{personLabel(person)}</option>)}
             </select>
           </FieldRow>
-          <FieldRow label="Type">
+          <FieldRow label={t('lists.columnLabels.type', { defaultValue: 'Type' })}>
             <select value={values.testType || 'Autosomal'} onChange={(e) => setValues({ ...values, testType: e.target.value })} className={formClasses.input}>
-              {TEST_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+              {TEST_TYPES.map((type) => <option key={type} value={type}>{testTypeLabel(type)}</option>)}
             </select>
           </FieldRow>
-          <FieldRow label="Status">
+          <FieldRow label={t('glossary.status', { defaultValue: 'Status' })}>
             <select value={values.status || 'Complete'} onChange={(e) => setValues({ ...values, status: e.target.value })} className={formClasses.input}>
-              {STATUS_VALUES.map((item) => <option key={item} value={item}>{item}</option>)}
+              {STATUS_VALUES.map((item) => <option key={item} value={item}>{statusLabel(item)}</option>)}
             </select>
           </FieldRow>
-          <FieldRow label="Lab / provider"><input value={values.lab || ''} onChange={(e) => setValues({ ...values, lab: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Test date">
+          <FieldRow label={t('dnaPage.field.lab', { defaultValue: 'Lab / provider' })}><input value={values.lab || ''} onChange={(e) => setValues({ ...values, lab: e.target.value })} className={formClasses.input} /></FieldRow>
+          <FieldRow label={t('dnaPage.field.testDate', { defaultValue: 'Test date' })}>
             <DatePicker
               value={values.date || ''}
               onChange={(value) => setValues({ ...values, date: value })}
-              placeholder="YYYY, YYYY-MM, or YYYY-MM-DD"
+              placeholder={t('dnaPage.datePlaceholder', { defaultValue: 'YYYY, YYYY-MM, or YYYY-MM-DD' })}
             />
           </FieldRow>
-          <FieldRow label="Kit / reference number"><input value={values.kitNumber || ''} onChange={(e) => setValues({ ...values, kitNumber: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Haplogroup"><input value={values.haplogroup || ''} onChange={(e) => setValues({ ...values, haplogroup: e.target.value })} className={formClasses.input} /></FieldRow>
+          <FieldRow label={t('dnaPage.field.kitNumber', { defaultValue: 'Kit / reference number' })}><input value={values.kitNumber || ''} onChange={(e) => setValues({ ...values, kitNumber: e.target.value })} className={formClasses.input} /></FieldRow>
+          <FieldRow label={t('reports.terms.haplogroup', { defaultValue: 'Haplogroup' })}><input value={values.haplogroup || ''} onChange={(e) => setValues({ ...values, haplogroup: e.target.value })} className={formClasses.input} /></FieldRow>
         </div>
       </section>
 
       <section className="border border-border rounded-md bg-card p-3 mb-4">
-        <h3 className="text-sm font-semibold mb-3">Result Summary</h3>
+        <h3 className="text-sm font-semibold mb-3">{t('dnaPage.section.resultSummary', { defaultValue: 'Result Summary' })}</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <FieldRow label="Markers / SNPs"><input value={values.markers || ''} onChange={(e) => setValues({ ...values, markers: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Match count"><input value={values.matchCount || ''} onChange={(e) => setValues({ ...values, matchCount: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Raw data file"><input value={values.rawDataFileName || ''} onChange={(e) => setValues({ ...values, rawDataFileName: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Raw data source"><input value={values.rawDataSource || ''} onChange={(e) => setValues({ ...values, rawDataSource: e.target.value })} className={formClasses.input} /></FieldRow>
+          <FieldRow label={t('dnaPage.field.markers', { defaultValue: 'Markers / SNPs' })}><input value={values.markers || ''} onChange={(e) => setValues({ ...values, markers: e.target.value })} className={formClasses.input} /></FieldRow>
+          <FieldRow label={t('dnaPage.field.matchCount', { defaultValue: 'Match count' })}><input value={values.matchCount || ''} onChange={(e) => setValues({ ...values, matchCount: e.target.value })} className={formClasses.input} /></FieldRow>
+          <FieldRow label={t('dnaPage.field.rawDataFile', { defaultValue: 'Raw data file' })}><input value={values.rawDataFileName || ''} onChange={(e) => setValues({ ...values, rawDataFileName: e.target.value })} className={formClasses.input} /></FieldRow>
+          <FieldRow label={t('dnaPage.field.rawDataSource', { defaultValue: 'Raw data source' })}><input value={values.rawDataSource || ''} onChange={(e) => setValues({ ...values, rawDataSource: e.target.value })} className={formClasses.input} /></FieldRow>
         </div>
         {activePerson && (
           <div className="mt-3 text-xs text-muted-foreground">
-            Linked to {personLabel(activePerson)}
+            {t('dnaPage.linkedTo', { name: personLabel(activePerson), defaultValue: 'Linked to {name}' })}
           </div>
         )}
       </section>
 
       {detailMode === 'atdna' && (
         <section className="border border-border rounded-md bg-card p-3 mb-4">
-          <h3 className="text-sm font-semibold mb-3">ATDNA Details</h3>
+          <h3 className="text-sm font-semibold mb-3">{t('dnaPage.section.atdna', { defaultValue: 'ATDNA Details' })}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <FieldRow label="Shared cM"><input value={values.centimorgans || ''} onChange={(e) => setValues({ ...values, centimorgans: e.target.value })} className={formClasses.input} /></FieldRow>
-            <FieldRow label="Segments"><input value={values.segments || ''} onChange={(e) => setValues({ ...values, segments: e.target.value })} className={formClasses.input} /></FieldRow>
-            <FieldRow label="Relationship estimate"><input value={values.relationshipEstimate || ''} onChange={(e) => setValues({ ...values, relationshipEstimate: e.target.value })} className={formClasses.input} /></FieldRow>
+            <FieldRow label={t('dnaPage.field.centimorgans', { defaultValue: 'Shared cM' })}><input value={values.centimorgans || ''} onChange={(e) => setValues({ ...values, centimorgans: e.target.value })} className={formClasses.input} /></FieldRow>
+            <FieldRow label={t('dnaPage.field.segments', { defaultValue: 'Segments' })}><input value={values.segments || ''} onChange={(e) => setValues({ ...values, segments: e.target.value })} className={formClasses.input} /></FieldRow>
+            <FieldRow label={t('dnaPage.field.relationshipEstimate', { defaultValue: 'Relationship estimate' })}><input value={values.relationshipEstimate || ''} onChange={(e) => setValues({ ...values, relationshipEstimate: e.target.value })} className={formClasses.input} /></FieldRow>
           </div>
         </section>
       )}
 
       {detailMode === 'mtdna' && (
         <section className="border border-border rounded-md bg-card p-3 mb-4">
-          <h3 className="text-sm font-semibold mb-3">MTDNA Details</h3>
+          <h3 className="text-sm font-semibold mb-3">{t('dnaPage.section.mtdna', { defaultValue: 'MTDNA Details' })}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FieldRow label="HVR1"><input value={values.mtdnaHVR1 || ''} onChange={(e) => setValues({ ...values, mtdnaHVR1: e.target.value })} className={formClasses.input} /></FieldRow>
             <FieldRow label="HVR2"><input value={values.mtdnaHVR2 || ''} onChange={(e) => setValues({ ...values, mtdnaHVR2: e.target.value })} className={formClasses.input} /></FieldRow>
-            <FieldRow label="Coding region"><input value={values.mtdnaCodingRegion || ''} onChange={(e) => setValues({ ...values, mtdnaCodingRegion: e.target.value })} className={formClasses.input} /></FieldRow>
-            <FieldRow label="SNP differences"><textarea value={values.mtdnaSnpDifferences || ''} rows={3} onChange={(e) => setValues({ ...values, mtdnaSnpDifferences: e.target.value })} className={formClasses.textarea} /></FieldRow>
+            <FieldRow label={t('dnaPage.field.codingRegion', { defaultValue: 'Coding region' })}><input value={values.mtdnaCodingRegion || ''} onChange={(e) => setValues({ ...values, mtdnaCodingRegion: e.target.value })} className={formClasses.input} /></FieldRow>
+            <FieldRow label={t('dnaPage.field.snpDifferences', { defaultValue: 'SNP differences' })}><textarea value={values.mtdnaSnpDifferences || ''} rows={3} onChange={(e) => setValues({ ...values, mtdnaSnpDifferences: e.target.value })} className={formClasses.textarea} /></FieldRow>
           </div>
         </section>
       )}
 
       {detailMode === 'ydna' && (
         <section className="border border-border rounded-md bg-card p-3 mb-4">
-          <h3 className="text-sm font-semibold mb-3">Y-DNA Details</h3>
+          <h3 className="text-sm font-semibold mb-3">{t('dnaPage.section.ydna', { defaultValue: 'Y-DNA Details' })}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <FieldRow label="STR marker count"><input value={values.ystrMarkerCount || ''} onChange={(e) => setValues({ ...values, ystrMarkerCount: e.target.value })} className={formClasses.input} /></FieldRow>
-            <FieldRow label="Terminal SNP"><input value={values.terminalSNP || ''} onChange={(e) => setValues({ ...values, terminalSNP: e.target.value })} className={formClasses.input} /></FieldRow>
-            <FieldRow label="Y-STR markers"><textarea value={values.ystrMarkers || ''} rows={3} onChange={(e) => setValues({ ...values, ystrMarkers: e.target.value })} className={formClasses.textarea} /></FieldRow>
+            <FieldRow label={t('dnaPage.field.strMarkerCount', { defaultValue: 'STR marker count' })}><input value={values.ystrMarkerCount || ''} onChange={(e) => setValues({ ...values, ystrMarkerCount: e.target.value })} className={formClasses.input} /></FieldRow>
+            <FieldRow label={t('dnaPage.field.terminalSnp', { defaultValue: 'Terminal SNP' })}><input value={values.terminalSNP || ''} onChange={(e) => setValues({ ...values, terminalSNP: e.target.value })} className={formClasses.input} /></FieldRow>
+            <FieldRow label={t('dnaPage.field.ystrMarkers', { defaultValue: 'Y-STR markers' })}><textarea value={values.ystrMarkers || ''} rows={3} onChange={(e) => setValues({ ...values, ystrMarkers: e.target.value })} className={formClasses.textarea} /></FieldRow>
           </div>
         </section>
       )}
 
       <section className="border border-border rounded-md bg-card p-3">
-        <h3 className="text-sm font-semibold mb-3">Notes</h3>
+        <h3 className="text-sm font-semibold mb-3">{t('editor.person.notes', { defaultValue: 'Notes' })}</h3>
         <textarea value={values.note || ''} rows={6} onChange={(e) => setValues({ ...values, note: e.target.value })} className={formClasses.textarea} />
       </section>
     </div>
@@ -191,9 +219,9 @@ export default function DNAResults() {
   return (
     <div className="flex flex-col h-full">
       <header className="flex items-center gap-3 px-5 py-3 border-b border-border bg-card">
-        <PageTitle className="text-base font-semibold">DNA Results</PageTitle>
+        <PageTitle className="text-base font-semibold">{t('nav.dna', { defaultValue: 'DNA results' })}</PageTitle>
         <span className="text-xs text-muted-foreground">{results.length}</span>
-        <Button variant="primary" size="sm" onClick={onCreate} className="ms-auto">+ New</Button>
+        <Button variant="primary" size="sm" onClick={onCreate} className="ms-auto">{t('simpleCrud.new', { defaultValue: '+ New' })}</Button>
       </header>
       <div className="flex-1 min-h-0">
         {/* Nothing to search or pick from yet: give the whole region to the
@@ -204,7 +232,7 @@ export default function DNAResults() {
             activeId={activeId}
             onPick={setActiveId}
             renderRow={renderRow}
-            placeholder="Search DNA results..."
+            placeholder={t('dnaPage.searchPlaceholder', { defaultValue: 'Search DNA results...' })}
             detail={detail}
             emptyTitle={results.length === 0
               ? t('dnaPage.empty.listTitle', { defaultValue: 'No DNA results yet' })

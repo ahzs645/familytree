@@ -9,6 +9,12 @@ import { refToRecordName } from '../lib/recordRef.js';
 import { readConclusionType } from '../lib/schema.js';
 import { Map as MapView } from '../components/ui/Map.jsx';
 import { MapModeSwitch } from '../components/ui/MapModeSwitch.jsx';
+import {
+  MissingCoordinatesChip,
+  MissingCoordinatesEmptyState,
+  usePlaceCoordinateCoverage,
+} from '../components/PlaceCoordinateCoverage.jsx';
+import { countEventsWithPlace } from '../lib/placeCoordinateCoverage.js';
 import { VisualOptionsDrawer } from '../components/charts/VisualOptionsDrawer.jsx';
 import { formatEventDate } from '../utils/formatDate.js';
 import { personSummary } from '../models/index.js';
@@ -258,6 +264,19 @@ export default function MapsDiagram() {
     [mapMarkers, visualOptions.connectionLines, visualOptions.connectionColor]
   );
 
+  // Shared with /map and /globe: one count of what cannot be drawn, one way to
+  // fix it. Silent when every place already has coordinates.
+  const coverage = usePlaceCoordinateCoverage({ places: placeRecords, coordinates: coordRecords, loading });
+  const eventsWithPlace = useMemo(
+    () => countEventsWithPlace(personEvents, familyEvents),
+    [personEvents, familyEvents],
+  );
+  // Only a coordinates problem when nothing is plottable at all — an empty
+  // result from the Statistic/Type/Person filters is the filters' doing, and
+  // blaming coordinates for that would send the user off to fix the wrong thing.
+  const nothingPlotted = events.length === 0 && eventsWithPlace > 0;
+  const coverageExplainsEmpty = nothingPlotted && coverage.canShowEmptyState;
+
   const setRangeMin = (value) => {
     const next = Number(value);
     setYearRange((range) => {
@@ -283,8 +302,9 @@ export default function MapsDiagram() {
             <h2 className="text-base font-semibold">Maps</h2>
             <MapModeSwitch activeMode="statistics" onModeChange={navigateMapMode} />
           </div>
-          <div className="text-xs text-muted-foreground">
-            {loading ? t('statisticMaps.loading') : t('statisticMaps.summary', { shown: displayed.length, total: events.length, source: statisticSourceLabel })}
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>{loading ? t('statisticMaps.loading') : t('statisticMaps.summary', { shown: displayed.length, total: events.length, source: statisticSourceLabel })}</span>
+            <MissingCoordinatesChip coverage={coverage} />
           </div>
         </div>
         <div className="ms-auto flex shrink-0 items-center gap-2">
@@ -423,8 +443,9 @@ export default function MapsDiagram() {
               gradient: visualOptions.heatGradient,
               darkHeatMap: visualOptions.darkHeatMap,
             }}
-            emptyMessage={loading ? '' : 'Not enough information to display this map. Make sure you have entered data for the selected statistics type and coordinates for event places.'}
+            emptyMessage={loading || coverageExplainsEmpty ? '' : 'Not enough information to display this map. Make sure you have entered data for the selected statistics type and coordinates for event places.'}
           />
+          <MissingCoordinatesEmptyState coverage={coverage} visible={nothingPlotted} />
           {legend && <AggregateLegend legend={legend} t={t} />}
         </div>
         <aside className="min-h-0 border-t border-border bg-card p-4 lg:overflow-auto lg:border-l lg:border-t-0">

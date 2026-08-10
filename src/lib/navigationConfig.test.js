@@ -13,6 +13,7 @@ import {
 import { APP_FUNCTIONS, DEFAULT_FAVORITE_FUNCTIONS, functionByRoute } from './functionCatalog.js';
 import { ROUTE_MANIFEST } from '../routes/manifest.js';
 import { LEGACY_VIEWS_FALLBACK, LEGACY_VIEW_PATHS, legacyViewTarget } from '../routes/Views.jsx';
+import { RETIRED_PATHS, retiredPathTarget } from '../routes/RetiredPaths.jsx';
 
 const navRoutes = [...NAV_PINNED, ...NAV_GROUPS.flatMap((g) => g.links)].map((l) => l.to);
 const paletteRoutes = APP_FUNCTIONS.map((fn) => fn.to);
@@ -161,6 +162,119 @@ describe('retired /views shell', () => {
 
   it('no longer answers /views URLs the old shell never had', () => {
     expect(routeResolves('/views/who-knows')).toBe(false);
+  });
+});
+
+describe('retired duplicate route spellings', () => {
+  /** Every `{ path, loader }` in the manifest, children included. */
+  function flatten(entries, prefix = '') {
+    return entries.flatMap((entry) => {
+      const path = `${prefix}/${entry.path}`;
+      return [{ ...entry, fullPath: path }, ...(entry.children ? flatten(entry.children, path) : [])];
+    });
+  }
+  const manifestEntries = flatten(ROUTE_MANIFEST);
+
+  it('declares every path exactly once', () => {
+    const paths = manifestEntries.map((e) => e.fullPath);
+    const duplicated = paths.filter((p, i) => paths.indexOf(p) !== i);
+    expect(duplicated).toEqual([]);
+  });
+
+  // The defect this block exists for: `/marriage-list` and `/marriages` each
+  // had their own `() => import('./MarriageList.jsx')`, so the two URLs mounted
+  // two independent instances of one screen with two sets of state. Two entries
+  // may still point at one module — `/search` and `/search-and-replace` do —
+  // but only by *sharing the loader function*, which is what makes `memoLazy`
+  // hand them the same lazy component instead of two.
+  it('never loads one module through two different loaders', () => {
+    // The quoted path out of the loader's source. Deliberately not anchored on
+    // `import(`: Vite rewrites dynamic imports to `__vite_ssr_dynamic_import__(
+    // "/src/routes/FactsList.jsx")` under vitest, and a regex that expects the
+    // literal call would match nothing and pass this test vacuously — which is
+    // exactly what it did before. The specifier spelling differs between the
+    // two forms but is consistent within a run, which is all the grouping needs.
+    const moduleOf = (loader) => /['"]([^'"]+\.[jt]sx?)['"]/.exec(loader.toString())?.[1];
+    const loaders = manifestEntries.filter((entry) => entry.loader);
+
+    // Guard against the regex silently going stale again.
+    expect(loaders.filter((entry) => !moduleOf(entry.loader)).map((e) => e.fullPath)).toEqual([]);
+    expect(loaders.length).toBeGreaterThan(80);
+
+    const byModule = new Map();
+    for (const entry of loaders) {
+      const specifier = moduleOf(entry.loader);
+      if (!byModule.has(specifier)) byModule.set(specifier, []);
+      byModule.get(specifier).push(entry);
+    }
+    const forked = [...byModule.entries()]
+      .filter(([, entries]) => new Set(entries.map((e) => e.loader)).size > 1)
+      .map(([specifier, entries]) => `${specifier}: ${entries.map((e) => e.fullPath).join(', ')}`);
+    expect(forked).toEqual([]);
+  });
+
+  it('still answers every retired URL', () => {
+    expect([...RETIRED_PATHS].sort()).toEqual([
+      '/anniversary-list',
+      '/author-information',
+      '/facts-list',
+      '/family-search',
+      '/marriage-list',
+      '/statistic-maps',
+    ]);
+    // The redirect map and the manifest keep their own copies of the list;
+    // this is what stops one of them from losing an entry.
+    expect(RETIRED_PATHS.filter((path) => !routeResolves(path))).toEqual([]);
+  });
+
+  it('redirects each retired spelling to the canonical screen', () => {
+    expect(retiredPathTarget('/marriage-list')).toBe('/marriages');
+    expect(retiredPathTarget('/facts-list')).toBe('/facts');
+    expect(retiredPathTarget('/anniversary-list')).toBe('/anniversaries');
+    expect(retiredPathTarget('/author-information')).toBe('/author');
+    expect(retiredPathTarget('/family-search')).toBe('/familysearch');
+    expect(retiredPathTarget('/statistic-maps')).toBe('/maps-diagram');
+    // A trailing slash is the same URL.
+    expect(retiredPathTarget('/marriage-list/')).toBe('/marriages');
+    // Unmapped input cannot loop back on itself.
+    expect(retiredPathTarget('/constructor')).toBe('/');
+  });
+
+  // The whole point of using a component instead of the manifest's `alias`:
+  // `<Navigate to="…">` drops everything after the path. `/family-search`
+  // carries `?pane=` and the `?code=`/`?state=` OAuth callback, and any of
+  // these URLs may have been bookmarked or shared with a query or a fragment.
+  it('carries the query string and the hash across every redirect', () => {
+    expect(retiredPathTarget('/family-search', '?pane=statistics'))
+      .toBe('/familysearch?pane=statistics');
+    expect(retiredPathTarget('/family-search', '?code=abc123&state=xyz'))
+      .toBe('/familysearch?code=abc123&state=xyz');
+    expect(retiredPathTarget('/marriage-list', '?scope=fam1', '#row-7'))
+      .toBe('/marriages?scope=fam1#row-7');
+    expect(retiredPathTarget('/author-information', '', '#contact')).toBe('/author#contact');
+    for (const path of RETIRED_PATHS) {
+      const target = retiredPathTarget(path, '?a=1&b=2', '#frag');
+      expect(target, `${path} lost its query or hash`).toMatch(/\?a=1&b=2#frag$/);
+      expect(routeResolves(target.split('?')[0]), `${path} redirects nowhere`).toBe(true);
+    }
+  });
+
+  it('advertises only canonical spellings as destinations', () => {
+    const retired = new Set(RETIRED_PATHS);
+    expect(APP_DESTINATIONS.map((d) => d.to).filter((to) => retired.has(to))).toEqual([]);
+  });
+
+  // `/search-and-replace` is not on the retired list: SearchApp.jsx renders its
+  // replace panel only on that pathname, so it is a mode of the search screen
+  // rather than a second name for it. It has to keep resolving to the screen
+  // itself, not to a redirect.
+  it('keeps /search-and-replace a real route, not a redirect', () => {
+    expect(RETIRED_PATHS).not.toContain('/search-and-replace');
+    expect(retiredPathTarget('/search-and-replace')).not.toBe('/search');
+    const entry = manifestEntries.find((e) => e.fullPath === '/search-and-replace');
+    expect(entry?.loader).toBeTruthy();
+    expect(entry.loader.toString()).toMatch(/Search\.jsx/);
+    expect(routeResolves('/search-and-replace')).toBe(true);
   });
 });
 

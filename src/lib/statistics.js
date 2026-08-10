@@ -17,6 +17,8 @@ export async function computeStatistics(inputRecords = null) {
     deathsByCentury: rich.deathsByCentury.map((row) => [row.century, row.count]),
     topSurnames: rich.topSurnames.map((row) => [row.name, row.count]),
     avgLifespan: rich.lifespan.averageYears == null ? null : Math.round(rich.lifespan.averageYears),
+    // Superseded on the route by `coverage.lifespan`, which carries the
+    // denominator as well as the sample size; kept as part of this shape.
     lifespanSampleSize: rich.lifespan.sampleSize,
     withDeath: rich.totals.withDeath,
     probablyLiving: rich.totals.probablyLiving,
@@ -24,6 +26,11 @@ export async function computeStatistics(inputRecords = null) {
     noDeathDate: rich.missingData.noDeathDate,
     noPhoto: rich.missingData.noPhoto,
     countriesByCount: rich.countriesByCount.map((row) => [row.name, row.count]),
+    // Numerator/denominator for every derived figure on the Statistics route.
+    // Each entry is a `sampleCoverage` record; see genealogyMetrics.js for why
+    // a figure is marked provisional. Nothing here changes a value — it only
+    // says how much of the tree the value was computed from.
+    coverage: rich.coverage,
     rich,
   };
 }

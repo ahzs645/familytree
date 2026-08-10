@@ -17,6 +17,8 @@ import {
   optimizeMedia,
 } from '../lib/maintenance.js';
 import { useModal } from '../contexts/ModalContext.jsx';
+import { scanPlaceCoordinateCoverage } from '../lib/placeCoordinateCoverage.js';
+import { BatchPlaceLookupSheet } from '../components/BatchPlaceLookupSheet.jsx';
 
 function Card({ title, description, children }) {
   return (
@@ -71,6 +73,8 @@ export default function Maintenance() {
   const [nameMode, setNameMode] = useState('TITLE');
   const [media, setMedia] = useState(null);
   const [optimize, setOptimize] = useState(null);
+  const [coordinateCoverage, setCoordinateCoverage] = useState(null);
+  const [showBatchPlaceLookup, setShowBatchPlaceLookup] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const wrap = (fn) => async () => {
@@ -200,6 +204,37 @@ export default function Maintenance() {
           ]} />
         </Card>
 
+        {/* The maps can only draw a place that has usable coordinates, and the
+            audit that says which ones do not belongs beside the other audits.
+            The fix itself is the same reviewed batch lookup the map routes
+            open, not a blind write. */}
+        <Card
+          title="Find Missing Coordinates"
+          description="Lists places with no usable latitude/longitude. The lookup that fills them in calls OpenStreetMap's Nominatim service at about one place per second and shows every match for review before it is saved."
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <button className={btnSecondary} disabled={busy}
+              onClick={wrap(async () => setCoordinateCoverage(await scanPlaceCoordinateCoverage()))}>Scan</button>
+            <button className={btnPrimary} disabled={busy || !coordinateCoverage?.lookupable}
+              onClick={() => setShowBatchPlaceLookup(true)}>Review candidates…</button>
+          </div>
+          {coordinateCoverage && (
+            <div className="mt-3 text-sm">
+              <div>{coordinateCoverage.plotted.toLocaleString()} of {coordinateCoverage.total.toLocaleString()} places can be plotted</div>
+              {coordinateCoverage.missing > coordinateCoverage.lookupable && (
+                <div className="text-muted-foreground">
+                  {(coordinateCoverage.missing - coordinateCoverage.lookupable).toLocaleString()} of the missing places have no name to search for — name them in Places first.
+                </div>
+              )}
+            </div>
+          )}
+          <ResultList items={coordinateCoverage?.missingPlaces} columns={[
+            { key: 'label', label: 'Place', render: (it) => it.label || '(unnamed place)' },
+            { key: 'recordName', label: 'Record' },
+            { key: 'open', label: '', render: (it) => <button onClick={() => navigate(`/places?placeId=${encodeURIComponent(it.recordName)}`)} className="text-interactive hover:underline">open</button> },
+          ]} />
+        </Card>
+
         <Card title="Media Size" description="Read-only summary of media records and their declared sizes.">
           <button className={btnSecondary} disabled={busy} onClick={wrap(async () => setMedia(await mediaSizeReport()))}>Compute</button>
           {media && (
@@ -230,6 +265,15 @@ export default function Maintenance() {
           )}
         </Card>
       </div>
+      {showBatchPlaceLookup && (
+        <BatchPlaceLookupSheet
+          onClose={() => setShowBatchPlaceLookup(false)}
+          onDone={async () => {
+            setCoordinateCoverage(await scanPlaceCoordinateCoverage());
+            await refresh();
+          }}
+        />
+      )}
     </div>
   );
 }

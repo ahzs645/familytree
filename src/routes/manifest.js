@@ -6,14 +6,24 @@
  * <Navigate replace /> so old URLs keep redirecting (e.g. `/about` →
  * `/author`); note that `<Navigate to="…">` drops the query string, so a
  * redirect that has to carry search params needs a component instead (see the
- * `/views` entries). Children belong to the nested <Settings> outlet.
+ * `/views` and retired-spelling entries). Children belong to the nested
+ * <Settings> outlet.
+ *
+ * A path appears here at most once. Registering one screen under two paths,
+ * each with its own `loader`, gives the app two URLs that mount two independent
+ * instances of the same component — the duplicate spelling redirects instead.
  */
 import { lazy } from 'react';
 
 const lazyRoute = (importer) => lazy(importer);
 
-// Shared identity so `memoLazy` hands both `/views` entries the same component.
+// Shared identity so `memoLazy` hands every entry below the same component.
 const legacyViewsRedirect = () => import('./Views.jsx');
+const retiredPathRedirect = () => import('./RetiredPaths.jsx');
+// `/search` and `/search-and-replace` are two modes of one screen rather than
+// two screens, so they share a loader: `memoLazy` then hands both the same lazy
+// component and switching modes keeps the query you already typed.
+const searchScreen = () => import('./Search.jsx');
 
 export const ROUTE_MANIFEST = [
   { path: 'welcome', loader: () => import('./Welcome.jsx') },
@@ -25,7 +35,7 @@ export const ROUTE_MANIFEST = [
   { path: 'families', loader: () => import('./Families.jsx') },
   { path: 'lists', loader: () => import('./Lists.jsx') },
   { path: 'charts', loader: () => import('./Charts.jsx') },
-  { path: 'search', loader: () => import('./Search.jsx') },
+  { path: 'search', loader: searchScreen },
   { path: 'duplicates', loader: () => import('./Duplicates.jsx') },
   { path: 'reports', loader: () => import('./Reports.jsx') },
   { path: 'books', loader: () => import('./Books.jsx') },
@@ -43,7 +53,6 @@ export const ROUTE_MANIFEST = [
   { path: 'map', loader: () => import('./MapView.jsx') },
   { path: 'globe', loader: () => import('./Globe.jsx') },
   { path: 'maps-diagram', loader: () => import('./MapsDiagram.jsx') },
-  { path: 'statistic-maps', loader: () => import('./MapsDiagram.jsx') },
 
   // Retired `/views/*` shell. Every screen it framed is a top-level route in
   // this manifest (`/map`, `/globe`, `/maps-diagram`, `/media`, `/quiz`), so
@@ -66,6 +75,29 @@ export const ROUTE_MANIFEST = [
     'views/family-quiz', 'views/quiz',
   ].map((path) => ({ path, loader: legacyViewsRedirect })),
 
+  // Retired duplicate spellings. Each of these was a second `loader` for a
+  // component the canonical route below already loads, so the app answered two
+  // URLs with two independent instances of one screen. Only the canonical
+  // spelling is a route now; these redirect. Like `/views/*` they go through a
+  // component rather than an `alias` entry, because `alias` renders a bare
+  // <Navigate to="…"> and would drop the query string — `/family-search` in
+  // particular carries `?pane=` and the `?code=`/`?state=` OAuth callback.
+  //
+  // Note `/search-and-replace` is deliberately absent: it looks like a seventh
+  // duplicate of `/search`, but SearchApp.jsx switches its replace panel on the
+  // pathname, so those two are modes of one screen and both stay real routes.
+  //
+  // RetiredPaths.jsx knows the same list; navigationConfig.test.js asserts the
+  // two agree.
+  ...[
+    'marriage-list',
+    'facts-list',
+    'anniversary-list',
+    'author-information',
+    'family-search',
+    'statistic-maps',
+  ].map((path) => ({ path, loader: retiredPathRedirect })),
+
   { path: 'saved-charts', loader: () => import('./SavedCharts.jsx') },
   { path: 'chart-split', loader: () => import('./ChartSplitWizard.jsx') },
   { path: 'reference-numbering', loader: () => import('./ReferenceNumbering.jsx') },
@@ -75,11 +107,8 @@ export const ROUTE_MANIFEST = [
   { path: 'plausibility', loader: () => import('./Plausibility.jsx') },
   { path: 'plausibility-list', loader: () => import('./PlausibilityList.jsx') },
   { path: 'marriages', loader: () => import('./MarriageList.jsx') },
-  { path: 'marriage-list', loader: () => import('./MarriageList.jsx') },
   { path: 'facts', loader: () => import('./FactsList.jsx') },
-  { path: 'facts-list', loader: () => import('./FactsList.jsx') },
   { path: 'anniversaries', loader: () => import('./AnniversaryList.jsx') },
-  { path: 'anniversary-list', loader: () => import('./AnniversaryList.jsx') },
   { path: 'distinctive-persons', loader: () => import('./DistinctivePersons.jsx') },
   { path: 'person-analysis', loader: () => import('./PersonAnalysis.jsx') },
   { path: 'lds-ordinances', loader: () => import('./LdsOrdinances.jsx') },
@@ -130,11 +159,12 @@ export const ROUTE_MANIFEST = [
   },
 
   { path: 'author', loader: () => import('./AuthorInformation.jsx') },
-  { path: 'author-information', loader: () => import('./AuthorInformation.jsx') },
   { path: 'web-search', loader: () => import('./WebSearch.jsx') },
   { path: 'familysearch', loader: () => import('./FamilySearch.jsx') },
-  { path: 'family-search', loader: () => import('./FamilySearch.jsx') },
-  { path: 'search-and-replace', loader: () => import('./Search.jsx') },
+  // Not a duplicate of `/search`: SearchApp.jsx renders its replace panel only
+  // on this pathname, so the two paths are two modes of one screen. Sharing the
+  // loader identity keeps `memoLazy` handing both the same lazy component.
+  { path: 'search-and-replace', loader: searchScreen },
   { path: 'favorites', loader: () => import('./Favorites.jsx') },
 ];
 
