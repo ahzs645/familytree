@@ -62,7 +62,7 @@ export function FamilySearchSelectPlaceSheet({ incomingPlaces, places, onApply, 
         {resolutions.map((item, index) => (
           <fieldset key={item.incoming} className="rounded-md border border-border p-3">
             <legend className="px-1 text-sm font-medium"><bdi>{item.incoming}</bdi></legend>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-[180px_1fr]">
+            <div className="grid grid-cols-1 gap-3 wide:grid-cols-[180px_1fr]">
               <label className="text-xs">
                 <span className="block mb-1 text-muted-foreground">{t('familySearch.places.action')}</span>
                 <select

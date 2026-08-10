@@ -180,7 +180,7 @@ export default function Backup() {
             In-app snapshots live inside the browser database — handy for quick rollbacks, but don't replace the downloaded backup for offsite safety. Media assets are omitted from in-app snapshots to keep storage lean.
           </p>
           {settings && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 wide:grid-cols-3 gap-3">
               <label className="block">
                 <div className="text-xs text-muted-foreground mb-1">Auto-snapshot interval</div>
                 <select

@@ -835,7 +835,7 @@ export default function FamilySearch() {
           <FamilySearchSelectPlaceSheet incomingPlaces={incomingPlaces} places={placeRecords} onApply={applyPlaceResolutions} onCancel={cancelPlaceResolution} />
         )}
 
-        <section className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+        <section className="grid grid-cols-2 wide:grid-cols-4 gap-3 mb-5">
           <Stat label="People" value={stats.total} />
           <Stat label="Matched" value={stats.matched} />
           <Stat label="Unmatched" value={stats.unmatched} />

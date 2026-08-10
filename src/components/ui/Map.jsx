@@ -1073,14 +1073,16 @@ export function Map({
           control bar used to dock to `bottom-3` on phones with `inset-x`, i.e.
           exactly on top of both. Keeping our chrome at the top and theirs at
           the bottom means the two can never meet. */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-stretch gap-2 md:end-auto md:max-w-[calc(100%-8rem)]">
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-stretch gap-2 wide:end-auto wide:max-w-[calc(100%-8rem)]">
         {showControls ? (
           <div
-            // Scrolls sideways rather than wrapping on a phone: a second row
-            // would eat another 40px of map for controls most sessions never
-            // touch. Children are `shrink-0` so they keep their natural width
-            // inside the scroller instead of being squeezed to fit.
-            className="pointer-events-auto flex w-full items-center gap-2 overflow-x-auto rounded-md border border-border bg-card/95 px-2.5 py-2 text-xs shadow-lg backdrop-blur md:w-auto md:flex-wrap md:overflow-visible"
+            // Wraps rather than scrolling sideways. Scrolling saved a row of
+            // map height, but it left the last control sliced down the middle
+            // at the edge of the bar — and a label cut mid-word reads as a
+            // broken layout, not as an invitation to swipe. Every control is
+            // one height (40px on touch, 32px on desktop) so a wrapped row
+            // lines up with the first instead of looking like a spill.
+            className="pointer-events-auto flex w-full flex-wrap items-center gap-2 rounded-md border border-border bg-card/95 px-2.5 py-2 text-xs shadow-lg backdrop-blur wide:w-auto"
             onClick={(event) => event.stopPropagation()}
           >
             <label className="sr-only" htmlFor="map-basemap">{t('map.controls.basemap', { defaultValue: 'Basemap' })}</label>
@@ -1088,7 +1090,7 @@ export function Map({
               id="map-basemap"
               value={preferences.basemap}
               onChange={(event) => updatePreference({ basemap: event.target.value })}
-              className="h-9 shrink-0 rounded-md border border-input bg-secondary px-2 text-xs text-foreground sm:h-8"
+              className="h-10 shrink-0 rounded-md border border-input bg-secondary px-2 text-xs text-foreground fine:h-8"
               title={t('map.controls.basemapHint', { defaultValue: 'Basemap style' })}
             >
               <option value="auto">{t('map.controls.basemapAuto', { defaultValue: 'Auto' })}</option>
@@ -1096,7 +1098,7 @@ export function Map({
               <option value="voyager">{t('map.controls.basemapVoyager', { defaultValue: 'Voyager' })}</option>
               <option value="dark">{t('map.controls.basemapDark', { defaultValue: 'Dark' })}</option>
             </select>
-            <label className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-input bg-secondary px-2 text-foreground sm:h-8" title={t('map.controls.labelsHint', { defaultValue: 'Toggle map labels' })}>
+            <label className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-input bg-secondary px-2 text-foreground fine:h-8" title={t('map.controls.labelsHint', { defaultValue: 'Toggle map labels' })}>
               <input
                 type="checkbox"
                 checked={preferences.showLabels}
@@ -1105,7 +1107,7 @@ export function Map({
               {t('map.controls.labels', { defaultValue: 'Labels' })}
             </label>
             {markers.length >= 60 ? (
-              <label className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-input bg-secondary px-2 text-foreground sm:h-8" title={t('map.controls.clusterHint', { defaultValue: 'Cluster nearby markers' })}>
+              <label className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-input bg-secondary px-2 text-foreground fine:h-8" title={t('map.controls.clusterHint', { defaultValue: 'Cluster nearby markers' })}>
                 <input
                   type="checkbox"
                   checked={preferences.markerClustering}
@@ -1117,7 +1119,7 @@ export function Map({
             <Button
               variant="secondary"
               onClick={resetView}
-              className="h-9 shrink-0 px-2 py-0 sm:h-8"
+              className="h-10 shrink-0 px-2 py-0 fine:h-8"
               title={t('map.controls.resetHint', { defaultValue: 'Reset zoom and center' })}
             >
               {t('map.controls.reset', { defaultValue: 'Reset' })}
@@ -1126,7 +1128,7 @@ export function Map({
               variant="secondary"
               onClick={recenterNearMarker}
               disabled={markers.length === 0}
-              className="h-9 shrink-0 px-2 py-0 sm:h-8"
+              className="h-10 shrink-0 px-2 py-0 fine:h-8"
               title={t('map.controls.nearCenterHint', { defaultValue: 'Recenter to the marker nearest the current map center' })}
             >
               {t('map.controls.nearCenter', { defaultValue: 'Near center' })}
@@ -1151,7 +1153,7 @@ export function Map({
               <Button
                 variant="secondary"
                 onClick={retryBasemap}
-                className="pointer-events-auto h-9 px-2 py-0 sm:h-8"
+                className="pointer-events-auto h-10 px-2 py-0 fine:h-8"
                 title={t('map.basemapError.retryHint', { defaultValue: 'Try loading the background map again' })}
               >
                 {t('map.basemapError.retry', { defaultValue: 'Retry' })}

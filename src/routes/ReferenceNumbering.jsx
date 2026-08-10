@@ -47,7 +47,7 @@ export default function ReferenceNumbering() {
         </header>
 
         <section className="rounded-md border border-border bg-card p-4 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_220px_auto] gap-3">
+          <div className="grid grid-cols-1 wide:grid-cols-[1fr_220px_auto] gap-3">
             <label className="text-xs font-semibold uppercase text-muted-foreground">
               Root person
               <select value={rootId} onChange={(e) => { setRootId(e.target.value); setActivePerson(e.target.value); }} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal">

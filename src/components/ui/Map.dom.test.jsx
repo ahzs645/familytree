@@ -315,15 +315,13 @@ describe('Map chrome placement', () => {
   });
 
   it('lets the control bar scroll sideways rather than grow a second row', async () => {
-    // A wrapping bar cost ~180px of an 844px phone screen for controls most
-    // sessions never touch; the row scrolls instead, and its children keep
-    // their natural width inside the scroller.
+    // A sideways scroller saved a row of map height but left the last control
+    // cut down the middle at the bar's edge, which reads as broken rather than
+    // as scrollable. Wrapping keeps every control whole.
     await renderMap({ showControls: true });
     const bar = basemapSelect().closest('div.flex');
-    expect(bar.className).toContain('overflow-x-auto');
-    // `md:flex-wrap` is intended — desktop has room for a second row. An
-    // unprefixed `flex-wrap` is the regression, because it applies to phones.
-    expect(bar.className).not.toMatch(/(^|\s)flex-wrap/);
+    expect(bar.className).toMatch(/(^|\s)flex-wrap/);
+    expect(bar.className).not.toContain('overflow-x-auto');
     expect(basemapSelect().className).toContain('shrink-0');
   });
 });

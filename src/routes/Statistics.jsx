@@ -296,7 +296,7 @@ export default function Statistics() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+        <div className="grid grid-cols-1 wide:grid-cols-3 gap-4 mb-5">
           {/* Exact counts. No denominator, no hedging — every record is counted. */}
           <Card title={t('statistics.records')}>
             {Object.entries(stats.counts).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([type, n]) => (
@@ -346,7 +346,7 @@ export default function Statistics() {
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+        <div className="grid grid-cols-1 wide:grid-cols-2 gap-4 mb-5">
           <Card title={t('statistics.genderSplit')} basis={basis('gender')} provisional={coverage.gender.provisional}>
             <HBar label={t('onboarding.genderMale')} value={stats.genderCounts.male} max={totalGender} onClick={() => openDrilldown(t('onboarding.genderMale'), { kind: 'gender', value: 'male' })} />
             <HBar label={t('onboarding.genderFemale')} value={stats.genderCounts.female} max={totalGender} onClick={() => openDrilldown(t('onboarding.genderFemale'), { kind: 'gender', value: 'female' })} />
@@ -363,7 +363,7 @@ export default function Statistics() {
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
           <Card title={t('statistics.topSurnames')} basis={basis('surnames')} provisional={coverage.surnames.provisional}>
             {stats.topSurnames.length === 0 ? (
               <div className="text-sm text-muted-foreground italic">{t('statistics.noSurnames')}</div>

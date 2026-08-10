@@ -41,7 +41,7 @@ export function MilkKinshipEditor({ item, persons, currentPersonId, onChange, on
   const showChild = role !== 'child';
   return (
     <div className="rounded-md border border-border bg-secondary/20 p-3">
-      <div className="grid grid-cols-1 md:grid-cols-[160px_1fr_auto] gap-2 items-end">
+      <div className="grid grid-cols-1 wide:grid-cols-[160px_1fr_auto] gap-2 items-end">
         <Field label={t('editor.milk.thisPersonIs', { defaultValue: 'This person is' })}>
           <select value={role} onChange={(event) => updateRole(event.target.value)} className={inputClass()}>
             <option value="child">{t('editor.milk.child', { defaultValue: 'Breastfed child' })}</option>

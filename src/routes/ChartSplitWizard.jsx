@@ -51,7 +51,7 @@ export default function ChartSplitWizard() {
         </header>
 
         <section className="rounded-md border border-border bg-card p-4 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 wide:grid-cols-3 gap-3">
             <label className="text-xs font-semibold uppercase text-muted-foreground">Split method<select value={options.method} onChange={(e) => update('method', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal">{SPLIT_METHODS.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>
             <PersonSelect label="Root person" value={options.rootPersonId} persons={persons} onChange={(value) => update('rootPersonId', value)} />
             <label className="text-xs font-semibold uppercase text-muted-foreground">Name prefix<input value={options.namePrefix} onChange={(e) => update('namePrefix', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label>

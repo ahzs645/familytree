@@ -135,7 +135,7 @@ export default function Bookmarks() {
           return (
             <section key={typ.id} className="mb-6">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">{t(typ.labelKey)} · {items.length}</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 wide:grid-cols-2 gap-2">
                 {items.map((r, index) => {
                   const s = typ.summarize(r) || {};
                   const label = s.fullName || s.familyName || s.displayName || s.name || s.title || r.recordName;

@@ -16,17 +16,18 @@ const MAP_MODES = [
  * it was being squeezed below its content width and the last segment rendered
  * clipped. The header wraps instead now.
  *
- * Heights follow the toolbar rungs the rest of the app uses (36px on touch,
- * 32px on desktop) so it lines up with the buttons and selects beside it. The
- * segments inside measure a couple of px less on purpose: they are inset within
- * the track's border and padding. The group is the control, not the segment.
+ * `.segmented` and the 40px touch height go together (see index.css): the group
+ * is the touch target and the segments are inset inside its border and padding,
+ * so the global per-button 40px minimum has to be lifted here or each segment
+ * grows past the track it sits in — which is exactly what it did, with the
+ * active segment painting outside the group's own border.
  */
 export function MapModeSwitch({ activeMode, onModeChange, modes = MAP_MODES }) {
   const { t } = useTranslation();
   return (
     <div
       role="group"
-      className="inline-flex h-9 shrink-0 items-center rounded-md border border-input bg-secondary p-0.5 sm:h-8"
+      className="segmented inline-flex h-10 shrink-0 items-center rounded-md border border-input bg-secondary p-0.5 fine:h-8"
       aria-label={t('mapMode.label', { defaultValue: 'Map mode' })}
     >
       {modes.map((mode) => (

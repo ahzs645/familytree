@@ -169,7 +169,7 @@ export default function ChangeLog() {
         </span>
       </header>
 
-      <div className="px-5 py-2 border-b border-border bg-background grid grid-cols-1 gap-2 text-xs md:grid-cols-3">
+      <div className="px-5 py-2 border-b border-border bg-background grid grid-cols-1 gap-2 text-xs wide:grid-cols-3">
         <input value={lineageBatch} onChange={(e) => setLineageBatch(e.target.value)} className="bg-secondary text-foreground border border-border rounded-md px-2.5 py-1.5 outline-none" placeholder="Lineage batch id" />
         <input value={sourceRecord} onChange={(e) => setSourceRecord(e.target.value)} className="bg-secondary text-foreground border border-border rounded-md px-2.5 py-1.5 outline-none" placeholder="Source record id" />
         <input value={targetRecord} onChange={(e) => setTargetRecord(e.target.value)} className="bg-secondary text-foreground border border-border rounded-md px-2.5 py-1.5 outline-none" placeholder="Target record id" />

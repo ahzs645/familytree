@@ -371,6 +371,18 @@ input[type="radio"]:not(.sr-only):disabled {
     min-width: auto;
   }
 
+  /* A segmented control is one control made of buttons, and the *group* is the
+   * touch target — the segments are inset inside its border and padding. The
+   * global minimum floors each segment independently, so a 40px segment grew
+   * inside a 36px track (32px on a landscape phone) and the active one, being
+   * the only filled segment, painted visibly outside the group's own border.
+   * `.segmented` marks the track; it carries the 40px itself. */
+  .segmented button,
+  .segmented [role="button"] {
+    min-height: auto;
+    min-width: auto;
+  }
+
   /* MapLibre draws its own controls and anchors them to the canvas edge, so
    * growing them pushes them *off* it. The attribution's disclosure toggle is
    * a 24px <summary>; the global minimum inflated it to 40x40, and since it

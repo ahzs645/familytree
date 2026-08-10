@@ -143,7 +143,7 @@ export default function SmartFilters() {
 
   return (
     <div className="h-full overflow-auto bg-background">
-      <div className="max-w-5xl mx-auto p-5 grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4">
+      <div className="max-w-5xl mx-auto p-5 grid grid-cols-1 wide:grid-cols-[240px_1fr] gap-4">
         <aside>
           <div className="flex items-center justify-between mb-2">
             <PageTitle className="text-sm font-semibold">Smart filters</PageTitle>

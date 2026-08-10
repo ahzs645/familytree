@@ -492,7 +492,7 @@ export default function PersonEditor() {
           )}
           {evidence?.row && (
             <Section sectionKey="evidenceSummary" title={t('editor.person.evidenceSummary', { defaultValue: 'Evidence Summary' })} accent={ACCENTS.sources} collapsible defaultCollapsed persistKey="person">
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 wide:grid-cols-5">
                 <EvidenceMetric
                   label={t('editor.evidence.sourceState', { defaultValue: 'Source state' })}
                   value={t(`editor.evidence.state.${evidence.row.sourceState}`, { defaultValue: evidence.row.sourceState })}

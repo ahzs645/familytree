@@ -130,7 +130,7 @@ export default function WebSearch() {
           <div className="space-y-5">
             <section className="rounded-lg border border-border bg-card p-5">
               <h2 className="text-base font-semibold mb-4">Search Parameters</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
                 <Field label="Person">
                   <PersonPicker persons={persons} value={personId} onChange={setPersonId} />
                 </Field>
@@ -155,7 +155,7 @@ export default function WebSearch() {
 
             <section className="rounded-lg border border-border bg-card p-5">
               <h2 className="text-base font-semibold mb-4">Insert Result</h2>
-              <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-4">
+              <div className="grid grid-cols-1 wide:grid-cols-[220px_1fr] gap-4">
                 <Field label="Target">
                   <select value={insertAction} onChange={(event) => setInsertAction(event.target.value)} className={inputClass}>
                     {INSERT_ACTIONS.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}

@@ -32,7 +32,7 @@ export default function FunctionsPanel() {
               <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
                 {categoryLabel === categoryKey ? category : categoryLabel}
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 wide:grid-cols-2 gap-2">
                 {items.map((item) => (
                   <div key={item.to} className="rounded-md border border-border bg-card p-3">
                     <div className="text-sm font-medium mb-2">{t(`appFunctions.${item.to}`, { defaultValue: item.label })}</div>

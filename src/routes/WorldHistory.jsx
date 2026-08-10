@@ -249,7 +249,7 @@ export default function WorldHistory() {
         <section className="min-h-0 overflow-auto p-5">
           <div className="mx-auto max-w-5xl">
             {featuredEvents.length > 0 && (
-              <div className="mb-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+              <div className="mb-5 grid gap-3 wide:grid-cols-2 xl:grid-cols-4">
                 {featuredEvents.map((event) => (
                   <div key={`${event.title}-${event.year}`} className="rounded-md border border-border bg-card p-3">
                     <div className="mb-1 text-2xs font-medium uppercase text-muted-foreground">{formatRange(event)}</div>

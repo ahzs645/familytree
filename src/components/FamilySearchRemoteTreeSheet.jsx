@@ -85,7 +85,7 @@ export function FamilySearchRemoteTreeSheet({ rootId, config, onImportPayloads, 
         <Button variant="outline" size="sm" disabled={busy} onClick={load}>{t('familySearch.remoteTree.refresh')}</Button>
       </div>
       {status && <p className="text-xs text-muted-foreground" aria-live="polite">{status}</p>}
-      <div className="grid min-h-0 grid-cols-1 gap-4 md:grid-cols-[1fr_260px]">
+      <div className="grid min-h-0 grid-cols-1 gap-4 wide:grid-cols-[1fr_260px]">
         <div className="max-h-96 overflow-auto rounded-md border border-border" role="listbox" aria-label={t('familySearch.remoteTree.people')}>
           {nodes.map((node) => (
             <button

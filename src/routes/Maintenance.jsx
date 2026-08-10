@@ -91,7 +91,7 @@ export default function Maintenance() {
         <div className="rounded-lg border border-border bg-card p-4 mb-4">
           <h2 className="text-sm font-semibold mb-2">Related tools</h2>
           <p className="text-xs text-muted-foreground mb-3">Hub links to maintenance workflows that live elsewhere in the app.</p>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+          <div className="grid grid-cols-2 wide:grid-cols-4 gap-2 text-sm">
             <Link to="/duplicates" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Duplicates</Link>
             <Link to="/search-and-replace" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Search &amp; Replace</Link>
             <Link to="/export" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Merge / Import</Link>

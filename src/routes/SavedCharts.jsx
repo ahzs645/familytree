@@ -114,7 +114,7 @@ export default function SavedCharts() {
         {documents.length > 0 && (
           <section className="mb-6">
             <h2 className="text-sm font-semibold mb-3">{t('savedCharts.documentsTitle')}</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 wide:grid-cols-2 lg:grid-cols-3 gap-3">
               {documents.map((doc) => (
                 <div key={doc.id} className="rounded-lg border border-border bg-card p-4">
                   <div className="flex items-center gap-2 mb-2">
@@ -148,7 +148,7 @@ export default function SavedCharts() {
         )}
 
         {templates.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 wide:grid-cols-2 lg:grid-cols-3 gap-3">
             {templates.map((template) => (
               <div key={template.id} className="rounded-lg border border-border bg-card p-4">
                 <div className="flex items-center gap-2 mb-2">
@@ -187,7 +187,7 @@ export default function SavedCharts() {
         {importedViews.length > 0 && (
           <section className="mt-6">
             <h2 className="text-sm font-semibold mb-3">{t('savedCharts.importedTitle')}</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 wide:grid-cols-2 lg:grid-cols-3 gap-3">
               {importedViews.map((view) => (
                 <div key={view.recordName} className="rounded-lg border border-border bg-card p-4">
                   <span className="text-2xs font-bold uppercase tracking-wider rounded px-2 py-0.5 bg-secondary text-muted-foreground">{t('savedCharts.importedBadge')}</span>
