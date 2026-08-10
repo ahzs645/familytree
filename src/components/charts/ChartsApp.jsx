@@ -27,8 +27,8 @@ import { PersonSidePanel } from './PersonSidePanel.jsx';
 import { Field } from './parts/FormFields.jsx';
 import { RelationshipPathControls } from './parts/RelationshipPathControls.jsx';
 import { ChartPersonBrowser } from './parts/ChartPersonBrowser.jsx';
-import { ChartBottomToolbar } from './parts/ChartBottomToolbar.jsx';
 import { ChartOptionsPanel } from './parts/ChartOptionsPanel.jsx';
+import { isAncestorChartEmpty } from './parts/chartEmptyRules.js';
 import { MoreViewTab, MoreLayoutTab, MorePageTab } from './parts/MorePopoverViewTabs.jsx';
 import { MoreLibraryTab, MoreOverlaysTab, MoreExportTab } from './parts/MorePopoverLibraryTabs.jsx';
 import { ChartShareQrDialog } from './parts/ChartShareQrDialog.jsx';
@@ -36,6 +36,8 @@ import { chartColorForPerson } from './coloring.js';
 import { ChartStage } from './ChartStage.jsx';
 import { Button } from '../ui/Button.jsx';
 import { Input } from '../ui/Input.jsx';
+import { EmptyState } from '../ui/EmptyState.jsx';
+import { PanelRight, SlidersHorizontal, Users } from 'lucide-react';
 import { cn } from '../../lib/utils.js';
 import { useChartSelection } from './hooks/useChartSelection.js';
 import { useChartTheming } from './hooks/useChartTheming.js';
@@ -455,9 +457,17 @@ export function ChartsApp() {
     addImage(href, { x: 120, y: 140, width: 180, height: 120 });
   }, [addImage, modal]);
 
-  const focusRootInCanvas = useCallback(() => {
-    chartCanvasRef.current?.focusRoot?.();
-  }, []);
+  // Land directly on the per-chart "Chart" tab for chart types that have
+  // dedicated options; otherwise open to General. (Theme/Spacing/Localization
+  // are tabs inside the panel — they were never separate toolbar buttons.)
+  const openChartOptions = useCallback(() => {
+    setChartOptionsTab(
+      ['ancestor', 'descendant', 'tree', 'fan', 'hourglass', 'genogram', 'distribution', 'sociogram', 'timeline'].includes(chartType)
+        ? 'chart'
+        : 'general'
+    );
+    setChartOptionsOpen((open) => !open);
+  }, [chartType]);
 
   const exportSvg = useCallback(() => {
     chartCanvasRef.current?.exportSvg?.();
@@ -497,6 +507,8 @@ export function ChartsApp() {
     return summary?.manRecordName === rootId || summary?.womanRecordName === rootId;
   })?.recordName || '', [familyRecords, rootId]);
 
+  const ancestorChartIsEmpty = isAncestorChartEmpty(chartType, ancestorTree, fanConfig);
+
   const overlayChartProps = useMemo(
     () => ({
       onOverlaysChange,
@@ -515,12 +527,17 @@ export function ChartsApp() {
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <header className="flex flex-wrap items-end gap-2 border-b border-border bg-card px-5 py-3">
+      {/* One toolbar for the page. The footer bar that used to sit under the
+          canvas carried Focus/Save/Share/Export — every one of them a second
+          name for something already here or in the More menu (Focus === the
+          canvas Reset, Save/Share === the Library tab, Export === the Export
+          tab), so it is gone rather than merged. What remains: the two controls
+          the page exists for (person, chart type) plus the panel toggles and
+          the one overflow menu. */}
+      <header className="flex flex-wrap items-end gap-2 border-b border-border bg-card px-3 py-2.5 md:px-5 md:py-3">
         <Field label={t('charts.person', { defaultValue: 'Person' })}>
           <PersonPicker persons={chartPersons} value={rootId} onChange={onRootChange} />
         </Field>
-
-        <Button size="md" onClick={() => setRelativePickerOpen(true)}>{t('relativeSelection.chartButton')}</Button>
 
         {chartType === 'family-chart' && (
           <Field label={t('familyPicker.family')}>
@@ -582,7 +599,30 @@ export function ChartsApp() {
           />
         </Field>
 
-        <div ref={moreRef} className="relative ms-auto">
+        {/* Actions. Labels collapse away below `lg` so the row stays two short
+            lines on a phone instead of the header + canvas overlay + footer
+            that used to take three. */}
+        <div className="ms-auto flex items-end gap-2">
+          <ToolbarAction
+            icon={Users}
+            label={t('relativeSelection.chartButton')}
+            onClick={() => setRelativePickerOpen(true)}
+          />
+          <ToolbarAction
+            icon={PanelRight}
+            label={t('charts.browsePeople', { defaultValue: 'Browse people' })}
+            active={personBrowserOpen}
+            onClick={() => setPersonBrowserOpen((open) => !open)}
+          />
+          <ToolbarAction
+            icon={SlidersHorizontal}
+            label={t('charts.options', { defaultValue: 'Options' })}
+            active={chartOptionsOpen}
+            onClick={openChartOptions}
+          />
+        </div>
+
+        <div ref={moreRef} className="relative">
           <Button ref={moreButtonRef} size="md" onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen}>
             {t('charts.more', { defaultValue: 'More' })} ▾
           </Button>
@@ -718,7 +758,6 @@ export function ChartsApp() {
                   bringToFront={bringToFront}
                   sendToBack={sendToBack}
                   distributeEvenly={distributeEvenly}
-                  focusRootInCanvas={focusRootInCanvas}
                   moveAwayFromPageCuts={onMoveAwayFromPageBreaks}
                   distributeBorderToBorder={distributeBorderToBorder}
                   pageSize={pageSize}
@@ -762,6 +801,31 @@ export function ChartsApp() {
       >
       <ChartContentProvider content={chartContent} photosById={chartPhotos}>
       <div className="flex min-h-0 min-w-0 flex-1">
+        {ancestorChartIsEmpty ? (
+          // An ancestor chart of someone with no recorded ancestors used to
+          // draw the whole lattice anyway: ~30 "No name recorded" boxes four
+          // generations deep, the right-hand column clipped off the side of a
+          // phone. Only the wholly-empty case is caught here — a chart with any
+          // ancestor at all still renders its genuinely empty slots, because
+          // those are the shape of what is missing.
+          <div className="min-w-0 flex-1 overflow-auto">
+            <EmptyState
+              icon={Users}
+              title={t('charts.noAncestors.title', { defaultValue: 'No ancestors recorded' })}
+              description={t('charts.noAncestors.description', {
+                defaultValue: 'This chart draws the parents, grandparents and earlier generations of the selected person. None are recorded yet, so there is nothing to plot.',
+              })}
+              action={{
+                label: t('charts.noAncestors.addParents', { defaultValue: 'Add parents' }),
+                onClick: () => rootId && navigate(`/person/${encodeURIComponent(rootId)}?addRelative=father`),
+              }}
+              secondaryAction={{
+                label: t('charts.noAncestors.showDescendants', { defaultValue: 'Show descendants instead' }),
+                onClick: () => setChartType('descendant'),
+              }}
+            />
+          </div>
+        ) : (
         <ChartStage
           chartType={chartType}
           chartCanvasRef={chartCanvasRef}
@@ -807,6 +871,7 @@ export function ChartsApp() {
           virtualOptions={virtualOptions}
           virtualLayoutOptions={virtualLayoutOptions}
         />
+        )}
         {personBrowserOpen && (
           <ChartPersonBrowser
             persons={chartPersonBrowserRows}
@@ -832,29 +897,6 @@ export function ChartsApp() {
       </div>
       </ChartContentProvider>
       </ChartSelectionProvider>
-      <ChartBottomToolbar
-        personBrowserOpen={personBrowserOpen}
-        onTogglePersonBrowser={() => setPersonBrowserOpen((open) => !open)}
-        onFocus={focusRootInCanvas}
-        onSave={onSaveDocument}
-        onShare={onShareChart}
-        onExport={exportPng}
-        // Theme/Spacing/Localization are tabs inside ChartOptionsPanel — exposing
-        // them as separate toolbar buttons was redundant. The user picks a tab
-        // inside the panel after opening it.
-        onChart={() => {
-          // Land directly on the per-chart "Chart" tab for chart types that
-          // have dedicated options (distribution/sociogram/timeline); otherwise
-          // open to General.
-          setChartOptionsTab(
-            ['ancestor', 'descendant', 'tree', 'fan', 'hourglass', 'genogram', 'distribution', 'sociogram', 'timeline'].includes(chartType)
-              ? 'chart'
-              : 'general'
-          );
-          setChartOptionsOpen((open) => !open);
-        }}
-        chartOptionsOpen={chartOptionsOpen}
-      />
       {chartOptionsOpen && (
         <ChartOptionsPanel
           tab={chartOptionsTab}
@@ -968,6 +1010,27 @@ export function ChartsApp() {
         }}
       />
     </div>
+  );
+}
+
+/**
+ * A header action. The label is always the accessible name; it is only the
+ * visible text from `lg` up, so the row stays short on a phone without any
+ * control becoming an unlabelled icon to a screen reader.
+ */
+function ToolbarAction({ icon: Icon, label, onClick, active }) {
+  return (
+    <Button
+      size="md"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      aria-pressed={active === undefined ? undefined : !!active}
+      className={cn(active && 'bg-accent')}
+    >
+      <Icon size={16} aria-hidden="true" />
+      <span className="hidden lg:inline">{label}</span>
+    </Button>
   );
 }
 

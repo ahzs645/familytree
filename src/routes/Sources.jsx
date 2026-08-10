@@ -38,11 +38,13 @@ import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
 import { GroupBySelect } from '../components/lists/GroupBySelect.jsx';
+import { MobileFiltersMenu } from '../components/lists/MobileFiltersMenu.jsx';
 import { useGroupProfile } from '../components/lists/useGroupProfile.js';
 import { useSortProfile } from '../components/lists/useSortProfile.js';
 import { Select } from '../components/ui/Select.jsx';
 import { listToolbarSelectTriggerClass } from '../components/lists/listToolbarClasses.js';
 import { yearFromListDate } from '../lib/listGrouping.js';
+import { useIsMobile } from '../lib/useIsMobile.js';
 import { EditorModeBoundary, EditorModeControls, useEditorMode } from '../components/editors/EditorMode.jsx';
 import { DuplicateRecordAction } from '../components/editors/ContextualActionRail.jsx';
 import { DictationButton } from '../components/ui/DictationButton.jsx';
@@ -183,6 +185,7 @@ async function reconcileSourceSideRecords(sourceId, vals, templateFields) {
 export default function Sources() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const [searchParams] = useSearchParams();
   const querySourceId = searchParams.get('sourceId');
   const [templateFields, setTemplateFields] = useState([]);
@@ -399,7 +402,7 @@ export default function Sources() {
     );
   };
 
-  const listToolbar = (
+  const filterControls = (
     <>
       <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />
       <label className="flex items-center gap-2">
@@ -407,6 +410,27 @@ export default function Sources() {
         <Select value={sortProfile.sortKey} onChange={sortProfile.setSortKey} ariaLabel={t('sortProfiles.label')} options={sourceSortOptions.map((option) => ({ value: option.key, label: option.label }))} triggerClassName={listToolbarSelectTriggerClass} />
       </label>
       <GroupBySelect value={groupProfile.groupKey} onChange={groupProfile.setGroupKey} options={groupOptions} />
+    </>
+  );
+
+  // "+ New Source" is the reason to be on this screen, so on a phone it comes
+  // out of the page header (see below) and shares the toolbar row with the
+  // filters button. The column chooser is a popover and stays on desktop —
+  // nesting it inside the filters panel would be a popover in a popover.
+  const newSourceButton = (
+    <Button variant="primary" size={isMobile ? 'md' : 'sm'} onClick={createNewSource} className={isMobile ? undefined : 'ms-auto'}>
+      + New Source
+    </Button>
+  );
+
+  const listToolbar = isMobile ? (
+    <>
+      {newSourceButton}
+      <MobileFiltersMenu>{filterControls}</MobileFiltersMenu>
+    </>
+  ) : (
+    <>
+      {filterControls}
       <ColumnChooser columns={listColumns} isVisible={columnVisibility.isVisible} onToggle={columnVisibility.toggle} onReset={columnVisibility.resetToDefaults} />
     </>
   );
@@ -529,11 +553,16 @@ export default function Sources() {
   return (
     <EditorSectionNavProvider>
       <div className="flex flex-col h-full">
-        <header className="flex items-center gap-3 px-5 py-3 border-b border-border bg-card">
-          <PageTitle className="text-base font-semibold">Sources</PageTitle>
-          <span className="text-xs text-muted-foreground">{sources.length}</span>
-          <Button variant="primary" size="sm" onClick={createNewSource} className="ms-auto">+ New Source</Button>
-        </header>
+        {/* On a phone this row is a title the app bar already shows, a count
+            the list below repeats, and one action — so it folds away and the
+            action moves next to the filters button. */}
+        {!isMobile && (
+          <header className="flex items-center gap-3 px-5 py-3 border-b border-border bg-card">
+            <PageTitle className="text-base font-semibold">Sources</PageTitle>
+            <span className="text-xs text-muted-foreground">{sources.length}</span>
+            {newSourceButton}
+          </header>
+        )}
         <div className="flex-1 min-h-0">
           {sources.length === 0 ? (
             <div className="p-10 text-center text-muted-foreground">

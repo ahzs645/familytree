@@ -56,10 +56,12 @@ import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
 import { GroupBySelect } from '../components/lists/GroupBySelect.jsx';
+import { MobileFiltersMenu } from '../components/lists/MobileFiltersMenu.jsx';
 import { useGroupProfile } from '../components/lists/useGroupProfile.js';
 import { useSortProfile } from '../components/lists/useSortProfile.js';
 import { Select } from '../components/ui/Select.jsx';
 import { listToolbarSelectTriggerClass } from '../components/lists/listToolbarClasses.js';
+import { useIsMobile } from '../lib/useIsMobile.js';
 import { EditorModeBoundary, EditorModeControls, useEditorMode } from '../components/editors/EditorMode.jsx';
 import { DuplicateRecordAction } from '../components/editors/ContextualActionRail.jsx';
 
@@ -193,6 +195,7 @@ export default function Places() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const modal = useModal();
+  const isMobile = useIsMobile();
   const [searchParams] = useSearchParams();
   // Coordinate record lives separate from Place, linked by Place.coordinate or Coordinate.place.
   const [coordinate, setCoordinate] = useState(null);
@@ -613,7 +616,7 @@ export default function Places() {
     );
   };
 
-  const listToolbar = (
+  const filterControls = (
     <>
       <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />
       <label className="flex items-center gap-2">
@@ -621,20 +624,40 @@ export default function Places() {
         <Select value={sortProfile.sortKey} onChange={sortProfile.setSortKey} ariaLabel={t('sortProfiles.label')} options={placeSortOptions.map((option) => ({ value: option.key, label: option.label }))} triggerClassName={listToolbarSelectTriggerClass} />
       </label>
       <GroupBySelect value={groupProfile.groupKey} onChange={groupProfile.setGroupKey} options={groupOptions} />
+    </>
+  );
+
+  // Three stacked control rows under the search field cost a third of a phone
+  // screen before the first place appeared, so they fold into one button —
+  // the pattern /persons already used. The column chooser stays behind: it is
+  // a popover, and a popover inside this panel is a popover inside a popover.
+  const listToolbar = isMobile ? (
+    <MobileFiltersMenu>{filterControls}</MobileFiltersMenu>
+  ) : (
+    <>
+      {filterControls}
       <ColumnChooser columns={listColumns} isVisible={columnVisibility.isVisible} onToggle={columnVisibility.toggle} onReset={columnVisibility.resetToDefaults} />
     </>
   );
 
+  const detailTitle = placeSummary(active)?.displayName || active?.recordName || '';
   const detailHeader = active ? (
     <div className="border-b border-border bg-card">
-      <div className="flex items-center gap-3 px-5 py-3">
-        <h2 className="text-base font-semibold truncate flex-1 min-w-0">
-          {placeSummary(active)?.displayName || active.recordName}
+      {/* The actions are one shrink-proof cluster that wraps to its own line
+          rather than five separate items competing with the title: each
+          button refuses to shrink (whitespace-nowrap), so on a narrow pane
+          they squeezed the place name down to "Baghdad, B…" between them
+          instead of moving out of its way. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
+        <h2 className="min-w-0 shrink grow basis-48 truncate text-base font-semibold" title={detailTitle}>
+          {detailTitle}
         </h2>
-        <SaveStatus status={status} dirty={dirty} />
-        <RecordLockButton record={active} saving={saving} onToggle={onToggleLock} />
-        <DuplicateRecordAction recordType="Place" recordId={activeId} onNavigate={openScopedDuplicates} />
-        <EditorModeControls mode={editorMode} locked={isRecordLocked(active)} />
+        <div className="flex flex-shrink-0 items-center gap-3">
+          <SaveStatus status={status} dirty={dirty} />
+          <RecordLockButton record={active} saving={saving} onToggle={onToggleLock} />
+          <DuplicateRecordAction recordType="Place" recordId={activeId} onNavigate={openScopedDuplicates} />
+          <EditorModeControls mode={editorMode} locked={isRecordLocked(active)} />
+        </div>
       </div>
       <EditorSectionNavBar />
     </div>

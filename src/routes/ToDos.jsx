@@ -457,29 +457,29 @@ export default function ToDos() {
             list pane on a phone. Give the whole region to the empty state
             until there is a first ToDo to manage. */}
         {!todosLoading && todos.length === 0 ? emptyState : (
-        <MasterDetailList
-          items={sortedTodos}
-          activeId={activeId}
-          onPick={setActiveId}
-          renderRow={renderRow}
-          placeholder={t('todosPage.searchPlaceholder')}
-          detail={detail}
-          emptyTitle={listEmptyTitle}
-          emptyHint={listEmptyHint}
-          toolbar={listToolbar}
-          groupBy={groupProfile.activeGroup?.key === 'none' ? null : groupProfile.activeGroup}
-          selection={selection}
-          bulkBar={(
-            <RecordBulkBar
-              selection={selection}
-              recordType="ToDo"
-              onDelete={bulkDeleteTodos}
-              exportRows={sortedTodos}
-              exportColumns={listColumns}
-              exportFilename="todos-selected"
-            />
-          )}
-        />
+          <MasterDetailList
+            items={sortedTodos}
+            activeId={activeId}
+            onPick={setActiveId}
+            renderRow={renderRow}
+            placeholder={t('todosPage.searchPlaceholder')}
+            detail={detail}
+            emptyTitle={listEmptyTitle}
+            emptyHint={listEmptyHint}
+            toolbar={listToolbar}
+            groupBy={groupProfile.activeGroup?.key === 'none' ? null : groupProfile.activeGroup}
+            selection={selection}
+            bulkBar={(
+              <RecordBulkBar
+                selection={selection}
+                recordType="ToDo"
+                onDelete={bulkDeleteTodos}
+                exportRows={sortedTodos}
+                exportColumns={listColumns}
+                exportFilename="todos-selected"
+              />
+            )}
+          />
         )}
       </div>
     </div>

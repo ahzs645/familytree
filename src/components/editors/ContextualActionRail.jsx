@@ -98,7 +98,10 @@ export function ContextualActionRail({ personId = '', familyId = '', recordType 
       )}
 
       {overflow.length > 0 && (
-        <details className="group border-t border-border pt-3">
+        // Named groups throughout: this disclosure nests inside the phone one
+        // below, and a bare `group-open:` matches *any* open `.group` ancestor,
+        // so the closed overflow's chevron would swing open with the card.
+        <details className="group/more border-t border-border pt-3">
           <summary
             className={cn(
               buttonClasses({ variant: 'ghost', size: 'sm', className: ROW_CLASS }),
@@ -108,7 +111,7 @@ export function ContextualActionRail({ personId = '', familyId = '', recordType 
             <ChevronRight
               size={14}
               aria-hidden="true"
-              className="shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-90 rtl:-scale-x-100"
+              className="shrink-0 text-muted-foreground transition-transform duration-150 group-open/more:rotate-90"
             />
             {t('contextActions.more', { defaultValue: 'More charts & reports' })}
           </summary>
@@ -136,12 +139,12 @@ export function ContextualActionRail({ personId = '', familyId = '', recordType 
       {/* Phone: the same card as a disclosure. It opened onto a tall, mostly
           empty column of link text before; the content above is what changed,
           not the pattern. */}
-      <details className="group mb-4 rounded-lg border border-border bg-card p-3 lg:hidden">
+      <details className="group/rail mb-4 rounded-lg border border-border bg-card p-3 lg:hidden">
         <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
           <ChevronRight
             size={16}
             aria-hidden="true"
-            className="shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-90 rtl:-scale-x-100"
+            className="shrink-0 text-muted-foreground transition-transform duration-150 group-open/rail:rotate-90"
           />
           {t('contextActions.title')}
         </summary>

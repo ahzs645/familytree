@@ -1,18 +1,61 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { useIsMobile } from '../../lib/useIsMobile.js';
-import { CAMERA_MODES, VIEWER_OPTIONS_STORAGE_KEY } from './threeDTree/constants.js';
+import { VIEWER_OPTIONS_STORAGE_KEY } from './threeDTree/constants.js';
 import { buildInteractiveLayout } from './threeDTree/layout.js';
 import { calculateReferenceNumbers } from '../../lib/referenceNumbering.js';
 import { makePalette } from './threeDTree/palette.js';
 import { readInitialViewerOptions } from './threeDTree/viewerOptions.js';
-import { Metric, PersonContextMenu, PersonHoverCard, TreeNavigationControls, ViewerSelect } from './threeDTree/overlays.jsx';
+import { PersonContextMenu, PersonHoverCard } from './threeDTree/overlays.jsx';
+import { buildTreeNavigationOptions } from './threeDTree/navigationOptions.js';
 import { OptionsPanel } from './threeDTree/OptionsPanel.jsx';
 import { useThreeTreeScene } from './threeDTree/useThreeTreeScene.js';
 import { Button } from '../ui/Button.jsx';
+import { Select } from '../ui/Select.jsx';
+import { MenuItem, ToolbarOverflow } from '../ui/ToolbarOverflow.jsx';
 import { cn } from '../../lib/utils.js';
-import { AnchoredPopover } from '../ui/AnchoredPopover.jsx';
+import { localizeNoName } from '../../lib/personDisplayName.js';
+
+/**
+ * The dock collapses on any viewport that cannot spare the height — not just a
+ * narrow one. Measured: the expanded dock was 22% of a 390x844 phone, 29% of a
+ * 360x780 one, and 66% of the same phone turned landscape (844x390). Width
+ * alone would have left the worst case uncollapsed, so the rule is width OR
+ * height, matching the layout breakpoint's move to count a short viewport as
+ * mobile.
+ */
+const COMPACT_VIEWPORT_QUERY = '(max-width: 767px), (max-height: 500px)';
+const DOCK_STATE_STORAGE_KEY = 'cloudtreeweb:interactive-tree-dock';
+
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(() => (
+    typeof window === 'undefined' ? false : window.matchMedia(query).matches
+  ));
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mql = window.matchMedia(query);
+    const update = () => setMatches(mql.matches);
+    update();
+    mql.addEventListener('change', update);
+    return () => mql.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
+
+// `null` means "the user has never said" — the dock then follows the viewport.
+function readDockPreference() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(DOCK_STATE_STORAGE_KEY);
+    if (raw === 'collapsed') return true;
+    if (raw === 'expanded') return false;
+  } catch {
+    // Reading the preference is optional.
+  }
+  return null;
+}
 
 export function ThreeDTreeView({
   ancestorTree,
@@ -42,15 +85,23 @@ export function ThreeDTreeView({
   const appDark = theme === 'dark';
   const isMobile = useIsMobile();
   const { t } = useTranslation();
-  // Mobile touch-target bump for the top-bar and dock buttons.
-  const macBarButtonClass = cn('shrink-0 whitespace-nowrap font-bold', isMobile && 'h-10 px-3.5');
-  const dockButtonClass = cn('font-bold', isMobile && 'h-[38px] min-h-[38px] shrink-0 px-3');
   const [viewerOptions, setViewerOptions] = useState(readInitialViewerOptions);
   const [controlsVisible, setControlsVisible] = useState(true);
-  const [actionsOpen, setActionsOpen] = useState(false);
   const [optionsPanelOpen, setOptionsPanelOpen] = useState(false);
   const [presentationMode, setPresentationMode] = useState(false);
-  const actionsButtonRef = useRef(null);
+  // Dock collapse: an explicit choice is remembered and wins everywhere; with
+  // no choice on record the dock follows the viewport (see the query above).
+  const compactViewport = useMediaQuery(COMPACT_VIEWPORT_QUERY);
+  const [dockPreference, setDockPreference] = useState(readDockPreference);
+  const dockCollapsed = dockPreference ?? compactViewport;
+  const setDockCollapsed = useCallback((next) => {
+    setDockPreference(next);
+    try {
+      window.localStorage.setItem(DOCK_STATE_STORAGE_KEY, next ? 'collapsed' : 'expanded');
+    } catch {
+      // Persisting the preference is optional.
+    }
+  }, []);
 
   useEffect(() => {
     if (!presentationMode) return undefined;
@@ -153,11 +204,18 @@ export function ThreeDTreeView({
     };
   }, [layout, numberingMap, viewerOptions.displayNumberingSystem, ordinanceSet, viewerOptions.ordinancesMode]);
 
-  const relationshipCounts = useMemo(() => ({
-    parents: context?.parents?.flatMap((family) => [family.man, family.woman]).filter(Boolean).length || 0,
-    partners: context?.families?.map((family) => family.partner).filter(Boolean).length || 0,
-    children: context?.families?.flatMap((family) => family.children || []).filter(Boolean).length || 0,
-  }), [context]);
+  // One data source for both halves of the dock's navigation: the section
+  // lengths are the counts the three tiles used to show separately, and the
+  // flattened list is what the "Navigate…" picker offers. A tile that both
+  // states the count and jumps to that relative replaces the stat tile plus
+  // the identically-named jump button that sat next to it.
+  const navigationSections = useMemo(() => buildTreeNavigationOptions(context), [context]);
+  const navigationOptions = useMemo(() => navigationSections.flatMap((section) => (
+    section.options.map((option) => ({
+      value: option.id,
+      label: `${t(`interactiveTree.relation.${option.relation}`, { defaultValue: option.relation })}: ${localizeNoName(option.label)}`,
+    }))
+  )), [navigationSections, t]);
 
   const {
     actionsRef,
@@ -200,165 +258,161 @@ export function ThreeDTreeView({
         </div>
       )}
       {!presentationMode && (
-      <div
-        className={cn(
-          // Reserve room for the zoom cluster (+/−/Fit ≈ 110px wide at inset 12px)
-          // so the two bars never overlap on narrow screens.
-          'absolute start-3 top-3 z-[22] flex max-w-[calc(100%-148px)] items-center gap-2 overflow-x-auto rounded-md border border-border bg-card/[0.88] p-1.5 shadow-[0_10px_24px_rgb(0_0_0/0.12)] backdrop-blur-md',
-          // Mobile: wrap rather than scroll. At 390px the bar has ~240px of room
-          // (the rest is reserved for the zoom cluster), so five buttons became
-          // a 555px strip cut off mid-word with no affordance.
-          isMobile && 'flex-wrap gap-y-1.5 overflow-x-visible'
-        )}
-      >
-        <Button onClick={() => onReturnToFamilyTree?.()} className={macBarButtonClass}>
-          {t('interactiveTree.returnToFamilyTree')}
-        </Button>
-        <Button onClick={() => { setOptionsPanelOpen(true); setControlsVisible(true); }} className={macBarButtonClass}>
-          {t('interactiveTree.options')}
-        </Button>
-        <Button onClick={() => { setOptionsPanelOpen(true); setControlsVisible(true); }} className={macBarButtonClass}>
-          {t('interactiveTree.style')}
-        </Button>
-        <Button onClick={() => actionsRef.current.fit()} className={macBarButtonClass}>
-          {t('interactiveTree.sizeToFit')}
-        </Button>
-        <div className="relative shrink-0">
-          <Button
-            ref={actionsButtonRef}
-            onClick={() => {
-              setActionsOpen((open) => !open);
-              setControlsVisible(true);
-            }}
-            className={macBarButtonClass}
-            aria-expanded={actionsOpen}
-          >
-            {t('interactiveTree.actions')}
+      // The toolbar and the zoom cluster are two items of ONE flex row that
+      // spans the canvas, rather than two independently-positioned boxes. The
+      // cluster is `shrink-0` and the toolbar is `min-w-0` + wrapping, so the
+      // toolbar's width is whatever the row has left over — non-overlapping by
+      // construction at every viewport, in either writing direction, whatever
+      // the cluster's translated labels measure. The previous version reserved
+      // a hardcoded 148px for a cluster that measured 158px of occupied edge,
+      // and the toolbar covered the "+" button on every phone width.
+      // `pointer-events-none` on the row keeps the gap between them draggable.
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-[22] flex items-start justify-between gap-2">
+        <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-1.5 rounded-md border border-border bg-card/[0.88] p-1.5 shadow-[0_10px_24px_rgb(0_0_0/0.12)] backdrop-blur-md">
+          {/* Everything but the one action that leaves this view lives behind a
+              single disclosure. "Options" and "Style" opened the same panel and
+              the dock carried a third copy of Options; the chrome toggles were
+              four cryptic two-letter buttons on a dock already several screens
+              wide. The disclosure is the FIRST item so its start-aligned panel
+              opens from the toolbar's own edge and stays on screen at 360px —
+              anywhere further in it would hang off the opposite side. */}
+          <ToolbarOverflow label={t('interactiveTree.treeMenu', { defaultValue: 'Tree menu' })} align="start">
+            {({ close }) => (
+              <>
+                <MenuItem onClick={() => { close(); setOptionsPanelOpen(true); setControlsVisible(true); }}>
+                  {t('interactiveTree.options')}
+                </MenuItem>
+                <MenuItem onClick={() => { close(); onPick?.(activeId); actionsRef.current?.fit?.(); }}>
+                  {t('interactiveTree.focusOnPerson')}
+                </MenuItem>
+                <MenuItem onClick={() => { close(); setPresentationMode(true); }}>
+                  {t('interactiveTree.enterPresentation')}
+                </MenuItem>
+                <MenuItem onClick={() => { close(); actionsRef.current?.snapshot?.(); }}>
+                  {t('interactiveTree.saveAsImage')}
+                </MenuItem>
+                <MenuItem onClick={() => { close(); onEditPerson?.(activeId); }}>
+                  {t('interactiveTree.editPerson')}
+                </MenuItem>
+                <MenuItem onClick={() => { close(); onShowInfo?.(activeId); }}>
+                  {t('interactiveTree.showInfo')}
+                </MenuItem>
+                <MenuItem onClick={() => { close(); onOpenAncestorChart?.(activeId); }}>
+                  {t('interactiveTree.ancestorChart')}
+                </MenuItem>
+                <MenuItem onClick={() => { close(); onOpenDescendantChart?.(activeId); }}>
+                  {t('interactiveTree.descendantChart')}
+                </MenuItem>
+                <div className="my-1 h-px bg-border" role="separator" />
+                {/* Only `navigation` does anything on mobile — InteractiveTreeApp
+                    forces the people list and header on, and hides the inspector
+                    outright, at that width. */}
+                <ChromeToggleItem
+                  label={t('interactiveTree.showNavigation', { defaultValue: 'Show navigation' })}
+                  active={chrome.navigation}
+                  onClick={() => { close(); onToggleChrome?.('navigation'); }}
+                />
+                {!isMobile && (
+                  <>
+                    <ChromeToggleItem
+                      label={t('interactiveTree.showPeople', { defaultValue: 'Show person list' })}
+                      active={chrome.people}
+                      onClick={() => { close(); onToggleChrome?.('people'); }}
+                    />
+                    <ChromeToggleItem
+                      label={t('interactiveTree.showInspector', { defaultValue: 'Show inspector' })}
+                      active={chrome.inspector}
+                      onClick={() => { close(); onToggleChrome?.('inspector'); }}
+                    />
+                    <ChromeToggleItem
+                      label={t('interactiveTree.showHeader', { defaultValue: 'Show header' })}
+                      active={chrome.header}
+                      onClick={() => { close(); onToggleChrome?.('header'); }}
+                    />
+                  </>
+                )}
+              </>
+            )}
+          </ToolbarOverflow>
+          <Button onClick={() => onReturnToFamilyTree?.()}>
+            {t('interactiveTree.returnToFamilyTree')}
           </Button>
-          {actionsOpen && (
-            <AnchoredPopover
-              anchorRef={actionsButtonRef}
-              align="start"
-              maxHeight="80vh"
-              role="menu"
-              className="w-[186px] rounded-md border border-border bg-card/[0.98] p-1.5 shadow-[0_18px_40px_rgb(0_0_0/0.22)] backdrop-blur-md"
-            >
-              <Button variant="ghost" className={macActionItemClass} onClick={() => { setActionsOpen(false); onPick?.(activeId); actionsRef.current?.fit?.(); }}>{t('interactiveTree.focusOnPerson')}</Button>
-              <Button variant="ghost" className={macActionItemClass} onClick={() => { setActionsOpen(false); setPresentationMode(true); }}>{t('interactiveTree.enterPresentation')}</Button>
-              <Button variant="ghost" className={macActionItemClass} onClick={() => { setActionsOpen(false); actionsRef.current?.snapshot?.(); }}>{t('interactiveTree.saveAsImage')}</Button>
-              <Button variant="ghost" className={macActionItemClass} onClick={() => { setActionsOpen(false); onEditPerson?.(activeId); }}>{t('interactiveTree.editPerson')}</Button>
-              <Button variant="ghost" className={macActionItemClass} onClick={() => { setActionsOpen(false); onShowInfo?.(activeId); }}>{t('interactiveTree.showInfo')}</Button>
-              <Button variant="ghost" className={macActionItemClass} onClick={() => { setActionsOpen(false); onOpenAncestorChart?.(activeId); }}>{t('interactiveTree.ancestorChart')}</Button>
-              <Button variant="ghost" className={macActionItemClass} onClick={() => { setActionsOpen(false); onOpenDescendantChart?.(activeId); }}>{t('interactiveTree.descendantChart')}</Button>
-              <Button variant="ghost" className={macActionItemClass} onClick={() => { setActionsOpen(false); onToggleChrome?.('people'); }}>{t('interactiveTree.personList')}</Button>
-            </AnchoredPopover>
+        </div>
+        <div
+          className={cn(
+            'pointer-events-auto flex shrink-0 gap-1.5 rounded-md border border-border bg-card/[0.82] p-1.5 shadow-[0_10px_24px_rgb(0_0_0/0.12)] backdrop-blur-[12px] transition-[opacity,transform] duration-150',
+            !controlsVisible && 'pointer-events-none -translate-y-[5px] opacity-0'
           )}
+        >
+          <Button size="icon" onClick={() => actionsRef.current.zoom(0.82)} aria-label={t('interactiveTree.zoomIn')} title={t('interactiveTree.zoomIn')}>+</Button>
+          <Button size="icon" onClick={() => actionsRef.current.zoom(1.18)} aria-label={t('interactiveTree.zoomOut')} title={t('interactiveTree.zoomOut')}>−</Button>
+          {/* The only "size to fit" control on the view: the toolbar copy and
+              the dock's slider caption were the same action under two names. */}
+          <Button onClick={() => actionsRef.current.fit()} title={t('interactiveTree.sizeToFit')}>{t('interactiveTree.fit')}</Button>
         </div>
       </div>
       )}
       {!presentationMode && (
       <div
         className={cn(
-          'absolute end-3 top-3 flex gap-1.5 rounded-md border border-border bg-card/[0.82] p-1.5 shadow-[0_10px_24px_rgb(0_0_0/0.12)] backdrop-blur-[12px] transition-[opacity,transform] duration-150',
-          !controlsVisible && 'pointer-events-none -translate-y-[5px] opacity-0'
-        )}
-      >
-        <Button size="icon" onClick={() => actionsRef.current.zoom(0.82)} className="h-[31px] w-[31px] text-[15px] font-bold" title={t('interactiveTree.zoomIn')}>+</Button>
-        <Button size="icon" onClick={() => actionsRef.current.zoom(1.18)} className="h-[31px] w-[31px] text-[15px] font-bold" title={t('interactiveTree.zoomOut')}>-</Button>
-        <Button onClick={() => actionsRef.current.fit()} className="font-bold" title={t('interactiveTree.sizeToFit')}>{t('interactiveTree.fit')}</Button>
-      </div>
-      )}
-      {!presentationMode && (
-      <div
-        className={cn(
-          'absolute bottom-3.5 left-1/2 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 overflow-auto rounded-md border border-border bg-card/[0.86] px-2.5 py-2 text-foreground shadow-[0_14px_34px_rgb(0_0_0/0.16)] backdrop-blur-md transition-[opacity,transform] duration-150',
-          // Mobile: pin edge-to-edge and wrap rather than scroll. As a nowrap
-          // strip the dock ran ~1600px — over four phone screens — so reaching
-          // Options meant a long blind swipe with no affordance. Wrapped, the
-          // same groups occupy two or three short rows and every control is on
-          // screen at once.
-          isMobile && 'left-2 right-2 max-w-none translate-x-0 justify-start gap-2 gap-y-1.5 overflow-hidden px-2 py-1.5',
+          'absolute bottom-3 left-1/2 z-[21] flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-col items-center gap-1.5 transition-[opacity,transform] duration-150',
           !controlsVisible && 'pointer-events-none translate-y-2 opacity-0'
         )}
       >
-        <div className={dockGroupClass}>
-          <span className="whitespace-nowrap text-xs font-bold text-muted-foreground">{t('interactiveTree.sizeToFit')}</span>
-          <input
-            type="range"
-            min="10"
-            max="260"
-            value={zoomPercent}
-            onChange={(event) => actionsRef.current.zoomTo(Number(event.target.value))}
-            className="w-[118px] accent-primary"
-            aria-label={t('interactiveTree.treeZoomAria')}
-          />
-          <span className="w-[42px] text-xs font-bold text-foreground">{zoomPercent}%</span>
-        </div>
-        <div className={dockGroupClass}>
-          <Metric label={t('interactiveTree.parents')} value={relationshipCounts.parents} />
-          <Metric label={t('interactiveTree.partners')} value={relationshipCounts.partners} />
-          <Metric label={t('interactiveTree.children')} value={relationshipCounts.children} />
-        </div>
-        <TreeNavigationControls context={context} onPick={onPick} />
-        <div className={dockGroupClass}>
-          <Button
-            className={dockButtonClass}
-            onClick={() => { setOptionsPanelOpen(true); setControlsVisible(true); }}
-            aria-pressed={optionsPanelOpen}
-          >
-            {t('interactiveTree.options')}...
-          </Button>
-          {/* Camera duplicates "Camera Perspective" inside the Options panel.
-              Keep it on the dock where there is room; on a phone the dock is
-              already several screens wide, so the panel is the only copy. */}
-          {!isMobile && (
-            <ViewerSelect
-              label={t('interactiveTree.camera')}
-              value={viewerOptions.cameraMode}
-              options={CAMERA_MODES}
-              onChange={(cameraMode) => setViewerOptions((current) => ({ ...current, cameraMode }))}
-            />
-          )}
-        </div>
-        {/* Chrome toggles. Only `navigation` does anything on mobile —
-            InteractiveTreeApp forces the people list and header on, and hides
-            the inspector outright, at that width (showPeople/showHeader/
-            showInspector all short-circuit on isMobile). Rendering the other
-            three there gave the dock four buttons that changed nothing. */}
-        <div className={dockGroupClass}>
-          <Button
-            className={dockToggleClass(chrome.navigation, dockButtonClass)}
-            onClick={() => onToggleChrome?.('navigation')}
-            aria-pressed={chrome.navigation}
-          >
-            {t('interactiveTree.nav')}
-          </Button>
-          {!isMobile && (
-            <>
+        {!dockCollapsed && (
+          // Capped at 38% of the viewport height and scrolling past that, so
+          // the dock can never take the canvas the way it took 66% of a
+          // landscape phone.
+          <div className="flex max-h-[38dvh] flex-wrap items-center justify-center gap-x-3 gap-y-1.5 overflow-y-auto rounded-md border border-border bg-card/[0.86] px-2.5 py-2 text-foreground shadow-[0_14px_34px_rgb(0_0_0/0.16)] backdrop-blur-md">
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="whitespace-nowrap text-xs font-semibold text-muted-foreground">
+                {t('interactiveTree.zoom', { defaultValue: 'Zoom' })}
+              </span>
+              <input
+                type="range"
+                min="10"
+                max="260"
+                value={zoomPercent}
+                onChange={(event) => actionsRef.current.zoomTo(Number(event.target.value))}
+                className="w-[110px] accent-primary"
+                aria-label={t('interactiveTree.treeZoomAria')}
+              />
+              <span className="w-[42px] text-xs font-semibold tabular-nums text-foreground">{zoomPercent}%</span>
+            </div>
+            {navigationSections.map((section) => (
               <Button
-                className={dockToggleClass(chrome.people, dockButtonClass)}
-                onClick={() => onToggleChrome?.('people')}
-                aria-pressed={chrome.people}
+                key={section.id}
+                onClick={() => { const first = section.options[0]; if (first) onPick?.(first.id); }}
+                className="gap-1.5"
               >
-                {t('interactiveTree.people')}
+                <span>{t(`interactiveTree.navSection.${section.id}`, { defaultValue: section.label })}</span>
+                <span className="tabular-nums text-muted-foreground">{section.options.length}</span>
               </Button>
-              <Button
-                className={dockToggleClass(chrome.inspector, dockButtonClass)}
-                onClick={() => onToggleChrome?.('inspector')}
-                aria-pressed={chrome.inspector}
-              >
-                {t('interactiveTree.inspector')}
-              </Button>
-              <Button
-                className={dockToggleClass(chrome.header, dockButtonClass)}
-                onClick={() => onToggleChrome?.('header')}
-                aria-pressed={chrome.header}
-              >
-                {t('interactiveTree.header')}
-              </Button>
-            </>
-          )}
-        </div>
+            ))}
+            {navigationOptions.length > 0 && (
+              <Select
+                value=""
+                onChange={(id) => { if (id) onPick?.(id); }}
+                options={navigationOptions}
+                placeholder={t('interactiveTree.navigate')}
+                ariaLabel={t('interactiveTree.navigateAria')}
+                className="w-[188px] max-w-full shrink-0"
+                triggerClassName="h-8 ps-2 text-xs"
+              />
+            )}
+          </div>
+        )}
+        <Button
+          size="icon"
+          className="rounded-full border-border bg-card/[0.86] shadow-[0_6px_16px_rgb(0_0_0/0.14)] backdrop-blur-md"
+          onClick={() => setDockCollapsed(!dockCollapsed)}
+          aria-expanded={!dockCollapsed}
+          aria-label={dockCollapsed
+            ? t('interactiveTree.showDock', { defaultValue: 'Show tree panel' })
+            : t('interactiveTree.hideDock', { defaultValue: 'Hide tree panel' })}
+        >
+          {dockCollapsed ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        </Button>
       </div>
       )}
       {optionsPanelOpen && (
@@ -414,16 +468,14 @@ export function ThreeDTreeView({
   );
 }
 
-const macActionItemClass = 'w-full min-h-[30px] justify-start text-start font-bold';
-const dockGroupClass = 'flex shrink-0 items-center gap-2';
-
-// Dock chrome toggles: primary-tinted when the pane is shown, muted otherwise.
-function dockToggleClass(active, base) {
-  return cn(
-    base,
-    active
-      ? 'border-primary/[0.45] bg-primary/[0.14] text-foreground'
-      : 'text-muted-foreground'
+// A pane toggle inside the toolbar menu. `menuitemcheckbox` + the tick is the
+// same state the four dock buttons used to convey with a tinted background.
+function ChromeToggleItem({ label, active, onClick }) {
+  return (
+    <MenuItem role="menuitemcheckbox" aria-checked={!!active} onClick={onClick}>
+      <span className="flex-1">{label}</span>
+      <span aria-hidden="true" className={cn('w-3 text-interactive', !active && 'opacity-0')}>✓</span>
+    </MenuItem>
   );
 }
 

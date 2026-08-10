@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { SlidersHorizontal, UserPlus } from 'lucide-react';
+import { UserPlus } from 'lucide-react';
 import { BdiText, LtrText } from '../components/BdiText.jsx';
 import { buttonClasses } from '../components/ui/Button.jsx';
 import { PersonList } from '../components/interactive/PersonList.jsx';
@@ -9,6 +9,7 @@ import { compareStrings, formatInteger, getCurrentLocalization } from '../lib/i1
 import { buildPersonContext } from '../lib/personContext.js';
 import { downloadRowsAsCsv, downloadRowsAsJson } from '../lib/listExport.js';
 import { isPatrilinealNameTree, loadPersonRows } from '../lib/listData.js';
+import { hasRealName } from '../lib/personDisplayName.js';
 import { useIsMobile } from '../lib/useIsMobile.js';
 import { Select } from '../components/ui/Select.jsx';
 import { useListSelection } from '../components/lists/useListSelection.js';
@@ -16,6 +17,7 @@ import { useColumnVisibility } from '../components/lists/useColumnVisibility.js'
 import { BulkActionBar } from '../components/lists/BulkActionBar.jsx';
 import { BulkLabelMenu } from '../components/lists/BulkLabelMenu.jsx';
 import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
+import { MobileFiltersMenu } from '../components/lists/MobileFiltersMenu.jsx';
 import { listToolbarButtonClass } from '../components/lists/listToolbarClasses.js';
 import { ListReportPreview, ListReportToolbar, useListReportOptions } from '../components/lists/ListReportWorkbench.jsx';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
@@ -111,7 +113,16 @@ function PersonsPage({ initialPersons }) {
   const sortProfile = useSortProfile('persons', personSortOptions, 'name');
   const groupOptions = useMemo(() => [
     { key: 'none', label: t('lists.groups.none') },
-    { key: 'surnameInitial', label: t('lists.groups.surnameInitial'), getGroup: (person) => initialDescriptor(person.lastName || person.fullName) || t('persons.unnamedGroup') },
+    // A person with no recorded name has no initial to file under. Falling back
+    // to `fullName` filed all 32 of them under "N", because that is the first
+    // letter of the placeholder "No name recorded" — and under a different
+    // letter in every locale. The unnamed bucket already existed; it just never
+    // fired, since the placeholder is a perfectly non-empty string.
+    { key: 'surnameInitial', label: t('lists.groups.surnameInitial'), getGroup: (person) => {
+      if (person.lastName) return initialDescriptor(person.lastName) || t('persons.unnamedGroup');
+      if (!hasRealName(person)) return t('persons.unnamedGroup');
+      return initialDescriptor(person.fullName) || t('persons.unnamedGroup');
+    } },
     { key: 'birthDecade', label: t('lists.groups.birthDecade'), getGroup: (person) => {
       const decade = decadeDescriptor(person.birthYear);
       return decade ? { key: decade.key, label: t('lists.groups.decade', { year: decade.year }) } : { key: 'unknown', label: t('lists.groups.unknownBirth') };
@@ -340,7 +351,11 @@ function PersonsPage({ initialPersons }) {
 
   const filterControls = (
     <>
-      <label className="sr-only md:not-sr-only md:text-xs md:text-muted-foreground" htmlFor="persons-filter">{t('persons.filter')}</label>
+      {/* Visible at every width: in the toolbar row it captions the select
+          beside it, and in the phone's filters menu it captions the select
+          under it. It used to be sr-only below md, which left the menu's
+          selects with no caption at all. */}
+      <label className="text-xs text-muted-foreground" htmlFor="persons-filter">{t('persons.filter')}</label>
       <Select
         id="persons-filter"
         value={filter}
@@ -350,7 +365,7 @@ function PersonsPage({ initialPersons }) {
         className="w-full md:w-48"
         triggerClassName="h-8 text-xs"
       />
-      <label className="sr-only md:not-sr-only md:text-xs md:text-muted-foreground" htmlFor="persons-sort">{t('persons.sort')}</label>
+      <label className="text-xs text-muted-foreground" htmlFor="persons-sort">{t('persons.sort')}</label>
       <Select
         id="persons-sort"
         value={sortProfile.sortKey}
@@ -402,13 +417,8 @@ function PersonsPage({ initialPersons }) {
   const mobileSearchActions = (
     <>
       {newPersonAction}
-      <MobileFiltersMenu label={t('persons.filter')}>
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          {listActions}
-        </div>
-        <div className="grid grid-cols-1 gap-2">
-          {filterControls}
-        </div>
+      <MobileFiltersMenu actions={listActions}>
+        {filterControls}
       </MobileFiltersMenu>
     </>
   );
@@ -702,60 +712,6 @@ function ExportMenu({ onCsv, onJson, t }) {
           >
             {t('persons.exportJson')}
           </button>
-        </AnchoredPopover>
-      ) : null}
-    </div>
-  );
-}
-
-function MobileFiltersMenu({ label, children }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef(null);
-  const buttonRef = useRef(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDocClick = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false);
-    };
-    const onKey = (event) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        buttonRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={rootRef} className="shrink-0">
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className="flex h-10 w-10 items-center justify-center rounded-md border border-border bg-secondary text-foreground hover:bg-accent"
-        aria-label={label}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-      >
-        <SlidersHorizontal size={17} />
-      </button>
-      {open ? (
-        <AnchoredPopover
-          anchorRef={buttonRef}
-          align="end"
-          gap={8}
-          maxHeight="80vh"
-          role="dialog"
-          aria-label={label}
-          className="w-[min(22rem,calc(100vw-1.5rem))] rounded-md border border-border bg-card p-3 shadow-xl"
-        >
-          {children}
         </AnchoredPopover>
       ) : null}
     </div>

@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { lifeSpanLabel } from '../../models/index.js';
 import { Button } from '../ui/Button.jsx';
+import { Select } from '../ui/Select.jsx';
 import { cn } from '../../lib/utils.js';
 import { buildInteractiveLayout } from './threeDTree/layout.js';
 import { readInitialViewerOptions } from './threeDTree/viewerOptions.js';
@@ -162,25 +163,28 @@ export function FlatInteractiveTreeView({
       className="relative h-full min-h-0 w-full overflow-hidden bg-background"
       style={{ background: flatBackgroundCss(backgroundStyle, viewerOptions.flatBackgroundCustomColor) }}
     >
-      {/* Reserve room for the zoom cluster (+/−/Fit ≈ 110px wide at inset 12px)
-          so the two bars never overlap on narrow screens. */}
-      <div className="absolute start-3 top-3 z-[22] flex max-w-[calc(100%-148px)] items-center gap-2 overflow-x-auto rounded-md border border-border bg-card/[0.88] p-1.5 shadow-[0_10px_24px_rgb(0_0_0/0.12)] backdrop-blur-md">
-        <Button className="font-bold" onClick={onReturnToFamilyTree}>
+      {/* This view has no zoom cluster, yet the bar reserved 148px for one —
+          the same stale constant that made the 3D bar overlap its cluster. The
+          bar now spans the canvas inset-to-inset and wraps, so nothing is
+          clipped and nothing is reserved for a control that isn't there. */}
+      <div className="absolute inset-x-3 top-3 z-[22] flex flex-wrap items-center gap-2 rounded-md border border-border bg-card/[0.88] p-1.5 shadow-[0_10px_24px_rgb(0_0_0/0.12)] backdrop-blur-md">
+        <Button onClick={onReturnToFamilyTree}>
           {t('interactiveTree.returnToFamilyTree')}
         </Button>
         <span className={viewerLabelClass}>{t('interactiveTree.flatViewerLabel')}</span>
-        <label className={viewerLabelClass}>
-          {t('interactiveTree.background')}{' '}
-          <select
+        <label className="flex min-w-0 items-center gap-1.5">
+          <span className={viewerLabelClass}>{t('interactiveTree.background')}</span>
+          {/* ui/Select, not a native <select>: index.css forces every native
+              select to 16px below 768px (the iOS zoom guard), which put this
+              control two rungs above the buttons beside it. */}
+          <Select
             value={backgroundStyle}
-            onChange={(event) => setViewerOptions((current) => ({ ...current, flatBackgroundStyle: event.target.value }))}
-            className="h-6 rounded-md border border-border bg-background text-xs font-semibold text-foreground"
-            aria-label={t('interactiveTree.backgroundStyleAria')}
-          >
-            {FLAT_BACKGROUND_STYLES.map((option) => (
-              <option key={option.id} value={option.id}>{option.label}</option>
-            ))}
-          </select>
+            onChange={(value) => setViewerOptions((current) => ({ ...current, flatBackgroundStyle: value }))}
+            options={FLAT_BACKGROUND_STYLES.map((option) => ({ value: option.id, label: option.label }))}
+            ariaLabel={t('interactiveTree.backgroundStyleAria')}
+            className="w-[164px] max-w-full"
+            triggerClassName="h-8 ps-2 text-xs"
+          />
         </label>
         {showCustomColor && (
           <input
@@ -188,7 +192,7 @@ export function FlatInteractiveTreeView({
             value={viewerOptions.flatBackgroundCustomColor || '#dce7f5'}
             onChange={(event) => setViewerOptions((current) => ({ ...current, flatBackgroundCustomColor: event.target.value }))}
             aria-label={t('interactiveTree.customBackgroundColorAria')}
-            className="h-6 w-7 rounded border border-border bg-transparent p-0"
+            className="h-8 w-10 shrink-0 rounded-md border border-border bg-transparent p-0"
           />
         )}
       </div>
@@ -529,7 +533,7 @@ function truncate(value, max) {
   return `${text.slice(0, max - 1)}…`;
 }
 
-const viewerLabelClass = 'ps-2.5 pe-1.5 text-xs font-semibold text-muted-foreground';
+const viewerLabelClass = 'whitespace-nowrap text-xs font-semibold text-muted-foreground';
 
 // Paper-dot texture shown when no BackgroundStyle preset is active (the preset
 // backgrounds render on the shell instead, so the canvas stays transparent).

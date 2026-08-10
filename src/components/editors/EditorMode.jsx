@@ -83,20 +83,23 @@ export function useEditorMode({ recordId, isNew = false, onFinish, disabled = fa
 /**
  * "Always open editors in Edit mode" as a standalone control.
  *
- * This is an application preference — it is stored globally in localStorage
- * (see lib/editorMode.js) and changes the behaviour of every editor, not the
- * record on screen. Its home is Settings ▸ General, one line below the related
- * `autoSaveEditors` switch:
+ * This is an application preference — it is stored globally under its own
+ * localStorage key (EDITOR_ALWAYS_EDIT_KEY in lib/editorMode.js) and changes
+ * the behaviour of every editor, not the record on screen. Its home is
+ * Settings ▸ General, beside the related `autoSaveEditors` switch. It does not
+ * need to move into `prefs.general` to get there — the panel can read and
+ * write the existing key directly:
  *
  *   <Switch
- *     label={t('settingsPage.general.alwaysEditEditors')}
- *     checked={prefs.general.alwaysEditEditors}
- *     onChange={(value) => update('general', 'alwaysEditEditors', value)}
+ *     label={t('editor.mode.alwaysEdit')}
+ *     checked={alwaysEdit}
+ *     onChange={(value) => { setAlwaysEdit(value); writeAlwaysEditPreference(value); }}
  *   />
  *
  * Until that lands, {@link EditorModeControls} keeps it reachable from an
  * overflow menu rather than from a checkbox competing with Edit. Exported so
- * whoever wires the Settings row can reuse the same control.
+ * whoever wires the Settings row can reuse this control as-is when they have a
+ * `mode` object, and delete the overflow here.
  */
 export function AlwaysEditPreferenceSwitch({ mode, disabled = false, className }) {
   const { t } = useTranslation();

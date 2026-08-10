@@ -65,7 +65,11 @@ describe('sectionStorageKey', () => {
 describe('Section', () => {
   afterEach(() => {
     cleanup();
-    window.localStorage.clear();
+    // Remove only what Section wrote — a blanket clear() would also drop keys
+    // the app's providers persist while this file runs.
+    for (const key of Object.keys(window.localStorage)) {
+      if (key.startsWith('editor.section.')) window.localStorage.removeItem(key);
+    }
   });
 
   it('persists each Arabic section separately instead of collapsing them together', () => {

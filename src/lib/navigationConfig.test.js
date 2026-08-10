@@ -131,6 +131,7 @@ describe('retired /views shell', () => {
     expect(legacyViewTarget('/views')).toBe(LEGACY_VIEWS_FALLBACK);
     expect(legacyViewTarget('/views/')).toBe(LEGACY_VIEWS_FALLBACK);
     expect(legacyViewTarget('/views/who-knows')).toBe(LEGACY_VIEWS_FALLBACK);
+    expect(legacyViewTarget('/views/constructor')).toBe(LEGACY_VIEWS_FALLBACK);
   });
 
   it('carries the query string, the hash and the read-only gallery flag across', () => {

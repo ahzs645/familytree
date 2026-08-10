@@ -56,7 +56,11 @@ export function legacyViewTarget(pathname, search = '', hash = '') {
     .replace(/^views\/?/, '')
     .replace(/\/+$/, '')
     .split('/')[0];
-  const entry = LEGACY_VIEW_ROUTES[slug];
+  // hasOwnProperty, not a bare lookup: `/views/constructor` would otherwise
+  // find Object.prototype's and redirect to "undefined".
+  const entry = Object.prototype.hasOwnProperty.call(LEGACY_VIEW_ROUTES, slug)
+    ? LEGACY_VIEW_ROUTES[slug]
+    : null;
   if (!entry) return `${LEGACY_VIEWS_FALLBACK}${search || ''}${hash || ''}`;
 
   const params = new URLSearchParams(search || '');

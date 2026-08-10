@@ -3,6 +3,20 @@ export default {
   darkMode: 'class',
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
+    screens: {
+      sm: '640px',
+      // `md:` is the app's desktop-layout boundary, and the desktop layout
+      // needs vertical room as well as horizontal: a phone in landscape is
+      // 844x390. Height is part of the query so `md:` cannot disagree with
+      // useIsMobile() (src/lib/useIsMobile.js) — if the two drift, a landscape
+      // phone gets the compact shell from JS while every `hidden md:block`
+      // route header still matches on width and paints the desktop header
+      // inside it. Change both or neither.
+      md: { raw: '(min-width: 768px) and (min-height: 501px)' },
+      lg: '1024px',
+      xl: '1280px',
+      '2xl': '1536px',
+    },
     extend: {
       colors: {
         border: 'hsl(var(--border))',
