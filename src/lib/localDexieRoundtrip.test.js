@@ -172,6 +172,10 @@ class MemoryRecordDatabase {
     return this.assets.size;
   }
 
+  async getAllMeta() {
+    return Object.fromEntries(this.meta);
+  }
+
   async getMeta(key) {
     return this.meta.get(key) ?? null;
   }
