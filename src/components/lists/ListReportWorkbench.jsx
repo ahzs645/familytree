@@ -152,7 +152,7 @@ export function ListReportPreview({ title, rows = [], columns = [], options = DE
     <div className="h-full overflow-auto bg-muted/30 p-4 md:p-8">
       <article className={`mx-auto min-h-full max-w-5xl border border-border bg-white p-6 text-slate-950 shadow-sm ${options.orientation === 'landscape' ? 'aspect-[11/8.5]' : 'aspect-[8.5/11]'}`}>
         <header className="mb-5 border-b border-slate-200 pb-4">
-          <div className="text-xs uppercase tracking-wide text-slate-500">{t('lists.reportPreview')}</div>
+          <div className="text-xs text-slate-500">{t('lists.reportPreview')}</div>
           <h2 className="mt-1 text-2xl font-semibold">{title}</h2>
           <div className="mt-1 text-xs text-slate-500">{headerLine}</div>
         </header>
@@ -207,7 +207,7 @@ function ListReportOptionsPanel({ anchorRef, panel, setPanel, options, update, u
     >
       <div className="mb-3 flex items-center gap-3">
         <div className="text-sm font-semibold">{t('lists.customize')}</div>
-        <button type="button" onClick={onClose} className="ms-auto rounded-md border border-border bg-secondary px-2 py-1 text-xs hover:bg-accent">{t('lists.close')}</button>
+        <button type="button" onClick={onClose} className="ms-auto rounded-md bg-secondary px-2 py-1 text-xs hover:bg-accent">{t('lists.close')}</button>
       </div>
       <div className="mb-3 flex flex-wrap gap-1 border-b border-border">
         {tabs.map((tab) => (
@@ -367,7 +367,7 @@ function stringifyCell(value) {
 function OptionGroup({ title, children }) {
   return (
     <section>
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</div>
+      <div className="mb-2 text-xs font-semibold text-muted-foreground">{title}</div>
       <div className="space-y-2">{children}</div>
     </section>
   );

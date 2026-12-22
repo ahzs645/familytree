@@ -52,13 +52,13 @@ export default function ChartSplitWizard() {
 
         <section className="rounded-md border border-border bg-card p-4 mb-4">
           <div className="grid grid-cols-1 wide:grid-cols-3 gap-3">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">Split method<select value={options.method} onChange={(e) => update('method', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal">{SPLIT_METHODS.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>
+            <label className="text-xs font-semibold text-muted-foreground">Split method<select value={options.method} onChange={(e) => update('method', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal">{SPLIT_METHODS.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>
             <PersonSelect label="Root person" value={options.rootPersonId} persons={persons} onChange={(value) => update('rootPersonId', value)} />
-            <label className="text-xs font-semibold uppercase text-muted-foreground">Name prefix<input value={options.namePrefix} onChange={(e) => update('namePrefix', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label>
-            <label className="text-xs font-semibold uppercase text-muted-foreground">Generations<input type="number" min="1" max="12" value={options.generations} onChange={(e) => update('generations', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label>
-            {options.method === 'generation' ? <label className="text-xs font-semibold uppercase text-muted-foreground">Generations per chart<input type="number" min="1" max="6" value={options.generationsPerChart} onChange={(e) => update('generationsPerChart', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label> : null}
+            <label className="text-xs font-semibold text-muted-foreground">Name prefix<input value={options.namePrefix} onChange={(e) => update('namePrefix', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label>
+            <label className="text-xs font-semibold text-muted-foreground">Generations<input type="number" min="1" max="12" value={options.generations} onChange={(e) => update('generations', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label>
+            {options.method === 'generation' ? <label className="text-xs font-semibold text-muted-foreground">Generations per chart<input type="number" min="1" max="6" value={options.generationsPerChart} onChange={(e) => update('generationsPerChart', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label> : null}
             {options.method === 'lineage' ? <><PersonSelect label="Start person" value={options.startPersonId} persons={persons} onChange={(value) => update('startPersonId', value)} /><PersonSelect label="End person" value={options.endPersonId} persons={persons} onChange={(value) => update('endPersonId', value)} /></> : null}
-            {options.method === 'surname' ? <label className="md:col-span-2 text-xs font-semibold uppercase text-muted-foreground">Surnames<input value={options.surnames} onChange={(e) => update('surnames', e.target.value)} placeholder="Leave blank for every surname, or comma-separate selected surnames" className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label> : null}
+            {options.method === 'surname' ? <label className="md:col-span-2 text-xs font-semibold text-muted-foreground">Surnames<input value={options.surnames} onChange={(e) => update('surnames', e.target.value)} placeholder="Leave blank for every surname, or comma-separate selected surnames" className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label> : null}
           </div>
           <div className="mt-4 flex items-center gap-2">
             <button onClick={create} disabled={previews.length === 0} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">Create saved charts</button>
@@ -84,7 +84,7 @@ export default function ChartSplitWizard() {
 
 function PersonSelect({ label, value, persons, onChange }) {
   return (
-    <label className="text-xs font-semibold uppercase text-muted-foreground">
+    <label className="text-xs font-semibold text-muted-foreground">
       {label}
       <select value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal">
         {persons.map((person) => <option key={person.recordName} value={person.recordName}>{person.fullName}</option>)}

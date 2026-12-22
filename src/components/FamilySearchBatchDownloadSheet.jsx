@@ -72,7 +72,7 @@ export function FamilySearchBatchDownloadSheet({ open, onClose, onImportPayloads
         <span className="block mb-1 text-muted-foreground">{t('familySearch.batch.generations')}</span>
         <input type="number" min="1" max="5" value={generations} onChange={(event) => setGenerations(Math.max(1, Math.min(5, Number(event.target.value) || 1)))} className={`${formClasses.input} w-24`} />
       </label>
-      <div className="max-h-48 overflow-auto rounded-md border border-border bg-secondary p-2 text-xs" aria-live="polite">
+      <div className="max-h-48 overflow-auto rounded-md bg-secondary p-2 text-xs" aria-live="polite">
         {log.length === 0 ? <span className="text-muted-foreground">{t('familySearch.batch.ready')}</span> : log.map((line, index) => <div key={`${index}-${line}`}>{line}</div>)}
       </div>
     </Sheet>

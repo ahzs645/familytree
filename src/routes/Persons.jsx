@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { UserPlus } from 'lucide-react';
 import { BdiText, LtrText } from '../components/BdiText.jsx';
-import { buttonClasses } from '../components/ui/Button.jsx';
+import { Button, buttonClasses } from '../components/ui/Button.jsx';
 import { PersonList } from '../components/interactive/PersonList.jsx';
 import { useActivePerson } from '../contexts/ActivePersonContext.jsx';
 import { compareStrings, formatInteger, getCurrentLocalization } from '../lib/i18n.js';
@@ -17,7 +17,7 @@ import { useColumnVisibility } from '../components/lists/useColumnVisibility.js'
 import { BulkActionBar } from '../components/lists/BulkActionBar.jsx';
 import { BulkLabelMenu } from '../components/lists/BulkLabelMenu.jsx';
 import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
-import { MobileFiltersMenu } from '../components/lists/MobileFiltersMenu.jsx';
+import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
 import { listToolbarButtonClass } from '../components/lists/listToolbarClasses.js';
 import { ListReportPreview, ListReportToolbar, useListReportOptions } from '../components/lists/ListReportWorkbench.jsx';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
@@ -300,14 +300,11 @@ function PersonsPage({ initialPersons }) {
   // than inside the filter popover, where it was an unlabelled icon two taps
   // deep.
   const newPersonAction = (
-    <button
-      type="button"
+    <Button
+      variant="primary"
+      size={isMobile ? 'icon' : 'sm'}
       onClick={() => navigate('/person/new', { state: { intent: 'create' } })}
-      className={cn(
-        listToolbarButtonClass,
-        'border-primary/60 text-interactive',
-        isMobile && 'h-9 w-9 justify-center px-0',
-      )}
+      className={isMobile ? 'h-10 w-10' : undefined}
       title={t('persons.newPerson', { defaultValue: 'New person' })}
       aria-label={t('persons.newPerson', { defaultValue: 'New person' })}
     >
@@ -317,12 +314,11 @@ function PersonsPage({ initialPersons }) {
           matched while the button was already icon-sized, so the label
           rendered outside its 40px box. */}
       {!isMobile && <span>{t('persons.newPerson', { defaultValue: 'New person' })}</span>}
-    </button>
+    </Button>
   );
 
   const listActions = (
     <>
-      {!isMobile && newPersonAction}
       {/* Column chooser and report workbench need desktop width; on a phone
           they overflow the toolbar, leaving export as the useful action. */}
       {!isMobile && (
@@ -366,8 +362,8 @@ function PersonsPage({ initialPersons }) {
         onChange={setFilter}
         options={filterOptions}
         ariaLabel={t('persons.filterAria')}
-        className="w-full md:w-48"
-        triggerClassName="h-8 text-xs"
+        className="w-full"
+        triggerClassName="h-10 text-sm fine:h-8"
       />
       <label className="text-xs text-muted-foreground" htmlFor="persons-sort">{t('persons.sort')}</label>
       <Select
@@ -376,12 +372,12 @@ function PersonsPage({ initialPersons }) {
         onChange={sortProfile.setSortKey}
         options={sortOptions}
         ariaLabel={t('persons.sortAria')}
-        className="w-full md:w-48"
-        triggerClassName="h-8 text-xs"
+        className="w-full"
+        triggerClassName="h-10 text-sm fine:h-8"
       />
       <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} className="col-span-2" />
       <GroupBySelect value={groupProfile.groupKey} onChange={groupProfile.setGroupKey} options={groupOptions} className="col-span-2" />
-      <div className="col-span-2 w-full rounded-md border border-border/70 bg-muted/40 p-2.5 md:w-[360px]">
+      <div className="border-t border-border pt-3">
         <label className="mb-1 block text-xs font-medium text-foreground" htmlFor="persons-relationship-reference">
           {t('persons.relationshipReference')}
         </label>
@@ -401,14 +397,14 @@ function PersonsPage({ initialPersons }) {
             <button
               type="button"
               onClick={() => setMePersonId('')}
-              className="h-8 shrink-0 rounded-md border border-border bg-secondary px-2.5 text-xs text-muted-foreground hover:bg-accent"
+              className="h-8 shrink-0 rounded-md bg-secondary px-2.5 text-xs text-muted-foreground hover:bg-accent"
               aria-label={t('persons.clearRelationshipReference')}
             >
               {t('common.clear')}
             </button>
           ) : null}
         </div>
-        <div className="mt-1.5 text-2xs leading-relaxed text-muted-foreground">
+        <div className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
           {mePerson
             ? t('persons.meHint', { name: mePerson.fullName })
             : t('persons.relationshipReferenceHint')}
@@ -417,36 +413,37 @@ function PersonsPage({ initialPersons }) {
     </>
   );
 
+  const activeFilterCount = [
+    filter !== 'all',
+    Boolean(scoped.scopeId),
+    Boolean(mePersonId),
+  ].filter(Boolean).length;
+
   // Sit beside the search field on a phone rather than on a row of their own.
   const mobileSearchActions = (
     <>
-      {newPersonAction}
-      <MobileFiltersMenu actions={listActions}>
+      <FiltersMenu actions={listActions} activeCount={activeFilterCount}>
         {filterControls}
-      </MobileFiltersMenu>
+      </FiltersMenu>
+      {newPersonAction}
     </>
   );
 
   return (
     <div className="flex flex-col h-full">
-      <header className="hidden border-b border-border bg-card px-3 py-2 md:block md:px-5 md:py-3">
-        <div className="flex items-start gap-2 md:mb-3">
-          <div className="min-w-0 flex-1">
-            <PageTitle className="text-base font-semibold leading-tight">{t('persons.heading')}</PageTitle>
-            <div className="hidden text-xs text-muted-foreground md:block">{summaryLine}</div>
+      {!isMobile ? (
+        <header className="flex flex-wrap items-center gap-2 px-5 py-3">
+          <div className="me-auto min-w-0">
+            <PageTitle className="text-xl font-semibold leading-tight">{t('persons.heading')}</PageTitle>
+            <div className="text-sm text-muted-foreground">{summaryLine}</div>
           </div>
-          {!isMobile && (
-            <div className="flex flex-wrap items-center gap-2">
-              {listActions}
-            </div>
-          )}
-        </div>
-        {!isMobile ? (
-          <div className="flex flex-wrap items-start gap-3">
+          <FiltersMenu showLabel activeCount={activeFilterCount}>
             {filterControls}
-          </div>
-        ) : null}
-      </header>
+          </FiltersMenu>
+          {listActions}
+          {newPersonAction}
+        </header>
+      ) : null}
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
         {(!isMobile || mobilePane === 'list') && (
@@ -474,7 +471,7 @@ function PersonsPage({ initialPersons }) {
                 const kinship = kinshipById.get(person.id);
                 if (!kinship) return null;
                 return (
-                  <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-2xs font-semibold ${kinship.self ? 'border-amber-400 bg-amber-100 text-amber-900' : 'border-primary/40 bg-primary/10 text-interactive'}`}>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold ${kinship.self ? 'bg-primary text-primary-foreground' : 'bg-selected text-interactive'}`}>
                     <BdiText>{kinship.label}</BdiText>
                   </span>
                 );
@@ -489,7 +486,7 @@ function PersonsPage({ initialPersons }) {
         ) : (!isMobile || mobilePane === 'detail') && (
         <div className="flex-1 min-w-0 overflow-auto">
           {active ? (
-            <div className="p-4 md:p-6 max-w-5xl">
+            <div className="max-w-4xl p-4 md:p-6">
               {isMobile && (
                 <button
                   type="button"
@@ -501,7 +498,7 @@ function PersonsPage({ initialPersons }) {
               )}
               <div className="flex flex-wrap items-start gap-3 mb-5">
                 <div className="me-auto min-w-0">
-                  <h2 className="text-2xl font-semibold truncate"><BdiText>{active.fullName}</BdiText></h2>
+                  <h2 className="text-2xl font-semibold leading-snug text-balance"><BdiText>{active.fullName}</BdiText></h2>
                   <div className="text-sm text-muted-foreground mt-1 flex flex-wrap items-baseline gap-1.5">
                     <span>{active.genderLabel}</span>
                     <span aria-hidden="true">·</span>
@@ -510,7 +507,7 @@ function PersonsPage({ initialPersons }) {
                     <LtrText>{active.deathDate || t('persons.deathUnknown')}</LtrText>
                   </div>
                   {kinshipById.get(active.id) ? (
-                    <div className="mt-2 inline-flex rounded-full border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-semibold text-interactive">
+                    <div className="mt-2 inline-flex rounded-full bg-selected px-2.5 py-1 text-sm font-medium text-interactive">
                       <BdiText>{kinshipById.get(active.id).label}</BdiText>
                     </div>
                   ) : null}
@@ -528,26 +525,24 @@ function PersonsPage({ initialPersons }) {
                     </div>
                   ) : null}
                 </div>
-                <button onClick={openTree} className="bg-secondary text-foreground border border-border rounded-md px-3 py-2 text-xs">
-                  {t('persons.openTree')}
-                </button>
-                <Link to={`/person/${active.id}`} className={buttonClasses({ variant: 'primary', size: 'md', className: 'text-xs' })}>
+                <Button size="md" onClick={openTree}>{t('persons.openTree')}</Button>
+                <Link to={`/person/${active.id}`} className={buttonClasses({ variant: 'primary', size: 'md', })}>
                   {t('persons.editor')}
                 </Link>
               </div>
 
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 mb-5">
-                <SummaryBox label={t('persons.parents')} value={context?.parents?.length || 0} localization={localization} />
-                <SummaryBox label={t('persons.partnerFamilies')} value={context?.families?.length || 0} localization={localization} />
-                <SummaryBox label={t('glossary.event')} value={context?.events?.length || 0} localization={localization} />
-                <SummaryBox label={t('glossary.fact')} value={context?.facts?.length || 0} localization={localization} />
-                <SummaryBox label={t('persons.milkKinship')} value={context?.milkKinships?.length || 0} localization={localization} />
-              </div>
+              <dl className="mb-6 flex flex-wrap gap-x-8 gap-y-3">
+                <SummaryStat label={t('glossary.event')} value={context?.events?.length || 0} localization={localization} />
+                <SummaryStat label={t('glossary.fact')} value={context?.facts?.length || 0} localization={localization} />
+                {context?.milkKinships?.length ? (
+                  <SummaryStat label={t('persons.milkKinship')} value={context.milkKinships.length} localization={localization} />
+                ) : null}
+              </dl>
 
               {(active.cemetery || active.cemeteryLocation || active.graveNumber) ? (
                 <section className="mb-5">
-                  <h3 className="text-xs uppercase font-semibold tracking-wide text-muted-foreground mb-2">{t('persons.graveCemetery')}</h3>
-                  <div className="border border-border rounded-md p-3 bg-card text-sm grid gap-2 sm:grid-cols-3">
+                  <h3 className="mb-2 text-base font-semibold">{t('persons.graveCemetery')}</h3>
+                  <div className="rounded-xl bg-card p-4 text-sm grid gap-2 sm:grid-cols-3">
                     {active.cemetery ? <InfoCell label={t('persons.cemetery')} value={active.cemetery} /> : null}
                     {active.cemeteryLocation ? <InfoCell label={t('persons.cemeteryLocation')} value={active.cemeteryLocation} /> : null}
                     {active.graveNumber ? <InfoCell label={t('persons.graveNumber')} value={active.graveNumber} /> : null}
@@ -557,10 +552,10 @@ function PersonsPage({ initialPersons }) {
 
               {context?.milkKinships?.length ? (
                 <section className="mb-5">
-                  <h3 className="text-xs uppercase font-semibold tracking-wide text-muted-foreground mb-2">{t('persons.milkKinshipHeading')}</h3>
+                  <h3 className="mb-2 text-base font-semibold">{t('persons.milkKinshipHeading')}</h3>
                   <div className="grid gap-2">
                     {context.milkKinships.map((milk) => (
-                      <div key={milk.recordName} className="border border-border rounded-md p-3 bg-card text-sm">
+                      <div key={milk.recordName} className="rounded-xl bg-card p-4 text-sm">
                         <div className="grid gap-2 sm:grid-cols-3">
                           <InfoCell label={t('persons.nursingMother')} value={milk.nursingMotherName || '—'} />
                           <InfoCell label={t('persons.milkFather')} value={milk.milkFatherName || '—'} />
@@ -579,7 +574,7 @@ function PersonsPage({ initialPersons }) {
               ) : null}
 
               <section className="mb-5">
-                <h3 className="text-xs uppercase font-semibold tracking-wide text-muted-foreground mb-2">{t('persons.parents')}</h3>
+                <h3 className="mb-2 text-base font-semibold">{t('persons.parents')}</h3>
                 {context?.parents?.length ? (
                   <div className="grid gap-2">
                     {context.parents.map((family) => {
@@ -588,10 +583,10 @@ function PersonsPage({ initialPersons }) {
                         { person: family.woman, label: t('glossary.mother') },
                       ].filter((entry) => entry.person);
                       return (
-                        <div key={family.family.recordName} className="border border-border rounded-md p-3 bg-card grid gap-3 sm:grid-cols-2">
+                        <div key={family.family.recordName} className="rounded-xl bg-card p-4 grid gap-3 sm:grid-cols-2">
                           {roles.map(({ person, label }) => (
                             <div key={person.recordName} className="flex flex-col gap-0.5">
-                              <span className="text-2xs uppercase tracking-wide text-muted-foreground">{label}</span>
+                              <span className="text-xs text-muted-foreground">{label}</span>
                               <Link to={`/person/${person.recordName}`} className="text-interactive text-sm">
                                 <BdiText>{person.fullName}</BdiText>
                               </Link>
@@ -607,11 +602,11 @@ function PersonsPage({ initialPersons }) {
               </section>
 
               <section>
-                <h3 className="text-xs uppercase font-semibold tracking-wide text-muted-foreground mb-2">{t('persons.partnerFamilies')}</h3>
+                <h3 className="mb-2 text-base font-semibold">{t('persons.partnerFamilies')}</h3>
                 {context?.families?.length ? (
                   <div className="grid gap-2">
                     {context.families.map((family) => (
-                      <div key={family.family.recordName} className="border border-border rounded-md p-3 bg-card">
+                      <div key={family.family.recordName} className="rounded-xl bg-card p-4">
                         <div className="flex flex-wrap items-center gap-2 text-sm">
                           <span className="text-muted-foreground">{t('persons.withPartner')}</span>
                           {family.partner ? (
@@ -642,11 +637,11 @@ function PersonsPage({ initialPersons }) {
   );
 }
 
-function SummaryBox({ label, value, localization }) {
+function SummaryStat({ label, value, localization }) {
   return (
-    <div className="border border-border rounded-md bg-card p-3">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="text-xl font-semibold mt-1">{formatInteger(value || 0, localization)}</div>
+    <div className="flex flex-row-reverse items-baseline gap-1.5">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="text-lg font-semibold tabular-nums">{formatInteger(value || 0, localization)}</dd>
     </div>
   );
 }
@@ -654,7 +649,7 @@ function SummaryBox({ label, value, localization }) {
 function InfoCell({ label, value }) {
   return (
     <div>
-      <div className="text-2xs uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 break-words"><BdiText>{value}</BdiText></div>
     </div>
   );

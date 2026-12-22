@@ -138,7 +138,7 @@ export function NewBookAssistant({ persons, families = [], initialPersonId, outp
               }} />
             </div>
           )}
-          {draft.bookType === 'empty' && <div ref={focusRef} tabIndex={-1} className="rounded-md border border-border bg-secondary p-4 text-sm">{t('books.assistant.emptyHelp')}</div>}
+          {draft.bookType === 'empty' && <div ref={focusRef} tabIndex={-1} className="rounded-md bg-secondary p-4 text-sm">{t('books.assistant.emptyHelp')}</div>}
         </div>
       )}
 
@@ -184,7 +184,7 @@ export function NewBookAssistant({ persons, families = [], initialPersonId, outp
 
       {step === 4 && (
         <div ref={focusRef} tabIndex={-1} className="space-y-4 outline-none">
-          <div className="flex items-center gap-3 rounded-md border border-border bg-secondary p-3">
+          <div className="flex items-center gap-3 rounded-md bg-secondary p-3">
             <BookOpen size={22} className="text-primary" />
             <div><div className="font-semibold">{draft.title || t('books.defaultTitle')}</div><div className="text-xs text-muted-foreground">{t(ASSISTANT_BOOK_TYPES.find((entry) => entry.id === draft.bookType)?.labelKey)} · {t(BOOK_THEME_PRESETS.find((entry) => entry.id === draft.themeId)?.labelKey)}</div></div>
           </div>

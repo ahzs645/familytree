@@ -169,7 +169,7 @@ export default function Backup() {
             className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) setPendingFile(f); }} />
           <button onClick={() => fileRef.current?.click()} disabled={busy}
-            className="border border-border bg-secondary text-foreground rounded-md px-4 py-2 text-sm font-semibold hover:bg-accent disabled:opacity-60">
+            className="bg-secondary text-foreground rounded-md px-4 py-2 text-sm font-semibold hover:bg-accent disabled:opacity-60">
             Choose backup file…
           </button>
         </div>
@@ -214,12 +214,12 @@ export default function Backup() {
           )}
           <div className="mt-3 flex flex-wrap gap-2">
             <button onClick={onTakeSnapshot} disabled={busy}
-              className="border border-border bg-secondary text-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent disabled:opacity-60">
+              className="bg-secondary text-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent disabled:opacity-60">
               Take snapshot now
             </button>
             {history.length > 0 && (
               <button onClick={onClearHistory} disabled={busy}
-                className="border border-border bg-secondary text-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent">
+                className="bg-secondary text-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent">
                 Clear all
               </button>
             )}
@@ -239,11 +239,11 @@ export default function Backup() {
                     </div>
                   </span>
                   <button onClick={() => onRestoreSnapshot(entry.id)} disabled={busy}
-                    className="border border-border bg-secondary rounded-md px-2 py-1 text-xs font-medium hover:bg-accent">
+                    className="bg-secondary rounded-md px-2 py-1 text-xs font-medium hover:bg-accent">
                     Restore
                   </button>
                   <button onClick={() => onDeleteSnapshot(entry.id)} disabled={busy}
-                    className="border border-border bg-secondary rounded-md px-2 py-1 text-xs font-medium hover:bg-accent">
+                    className="bg-secondary rounded-md px-2 py-1 text-xs font-medium hover:bg-accent">
                     Delete
                   </button>
                 </li>
@@ -281,7 +281,7 @@ export default function Backup() {
             />
             <div className="flex justify-end gap-2">
               <button onClick={onCancel}
-                className="rounded-md border border-border bg-secondary text-foreground px-3 py-1.5 text-sm font-medium hover:bg-accent">
+                className="rounded-md bg-secondary text-foreground px-3 py-1.5 text-sm font-medium hover:bg-accent">
                 Cancel
               </button>
               <button onClick={onRestoreConfirmed} disabled={!confirmReady || busy}

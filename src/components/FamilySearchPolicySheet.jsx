@@ -41,7 +41,7 @@ export function FamilySearchPolicySheet({ policy, onAccept, onDecline }) {
       <a className="text-sm text-interactive underline" href={POLICY_LINKS[policy]} target="_blank" rel="noopener noreferrer">
         {t(`${prefix}.link`)}
       </a>
-      <label className="flex items-start gap-2 rounded-md border border-border bg-secondary p-3 text-sm">
+      <label className="flex items-start gap-2 rounded-md bg-secondary p-3 text-sm">
         <input
           ref={checkboxRef}
           type="checkbox"

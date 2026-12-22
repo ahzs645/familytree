@@ -419,7 +419,7 @@ function truncate(value, maxLength) {
 
 const emptyStateClass = 'h-full flex items-center justify-center text-sm text-muted-foreground';
 // SVG <text> styling below feeds the SVG scene renderer and intentionally stays inline.
-const generationLabel = { fontFamily: 'Arial, sans-serif', fontSize: 12, fontWeight: 700, letterSpacing: 0, textTransform: 'uppercase', userSelect: 'none' };
+const generationLabel = { fontFamily: 'Arial, sans-serif', fontSize: 12, fontWeight: 700, letterSpacing: 0, textTransform: '', userSelect: 'none' };
 const initialText = { fontFamily: 'Arial, sans-serif', fontSize: 10, fontWeight: 700, letterSpacing: 0, pointerEvents: 'none', userSelect: 'none' };
 const nameText = { fontFamily: 'Arial, sans-serif', fontSize: 13, fontWeight: 700, letterSpacing: 0, pointerEvents: 'none', userSelect: 'none' };
 const dateText = { fontFamily: 'Arial, sans-serif', fontSize: 11, fontWeight: 500, pointerEvents: 'none', userSelect: 'none' };

@@ -88,8 +88,8 @@ export function MergePair({ pair, onMerged, onSkip }) {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2 mb-1.5">
-        <div className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">{t('duplicatesPage.keepA')} · {a.recordName}</div>
-        <div className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">{t('duplicatesPage.discardB')} · {b.recordName}</div>
+        <div className="text-muted-foreground text-xs font-semibold">{t('duplicatesPage.keepA')} · {a.recordName}</div>
+        <div className="text-muted-foreground text-xs font-semibold">{t('duplicatesPage.discardB')} · {b.recordName}</div>
       </div>
       {fields.map((k) => {
         const av = a.fields?.[k]?.value;

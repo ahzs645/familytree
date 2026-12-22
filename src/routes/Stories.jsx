@@ -317,7 +317,7 @@ export default function Stories() {
       <section className="mt-6 border border-border rounded-md p-3 bg-card">
         <div className="flex items-center mb-3">
           <h3 className="text-sm font-semibold">{t('stories.sections')} · {storySections.length}</h3>
-          <button onClick={addSection} className="ms-auto bg-secondary border border-border rounded-md px-3 py-1.5 text-xs">{t('stories.addSection')}</button>
+          <button onClick={addSection} className="ms-auto bg-secondary rounded-md px-3 py-1.5 text-xs">{t('stories.addSection')}</button>
         </div>
         <div className="space-y-3">
           {storySections.map((section, sectionIndex) => {
@@ -410,7 +410,7 @@ export default function Stories() {
             <option value="">{t('stories.selectTarget')}</option>
             {(targetsByType[targetType] || []).map((target) => <option key={target.recordName} value={target.recordName}>{targetLabel(target)}</option>)}
           </select>
-          <button onClick={addRelation} className="bg-secondary border border-border rounded-md px-3 py-1.5 text-xs">{t('stories.addRelation')}</button>
+          <button onClick={addRelation} className="bg-secondary rounded-md px-3 py-1.5 text-xs">{t('stories.addRelation')}</button>
         </div>
       </section>
     </div>

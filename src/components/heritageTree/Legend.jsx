@@ -59,7 +59,7 @@ export default function Legend({ nodes, onMeasure }) {
 
       {uniqueOrigins.length > 0 && (
         <>
-          <div className="mt-2 border-t border-border pt-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="mt-2 border-t border-border pt-2 text-2xs font-semibold text-muted-foreground">
             {t('heritageTree.legend.origins')}
           </div>
           <div className="mt-1 flex flex-col gap-1">

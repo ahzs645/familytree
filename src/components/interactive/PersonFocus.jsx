@@ -46,7 +46,7 @@ function Chip({ person, onPick, unknownLabel }) {
 function Section({ title, children, count }) {
   return (
     <div className="mb-6">
-      <div className="mb-2.5 text-sm font-semibold uppercase tracking-wide text-foreground">
+      <div className="mb-2.5 text-sm font-semibold text-foreground">
         {title} {count != null && <span className="font-normal text-muted-foreground">· {count}</span>}
       </div>
       {children}

@@ -118,7 +118,7 @@ export default function SavedCharts() {
               {documents.map((doc) => (
                 <div key={doc.id} className="rounded-lg border border-border bg-card p-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className={`text-2xs font-bold uppercase tracking-wider rounded px-2 py-0.5 ${ACCENT[doc.chartType] || 'bg-muted text-muted-foreground'}`}>
+                    <span className={`text-2xs font-bold rounded px-2 py-0.5 ${ACCENT[doc.chartType] || 'bg-muted text-muted-foreground'}`}>
                       {t(`charts.chartType.${doc.chartType}`, { defaultValue: doc.chartType })}
                     </span>
                     <span className="text-2xs text-muted-foreground">{t('savedCharts.overlayCount', { count: doc.overlays?.length || 0 })}</span>
@@ -152,7 +152,7 @@ export default function SavedCharts() {
             {templates.map((template) => (
               <div key={template.id} className="rounded-lg border border-border bg-card p-4">
                 <div className="flex items-center gap-2 mb-2">
-                  <span className={`text-2xs font-bold uppercase tracking-wider rounded px-2 py-0.5 ${ACCENT[template.chartType] || 'bg-muted text-muted-foreground'}`}>
+                  <span className={`text-2xs font-bold rounded px-2 py-0.5 ${ACCENT[template.chartType] || 'bg-muted text-muted-foreground'}`}>
                     {t(`charts.chartType.${template.chartType}`, { defaultValue: template.chartType })}
                   </span>
                   {template.themeId && template.themeId !== 'auto' && (
@@ -190,7 +190,7 @@ export default function SavedCharts() {
             <div className="grid grid-cols-1 wide:grid-cols-2 lg:grid-cols-3 gap-3">
               {importedViews.map((view) => (
                 <div key={view.recordName} className="rounded-lg border border-border bg-card p-4">
-                  <span className="text-2xs font-bold uppercase tracking-wider rounded px-2 py-0.5 bg-secondary text-muted-foreground">{t('savedCharts.importedBadge')}</span>
+                  <span className="text-2xs font-bold rounded px-2 py-0.5 bg-secondary text-muted-foreground">{t('savedCharts.importedBadge')}</span>
                   <div className="text-sm font-semibold mt-2 mb-1 truncate">{view.fields?.title?.value || view.fields?.name?.value || view.recordName}</div>
                   <div className="text-xs text-muted-foreground mb-3">
                     {view.fields?.author?.value || t('savedCharts.macImport')}

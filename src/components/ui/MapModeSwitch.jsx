@@ -27,7 +27,7 @@ export function MapModeSwitch({ activeMode, onModeChange, modes = MAP_MODES }) {
   return (
     <div
       role="group"
-      className="segmented inline-flex h-10 shrink-0 items-center rounded-md border border-input bg-secondary p-0.5 fine:h-8"
+      className="segmented inline-flex h-10 shrink-0 items-center rounded-md bg-secondary p-0.5 fine:h-8"
       aria-label={t('mapMode.label', { defaultValue: 'Map mode' })}
     >
       {modes.map((mode) => (
@@ -35,7 +35,7 @@ export function MapModeSwitch({ activeMode, onModeChange, modes = MAP_MODES }) {
           key={mode.id}
           type="button"
           onClick={() => onModeChange(mode.id)}
-          className={`flex h-full items-center rounded px-2.5 text-xs ${activeMode === mode.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+          className={`flex h-full items-center rounded px-2.5 text-xs ${activeMode === mode.id ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
           aria-pressed={activeMode === mode.id}
         >
           {mode.key ? t(mode.key, { defaultValue: mode.label }) : mode.label}

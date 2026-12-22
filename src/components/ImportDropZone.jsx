@@ -260,7 +260,7 @@ export function ImportDropZone({ onImported }) {
       <p className="text-sm text-muted-foreground leading-relaxed">{t('import.body')}</p>
       {progress && (
         <div className="mt-5">
-          <div className="h-2 rounded-md bg-secondary border border-border overflow-hidden">
+          <div className="h-2 rounded-md bg-secondary overflow-hidden">
             <div
               className={cn(
                 'h-full transition-[width] duration-300',

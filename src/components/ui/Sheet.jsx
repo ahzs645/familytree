@@ -60,14 +60,14 @@ export function Sheet({
     >
       <div
         className={cn(
-          'w-full rounded-lg border border-border bg-popover text-popover-foreground shadow-2xl overflow-hidden',
+          'w-full rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl overflow-hidden',
           maxWidth,
           scroll === 'card' && cn('flex flex-col', maxHeight),
         )}
       >
         {title != null && (
           <header className={cn('px-4 py-3 border-b border-border', headerClassName)}>
-            <h2 className="text-sm font-semibold">{title}</h2>
+            <h2 className="text-base font-semibold">{title}</h2>
             {subtitle != null && <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>}
             {headerExtra}
           </header>

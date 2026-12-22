@@ -641,13 +641,13 @@ export default function FamilyEditor() {
               </Section>
 
               <Section sectionKey="media" title={t('editor.person.media', { defaultValue: 'Media' })} accent={ACCENTS.media}
-                controls={<button onClick={() => guardedNavigate(`/views/media-gallery?targetId=${encodeURIComponent(id)}&targetType=Family`)} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.openGallery', { defaultValue: 'Open Gallery' })}</button>}>
+                controls={<button onClick={() => guardedNavigate(`/views/media-gallery?targetId=${encodeURIComponent(id)}&targetType=Family`)} className="text-xs bg-secondary rounded-md px-2.5 py-1.5">{t('editor.person.openGallery', { defaultValue: 'Open Gallery' })}</button>}>
                 <MediaRelationsEditor ownerRecordName={id} ownerRecordType="Family" onChanged={reload} />
               </Section>
 
               <Section sectionKey="notes" title={t('editor.person.notes', { defaultValue: 'Notes' })} accent={ACCENTS.notes}
                 controls={<button onClick={() => setNotes((a) => [...a, { text: '' }])}
-                  className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.addNote', { defaultValue: 'Add Note' })}</button>}>
+                  className="text-xs bg-secondary rounded-md px-2.5 py-1.5">{t('editor.person.addNote', { defaultValue: 'Add Note' })}</button>}>
                 {notes.length === 0 ? (
                   <Empty
                     title={t('related.noNotes', { defaultValue: 'No notes present' })}
@@ -667,7 +667,7 @@ export default function FamilyEditor() {
               </Section>
 
               <Section sectionKey="sourceCitations" title={t('editor.person.sourceCitations', { defaultValue: 'Source Citations' })} accent={ACCENTS.sources}
-                controls={<button onClick={() => guardedNavigate('/sources')} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.openSources', { defaultValue: 'Open Sources' })}</button>}>
+                controls={<button onClick={() => guardedNavigate('/sources')} className="text-xs bg-secondary rounded-md px-2.5 py-1.5">{t('editor.person.openSources', { defaultValue: 'Open Sources' })}</button>}>
                 <SourceCitationsEditor ownerRecordName={id} ownerRecordType="Family" ownerRole="target" onChanged={reload} />
               </Section>
 
@@ -757,7 +757,7 @@ function RelatedList({ items, emptyTitle, emptyHint }) {
 function ReadOnly({ label, value }) {
   return (
     <div className="mb-2 last:mb-0">
-      <div className="text-2xs text-muted-foreground uppercase tracking-wide">{label}</div>
+      <div className="text-2xs text-muted-foreground">{label}</div>
       <div className="text-sm">{value}</div>
     </div>
   );

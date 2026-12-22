@@ -366,7 +366,7 @@ export default function ToDos() {
             <select value={values.type || 'Research'} onChange={(e) => setValues({ ...values, type: e.target.value })} className={`${formClasses.input} min-w-0 flex-1`}>
               {todoTypes.map((type) => <option key={type.id || type.label} value={type.label}>{todoTypeLabel(type)}</option>)}
             </select>
-            <button type="button" onClick={addCustomTodoType} className="bg-secondary border border-border rounded-md px-2.5 py-1.5 text-xs whitespace-nowrap">{t('todosPage.addType')}</button>
+            <button type="button" onClick={addCustomTodoType} className="bg-secondary rounded-md px-2.5 py-1.5 text-xs whitespace-nowrap">{t('todosPage.addType')}</button>
           </div>
         </FieldRow>
         <FieldRow label={t('todosPage.field.status')}>
@@ -374,7 +374,7 @@ export default function ToDos() {
             <select value={values.status || 'Open'} onChange={(e) => setValues({ ...values, status: e.target.value })} className={`${formClasses.input} min-w-0 flex-1`}>
               {todoStatuses.map((s) => <option key={s.id || s.label} value={s.id || s.label}>{statusLabel(s)}</option>)}
             </select>
-            <button type="button" onClick={addCustomTodoStatus} className="bg-secondary border border-border rounded-md px-2.5 py-1.5 text-xs whitespace-nowrap">{t('todosPage.addType')}</button>
+            <button type="button" onClick={addCustomTodoStatus} className="bg-secondary rounded-md px-2.5 py-1.5 text-xs whitespace-nowrap">{t('todosPage.addType')}</button>
           </div>
         </FieldRow>
         <FieldRow label={t('todosPage.field.priority')}>
@@ -382,7 +382,7 @@ export default function ToDos() {
             <select value={values.priority || 'Normal'} onChange={(e) => setValues({ ...values, priority: e.target.value })} className={`${formClasses.input} min-w-0 flex-1`}>
               {todoPriorities.map((s) => <option key={s.id || s.label} value={s.id || s.label}>{priorityLabel(s)}</option>)}
             </select>
-            <button type="button" onClick={addCustomTodoPriority} className="bg-secondary border border-border rounded-md px-2.5 py-1.5 text-xs whitespace-nowrap">{t('todosPage.addType')}</button>
+            <button type="button" onClick={addCustomTodoPriority} className="bg-secondary rounded-md px-2.5 py-1.5 text-xs whitespace-nowrap">{t('todosPage.addType')}</button>
           </div>
         </FieldRow>
       </div>
@@ -414,7 +414,7 @@ export default function ToDos() {
             <option value="">{t('todosPage.selectTarget')}</option>
             {(targetsByType[targetType] || []).map((target) => <option key={target.recordName} value={target.recordName}>{targetLabel(target)}</option>)}
           </select>
-          <button onClick={addRelation} className="bg-secondary border border-border rounded-md px-3 py-1.5 text-xs">{t('todosPage.addRelation')}</button>
+          <button onClick={addRelation} className="bg-secondary rounded-md px-3 py-1.5 text-xs">{t('todosPage.addRelation')}</button>
         </div>
       </section>
     </div>
@@ -438,10 +438,10 @@ export default function ToDos() {
         <span className="text-xs text-muted-foreground">{todos.length}</span>
         {status && <span className="text-xs text-muted-foreground">{status}</span>}
         <div className="ms-auto flex flex-wrap items-center gap-2">
-          <button onClick={onDeleteCompleted} className="inline-flex h-8 items-center border border-border bg-secondary rounded-md px-3 text-xs">
+          <button onClick={onDeleteCompleted} className="inline-flex h-8 items-center bg-secondary rounded-md px-3 text-xs">
             {t('todosPage.deleteCompleted')}
           </button>
-          <button onClick={() => setWizardOpen(true)} className="inline-flex h-8 items-center border border-border bg-secondary rounded-md px-3 text-xs">
+          <button onClick={() => setWizardOpen(true)} className="inline-flex h-8 items-center bg-secondary rounded-md px-3 text-xs">
             {t('todosPage.wizardButton')}
           </button>
           <Button variant="primary" size="sm" onClick={onCreate}>{t('todosPage.newButton')}</Button>

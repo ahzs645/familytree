@@ -33,7 +33,7 @@ export function Grid({ children }) {
 export function Field({ label, children, hint }) {
   return (
     <label className="block">
-      <span className="block text-2xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">{label}</span>
+      <span className="block text-2xs font-semibold text-muted-foreground mb-1">{label}</span>
       {children}
       {hint && <span className="block text-2xs text-muted-foreground mt-1">{hint}</span>}
     </label>

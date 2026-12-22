@@ -29,7 +29,7 @@ export default function FunctionsPanel() {
           const categoryLabel = t(categoryKey);
           return (
             <section key={category}>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+              <h3 className="text-xs font-semibold text-muted-foreground mb-2">
                 {categoryLabel === categoryKey ? category : categoryLabel}
               </h3>
               <div className="grid grid-cols-1 wide:grid-cols-2 gap-2">

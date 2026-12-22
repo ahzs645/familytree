@@ -95,7 +95,7 @@ export function FamilyPicker({ value, onChange, families = null, persons = null,
   const selected = rows.find((row) => row.recordName === value);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={ariaLabel} className="h-10 w-full max-w-[300px] rounded-md border border-border bg-secondary px-3 text-start text-sm hover:bg-accent">
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={ariaLabel} className="h-10 w-full max-w-[300px] rounded-md bg-secondary px-3 text-start text-sm hover:bg-accent">
         <span className={selected ? '' : 'text-muted-foreground'}>{selected?.label || t('familyPicker.choose')}</span>
       </button>
       <FamilyPickerSheet open={open} onClose={() => setOpen(false)} onPick={onChange} families={families} persons={persons} value={value} ariaLabel={ariaLabel} />

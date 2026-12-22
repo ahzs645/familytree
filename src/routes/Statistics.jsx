@@ -96,7 +96,7 @@ function Card({ title, basis, provisional, children }) {
     <div className="rounded-lg border border-border bg-card p-4">
       <div className="mb-3">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</div>
+          <div className="text-xs font-semibold text-muted-foreground">{title}</div>
           {provisional && <ProvisionalBadge />}
         </div>
         {basis && <div className="mt-1 text-2xs text-muted-foreground">{basis}</div>}

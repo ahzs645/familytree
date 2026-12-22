@@ -174,7 +174,7 @@ export function DatePicker({
         aria-expanded={open}
         aria-label={ariaLabel}
         className={cn(
-          'w-full h-10 rounded-md border border-input bg-secondary text-foreground text-sm ps-3 pe-10 text-start inline-flex items-center relative',
+          'w-full h-10 rounded-md bg-secondary text-foreground text-sm ps-3 pe-10 text-start inline-flex items-center relative',
           'outline-none focus:border-primary focus:ring-2 focus:ring-primary/20',
           'hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed'
         )}
@@ -200,7 +200,7 @@ export function DatePicker({
             <div className="mb-3 space-y-2 border-b border-border pb-3">
               <div className="flex items-end gap-2">
                 <div className="flex-1 space-y-1">
-                  <label className="block text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Qualifier</label>
+                  <label className="block text-2xs font-semibold text-muted-foreground">Qualifier</label>
                   <Select
                     value={parsed.prefix}
                     onChange={(next) => {
@@ -214,7 +214,7 @@ export function DatePicker({
                   />
                 </div>
                 <div className="w-24 space-y-1">
-                  <label className="block text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Era</label>
+                  <label className="block text-2xs font-semibold text-muted-foreground">Era</label>
                   <Select
                     value={parsed.era}
                     onChange={(next) => commit({ ...parsed, era: next })}
@@ -262,7 +262,7 @@ export function DatePicker({
                   commit({ ...parsed, [field]: e.target.value });
                 }}
                 placeholder="YYYY, YYYY-MM, or YYYY-MM-DD"
-                className="w-full h-9 rounded-md border border-input bg-secondary text-xs px-2.5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                className="w-full h-9 rounded-md bg-secondary text-xs px-2.5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
               {parsed.prefix === PREFIX.INT ? (
                 <input
@@ -270,7 +270,7 @@ export function DatePicker({
                   value={parsed.phrase}
                   onChange={(e) => commit({ ...parsed, phrase: e.target.value })}
                   placeholder="Interpretation phrase, e.g. census entry"
-                  className="w-full h-9 rounded-md border border-input bg-secondary text-xs px-2.5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  className="w-full h-9 rounded-md bg-secondary text-xs px-2.5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               ) : null}
             </div>

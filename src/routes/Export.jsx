@@ -45,7 +45,7 @@ function Card({ title, description, children }) {
 }
 
 const btn = buttonClasses({ variant: 'primary', size: 'md' });
-const btnSecondary = 'bg-secondary border border-border text-foreground rounded-md px-4 py-2 text-sm hover:bg-accent disabled:opacity-60';
+const btnSecondary = 'bg-secondary text-foreground rounded-md px-4 py-2 text-sm hover:bg-accent disabled:opacity-60';
 
 export default function Export() {
   const { t } = useTranslation();
@@ -495,7 +495,7 @@ export default function Export() {
                   <select
                     value={gedcomImportMode}
                     onChange={(event) => setGedcomImportMode(event.target.value)}
-                    className="ms-2 h-8 rounded-md border border-border bg-secondary px-2 text-foreground"
+                    className="ms-2 h-8 rounded-md bg-secondary px-2 text-foreground"
                   >
                     <option value="review">{t('exportPage.gedcomImport.modeReview', { defaultValue: 'Review warnings' })}</option>
                     <option value="strict">{t('exportPage.gedcomImport.modeStrict', { defaultValue: 'Strict' })}</option>

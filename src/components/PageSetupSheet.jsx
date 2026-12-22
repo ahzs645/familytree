@@ -97,7 +97,7 @@ export function PageSetupSheet({ pageSetup, exportSettings, onApply, onCancel, t
     >
       <div className="grid grid-cols-2 gap-2">
             <label className="block">{t('charts.pageSetup.paperSize')}
-              <select ref={firstControlRef} value={draft.paperSize} onChange={(e) => set('paperSize', e.target.value)} className="w-full h-9 mt-1 rounded-md border border-border bg-secondary px-2">
+              <select ref={firstControlRef} value={draft.paperSize} onChange={(e) => set('paperSize', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2">
                 <option value="letter">{t('charts.pageSetup.paper.letter')}</option>
                 <option value="legal">{t('charts.pageSetup.paper.legal')}</option>
                 <option value="tabloid">{t('charts.pageSetup.paper.tabloid')}</option>
@@ -107,7 +107,7 @@ export function PageSetupSheet({ pageSetup, exportSettings, onApply, onCancel, t
               </select>
             </label>
             <label className="block">{t('charts.pageSetup.orientation')}
-              <select value={draft.orientation} onChange={(e) => set('orientation', e.target.value)} className="w-full h-9 mt-1 rounded-md border border-border bg-secondary px-2">
+              <select value={draft.orientation} onChange={(e) => set('orientation', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2">
                 <option value="portrait">{t('charts.pageSetup.portrait')}</option>
                 <option value="landscape">{t('charts.pageSetup.landscape')}</option>
               </select>
@@ -123,14 +123,14 @@ export function PageSetupSheet({ pageSetup, exportSettings, onApply, onCancel, t
                     min={0}
                     value={draft[`margin${side}`]}
                     onChange={(e) => set(`margin${side}`, e.target.value)}
-                    className="w-full h-9 mt-1 rounded-md border border-border bg-secondary px-2"
+                    className="w-full h-9 mt-1 rounded-md bg-secondary px-2"
                   />
                 </label>
               ))}
             </div>
           </fieldset>
           <label className="block">{t('charts.pageSetup.overlap')}
-            <input type="number" min={0} max={200} value={draft.overlap} onChange={(e) => set('overlap', e.target.value)} className="w-full h-9 mt-1 rounded-md border border-border bg-secondary px-2" />
+            <input type="number" min={0} max={200} value={draft.overlap} onChange={(e) => set('overlap', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2" />
           </label>
           <div className="space-y-1">
             <label className="flex items-center gap-2"><input type="checkbox" checked={draft.omitEmptyPages} onChange={(e) => set('omitEmptyPages', e.target.checked)} /> {t('charts.pageSetup.omitEmpty')}</label>
@@ -138,10 +138,10 @@ export function PageSetupSheet({ pageSetup, exportSettings, onApply, onCancel, t
             <label className="flex items-center gap-2"><input type="checkbox" checked={draft.printPageNumbers} onChange={(e) => set('printPageNumbers', e.target.checked)} /> {t('charts.pageSetup.pageNumbers')}</label>
           </div>
           <label className="block">{t('charts.pageSetup.watermark')}
-            <input type="text" value={draft.watermark} placeholder={t('charts.pageSetup.watermarkPlaceholder')} onChange={(e) => set('watermark', e.target.value)} className="w-full h-9 mt-1 rounded-md border border-border bg-secondary px-2" />
+            <input type="text" value={draft.watermark} placeholder={t('charts.pageSetup.watermarkPlaceholder')} onChange={(e) => set('watermark', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2" />
           </label>
           <label className="block">{t('charts.pageSetup.backgroundColor')}
-            <input type="text" value={draft.backgroundColor} placeholder={t('charts.pageSetup.backgroundPlaceholder')} onChange={(e) => set('backgroundColor', e.target.value)} className="w-full h-9 mt-1 rounded-md border border-border bg-secondary px-2" />
+            <input type="text" value={draft.backgroundColor} placeholder={t('charts.pageSetup.backgroundPlaceholder')} onChange={(e) => set('backgroundColor', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2" />
           </label>
           <fieldset className="border border-border rounded-md p-2">
             <legend className="text-muted-foreground px-1">{t('charts.pageSetup.printMargins')}</legend>
@@ -153,7 +153,7 @@ export function PageSetupSheet({ pageSetup, exportSettings, onApply, onCancel, t
                     min={0}
                     value={draft[`printMargin${side}`]}
                     onChange={(e) => set(`printMargin${side}`, e.target.value)}
-                    className="w-full h-9 mt-1 rounded-md border border-border bg-secondary px-2"
+                    className="w-full h-9 mt-1 rounded-md bg-secondary px-2"
                   />
                 </label>
               ))}
@@ -163,7 +163,7 @@ export function PageSetupSheet({ pageSetup, exportSettings, onApply, onCancel, t
             <legend className="text-muted-foreground px-1">{t('charts.pageSetup.exportSettings')}</legend>
             <div className="grid grid-cols-2 gap-2">
               <label className="block">{t('charts.pageSetup.format')}
-                <select value={draft.exportFormat} onChange={(e) => set('exportFormat', e.target.value)} className="w-full h-9 mt-1 rounded-md border border-border bg-secondary px-2">
+                <select value={draft.exportFormat} onChange={(e) => set('exportFormat', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2">
                   <option value="png">{t('charts.pageSetup.formatName.png')}</option>
                   <option value="jpeg">{t('charts.pageSetup.formatName.jpeg')}</option>
                   <option value="svg">{t('charts.pageSetup.formatName.svg')}</option>
@@ -171,12 +171,12 @@ export function PageSetupSheet({ pageSetup, exportSettings, onApply, onCancel, t
                 </select>
               </label>
               <label className="block">{t('charts.pageSetup.scale')}
-                <input type="number" min={0.25} max={4} step={0.25} value={draft.exportScale} onChange={(e) => set('exportScale', e.target.value)} className="w-full h-9 mt-1 rounded-md border border-border bg-secondary px-2" />
+                <input type="number" min={0.25} max={4} step={0.25} value={draft.exportScale} onChange={(e) => set('exportScale', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2" />
               </label>
             </div>
             {draft.exportFormat === 'jpeg' && (
               <label className="block mt-2">{t('charts.pageSetup.jpegQuality')}
-                <input type="number" min={0.1} max={1} step={0.05} value={draft.exportJpegQuality} onChange={(e) => set('exportJpegQuality', e.target.value)} className="w-full h-9 mt-1 rounded-md border border-border bg-secondary px-2" />
+                <input type="number" min={0.1} max={1} step={0.05} value={draft.exportJpegQuality} onChange={(e) => set('exportJpegQuality', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2" />
               </label>
             )}
             <label className="flex items-center gap-2 mt-2"><input type="checkbox" checked={draft.exportIncludeBackground} onChange={(e) => set('exportIncludeBackground', e.target.checked)} /> {t('charts.pageSetup.includeBackground')}</label>

@@ -83,7 +83,7 @@ export function PersonPicker({ persons, value, onChange, triggerClassName, class
         aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel}
         className={cn(
-          'w-full h-10 rounded-md border border-border bg-secondary text-foreground text-sm ps-3 pe-8 text-start outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 hover:bg-accent inline-flex items-center relative',
+          'w-full h-10 rounded-md bg-secondary text-foreground text-sm ps-3 pe-8 text-start outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 hover:bg-accent inline-flex items-center relative',
           triggerClassName
         )}
       >

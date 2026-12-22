@@ -48,7 +48,7 @@ export function FamilyTreeView({ model, activeId, loading, onPick, onEditPerson,
           </FamilyPanel>
 
           <div className="grid justify-items-center gap-2">
-            <div className="text-xs font-extrabold uppercase text-muted-foreground">{t('familyTreeView.subject', { defaultValue: 'Subject' })}</div>
+            <div className="text-xs font-extrabold text-muted-foreground">{t('familyTreeView.subject', { defaultValue: 'Subject' })}</div>
             <PersonNode person={model.subject} active onPick={onPick} onEditPerson={onEditPerson} menu={menu} large />
           </div>
 
@@ -107,7 +107,7 @@ function FamilyBand({ title, emptyText, people, onPick, onEditPerson, menu }) {
 function FamilyPanel({ title, children }) {
   return (
     <section className="rounded-md border border-border bg-card p-3.5 shadow-[0_8px_22px_rgb(0_0_0/0.06)]">
-      <div className="mb-2.5 text-xs font-extrabold uppercase text-muted-foreground">{title}</div>
+      <div className="mb-2.5 text-xs font-extrabold text-muted-foreground">{title}</div>
       {children}
     </section>
   );

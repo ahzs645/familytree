@@ -255,7 +255,7 @@ export function ToDoWizardSheet({ open, onClose, onCreated }) {
         <div className="flex-1 min-h-0 flex">
           {/* Generators */}
           <nav className="w-56 shrink-0 border-e border-border overflow-auto p-2">
-            <div className="px-2 py-1 text-2xs uppercase tracking-wide text-muted-foreground">
+            <div className="px-2 py-1 text-2xs text-muted-foreground">
               {t('todosPage.wizard.generatorsHeading')}
             </div>
             {CREATORS.map((c) => {
@@ -287,7 +287,7 @@ export function ToDoWizardSheet({ open, onClose, onCreated }) {
                   placeholder={t('todosPage.wizard.filterPlaceholder')}
                   className="flex-1 bg-background border border-border rounded-md px-2.5 py-1.5 text-sm"
                 />
-                <button onClick={toggleAllVisible} disabled={filtered.length === 0} className="text-xs border border-border bg-secondary rounded-md px-2 py-1.5 disabled:opacity-50">
+                <button onClick={toggleAllVisible} disabled={filtered.length === 0} className="text-xs bg-secondary rounded-md px-2 py-1.5 disabled:opacity-50">
                   {t('todosPage.wizard.toggleVisible')}
                 </button>
               </div>
@@ -369,7 +369,7 @@ export function ToDoWizardSheet({ open, onClose, onCreated }) {
 
       <footer className="px-5 py-3 border-t border-border flex items-center gap-3">
         {message && <div className="text-xs text-muted-foreground">{message}</div>}
-        <button onClick={onClose} disabled={busy} className="ms-auto text-sm border border-border bg-secondary rounded-md px-3 py-1.5">
+        <button onClick={onClose} disabled={busy} className="ms-auto text-sm bg-secondary rounded-md px-3 py-1.5">
           {t('todosPage.wizard.cancel')}
         </button>
         <Button variant="primary" size="md" onClick={onCreate} disabled={busy || selectedCount === 0}>

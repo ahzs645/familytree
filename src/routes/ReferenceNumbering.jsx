@@ -48,13 +48,13 @@ export default function ReferenceNumbering() {
 
         <section className="rounded-md border border-border bg-card p-4 mb-4">
           <div className="grid grid-cols-1 wide:grid-cols-[1fr_220px_auto] gap-3">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">
+            <label className="text-xs font-semibold text-muted-foreground">
               Root person
               <select value={rootId} onChange={(e) => { setRootId(e.target.value); setActivePerson(e.target.value); }} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal">
                 {persons.map((person) => <option key={person.recordName} value={person.recordName}>{person.fullName}</option>)}
               </select>
             </label>
-            <label className="text-xs font-semibold uppercase text-muted-foreground">
+            <label className="text-xs font-semibold text-muted-foreground">
               System
               <select value={system} onChange={(e) => setSystem(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal">
                 {NUMBERING_SYSTEMS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
@@ -68,7 +68,7 @@ export default function ReferenceNumbering() {
 
         <div className="overflow-x-auto rounded-md border border-border bg-card">
           <table className="w-full min-w-[30rem] text-sm">
-            <thead className="bg-muted text-xs uppercase text-muted-foreground">
+            <thead className="bg-muted text-xs text-muted-foreground">
               <tr>
                 <th className="text-start p-2">Number</th>
                 <th className="text-start p-2">Person</th>

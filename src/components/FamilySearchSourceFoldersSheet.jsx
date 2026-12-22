@@ -104,14 +104,14 @@ export function FamilySearchSourceFoldersSheet({ open, onClose }) {
                 placeholder="New folder name"
                 className="flex-1 bg-background border border-border rounded-md px-2 py-1 text-xs"
               />
-              <button disabled={busy} onClick={onAddFolder} className="text-xs border border-border bg-secondary rounded-md px-2">+ Add</button>
+              <button disabled={busy} onClick={onAddFolder} className="text-xs bg-secondary rounded-md px-2">+ Add</button>
             </div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wide">Folders</div>
+            <div className="text-xs text-muted-foreground">Folders</div>
             {folders.length === 0 && <div className="text-xs text-muted-foreground">No folders yet.</div>}
             {folders.map((folder) => {
               const count = refs.filter((ref) => ref.folderId === folder.id).length;
               return (
-                <div key={folder.id} className="rounded-md border border-border bg-secondary px-2 py-1.5">
+                <div key={folder.id} className="rounded-md bg-secondary px-2 py-1.5">
                   <div className="flex items-baseline justify-between">
                     <div className="text-sm font-medium truncate">{folder.name}</div>
                     <div className="text-xs text-muted-foreground">{count}</div>
@@ -125,13 +125,13 @@ export function FamilySearchSourceFoldersSheet({ open, onClose }) {
             })}
           </aside>
           <div className="min-h-0 overflow-auto p-3">
-            <div className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Sources</div>
+            <div className="text-xs text-muted-foreground mb-2">Sources</div>
             {sources.length === 0 && <div className="text-sm text-muted-foreground">No sources in this tree.</div>}
             <ul className="space-y-1">
               {sources.map((source) => {
                 const ref = refByRecord.get(source.recordName);
                 return (
-                  <li key={source.recordName} className="flex items-center gap-2 px-2 py-1.5 rounded-md border border-border bg-secondary">
+                  <li key={source.recordName} className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-secondary">
                     <div className="flex-1 min-w-0">
                       <div className="text-sm truncate">{source.label}</div>
                       {ref?.tags?.length > 0 && (

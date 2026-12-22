@@ -12,7 +12,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MobileFiltersMenu } from './MobileFiltersMenu.jsx';
+import { FiltersMenu } from './FiltersMenu.jsx';
 
 // The real provider reads stored preferences out of Dexie, which keeps
 // resolving after a synchronous test has torn its environment down. This
@@ -27,16 +27,16 @@ vi.mock('../../contexts/LocalizationContext.jsx', () => ({
 
 function renderMenu(props = {}) {
   return render(
-    <MobileFiltersMenu {...props}>
+    <FiltersMenu {...props}>
       <label className="flex items-center gap-2">
         <span>Smart filter</span>
         <select aria-label="Smart filter"><option>All records</option></select>
       </label>
-    </MobileFiltersMenu>,
+    </FiltersMenu>,
   );
 }
 
-describe('MobileFiltersMenu', () => {
+describe('FiltersMenu', () => {
   afterEach(() => cleanup());
 
   it('is a named button that advertises the dialog it opens', () => {
@@ -95,9 +95,9 @@ describe('MobileFiltersMenu', () => {
 
   it('keeps the action buttons out of the control stack', () => {
     render(
-      <MobileFiltersMenu actions={<button type="button">Export</button>}>
+      <FiltersMenu actions={<button type="button">Export</button>}>
         <label><span>Group by</span><select aria-label="Group by" /></label>
-      </MobileFiltersMenu>,
+      </FiltersMenu>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     const exportButton = screen.getByRole('button', { name: 'Export' });

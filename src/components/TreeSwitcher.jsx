@@ -103,7 +103,7 @@ export function TreeSwitcher({ collapsed = false }) {
           // 32px rung (see Button.jsx SIZES) so the switcher lines up with the
           // rest of the drawer; `border-input` because this is a control edge,
           // not a divider.
-          'flex h-8 items-center gap-1.5 rounded-md border border-input bg-secondary hover:bg-accent text-foreground',
+          'flex h-8 items-center gap-1.5 rounded-md bg-secondary hover:bg-accent text-foreground',
           collapsed ? 'w-8 justify-center px-0' : 'w-full px-2.5 min-w-0',
         )}
       >
@@ -128,7 +128,7 @@ export function TreeSwitcher({ collapsed = false }) {
           role="listbox"
           className="w-[280px] rounded-md border border-border bg-popover text-popover-foreground shadow-xl"
         >
-          <div className="px-3 py-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground border-b border-border">
+          <div className="px-3 py-2 text-2xs font-semibold text-muted-foreground border-b border-border">
             {t('treeSwitcher.heading', { defaultValue: 'My family trees' })}
           </div>
           <ul className="max-h-72 overflow-y-auto py-1">

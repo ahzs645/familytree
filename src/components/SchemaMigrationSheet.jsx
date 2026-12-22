@@ -92,7 +92,7 @@ export function SchemaMigrationSheet() {
             Your local data is at schema v{state.fromVersion}; this build expects v{DATASET_SCHEMA_VERSION}.
             A backup will be created automatically if you proceed.
           </p>
-          <div className="bg-secondary border border-border rounded-md p-3 text-xs space-y-1.5">
+          <div className="bg-secondary rounded-md p-3 text-xs space-y-1.5">
             <div className="font-semibold text-foreground">Planned steps</div>
             {state.steps.map((s) => (
               <div key={`${s.from}-${s.to}`} className="text-muted-foreground">
@@ -105,14 +105,14 @@ export function SchemaMigrationSheet() {
         <footer className="px-5 py-3 border-t border-border flex gap-2 justify-end flex-wrap">
           <button
             onClick={() => setReadOnly(true)}
-            className="text-sm border border-border bg-secondary rounded-md px-3 py-1.5"
+            className="text-sm bg-secondary rounded-md px-3 py-1.5"
             disabled={busy}
           >
             Open read-only
           </button>
           <button
             onClick={onMigrateWithoutBackup}
-            className="text-sm border border-border bg-secondary rounded-md px-3 py-1.5"
+            className="text-sm bg-secondary rounded-md px-3 py-1.5"
             disabled={busy}
           >
             Migrate without backup

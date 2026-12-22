@@ -9,21 +9,21 @@
 export const DEFAULT_THEME = {
   id: 'default-dark',
   name: 'Default (Dark)',
-  background: '#0f1117',
-  connector: '#3a4054',
+  background: '#0E1412',
+  connector: '#4A5A53',
   connectorWidth: 1.5,
-  text: '#e2e4eb',
-  textMuted: '#8b90a0',
-  fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif',
+  text: '#E6ECE9',
+  textMuted: '#9DABA4',
+  fontFamily: '"IBM Plex Sans Variable", "IBM Plex Sans Arabic", system-ui, sans-serif',
   nodeWidth: 180,
   nodeHeight: 54,
   nodeRadius: 8,
-  placeholderFill: '#161922',
-  placeholderStroke: '#2e3345',
+  placeholderFill: '#161E1B',
+  placeholderStroke: '#33403A',
   gender: {
-    0: { fill: '#1c2a44', stroke: '#3b6db8' }, // Male
-    1: { fill: '#3a1c33', stroke: '#b8417a' }, // Female
-    2: { fill: '#1f2330', stroke: '#3a4054' }, // UnknownGender
+    0: { fill: '#172A38', stroke: '#4E8DB8' }, // Male
+    1: { fill: '#38202A', stroke: '#C06C8A' }, // Female
+    2: { fill: '#1F2925', stroke: '#5A6A63' }, // UnknownGender
     3: { fill: '#2a1f3a', stroke: '#7c5cb8' }, // Intersex
   },
 };
@@ -32,16 +32,16 @@ const LIGHT_THEME = {
   ...DEFAULT_THEME,
   id: 'default-light',
   name: 'Default (Light)',
-  background: '#f6f7fb',
-  connector: '#bfc4d4',
-  text: '#1a1d27',
-  textMuted: '#5b6072',
+  background: '#F6F8F7',
+  connector: '#A9B7B0',
+  text: '#17211D',
+  textMuted: '#56645E',
   placeholderFill: '#ffffff',
-  placeholderStroke: '#dfe2eb',
+  placeholderStroke: '#D8E0DC',
   gender: {
-    0: { fill: '#dfeaff', stroke: '#5b8be0' }, // Male
-    1: { fill: '#fbe1ee', stroke: '#cc6499' }, // Female
-    2: { fill: '#eef0f6', stroke: '#bfc4d4' }, // Unknown
+    0: { fill: '#E2EEF6', stroke: '#4C86AF' }, // Male
+    1: { fill: '#F9E6EC', stroke: '#BD6482' }, // Female
+    2: { fill: '#EDF1EF', stroke: '#A9B7B0' }, // Unknown
     3: { fill: '#ece4f6', stroke: '#9374c7' }, // Intersex
   },
 };

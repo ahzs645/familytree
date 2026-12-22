@@ -26,7 +26,7 @@ export function ToolbarOverflow({ label, children, className, align = 'end' }) {
   return (
     <details ref={ref} className={cn('relative shrink-0', className)}>
       <summary
-        className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-md border border-border bg-secondary text-foreground hover:bg-accent [&::-webkit-details-marker]:hidden"
+        className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-md bg-secondary text-foreground hover:bg-accent [&::-webkit-details-marker]:hidden"
         aria-label={label}
       >
         <Ellipsis size={18} />

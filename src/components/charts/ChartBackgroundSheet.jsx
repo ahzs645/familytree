@@ -144,7 +144,7 @@ export function ChartBackgroundSheet({ open, value, onApply, onClose }) {
           </div>
         </div>
         <footer className="px-5 py-3 border-t border-border flex gap-2 justify-end">
-          <button onClick={() => onApply('')} className="text-sm border border-border bg-secondary rounded-md px-3 py-1.5">Clear</button>
+          <button onClick={() => onApply('')} className="text-sm bg-secondary rounded-md px-3 py-1.5">Clear</button>
           <Button variant="primary" size="md" onClick={() => onApply(serializeBackgroundSpec(spec))}>
             Apply
           </Button>

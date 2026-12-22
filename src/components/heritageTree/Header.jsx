@@ -166,7 +166,7 @@ export default function Header({
               ref={overflowRef}
               type="button"
               onClick={() => setOverflowOpen((open) => !open)}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-secondary text-foreground hover:bg-accent"
+              className="flex h-8 w-8 items-center justify-center rounded-md bg-secondary text-foreground hover:bg-accent"
               aria-label={t('heritageTree.moreActions')}
               aria-haspopup="menu"
               aria-expanded={overflowOpen}

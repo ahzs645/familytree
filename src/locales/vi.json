@@ -1708,7 +1708,8 @@
     "dataHint": "Nhập một tệp cây gia phả khác, hoặc xoá mọi thứ đang lưu trong trình duyệt này.",
     "dataTitle": "Dữ liệu",
     "importFile": "Nhập tệp",
-    "untitledTree": "Cây gia phả của bạn"
+    "untitledTree": "Cây gia phả của bạn",
+    "treeActions": "Thao tác khác cho {name}"
   },
   "import": {
     "body": "Thả thư mục .mftpkg, tệp .mftsql, cơ sở dữ liệu SQLite, GEDCOM .ged/.uged/.uged16, GedZip .zip hoặc bản xuất .json. Dữ liệu được lưu cục bộ trong IndexedDB của trình duyệt và không bao giờ rời khỏi thiết bị của bạn.",
@@ -2024,7 +2025,8 @@
     "themeCompact": "Gọn",
     "themePresentation": "Trình chiếu",
     "unknownGroup": "Không xác định",
-    "filters": "Bộ lọc"
+    "filters": "Bộ lọc",
+    "filtersActive": "{label}, {count} đang bật"
   },
   "marriageList": {
     "emptyHint": "Các dòng gia đình sẽ hiện ở đây sau khi bản ghi bạn đời được nhập hoặc tạo.",
@@ -2408,7 +2410,11 @@
     "websites": "Trang web",
     "welcome": "Chào mừng",
     "workspace": "Không gian làm việc",
-    "worldHistory": "Lịch sử thế giới"
+    "worldHistory": "Lịch sử thế giới",
+    "more": "Xem thêm",
+    "primary": "Điều hướng chính",
+    "lightMode": "Chế độ sáng",
+    "darkMode": "Chế độ tối"
   },
   "newPerson": {
     "confirmBody": "Thao tác này tạo một bản ghi người trống trong cây của bạn, sẵn sàng để sửa.",

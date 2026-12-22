@@ -5,7 +5,7 @@ import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { Button } from '../ui/Button.jsx';
 import { SectionConfigurationSheet } from './SectionConfigurationSheet.jsx';
 
-const controlClass = 'h-10 min-w-0 flex-1 rounded-md border border-border bg-secondary px-2.5 text-sm text-secondary-foreground outline-none focus:border-primary';
+const controlClass = 'h-10 min-w-0 flex-1 rounded-md bg-secondary px-2.5 text-sm text-secondary-foreground outline-none focus:border-primary';
 
 export function SectionEditor({
   section,

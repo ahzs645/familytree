@@ -429,7 +429,7 @@ export default function TribalAffiliations() {
             <option value="">{t('related.selectPerson', { defaultValue: 'Select person…' })}</option>
             {model.people.map((person) => <option key={person.record.recordName} value={person.record.recordName}>{person.label}</option>)}
           </select>
-          <button onClick={addMember} disabled={!personId} className="bg-secondary border border-border rounded-md px-3 py-1.5 text-xs disabled:opacity-50">
+          <button onClick={addMember} disabled={!personId} className="bg-secondary rounded-md px-3 py-1.5 text-xs disabled:opacity-50">
             {t('common.add', { defaultValue: 'Add' })}
           </button>
         </div>

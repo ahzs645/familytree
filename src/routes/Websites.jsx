@@ -37,7 +37,7 @@ import { useModal } from '../contexts/ModalContext.jsx';
 import { PageTitle } from '../components/ui/PageTitle.jsx';
 
 const buttonPrimary = buttonClasses({ variant: 'primary', size: 'md' });
-const buttonSecondary = 'rounded-md border border-border bg-secondary px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50';
+const buttonSecondary = 'rounded-md bg-secondary px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50';
 const inputClass = formClasses.input;
 
 export default function Websites() {
@@ -349,7 +349,7 @@ export default function Websites() {
               Configure and publish a static family website. Data import/export remains in <Link to="/export" className="text-interactive hover:underline">Import & Export</Link>.
             </p>
           </div>
-          <Link to="/publish" className="ms-auto rounded-md border border-border bg-secondary px-3 py-2 text-xs font-medium hover:bg-accent">
+          <Link to="/publish" className="ms-auto rounded-md bg-secondary px-3 py-2 text-xs font-medium hover:bg-accent">
             Publish hub
           </Link>
         </div>

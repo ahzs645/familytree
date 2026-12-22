@@ -51,7 +51,7 @@ function builtinsForCategory(category) {
 }
 
 const input = 'w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm';
-const button = 'rounded-md border border-border bg-secondary px-3 py-1.5 text-sm font-medium hover:bg-accent';
+const button = 'rounded-md bg-secondary px-3 py-1.5 text-sm font-medium hover:bg-accent';
 const buttonPrimary = buttonClasses({ variant: 'primary', size: 'md' });
 
 export default function CustomTypes() {

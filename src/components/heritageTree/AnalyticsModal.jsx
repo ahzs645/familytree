@@ -9,7 +9,7 @@ import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 
 const SECTION = 'border-b border-border px-5 py-4 last:border-b-0';
 const SECTION_TITLE = 'mb-2 text-sm font-semibold';
-const SUB_TITLE = 'mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground';
+const SUB_TITLE = 'mb-1 text-xs font-semibold text-muted-foreground';
 const STATS_LIST = 'flex flex-col';
 const STATS_ROW = 'flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border py-2 last:border-b-0';
 const STATS_VALUE = 'text-muted-foreground';

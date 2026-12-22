@@ -56,7 +56,7 @@ function ResultList({ items, columns }) {
 }
 
 const btnPrimary = buttonClasses({ variant: 'primary', size: 'sm' });
-const btnSecondary = 'bg-secondary border border-border text-foreground rounded-md px-3 py-1.5 text-xs hover:bg-accent disabled:opacity-60';
+const btnSecondary = 'bg-secondary text-foreground rounded-md px-3 py-1.5 text-xs hover:bg-accent disabled:opacity-60';
 const inputClass = 'bg-background text-foreground border border-border rounded-md px-2 py-1 text-xs';
 
 export default function Maintenance() {
@@ -92,16 +92,16 @@ export default function Maintenance() {
           <h2 className="text-sm font-semibold mb-2">Related tools</h2>
           <p className="text-xs text-muted-foreground mb-3">Hub links to maintenance workflows that live elsewhere in the app.</p>
           <div className="grid grid-cols-2 wide:grid-cols-4 gap-2 text-sm">
-            <Link to="/duplicates" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Duplicates</Link>
-            <Link to="/search-and-replace" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Search &amp; Replace</Link>
-            <Link to="/export" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Merge / Import</Link>
-            <Link to="/backup" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Backup / Restore</Link>
-            <Link to="/places" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Places &amp; Geocoding</Link>
-            <Link to="/change-log" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Change Log / Purge</Link>
-            <Link to="/plausibility" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Plausibility Checks</Link>
-            <Link to="/labels" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Labels</Link>
-            <Link to="/smart-filters" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Smart Filters</Link>
-            <Link to="/custom-types" className="rounded-md border border-border bg-secondary px-3 py-2 hover:bg-accent">Custom Types</Link>
+            <Link to="/duplicates" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Duplicates</Link>
+            <Link to="/search-and-replace" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Search &amp; Replace</Link>
+            <Link to="/export" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Merge / Import</Link>
+            <Link to="/backup" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Backup / Restore</Link>
+            <Link to="/places" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Places &amp; Geocoding</Link>
+            <Link to="/change-log" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Change Log / Purge</Link>
+            <Link to="/plausibility" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Plausibility Checks</Link>
+            <Link to="/labels" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Labels</Link>
+            <Link to="/smart-filters" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Smart Filters</Link>
+            <Link to="/custom-types" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Custom Types</Link>
           </div>
         </div>
 

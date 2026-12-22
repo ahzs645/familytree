@@ -5,7 +5,7 @@ import { ListPageHeader, SortableListTable } from '../components/lists/SortableL
 import { ConfigurableListTable } from '../components/lists/ConfigurableListTable.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { GroupBySelect } from '../components/lists/GroupBySelect.jsx';
-import { MobileFiltersMenu } from '../components/lists/MobileFiltersMenu.jsx';
+import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
 import { useColumnVisibility } from '../components/lists/useColumnVisibility.js';
 import { useGroupProfile } from '../components/lists/useGroupProfile.js';
@@ -219,7 +219,7 @@ export default function Families() {
           initialSortKey={sortProfile.sortKey}
           groupBy={groupProfile.activeGroup?.key === 'none' ? null : groupProfile.activeGroup}
           toolbar={(
-            <MobileFiltersMenu>
+            <FiltersMenu>
               {scopeFilter}
               <label className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground whitespace-nowrap">{t('sortProfiles.label')}</span>
@@ -240,7 +240,7 @@ export default function Families() {
                 onChange={groupProfile.setGroupKey}
                 options={groupOptions}
               />
-            </MobileFiltersMenu>
+            </FiltersMenu>
           )}
         />
       ) : (

@@ -209,7 +209,7 @@ export function SortableListTable({
                   if (content === '' || content == null) return null;
                   return (
                     <div key={column.key} className="flex gap-2 py-0.5">
-                      <span className="text-2xs uppercase tracking-wide text-muted-foreground min-w-20 shrink-0 pt-0.5">{column.label}</span>
+                      <span className="text-2xs text-muted-foreground min-w-20 shrink-0 pt-0.5">{column.label}</span>
                       <span className={`min-w-0 flex-1 ${column.cellClassName || ''}`}>{content}</span>
                     </div>
                   );
@@ -238,7 +238,7 @@ export function SortableListTable({
                     <th
                       key={column.key}
                       scope="col"
-                      className={`text-start text-2xs uppercase font-semibold tracking-wide text-muted-foreground px-3 py-2 ${column.className || ''}`}
+                      className={`text-start text-2xs font-semibold text-muted-foreground px-3 py-2 ${column.className || ''}`}
                     >
                       {column.sortable === false ? (
                         column.label

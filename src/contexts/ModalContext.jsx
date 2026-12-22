@@ -222,7 +222,7 @@ function ModalView({ modal, onClose }) {
                 onChange={(e) => setValue(e.target.value)}
                 placeholder={modal.placeholder || ''}
                 rows={4}
-                className="w-full bg-secondary border border-border rounded-md px-2.5 py-1.5 text-sm"
+                className="w-full bg-secondary rounded-md px-2.5 py-1.5 text-sm"
               />
             ) : (
               <input
@@ -231,7 +231,7 @@ function ModalView({ modal, onClose }) {
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
                 placeholder={modal.placeholder || ''}
-                className="w-full bg-secondary border border-border rounded-md px-2.5 py-1.5 text-sm"
+                className="w-full bg-secondary rounded-md px-2.5 py-1.5 text-sm"
               />
             )
           )}
@@ -241,7 +241,7 @@ function ModalView({ modal, onClose }) {
             <button
               type="button"
               onClick={cancel}
-              className="text-sm border border-border bg-secondary rounded-md px-3 py-1.5"
+              className="text-sm bg-secondary rounded-md px-3 py-1.5"
             >
               {cancelLabel}
             </button>

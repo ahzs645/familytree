@@ -90,7 +90,7 @@ export function ContextualActionRail({ personId = '', familyId = '', recordType 
 
       {scoped.length > 0 && (
         <section className="grid gap-0.5 border-t border-border pt-3">
-          <h3 className="mb-0.5 px-2.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="mb-0.5 px-2.5 text-2xs font-semibold text-muted-foreground">
             {t('contextActions.group.openIn', { defaultValue: 'Open This Record In' })}
           </h3>
           {scoped.map(row)}
@@ -118,7 +118,7 @@ export function ContextualActionRail({ personId = '', familyId = '', recordType 
           <div className="mt-1.5 grid gap-2.5">
             {overflow.map((group) => (
               <section key={group.id} className="grid gap-0.5">
-                <h3 className="px-2.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <h3 className="px-2.5 text-2xs font-semibold text-muted-foreground">
                   {t(`contextActions.group.${group.id}`)}
                 </h3>
                 {group.actions.map(row)}

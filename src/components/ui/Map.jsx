@@ -1094,7 +1094,7 @@ export function Map({
               id="map-basemap"
               value={preferences.basemap}
               onChange={(event) => updatePreference({ basemap: event.target.value })}
-              className="h-10 shrink-0 rounded-md border border-input bg-secondary px-2 text-xs text-foreground fine:h-8"
+              className="h-10 shrink-0 rounded-md bg-secondary px-2 text-xs text-foreground fine:h-8"
               title={t('map.controls.basemapHint', { defaultValue: 'Basemap style' })}
             >
               <option value="auto">{t('map.controls.basemapAuto', { defaultValue: 'Auto' })}</option>
@@ -1102,7 +1102,7 @@ export function Map({
               <option value="voyager">{t('map.controls.basemapVoyager', { defaultValue: 'Voyager' })}</option>
               <option value="dark">{t('map.controls.basemapDark', { defaultValue: 'Dark' })}</option>
             </select>
-            <label className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-input bg-secondary px-2 text-foreground fine:h-8" title={t('map.controls.labelsHint', { defaultValue: 'Toggle map labels' })}>
+            <label className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-secondary px-2 text-foreground fine:h-8" title={t('map.controls.labelsHint', { defaultValue: 'Toggle map labels' })}>
               <input
                 type="checkbox"
                 checked={preferences.showLabels}
@@ -1111,7 +1111,7 @@ export function Map({
               {t('map.controls.labels', { defaultValue: 'Labels' })}
             </label>
             {markers.length >= 60 ? (
-              <label className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-input bg-secondary px-2 text-foreground fine:h-8" title={t('map.controls.clusterHint', { defaultValue: 'Cluster nearby markers' })}>
+              <label className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-secondary px-2 text-foreground fine:h-8" title={t('map.controls.clusterHint', { defaultValue: 'Cluster nearby markers' })}>
                 <input
                   type="checkbox"
                   checked={preferences.markerClustering}

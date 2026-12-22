@@ -14,7 +14,7 @@ export function TreeArtwork({ snapshot, className = 'h-12 w-12' }) {
   if ((artwork.mode === 'single' || artwork.mode === 'mosaic') && images.length) {
     const visible = artwork.mode === 'single' ? images.slice(0, 1) : images.slice(0, artwork.gridSize ** 2);
     return (
-      <span className={`${className} grid shrink-0 overflow-hidden rounded-lg border border-border bg-secondary ${GRID_CLASSES[artwork.mode === 'single' ? 1 : artwork.gridSize]}`} aria-hidden>
+      <span className={`${className} grid shrink-0 overflow-hidden rounded-lg bg-secondary ${GRID_CLASSES[artwork.mode === 'single' ? 1 : artwork.gridSize]}`} aria-hidden>
         {visible.map((src, index) => <img key={`${index}-${src.slice(-16)}`} src={src} alt="" className="h-full min-h-0 w-full object-cover" />)}
       </span>
     );

@@ -61,7 +61,7 @@ import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
 import { GroupBySelect } from '../components/lists/GroupBySelect.jsx';
-import { MobileFiltersMenu } from '../components/lists/MobileFiltersMenu.jsx';
+import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
 import { useGroupProfile } from '../components/lists/useGroupProfile.js';
 import { useSortProfile } from '../components/lists/useSortProfile.js';
 import { Select } from '../components/ui/Select.jsx';
@@ -629,7 +629,7 @@ export default function Places() {
   // the pattern /persons already used. The column chooser stays behind: it is
   // a popover, and a popover inside this panel is a popover inside a popover.
   const listToolbar = isMobile ? (
-    <MobileFiltersMenu>{filterControls}</MobileFiltersMenu>
+    <FiltersMenu>{filterControls}</FiltersMenu>
   ) : (
     <>
       {filterControls}
@@ -694,7 +694,7 @@ export default function Places() {
 
       <Section title={`Place Details · ${details.length}`} accent={ACCENTS.details}
         controls={<button onClick={() => setValues((v) => ({ ...v, details: [...(v.details || []), { name: '' }] }))}
-          className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">Add Detail</button>}>
+          className="text-xs bg-secondary rounded-md px-2.5 py-1.5">Add Detail</button>}>
         {details.length === 0 ? (
           <Empty title="No place details" hint="Use the button above to add one." />
         ) : (
@@ -741,12 +741,12 @@ export default function Places() {
         </div>
         <div className="flex flex-wrap gap-2 mt-3">
           <Button variant="primary" size="sm" onClick={() => setShowNewPlaceSheet(true)}>+ New Place</Button>
-          <button onClick={onLookupPlace} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('placeLookup.actions.lookupPlace')}</button>
-          <button onClick={onLookupGeoName} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">GeoName ID</button>
-          <button onClick={onBatchLookup} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5" title={t('placeLookup.batch.openHint')}>{t('placeLookup.batch.open')}</button>
-          <button onClick={onBatchGeoName} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5" title={`Find GeoName IDs for up to ${Number(mapPrefs.batchLimit) || 10} places without one`}>Match GeoName IDs</button>
-          <button onClick={onConvertToDetails} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5" title="Generate PlaceDetail rows from the current place components">Place to Details</button>
-          <button onClick={() => setShowConvertSheet(true)} disabled={!activeId} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5" title="Collapse this Place into a PlaceDetail of a parent place">Convert to Detail…</button>
+          <button onClick={onLookupPlace} className="text-xs bg-secondary rounded-md px-2.5 py-1.5">{t('placeLookup.actions.lookupPlace')}</button>
+          <button onClick={onLookupGeoName} className="text-xs bg-secondary rounded-md px-2.5 py-1.5">GeoName ID</button>
+          <button onClick={onBatchLookup} className="text-xs bg-secondary rounded-md px-2.5 py-1.5" title={t('placeLookup.batch.openHint')}>{t('placeLookup.batch.open')}</button>
+          <button onClick={onBatchGeoName} className="text-xs bg-secondary rounded-md px-2.5 py-1.5" title={`Find GeoName IDs for up to ${Number(mapPrefs.batchLimit) || 10} places without one`}>Match GeoName IDs</button>
+          <button onClick={onConvertToDetails} className="text-xs bg-secondary rounded-md px-2.5 py-1.5" title="Generate PlaceDetail rows from the current place components">Place to Details</button>
+          <button onClick={() => setShowConvertSheet(true)} disabled={!activeId} className="text-xs bg-secondary rounded-md px-2.5 py-1.5" title="Collapse this Place into a PlaceDetail of a parent place">Convert to Detail…</button>
         </div>
         </Section>
       </div>
@@ -776,7 +776,7 @@ export default function Places() {
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-5">
         <div>
           <Section title="Media" accent={ACCENTS.media}
-            controls={<button onClick={() => navigate(`/views/media-gallery?targetId=${encodeURIComponent(activeId)}&targetType=Place`)} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">Open Gallery</button>}>
+            controls={<button onClick={() => navigate(`/views/media-gallery?targetId=${encodeURIComponent(activeId)}&targetType=Place`)} className="text-xs bg-secondary rounded-md px-2.5 py-1.5">Open Gallery</button>}>
             <MediaRelationsEditor ownerRecordName={activeId} ownerRecordType="Place" />
           </Section>
           <Section title="Notes" accent={ACCENTS.notes}>
@@ -987,7 +987,7 @@ function Empty({ title, hint }) {
 function ReadOnly({ label, value }) {
   return (
     <div className="mb-2 last:mb-0">
-      <div className="text-2xs text-muted-foreground uppercase tracking-wide">{label}</div>
+      <div className="text-2xs text-muted-foreground">{label}</div>
       <div className="text-sm">{value}</div>
     </div>
   );

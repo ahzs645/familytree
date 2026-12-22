@@ -2,13 +2,12 @@
  * Home route — dashboard, branched on whether the current tree has records.
  *
  * Loaded (`hasData`), top to bottom:
- *   - Current tree panel: artwork, tree name, record total, per-type stat
- *     tiles, and the primary way back in — a "Continue to <view>" button that
- *     honours `prefs.general.startRoute` instead of hard-coding /tree.
+ *   - Current tree: name, record counts that open their lists, and the primary
+ *     way back in — a "Continue to <view>" button that honours
+ *     `prefs.general.startRoute` instead of hard-coding /tree.
  *   - Next anniversaries (max 4)
  *   - Saved trees ("My family trees")
- *   - Data footer, pinned to the bottom of the column: a collapsed import and
- *     the demoted "Clear data".
+ *   - Data footer: a collapsed import and the demoted "Clear data".
  *
  * First run (no records), top to bottom:
  *   - Hero (title + body)
@@ -24,9 +23,12 @@
  *
  * Wayfinding lives in the sidebar; this page no longer mirrors it.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
-import { Button } from '../components/ui/Button.jsx';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router';
+import { ArrowRight, Ellipsis, Star } from 'lucide-react';
+import { AnchoredPopover } from '../components/ui/AnchoredPopover.jsx';
+import { Button, buttonClasses } from '../components/ui/Button.jsx';
+import { Select } from '../components/ui/Select.jsx';
 import { ImportDropZone } from '../components/ImportDropZone.jsx';
 import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
 import { useModal } from '../contexts/ModalContext.jsx';
@@ -194,11 +196,11 @@ export function Home() {
     defaultValue: functionByRoute(continueRoute)?.label || continueRoute,
   });
   const statTiles = summary ? [
-    { key: 'persons', label: t('nav.persons'), value: summary.types?.Person || 0 },
-    { key: 'families', label: t('nav.families'), value: summary.types?.Family || 0 },
-    { key: 'events', label: t('nav.events'), value: summary.types?.PersonEvent || 0 },
-    { key: 'places', label: t('nav.places'), value: summary.types?.Place || 0 },
-    { key: 'sources', label: t('nav.sources'), value: summary.types?.Source || 0 },
+    { to: '/persons', label: t('nav.persons'), value: summary.types?.Person || 0 },
+    { to: '/families', label: t('nav.families'), value: summary.types?.Family || 0 },
+    { to: '/events', label: t('nav.events'), value: summary.types?.PersonEvent || 0 },
+    { to: '/places', label: t('nav.places'), value: summary.types?.Place || 0 },
+    { to: '/sources', label: t('nav.sources'), value: summary.types?.Source || 0 },
   ] : [];
 
   // First-run: no data, no library, no active pointer → guide the user
@@ -212,12 +214,9 @@ export function Home() {
   }
 
   return (
-    <div className="px-4 sm:px-6 py-6 sm:py-8 pb-16 h-full overflow-auto">
+    <div className="h-full overflow-auto px-4 pb-12 pt-5 sm:px-6 sm:pt-10">
       {artworkSnapshot && <TreeArtworkEditorSheet snapshot={artworkSnapshot} onClose={closeArtwork} onSaved={reload} />}
-      {/* min-h-full + gap: the sections stack from the top and the data footer
-          takes `mt-auto`, so a short loaded page ends at the bottom of the
-          column instead of trailing off into a third of an empty viewport. */}
-      <div className="min-h-full flex flex-col gap-8">
+      <div className="mx-auto flex max-w-4xl flex-col gap-9">
         {!hasData && (
           <>
             <section>
@@ -249,7 +248,7 @@ export function Home() {
                     const count = await loadSampleTree();
                     if (count) navigate('/tree');
                   }}
-                  className="bg-secondary border border-border rounded-md px-3 py-1.5 hover:bg-accent"
+                  className="bg-secondary rounded-md px-3 py-1.5 hover:bg-accent"
                 >
                   {t('home.loadSample')}
                 </button>
@@ -260,140 +259,143 @@ export function Home() {
         )}
 
         {hasData && (
-          <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
-            <div className="flex flex-wrap items-center gap-4">
-              {activeSnapshot && <TreeArtwork snapshot={activeSnapshot} className="h-14 w-14" />}
+          <section>
+            <div className="flex items-start gap-4">
+              {activeSnapshot && <TreeArtwork snapshot={activeSnapshot} className="hidden h-16 w-16 sm:inline-flex" />}
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  {t('home.currentTree', { defaultValue: 'Current tree' })}
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-bold truncate">
-                  {activeSnapshot?.name || t('home.untitledTree', { defaultValue: 'Your family tree' })}
+                <h2 className="text-2xl font-semibold leading-tight text-balance sm:text-3xl">
+                  <bdi>{activeSnapshot?.name || t('home.untitledTree')}</bdi>
                 </h2>
-                <div className="text-sm text-muted-foreground mt-0.5">
-                  {t('common.records', { count: summary?.total || 0 })}
-                  {activeSnapshot
-                    ? ` · ${t('home.treeUpdated', { date: new Date(activeSnapshot.updatedAt).toLocaleString(localeForFormat) })}`
-                    : ''}
-                </div>
-              </div>
-              <div className="flex flex-col items-stretch gap-1">
-                <Button variant="primary" size="md" onClick={() => navigate(continueRoute)}>
-                  {t('home.continueTo', { defaultValue: 'Continue to {view}', view: continueLabel })}
-                </Button>
-                <span className="text-2xs text-muted-foreground text-center">
-                  {t('home.continueHint', { defaultValue: 'Your start view — change it in Settings.' })}
-                </span>
+                {activeSnapshot ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t('home.treeUpdated', { date: formatUpdated(activeSnapshot.updatedAt, localeForFormat) })}
+                  </p>
+                ) : null}
               </div>
             </div>
-            {statTiles.length > 0 && (
-              <dl className="mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                {statTiles.map((tile) => (
-                  <div key={tile.key} className="rounded-lg border border-border bg-background p-4">
-                    <dt className="text-xs text-muted-foreground">{tile.label}</dt>
-                    <dd className="text-2xl font-bold mt-1">{tile.value.toLocaleString(localeForFormat)}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
+
+            {/* The counts are the way into each list, not a scoreboard. */}
+            <ul className="mt-5 flex flex-wrap gap-x-1 gap-y-1 -mx-3">
+              {statTiles.map((tile) => (
+                <li key={tile.to}>
+                  <Link to={tile.to} className="block rounded-lg px-3 py-2 hover:bg-accent">
+                    <span className="block text-2xl font-semibold tabular-nums">{tile.value.toLocaleString(localeForFormat)}</span>
+                    <span className="block text-sm text-muted-foreground">{tile.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Button variant="primary" size="md" className="w-full gap-2 px-4 sm:w-auto" onClick={() => navigate(continueRoute)}>
+                {t('home.continueTo', { view: continueLabel })}
+                <ArrowRight size={16} className="rtl:-scale-x-100" aria-hidden="true" />
+              </Button>
+              <Link to="/person/new" className={buttonClasses({ variant: 'secondary', size: 'md', className: 'flex-1 px-4 sm:flex-none' })}>
+                {t('persons.newPerson')}
+              </Link>
+              <Link to="/search" className={buttonClasses({ variant: 'secondary', size: 'md', className: 'flex-1 px-4 sm:flex-none' })}>
+                {t('nav.search')}
+              </Link>
+            </div>
           </section>
         )}
 
         {upcomingAnniversaries.length > 0 && (
           <section>
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('home.nextAnniversaries')}</h2>
-              <button type="button" onClick={() => navigate('/anniversaries')} className="text-xs text-interactive hover:underline">{t('home.openList')}</button>
-            </div>
-            {/* Fixed columns rather than auto-fill: at most four cards, so
-                auto-fill left a wide desktop row two columns short. */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <SectionHeading title={t('home.nextAnniversaries')}>
+              <Link to="/anniversaries" className="text-sm font-medium text-interactive hover:underline">{t('home.openList')}</Link>
+            </SectionHeading>
+            <ul className="overflow-hidden rounded-xl bg-card">
               {upcomingAnniversaries.map((row) => (
-                <button
-                  key={`${row.personId}-${row.type}-${row.month}-${row.day}`}
-                  type="button"
-                  onClick={() => navigate(`/person/${row.personId}`)}
-                  className="text-start rounded-lg border border-border bg-card p-3 hover:bg-accent"
-                >
-                  <div className="text-sm font-semibold truncate">{row.personName}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {translateAnniversaryType(t, row.type)} · {row.monthDayLabel}
-                    {row.yearLabel ? ` · ${translateYearLabel(t, row.yearLabel)}` : ''}
-                  </div>
-                  <div className="text-2xs text-muted-foreground mt-1">
-                    {row.daysUntil === 0
-                      ? t('home.today')
-                      : t('home.inDays', { count: row.daysUntil })}
-                    {row.year ? ` · ${t('home.yearsAgo', { count: new Date().getFullYear() - row.year })}` : ''}
-                  </div>
-                </button>
+                <li key={`${row.personId}-${row.type}-${row.month}-${row.day}`} className="border-b border-border last:border-b-0">
+                  <Link to={`/person/${row.personId}`} className="flex items-center gap-4 px-4 py-3 hover:bg-accent">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium"><bdi>{row.personName}</bdi></span>
+                      <span className="block text-sm text-muted-foreground">
+                        {translateAnniversaryType(t, row.type)}, {row.monthDayLabel}
+                        {row.yearLabel ? ` ${translateYearLabel(t, row.yearLabel)}` : ''}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-end text-sm">
+                      <span className="block font-medium">
+                        {row.daysUntil === 0 ? t('home.today') : t('home.inDays', { count: row.daysUntil })}
+                      </span>
+                      {row.year ? (
+                        <span className="block text-muted-foreground">{t('home.yearsAgo', { count: new Date().getFullYear() - row.year })}</span>
+                      ) : null}
+                    </span>
+                  </Link>
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         )}
 
         {snapshots.length > 0 && (
           <section>
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('home.myTrees')}</h2>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="bg-secondary border border-border rounded-md px-2 py-1 text-xs"
-                aria-label={t('home.sortAria')}
-              >
-                <option value="favorites">{t('home.sortFavorites')}</option>
-                <option value="updatedAt">{t('home.sortUpdated')}</option>
-                <option value="name">{t('home.sortName')}</option>
-              </select>
-            </div>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-3">
+            <SectionHeading title={t('home.myTrees')}>
+              {snapshots.length > 1 ? (
+                <Select
+                  value={sortBy}
+                  onChange={setSortBy}
+                  options={[
+                    { value: 'favorites', label: t('home.sortFavorites') },
+                    { value: 'updatedAt', label: t('home.sortUpdated') },
+                    { value: 'name', label: t('home.sortName') },
+                  ]}
+                  ariaLabel={t('home.sortAria')}
+                  triggerClassName="h-10 text-xs fine:h-8"
+                />
+              ) : null}
+            </SectionHeading>
+            <ul className="overflow-hidden rounded-xl bg-card">
               {snapshots.map((snapshot) => {
                 const isActive = snapshot.id === activeTreeId;
+                const favoriteLabel = snapshot.favorite ? t('home.treeUnfavorite') : t('home.treeFavorite');
                 return (
-                <li key={snapshot.id} className={`p-4 rounded-xl border bg-card ${isActive ? 'border-primary ring-1 ring-primary/30' : 'border-border'}`}>
-                  <div className="flex items-start justify-between gap-2 mb-1">
-                    <TreeArtwork snapshot={snapshot} className="h-14 w-14" />
+                  <li key={snapshot.id} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0">
+                    <TreeArtwork snapshot={snapshot} className="h-11 w-11" />
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold truncate">
-                        {snapshot.favorite && <span aria-hidden className="text-yellow-500 me-1">★</span>}
-                        {snapshot.name}
-                        {isActive && (
-                          <span className="ms-2 inline-block rounded-full bg-primary/15 text-interactive text-2xs font-semibold uppercase tracking-wide px-1.5 py-0.5 align-middle">
-                            {t('home.treeCurrent', { defaultValue: 'Current' })}
-                          </span>
-                        )}
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-medium"><bdi>{snapshot.name}</bdi></span>
+                        {isActive ? (
+                          <span className="shrink-0 rounded-full bg-selected px-2 py-0.5 text-xs font-medium text-interactive">{t('home.treeCurrent')}</span>
+                        ) : null}
                       </div>
-                      <div className="text-2xs text-muted-foreground mt-0.5">
+                      <div className="truncate text-sm text-muted-foreground">
                         {t('home.treeStats', {
                           records: snapshot.recordCount.toLocaleString(localeForFormat),
                           assets: snapshot.assetCount.toLocaleString(localeForFormat),
                         })}
                         {snapshot.label ? ` · ${snapshot.label}` : ''}
                       </div>
-                      <div className="text-2xs text-muted-foreground">
-                        {t('home.treeUpdated', { date: new Date(snapshot.updatedAt).toLocaleString(localeForFormat) })}
-                      </div>
                     </div>
-                    <button
-                      type="button"
+                    {isActive ? null : (
+                      <Button onClick={() => onRestore(snapshot)} disabled={busy}>{t('home.treeOpen')}</Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => onFavorite(snapshot)}
                       disabled={busy}
-                      title={snapshot.favorite ? t('home.treeUnfavorite') : t('home.treeFavorite')}
-                      aria-label={snapshot.favorite ? t('home.treeUnfavorite') : t('home.treeFavorite')}
-                      className="text-lg text-muted-foreground hover:text-yellow-500"
+                      title={favoriteLabel}
+                      aria-label={favoriteLabel}
+                      aria-pressed={Boolean(snapshot.favorite)}
                     >
-                      {snapshot.favorite ? '★' : '☆'}
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 mt-3">
-                    <Button variant="primary" size="sm" onClick={() => onRestore(snapshot)} disabled={busy || isActive} className="py-1">{isActive ? t('home.treeCurrentBtn', { defaultValue: 'Open' }) : t('home.treeOpen')}</Button>
-                    <button onClick={() => onRename(snapshot)} disabled={busy} className="text-xs border border-border bg-secondary rounded-md px-2.5 py-1 hover:bg-accent">{t('home.treeRename')}</button>
-                    <button onClick={() => onLabel(snapshot)} disabled={busy} className="text-xs border border-border bg-secondary rounded-md px-2.5 py-1 hover:bg-accent">{t('home.treeLabel')}</button>
-                    <button onClick={() => onArtwork(snapshot)} disabled={busy} className="text-xs border border-border bg-secondary rounded-md px-2.5 py-1 hover:bg-accent">{t('home.treeArtwork')}</button>
-                    <button onClick={() => onDelete(snapshot)} disabled={busy} className="text-xs border border-border bg-transparent text-destructive-text rounded-md px-2.5 py-1 hover:bg-destructive/10 ms-auto">{t('home.treeDelete')}</button>
-                  </div>
-                </li>
+                      <Star size={17} aria-hidden="true" className={snapshot.favorite ? 'fill-warning text-warning' : 'text-muted-foreground'} />
+                    </Button>
+                    <TreeMenu
+                      label={t('home.treeActions', { name: snapshot.name })}
+                      disabled={busy}
+                      items={[
+                        { label: t('home.treeRename'), onSelect: () => onRename(snapshot) },
+                        { label: t('home.treeLabel'), onSelect: () => onLabel(snapshot) },
+                        { label: t('home.treeArtwork'), onSelect: () => onArtwork(snapshot) },
+                        { label: t('home.treeDelete'), onSelect: () => onDelete(snapshot), destructive: true },
+                      ]}
+                    />
+                  </li>
                 );
               })}
             </ul>
@@ -403,13 +405,13 @@ export function Home() {
         {hasData && (
           // Import and Clear data, quiet and last: both are about the file on
           // disk, not about the tree, and Clear data is destructive.
-          <section className="mt-auto rounded-xl border border-border bg-card p-4">
+          <section className="border-t border-border pt-5">
             <div className="flex flex-wrap items-center gap-3">
               <div className="min-w-0 flex-1">
-                <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                <h2 className="text-base font-semibold">
                   {t('home.dataTitle', { defaultValue: 'Data' })}
                 </h2>
-                <p className="text-2xs text-muted-foreground mt-0.5">
+                <p className="mt-0.5 text-sm text-muted-foreground">
                   {t('home.dataHint', { defaultValue: 'Import another family tree file, or remove everything stored in this browser.' })}
                 </p>
               </div>
@@ -438,6 +440,79 @@ export function Home() {
 }
 
 export default Home;
+
+function SectionHeading({ title, children }) {
+  return (
+    <div className="mb-2 flex min-h-8 items-center justify-between gap-3">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+function TreeMenu({ label, items, disabled }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const buttonRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDocClick = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false); };
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="shrink-0">
+      <Button
+        ref={buttonRef}
+        variant="ghost"
+        size="icon"
+        disabled={disabled}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Ellipsis size={18} aria-hidden="true" />
+      </Button>
+      {open ? (
+        <AnchoredPopover
+          anchorRef={buttonRef}
+          align="end"
+          maxHeight={280}
+          role="menu"
+          className="w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+        >
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              onClick={() => { setOpen(false); item.onSelect(); }}
+              className={`block w-full rounded-md px-3 py-2 text-start text-sm hover:bg-accent ${item.destructive ? 'text-destructive-text' : ''}`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </AnchoredPopover>
+      ) : null}
+    </div>
+  );
+}
+
+function formatUpdated(timestamp, locale) {
+  return new Date(timestamp).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+}
 
 function translateAnniversaryType(t, type) {
   if (type === 'Birth') return t('home.anniversaryBirth');

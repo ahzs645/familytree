@@ -436,7 +436,7 @@ export function SearchApp() {
 
       {showGenealogySearch && (
         <section className="border-b border-border bg-card px-5 py-3">
-          <div className="mb-2 text-xs font-bold uppercase text-muted-foreground">Genealogy Advanced Search</div>
+          <div className="mb-2 text-xs font-bold text-muted-foreground">Genealogy Advanced Search</div>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] items-end gap-2">
             <Field label={t('search.match', { defaultValue: 'Match' })}>
               <Select
@@ -475,7 +475,7 @@ export function SearchApp() {
 
       {isSearchReplaceRoute && (
         <section className="border-b border-border bg-card px-5 py-3">
-          <div className="mb-2 text-xs font-bold uppercase text-muted-foreground">Search and Replace</div>
+          <div className="mb-2 text-xs font-bold text-muted-foreground">Search and Replace</div>
           <div className="flex flex-wrap items-end gap-2">
             <Field label="Field">
               <Select
@@ -492,10 +492,10 @@ export function SearchApp() {
             <Field label="Replace with">
               <Input value={replacementText} onChange={(e) => setReplacementText(e.target.value)} className="min-w-0" />
             </Field>
-            <label className="flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-2 text-sm text-foreground">
+            <label className="flex items-center gap-1.5 rounded-md bg-secondary px-2.5 py-2 text-sm text-foreground">
               <input type="checkbox" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} /> Match case
             </label>
-            <label className="flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-2 text-sm text-foreground">
+            <label className="flex items-center gap-1.5 rounded-md bg-secondary px-2.5 py-2 text-sm text-foreground">
               <input type="checkbox" checked={wholeField} onChange={(e) => setWholeField(e.target.checked)} /> Whole field
             </label>
             <Button size="md" onClick={onPreviewReplace} disabled={running || !replaceField || !findText}>Preview</Button>
@@ -551,7 +551,7 @@ function TextField({ label, value, onChange }) {
 
 function CheckField({ label, checked, onChange }) {
   return (
-    <label className="flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-2 text-sm text-foreground">
+    <label className="flex min-h-9 items-center gap-1.5 rounded-md bg-secondary px-2.5 py-2 text-sm text-foreground">
       <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /> {label}
     </label>
   );

@@ -84,7 +84,7 @@ export function TemplateKeyMigrationSheet({ mode, keyRecord, nextRecord, usage, 
         {strategy === TEMPLATE_KEY_MIGRATION_STRATEGIES.MAP && (
           <label className="block ps-7">
             <span className="mb-1 block text-xs text-muted-foreground">{t('templatesPage.migration.targetKey')}</span>
-            <select value={targetKeyId} onChange={(event) => setTargetKeyId(event.target.value)} className="h-10 w-full rounded-md border border-border bg-secondary px-3 text-sm">
+            <select value={targetKeyId} onChange={(event) => setTargetKeyId(event.target.value)} className="h-10 w-full rounded-md bg-secondary px-3 text-sm">
               <option value="">{t('templatesPage.migration.chooseTarget')}</option>
               {usage.keys.map((record) => <option key={record.recordName} value={record.recordName}>{templateRecordLabel(record)}</option>)}
             </select>
@@ -107,7 +107,7 @@ export function TemplateKeyMigrationSheet({ mode, keyRecord, nextRecord, usage, 
 export function UsageCounts({ summary }) {
   const { t } = useTranslation();
   return (
-    <div className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-secondary/40 p-3 sm:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 rounded-lg bg-secondary/40 p-3 sm:grid-cols-4">
       <UsageCount value={summary.recordCount} label={t('templatesPage.usage.records')} />
       <UsageCount value={summary.valueCount} label={t('templatesPage.usage.values')} />
       <UsageCount value={summary.templateCount} label={t('templatesPage.usage.templates')} />

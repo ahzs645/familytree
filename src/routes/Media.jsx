@@ -56,7 +56,7 @@ import {
 import { AddMediaSheet, DeleteMediaSheet, EntryImageSheet } from '../components/media/MediaWorkflowSheets.jsx';
 import { useColumnVisibility } from '../components/lists/useColumnVisibility.js';
 import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
-import { MobileFiltersMenu } from '../components/lists/MobileFiltersMenu.jsx';
+import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
 import { useSortProfile } from '../components/lists/useSortProfile.js';
@@ -112,7 +112,7 @@ function MediaTilePlaceholder({ record, size, t }) {
   }[size] || 'min-h-12 ps-2.5 pe-8 py-1.5';
   return (
     <div className={cn('mb-1.5 flex flex-col justify-center rounded-md border border-dashed border-border bg-muted/40', box)}>
-      <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <span className="text-2xs font-semibold text-muted-foreground">
         {t(`mediaManager.typeSingular.${record.recordType}`, { defaultValue: TILE_TYPE_NAMES[record.recordType] || 'File' })}
       </span>
       {stored ? null : (
@@ -787,7 +787,7 @@ export default function Media() {
         )}
         {!readOnlyGallery && <Button onClick={() => openWorkflow(setAddSheetOpen)}>{t('mediaManager.actions.addMedia')}</Button>}
         {isMobile && (
-          <MobileFiltersMenu actions={selectionActions}>
+          <FiltersMenu actions={selectionActions}>
             <label className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground whitespace-nowrap">{t('lists.columnLabels.type')}</span>
               <Select
@@ -799,7 +799,7 @@ export default function Media() {
               />
             </label>
             <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />
-          </MobileFiltersMenu>
+          </FiltersMenu>
         )}
         <MoreMenu
           items={[

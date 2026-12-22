@@ -32,7 +32,7 @@ export function VisualOptionsDrawer({
         <button
           type="button"
           onClick={onClose}
-          className="ms-auto rounded-md border border-border bg-secondary px-2 py-1 text-xs hover:bg-accent"
+          className="ms-auto rounded-md bg-secondary px-2 py-1 text-xs hover:bg-accent"
         >
           Close
         </button>
@@ -43,7 +43,7 @@ export function VisualOptionsDrawer({
           if (!controls.length) return null;
           return (
             <section key={section.id}>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{section.label}</div>
+              <div className="mb-2 text-xs font-semibold text-muted-foreground">{section.label}</div>
               <div className="space-y-2">
                 {controls.map((control) => (
                   <VisualOptionControl

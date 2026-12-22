@@ -38,7 +38,7 @@ import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
 import { GroupBySelect } from '../components/lists/GroupBySelect.jsx';
-import { MobileFiltersMenu } from '../components/lists/MobileFiltersMenu.jsx';
+import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
 import { useGroupProfile } from '../components/lists/useGroupProfile.js';
 import { useSortProfile } from '../components/lists/useSortProfile.js';
 import { Select } from '../components/ui/Select.jsx';
@@ -426,7 +426,7 @@ export default function Sources() {
   const listToolbar = isMobile ? (
     <>
       {newSourceButton}
-      <MobileFiltersMenu>{filterControls}</MobileFiltersMenu>
+      <FiltersMenu>{filterControls}</FiltersMenu>
     </>
   ) : (
     <>
@@ -604,7 +604,7 @@ export default function Sources() {
 function ReadOnly({ label, value }) {
   return (
     <div className="mb-2 last:mb-0">
-      <div className="text-2xs text-muted-foreground uppercase tracking-wide">{label}</div>
+      <div className="text-2xs text-muted-foreground">{label}</div>
       <div className="text-sm">{value}</div>
     </div>
   );

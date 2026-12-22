@@ -635,7 +635,7 @@ export default function PersonEditor() {
               </Section>
 
               <Section sectionKey="media" title={t('editor.person.media', { defaultValue: 'Media' })} accent={ACCENTS.media}
-                controls={<button onClick={() => guardedNavigate(`/views/media-gallery?targetId=${encodeURIComponent(id)}&targetType=Person`)} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.openGallery', { defaultValue: 'Open Gallery' })}</button>}
+                controls={<button onClick={() => guardedNavigate(`/views/media-gallery?targetId=${encodeURIComponent(id)}&targetType=Person`)} className="text-xs bg-secondary rounded-md px-2.5 py-1.5">{t('editor.person.openGallery', { defaultValue: 'Open Gallery' })}</button>}
               >
                 <MediaRelationsEditor ownerRecordName={id} ownerRecordType="Person" onChanged={reload} />
               </Section>
@@ -679,7 +679,7 @@ export default function PersonEditor() {
 
               <Section sectionKey="tribalAffiliations" title={t('editor.person.tribalAffiliations', { defaultValue: 'Tribal Affiliations' })} accent={ACCENTS.tribal}
                 collapsible defaultCollapsed persistKey="person"
-                controls={<button type="button" onClick={() => guardedNavigate('/tribal-affiliations')} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('common.open', { defaultValue: 'Open' })}</button>}
+                controls={<button type="button" onClick={() => guardedNavigate('/tribal-affiliations')} className="text-xs bg-secondary rounded-md px-2.5 py-1.5">{t('common.open', { defaultValue: 'Open' })}</button>}
               >
                 {tribalMemberships.length === 0 ? (
                   <Empty
@@ -704,7 +704,7 @@ export default function PersonEditor() {
               <Section sectionKey="milkKinship" title={t('editor.person.milkKinship', { defaultValue: 'Milk Kinship / الرضاعة' })} accent={ACCENTS.milk}
                 collapsible defaultCollapsed persistKey="person"
                 controls={<button type="button" onClick={() => setMilkKinships((rows) => [...rows, emptyMilkKinship(id)])}
-                  className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.addMilkKinship', { defaultValue: 'Add Milk Kinship' })}</button>}
+                  className="text-xs bg-secondary rounded-md px-2.5 py-1.5">{t('editor.person.addMilkKinship', { defaultValue: 'Add Milk Kinship' })}</button>}
               >
                 {milkKinships.length === 0 ? (
                   <Empty
@@ -746,7 +746,7 @@ export default function PersonEditor() {
                 title={t('editor.person.notes', { defaultValue: 'Notes' })}
                 accent={ACCENTS.notes}
                 controls={<button onClick={() => setNotes((a) => [...a, { text: '' }])}
-                  className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.addNote', { defaultValue: 'Add Note' })}</button>}
+                  className="text-xs bg-secondary rounded-md px-2.5 py-1.5">{t('editor.person.addNote', { defaultValue: 'Add Note' })}</button>}
               >
                 {notes.length === 0 ? (
                   <Empty
@@ -774,7 +774,7 @@ export default function PersonEditor() {
               </Section>
 
               <Section sectionKey="sourceCitations" title={t('editor.person.sourceCitations', { defaultValue: 'Source Citations' })} accent={ACCENTS.sources} domId={SOURCE_CITATIONS_ANCHOR}
-                controls={<button onClick={() => guardedNavigate('/sources')} className="text-xs bg-secondary border border-border rounded-md px-2.5 py-1.5">{t('editor.person.openSources', { defaultValue: 'Open Sources' })}</button>}>
+                controls={<button onClick={() => guardedNavigate('/sources')} className="text-xs bg-secondary rounded-md px-2.5 py-1.5">{t('editor.person.openSources', { defaultValue: 'Open Sources' })}</button>}>
                 <SourceCitationsEditor ownerRecordName={id} ownerRecordType="Person" ownerRole="target" onChanged={reload} />
               </Section>
 
@@ -863,7 +863,7 @@ export default function PersonEditor() {
                   <button
                     key={fam.family.recordName}
                     onClick={() => guardedNavigate(`/family/${fam.family.recordName}`)}
-                    className="text-start p-3 rounded-md border border-border bg-secondary/30 hover:bg-secondary"
+                    className="text-start p-3 rounded-md bg-secondary/30 hover:bg-secondary"
                   >
                     <div className="text-xs text-muted-foreground mb-1">{t('editor.person.family', { defaultValue: 'Family' })}</div>
                     <div className="text-sm font-medium">

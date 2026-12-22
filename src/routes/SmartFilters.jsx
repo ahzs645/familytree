@@ -38,7 +38,7 @@ const COMMON_FIELDS_BY_ENTITY = {
 };
 
 const input = 'w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm';
-const button = 'rounded-md border border-border bg-secondary px-3 py-1.5 text-sm font-medium hover:bg-accent';
+const button = 'rounded-md bg-secondary px-3 py-1.5 text-sm font-medium hover:bg-accent';
 const buttonPrimary = buttonClasses({ variant: 'primary', size: 'md' });
 
 export default function SmartFilters() {
@@ -281,7 +281,7 @@ function GroupRow({ rule, entityType, suggestedFields, onChange, onRemove }) {
   return (
     <div className="rounded-md border-2 border-primary/30 bg-background/40 p-2 space-y-2">
       <div className="flex items-center gap-2 text-xs">
-        <span className="font-semibold text-muted-foreground uppercase tracking-wide">Group · Match</span>
+        <span className="font-semibold text-muted-foreground">Group · Match</span>
         <label className="flex items-center gap-1">
           <input type="radio" checked={rule.match !== 'any'} onChange={() => onChange({ ...rule, match: 'all' })} />
           all

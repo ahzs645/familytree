@@ -1,24 +1,21 @@
 /**
- * AppShell — left navigation drawer + routed outlet.
- * Desktop shows the drawer; mobile keeps the overlay menu pattern.
+ * AppShell — navigation + routed outlet. Desktop puts the drawer beside the
+ * page; a phone gets a title bar and a tab bar (MobileNavigation.jsx).
  */
-import React, { useEffect, useMemo, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { Menu, ChevronRight, X, Sun, Moon, Search } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
 import { useModal } from '../contexts/ModalContext.jsx';
-import { useTheme } from '../contexts/ThemeContext.jsx';
 import { APP_PREFERENCES_EVENT, getAppPreferences } from '../lib/appPreferences.js';
 import { applyDocumentLocalization, resolveLocalization } from '../lib/i18n.js';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { routeFallbackLabel, routeLabelKey } from '../lib/navigationLabels.js';
 import { downloadBackup } from '../lib/backup.js';
 import { useIsMobile } from '../lib/useIsMobile.js';
-import { cn } from '../lib/utils.js';
+import { MobileTabBar } from './MobileNavigation.jsx';
 import { NavigationDrawer } from './NavigationDrawer.jsx';
+import { TreeSwitcher } from './TreeSwitcher.jsx';
 import { useKeyboardShortcuts } from '../lib/useKeyboardShortcuts.js';
-import { NAV_GROUPS, NAV_PINNED, findGroupForPath, isLinkActive } from '../lib/navigationConfig.js';
-import { LanguageSelect } from './LanguageSelect.jsx';
 import { usePageMeta } from '../contexts/PageMetaContext.jsx';
 
 // Loaded on demand: the palette indexes the whole nav tree, so keeping it out
@@ -48,195 +45,6 @@ function openExternal(url) {
 function execEditCommand(command) {
   const supported = document.execCommand?.(command);
   return supported;
-}
-
-function MobileMenu({ hiddenRoutes, theme, onToggleTheme, localization, onChangeLocale, statusState, recordCountLabel }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const location = useLocation();
-
-  const visiblePinned = useMemo(
-    () => NAV_PINNED.filter((l) => l.to === '/' || !hiddenRoutes.has(l.to)),
-    [hiddenRoutes]
-  );
-  const visibleGroups = useMemo(() => NAV_GROUPS.map((group) => ({
-    ...group,
-    links: group.links.filter((l) => !hiddenRoutes.has(l.to)),
-  })).filter((g) => g.links.length > 0), [hiddenRoutes]);
-
-  const [openGroups, setOpenGroups] = useState(() => {
-    const current = findGroupForPath(location.pathname);
-    return current ? { [current]: true } : {};
-  });
-
-  useEffect(() => { setOpen(false); }, [location.pathname]);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
-
-  // Re-sync the open group on each navigation so the active group is always
-  // expanded next time the sheet opens.
-  useEffect(() => {
-    const current = findGroupForPath(location.pathname);
-    if (!current) return;
-    setOpenGroups((prev) => (prev[current] ? prev : { ...prev, [current]: true }));
-  }, [location.pathname]);
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex items-center justify-center w-10 h-10 rounded-md border border-border bg-secondary text-secondary-foreground"
-        aria-label={t('nav.mobileMenu')}
-        aria-expanded={open}
-      >
-        <Menu size={20} />
-      </button>
-      {open && (
-        <>
-          <div
-            className="fixed inset-0 z-30 bg-black/40"
-            onClick={() => setOpen(false)}
-          />
-          <div
-            role="menu"
-            className="fixed top-0 end-0 z-40 h-full w-[min(320px,86vw)] flex flex-col bg-popover text-popover-foreground shadow-xl border-s border-border"
-            style={{
-              paddingTop: 'max(12px, env(safe-area-inset-top))',
-              paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
-            }}
-          >
-            <div className="flex items-center justify-between px-3 pb-2 border-b border-border">
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                {t('nav.navigate')}
-              </span>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="flex items-center justify-center w-11 h-11 -me-2 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                aria-label={t('common.close', { defaultValue: 'Close' })}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div
-              className="flex-1 overflow-y-auto py-2"
-              style={{
-                // Fade the last group header into the footer so the list reads
-                // as scrollable rather than hard-cropped.
-                WebkitMaskImage: 'linear-gradient(to bottom, black calc(100% - 24px), transparent)',
-                maskImage: 'linear-gradient(to bottom, black calc(100% - 24px), transparent)',
-              }}
-            >
-              {/* Pinned shortcuts */}
-              {visiblePinned.map((link) => (
-                <MobileNavLink key={link.to} link={link} pathname={location.pathname} />
-              ))}
-
-              <div className="border-t border-border my-2" />
-
-              {/* Grouped sections */}
-              {visibleGroups.map((group) => {
-                const isOpen = Boolean(openGroups[group.id]);
-                const Icon = group.icon;
-                const label = t(group.labelKey, { defaultValue: group.fallbackLabel });
-                return (
-                  <div key={group.id} className="py-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setOpenGroups((prev) => ({ ...prev, [group.id]: !prev[group.id] }))}
-                      className="flex items-center gap-2 w-full px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground hover:bg-accent/50"
-                      aria-expanded={isOpen}
-                    >
-                      {Icon && <Icon size={15} className="flex-shrink-0" />}
-                      <span className="flex-1 text-start truncate">{label}</span>
-                      <ChevronRight
-                        size={14}
-                        className="flex-shrink-0 opacity-70"
-                        style={{ transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }}
-                      />
-                    </button>
-                    {isOpen && (
-                      <div className="pb-1">
-                        {group.links.map((link) => (
-                          <MobileNavLink
-                            key={link.to}
-                            link={link}
-                            indented
-                            pathname={location.pathname}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Footer: status + theme + locale (rarely-used controls live here, not the top bar) */}
-            <div className="flex items-center gap-2 border-t border-border px-3 py-2 shadow-[0_-4px_8px_-4px_hsl(var(--foreground)/0.12)]">
-              <div className="flex items-center gap-2 flex-1 min-w-0" title={recordCountLabel}>
-                <span
-                  className={cn(
-                    'inline-block w-2 h-2 rounded-full flex-shrink-0',
-                    statusState === 'loading' ? 'bg-muted-foreground' : statusState === 'ok' ? 'bg-success' : 'bg-destructive'
-                  )}
-                />
-                <span className="text-xs text-muted-foreground truncate">{recordCountLabel}</span>
-              </div>
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className="flex items-center justify-center w-11 h-11 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              >
-                {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-              </button>
-              <LanguageSelect
-                value={localization.locale}
-                onChange={onChangeLocale}
-                className="w-32"
-                triggerClassName="h-11 ps-2 pe-8 text-xs"
-                ariaLabel={t('settings.language')}
-              />
-            </div>
-          </div>
-        </>
-      )}
-    </>
-  );
-}
-
-function MobileNavLink({ link, indented, pathname }) {
-  const { t } = useTranslation();
-  const Icon = link.icon;
-  const label = t(routeLabelKey(link.to) || link.label, { defaultValue: link.label });
-  return (
-    <NavLink
-      to={link.to}
-      end={link.end}
-      className={({ isActive }) => {
-        const active = isActive || isLinkActive(link, pathname);
-        return cn(
-          'flex items-center gap-3 px-4 py-2.5 text-[15px]',
-          indented && 'ps-10',
-          active
-            ? 'bg-accent text-foreground font-semibold'
-            : 'text-foreground hover:bg-accent'
-        );
-      }}
-    >
-      {Icon && !indented && <Icon size={16} className="flex-shrink-0" />}
-      {Icon && indented && <Icon size={15} className="flex-shrink-0 opacity-70" />}
-      <span className="truncate">{label}</span>
-    </NavLink>
-  );
 }
 
 /**
@@ -272,7 +80,6 @@ function PageHeading() {
 export function AppShell() {
   const { t, localization: liveLocalization, setLocale } = useTranslation();
   const { hasData, summary, loading } = useDatabaseStatus();
-  const { theme, toggle } = useTheme();
   const modal = useModal();
   const isMobile = useIsMobile();
   const { title: pageTitle, isHome } = usePageTitle();
@@ -401,60 +208,43 @@ export function AppShell() {
 
   if (isMobile) {
     return (
-      <div className="flex flex-col h-screen bg-background text-foreground" lang={localization.locale} dir={localization.direction}>
+      <div className="flex h-dvh flex-col bg-background text-foreground" lang={localization.locale} dir={localization.direction}>
         {palette}
         <header
-          className="flex items-center gap-3 px-4 min-h-12 border-b border-border bg-card flex-shrink-0"
+          className="flex min-h-12 shrink-0 items-center gap-3 bg-card px-4"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
-          {/* The page name, not the product name. Every route also draws its
-              own title, so a static brand here meant the phone spent two rows
-              of a small screen saying where you are. Home keeps the brand —
-              it has no more specific name to show. */}
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-bold text-foreground">
-              {isHome ? 'CloudTreeWeb' : pageTitle}
-            </h1>
-            {pageMeta ? (
-              <p className="truncate text-xs text-muted-foreground">{pageMeta}</p>
-            ) : null}
-          </div>
-          <span
-            className={cn(
-              'inline-block w-2 h-2 rounded-full shrink-0',
-              statusState === 'loading' ? 'bg-muted-foreground' : statusState === 'ok' ? 'bg-success' : 'bg-destructive'
-            )}
-            title={recordCountLabel}
-          />
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            className="flex shrink-0 items-center justify-center w-10 h-10 rounded-md border border-border bg-secondary text-secondary-foreground"
-            aria-label={t('commandPalette.ariaLabel', { defaultValue: 'Search commands' })}
-          >
-            <Search size={20} />
-          </button>
-          <div>
-            <MobileMenu
-              hiddenRoutes={hiddenRoutes}
-              theme={theme}
-              onToggleTheme={toggle}
-              localization={localization}
-              onChangeLocale={setLocale}
-              statusState={statusState}
-              recordCountLabel={recordCountLabel}
-            />
-          </div>
+          {/* The page name, not the product name: every tab says where you are.
+              Home has no more specific name, so it shows which tree is open and
+              doubles as the switcher. */}
+          {isHome ? (
+            <>
+              <h1 className="sr-only">{pageTitle}</h1>
+              <TreeSwitcher />
+            </>
+          ) : (
+            <div className="min-w-0 flex-1 py-1.5">
+              <h1 className="truncate text-base font-semibold">{pageTitle}</h1>
+              {pageMeta ? <p className="truncate text-xs text-muted-foreground">{pageMeta}</p> : null}
+            </div>
+          )}
         </header>
-        <main className="flex-1 relative overflow-hidden">
+        <main className="relative min-h-0 flex-1 overflow-hidden">
           <Outlet />
         </main>
+        <MobileTabBar
+          hiddenRoutes={hiddenRoutes}
+          localization={localization}
+          onChangeLocale={setLocale}
+          onOpenPalette={() => setPaletteOpen(true)}
+          recordCountLabel={recordCountLabel}
+        />
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen bg-background text-foreground" lang={localization.locale} dir={localization.direction}>
+    <div className="flex h-dvh bg-background text-foreground" lang={localization.locale} dir={localization.direction}>
       {palette}
       {!navigationHidden && (
       <NavigationDrawer

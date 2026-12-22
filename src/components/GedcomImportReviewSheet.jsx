@@ -86,7 +86,7 @@ export function GedcomImportReviewSheet({ result, onClose }) {
 
 function SummaryStat({ label, value }) {
   return (
-    <div className="bg-secondary border border-border rounded-md p-3 min-w-0">
+    <div className="bg-secondary rounded-md p-3 min-w-0">
       <div className="text-xs text-muted-foreground truncate">{label}</div>
       <div className="text-lg font-semibold truncate">{value}</div>
     </div>

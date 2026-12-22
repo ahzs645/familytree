@@ -27,7 +27,7 @@ export function ParentsBlock({ context, onPick }) {
           <button
             key={p.recordName}
             onClick={() => onPick(p.recordName)}
-            className="text-start p-3 rounded-md border border-border bg-secondary/30 hover:bg-secondary"
+            className="text-start p-3 rounded-md bg-secondary/30 hover:bg-secondary"
           >
             <div className="text-sm font-medium"><BdiText>{p.fullName}</BdiText></div>
             <div className="text-xs text-muted-foreground"><LtrText>{lifeSpanLabel(p) || '—'}</LtrText></div>

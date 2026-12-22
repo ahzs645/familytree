@@ -49,7 +49,7 @@ export default function Lists() {
         </section>
 
         <section className="mb-8">
-          <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Core Lists</h2>
+          <h2 className="text-xs font-semibold text-muted-foreground mb-3">Core Lists</h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-3.5">
             {LIST_CARDS.map((card) => (
               <ListCard key={card.to} card={card} count={counts?.[card.key]} loading={!counts} />
@@ -58,7 +58,7 @@ export default function Lists() {
         </section>
 
         <section>
-          <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Analysis Lists</h2>
+          <h2 className="text-xs font-semibold text-muted-foreground mb-3">Analysis Lists</h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-3.5">
             {ANALYSIS_CARDS.map((card) => (
               <Link

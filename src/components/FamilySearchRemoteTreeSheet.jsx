@@ -102,7 +102,7 @@ export function FamilySearchRemoteTreeSheet({ rootId, config, onImportPayloads, 
             </button>
           ))}
         </div>
-        <div className="rounded-md border border-border bg-secondary p-3 text-xs">
+        <div className="rounded-md bg-secondary p-3 text-xs">
           <div className="font-semibold">{t('familySearch.remoteTree.selection')}</div>
           <div className="mt-2"><LtrText>{selectedId}</LtrText></div>
           <p className="mt-2 text-muted-foreground">{t('familySearch.remoteTree.pullHint')}</p>

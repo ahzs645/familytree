@@ -237,9 +237,9 @@ export default function Slideshow() {
           {/* Playback stays on the bar; everything that configures the show
               moves into the sheet on a phone, where the media is the point. */}
           {!isMobile && settingsControls}
-          <button onClick={toggleFullscreen} className="bg-secondary border border-border rounded-md h-8 px-3 text-xs">{fullscreen ? 'Exit full' : 'Fullscreen'}</button>
+          <button onClick={toggleFullscreen} className="bg-secondary rounded-md h-8 px-3 text-xs">{fullscreen ? 'Exit full' : 'Fullscreen'}</button>
           <button onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play'}
-            className="bg-secondary border border-border rounded-md h-8 px-3 text-xs">{playing ? '❚❚' : '▶'}</button>
+            className="bg-secondary rounded-md h-8 px-3 text-xs">{playing ? '❚❚' : '▶'}</button>
           {isMobile && (
             <ToolbarOverflow label="Slideshow settings">
               <div className="flex flex-col gap-1">{settingsControls}</div>

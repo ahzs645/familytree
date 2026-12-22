@@ -96,7 +96,7 @@ export default function Welcome() {
     <div className="px-4 sm:px-6 py-8 sm:py-12 pb-16 h-full overflow-auto">
       <div className="max-w-xl mx-auto">
         <section className="mb-6">
-          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+          <div className="text-xs font-semibold text-muted-foreground mb-2">
             {t('onboarding.eyebrow', { defaultValue: 'Start a new family tree' })}
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold mb-3">
@@ -129,7 +129,7 @@ export default function Welcome() {
                   value={treeName}
                   onChange={(e) => setTreeName(e.target.value)}
                   placeholder={t('onboarding.treeNamePlaceholder', { defaultValue: 'e.g. The Smith family' })}
-                  className="w-full rounded-md border border-border bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full rounded-md bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   autoFocus
                   required
                 />
@@ -138,7 +138,7 @@ export default function Welcome() {
                 <button
                   type="button"
                   onClick={() => navigate('/')}
-                  className="rounded-md border border-border bg-secondary px-3 py-2 text-sm hover:bg-accent"
+                  className="rounded-md bg-secondary px-3 py-2 text-sm hover:bg-accent"
                 >
                   {t('common.cancel', { defaultValue: 'Cancel' })}
                 </button>
@@ -165,7 +165,7 @@ export default function Welcome() {
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    className="w-full rounded-md border border-border bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="w-full rounded-md bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                     autoFocus
                   />
                 </label>
@@ -177,7 +177,7 @@ export default function Welcome() {
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    className="w-full rounded-md border border-border bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="w-full rounded-md bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </label>
               </div>
@@ -189,7 +189,7 @@ export default function Welcome() {
                   <select
                     value={gender}
                     onChange={(e) => setGender(Number(e.target.value))}
-                    className="w-full rounded-md border border-border bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="w-full rounded-md bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   >
                     {GENDER_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -209,7 +209,7 @@ export default function Welcome() {
                     value={birthYear}
                     onChange={(e) => setBirthYear(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
                     placeholder={t('onboarding.birthYearPlaceholder', { defaultValue: 'e.g. 1990' })}
-                    className="w-full rounded-md border border-border bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="w-full rounded-md bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </label>
               </div>
@@ -221,7 +221,7 @@ export default function Welcome() {
                   type="button"
                   onClick={() => setStep(1)}
                   disabled={busy}
-                  className="rounded-md border border-border bg-secondary px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"
+                  className="rounded-md bg-secondary px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"
                 >
                   {t('onboarding.back', { defaultValue: 'Back' })}
                 </button>

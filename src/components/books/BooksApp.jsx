@@ -53,7 +53,7 @@ import { useTranslation } from '../../contexts/LocalizationContext.jsx';
  * Buttons beside them; height is declared rather than left to padding, which
  * had them landing on 38px.
  */
-const controlClass = 'h-10 cursor-pointer rounded-md border border-border bg-secondary text-secondary-foreground px-2.5 text-sm outline-none';
+const controlClass = 'h-10 cursor-pointer rounded-md bg-secondary text-secondary-foreground px-2.5 text-sm outline-none';
 
 function blankBook(title = 'My Family Book', outputLanguage = 'en') {
   return {

@@ -20,7 +20,7 @@ export function TypePicker({ placeholder, options, onPick, ariaLabel }) {
           e.target.value = '';
         }
       }}
-      className="bg-secondary text-foreground border border-border rounded-md px-2.5 py-1.5 text-xs cursor-pointer outline-none"
+      className="bg-secondary text-foreground rounded-md px-2.5 py-1.5 text-xs cursor-pointer outline-none"
     >
       <option value="" disabled>{label}</option>
       {common.length > 0 && (

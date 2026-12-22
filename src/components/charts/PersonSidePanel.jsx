@@ -166,7 +166,7 @@ export function PersonSidePanel({
 function Section({ label, children }) {
   return (
     <div className="mb-3.5">
-      <div className="mb-1.5 text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mb-1.5 text-xs text-muted-foreground">{label}</div>
       {children}
     </div>
   );

@@ -58,7 +58,7 @@ export function Empty({ title, hint }) {
 export function ReadOnly({ label, value }) {
   return (
     <div className="mb-2 last:mb-0">
-      <div className="text-2xs text-muted-foreground uppercase tracking-wide">{label}</div>
+      <div className="text-2xs text-muted-foreground">{label}</div>
       <div className="text-sm">{value}</div>
     </div>
   );
@@ -90,7 +90,7 @@ export function EvidenceMetric({ label, value, tone }) {
 export function EvidenceBadge({ evidence, onClick }) {
   const { t } = useTranslation();
   if (!evidence) return null;
-  const cls = `ms-auto shrink-0 rounded border px-2 py-0.5 text-2xs font-bold uppercase tracking-wide ${toneClass(evidence.state)} ${borderToneClass(evidence.state)}`;
+  const cls = `ms-auto shrink-0 rounded border px-2 py-0.5 text-2xs font-bold ${toneClass(evidence.state)} ${borderToneClass(evidence.state)}`;
   const stateLabel = t(`editor.evidence.state.${evidence.state}`, { defaultValue: evidence.state });
   if (!onClick) {
     return <span className={cls}>{stateLabel}</span>;

@@ -323,7 +323,7 @@ export default function Globe() {
             <button
               type="button"
               onClick={() => { setYearFrom(yearBounds.min); setYearTo(yearBounds.max); }}
-              className="px-2 py-0.5 rounded-md border border-border bg-secondary text-foreground hover:bg-accent"
+              className="px-2 py-0.5 rounded-md bg-secondary text-foreground hover:bg-accent"
               title={`Reset to full range ${yearRange}`}
             >
               Reset
@@ -333,7 +333,7 @@ export default function Globe() {
         <button
           type="button"
           onClick={() => setOptionsOpen((open) => !open)}
-          className="ms-auto inline-flex h-8 items-center rounded-md border border-border bg-secondary px-2.5 text-xs hover:bg-accent"
+          className="ms-auto inline-flex h-8 items-center rounded-md bg-secondary px-2.5 text-xs hover:bg-accent"
         >
           Options
         </button>

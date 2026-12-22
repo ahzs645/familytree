@@ -60,7 +60,7 @@ export function FamilySearchApproveAllSheet({ tasks, onApprove, onClose }) {
       ) : (
         <ul className="max-h-72 space-y-1 overflow-auto" aria-live="polite">
           {progress.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-3 rounded-md border border-border bg-secondary px-3 py-2 text-xs">
+            <li key={item.id} className="flex items-center justify-between gap-3 rounded-md bg-secondary px-3 py-2 text-xs">
               <bdi className="truncate">{item.name}</bdi>
               <span className={item.status === 'failed' ? 'text-destructive-text' : item.status === 'approved' ? 'text-success-text' : 'text-muted-foreground'}>
                 {t(`familySearch.autoMatches.status.${item.status}`)}

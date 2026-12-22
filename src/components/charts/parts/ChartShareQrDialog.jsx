@@ -19,7 +19,7 @@ export function ChartShareQrDialog({ qrShare, onClose }) {
         <button
           type="button"
           onClick={() => copyTextToClipboard(qrShare.url)}
-          className="mt-4 w-full rounded-md border border-border bg-secondary px-3 py-2 text-sm hover:bg-accent"
+          className="mt-4 w-full rounded-md bg-secondary px-3 py-2 text-sm hover:bg-accent"
         >
           Copy link
         </button>

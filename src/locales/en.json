@@ -1708,7 +1708,8 @@
     "dataHint": "Import another family tree file, or remove everything stored in this browser.",
     "dataTitle": "Data",
     "importFile": "Import a file",
-    "untitledTree": "Your family tree"
+    "untitledTree": "Your family tree",
+    "treeActions": "More actions for {name}"
   },
   "import": {
     "body": "Drop a .mftpkg folder, .mftsql file, SQLite database, GEDCOM .ged/.uged/.uged16, GedZip .zip, or .json export. Data is stored locally in your browser's IndexedDB and never leaves your device.",
@@ -2024,7 +2025,8 @@
     "themeCompact": "Compact",
     "themePresentation": "Presentation",
     "unknownGroup": "Unspecified",
-    "filters": "Filters"
+    "filters": "Filters",
+    "filtersActive": "{label}, {count} active"
   },
   "marriageList": {
     "emptyHint": "Family rows appear here once partner records have been imported or created.",
@@ -2408,7 +2410,11 @@
     "websites": "Websites",
     "welcome": "Welcome",
     "workspace": "Workspace",
-    "worldHistory": "World history"
+    "worldHistory": "World history",
+    "more": "More",
+    "primary": "Main navigation",
+    "lightMode": "Light mode",
+    "darkMode": "Dark mode"
   },
   "newPerson": {
     "confirmBody": "This creates an empty person record in your tree, ready to edit.",

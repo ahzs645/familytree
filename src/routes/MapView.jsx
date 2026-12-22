@@ -161,7 +161,7 @@ export default function MapView() {
           <button
             type="button"
             onClick={() => navigate(inViews ? '/views/virtual-map' : '/map')}
-            className="inline-flex h-8 items-center rounded-md border border-input bg-secondary px-2.5 text-xs hover:bg-accent"
+            className="inline-flex h-8 items-center rounded-md bg-secondary px-2.5 text-xs hover:bg-accent"
           >
             {t('mapView.showAllPlaces', { defaultValue: 'Show all places' })}
           </button>
@@ -171,7 +171,7 @@ export default function MapView() {
           <button
             type="button"
             onClick={() => navigate(inViews ? '/views/virtual-map?source=lookup' : '/map?source=lookup')}
-            className="inline-flex h-8 items-center rounded-md border border-input bg-secondary px-2.5 text-xs hover:bg-accent"
+            className="inline-flex h-8 items-center rounded-md bg-secondary px-2.5 text-xs hover:bg-accent"
           >
             {t('mapView.reviewLookedUp', { count: geocodedCount, defaultValue: `Review ${geocodedCount} looked-up` })}
           </button>

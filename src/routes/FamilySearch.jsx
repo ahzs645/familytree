@@ -799,10 +799,10 @@ export default function FamilySearch() {
           </div>
           {status && <span className="text-xs text-success-text">{status}</span>}
           <div className="flex flex-wrap gap-2 w-full sm:w-auto sm:ms-auto">
-            <button onClick={() => setSourceFoldersOpen(true)} className="text-xs inline-flex h-8 items-center border border-border bg-secondary rounded-md px-2.5">
+            <button onClick={() => setSourceFoldersOpen(true)} className="text-xs inline-flex h-8 items-center bg-secondary rounded-md px-2.5">
               Manage Sources…
             </button>
-            <button onClick={() => setBatchDownloadOpen(true)} className="text-xs inline-flex h-8 items-center border border-border bg-secondary rounded-md px-2.5">
+            <button onClick={() => setBatchDownloadOpen(true)} className="text-xs inline-flex h-8 items-center bg-secondary rounded-md px-2.5">
               Auto-Download Relatives…
             </button>
           </div>
@@ -1047,7 +1047,7 @@ export default function FamilySearch() {
                   Per-field download / upload / replace / delete{syncPersonId ? ` for ${syncPersonId}` : ''}. Each FamilySearch write requires a reason.
                 </p>
                 <div className="overflow-hidden rounded-md border border-border text-xs">
-                  <div className="grid grid-cols-[64px_1fr_1fr] gap-2 border-b border-border p-2 font-semibold text-2xs uppercase tracking-wide text-muted-foreground">
+                  <div className="grid grid-cols-[64px_1fr_1fr] gap-2 border-b border-border p-2 font-semibold text-2xs text-muted-foreground">
                     <span>Field</span><span>Local</span><span>FamilySearch</span>
                   </div>
                   {syncRows.map((row) => (
@@ -1386,7 +1386,7 @@ function Stat({ label, value }) {
 function Field({ label, children }) {
   return (
     <label className="block">
-      <span className="block text-2xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">{label}</span>
+      <span className="block text-2xs font-semibold text-muted-foreground mb-1">{label}</span>
       {children}
     </label>
   );
@@ -1394,4 +1394,4 @@ function Field({ label, children }) {
 
 const inputClass = `${formClasses.input} min-w-[180px]`;
 const primaryButton = buttonClasses({ variant: 'primary', size: 'sm' });
-const secondaryButton = 'rounded-md border border-border bg-secondary px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-60';
+const secondaryButton = 'rounded-md bg-secondary px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-60';

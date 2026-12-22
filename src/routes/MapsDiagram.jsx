@@ -312,12 +312,12 @@ export default function MapsDiagram() {
             type="button"
             onClick={() => setOptionsOpen((open) => !open)}
             aria-expanded={optionsOpen}
-            className="inline-flex h-8 items-center rounded-md border border-border bg-secondary px-2.5 text-xs hover:bg-accent"
+            className="inline-flex h-8 items-center rounded-md bg-secondary px-2.5 text-xs hover:bg-accent"
           >
             {isMobile && optionsOpen ? 'Hide options' : 'Options'}
           </button>
-          <Link to="/events" className="hidden inline-flex h-8 items-center rounded-md border border-border bg-secondary px-2.5 text-xs hover:bg-accent sm:inline-flex">Events</Link>
-          <Link to="/places" className="hidden inline-flex h-8 items-center rounded-md border border-border bg-secondary px-2.5 text-xs hover:bg-accent sm:inline-flex">Places</Link>
+          <Link to="/events" className="hidden inline-flex h-8 items-center rounded-md bg-secondary px-2.5 text-xs hover:bg-accent sm:inline-flex">Events</Link>
+          <Link to="/places" className="hidden inline-flex h-8 items-center rounded-md bg-secondary px-2.5 text-xs hover:bg-accent sm:inline-flex">Places</Link>
         </div>
         </div>
         {/* Nine rows of filters at 390px — 64% of the screen above a map. On a
@@ -390,7 +390,7 @@ export default function MapsDiagram() {
               <button
                 onClick={() => setPlaying((p) => !p)}
                 disabled={allYears}
-                className="inline-flex h-8 items-center rounded-md border border-border bg-secondary px-2.5 text-xs disabled:opacity-50"
+                className="inline-flex h-8 items-center rounded-md bg-secondary px-2.5 text-xs disabled:opacity-50"
                 title="Animate across the selected year range"
               >
                 {playing ? 'Stop' : 'Start'} Slideshow
@@ -461,7 +461,7 @@ export default function MapsDiagram() {
           {optionsOpen && <div className="h-4" />}
           <EventDetail event={detailEvent} selected={!!selectedEvent} t={t} />
           <div className="mt-4">
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Timeline</div>
+            <div className="mb-2 text-xs font-semibold text-muted-foreground">Timeline</div>
             <div className="space-y-2">
               {displayed.length === 0 ? (
                 <div className="rounded-md border border-border bg-background p-3 text-xs text-muted-foreground">No events match the current map filters.</div>
@@ -503,19 +503,19 @@ function EventDetail({ event, selected, t }) {
   if (event.recordType === 'PlaceAggregate') {
     return (
       <div className="rounded-md border border-border bg-background p-4">
-        <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="mb-1 text-xs font-semibold text-muted-foreground">
           {selected ? t('statisticMaps.selectedPlace') : t('statisticMaps.hoveredPlace')}
         </div>
         <h2 className="text-base font-semibold">{event.placeName}</h2>
         <div className="mt-2 text-2xl font-semibold">{formatAggregateValue(event.value, event.unit, t)}</div>
         <div className="text-xs text-muted-foreground">{t('statisticMaps.averageSamples', { count: event.sampleCount })}</div>
-        <Link to={`/places?placeId=${encodeURIComponent(event.placeId)}`} className="mt-4 inline-flex h-8 items-center rounded-md border border-border bg-secondary px-2.5 text-xs hover:bg-accent">{t('statisticMaps.openPlace')}</Link>
+        <Link to={`/places?placeId=${encodeURIComponent(event.placeId)}`} className="mt-4 inline-flex h-8 items-center rounded-md bg-secondary px-2.5 text-xs hover:bg-accent">{t('statisticMaps.openPlace')}</Link>
       </div>
     );
   }
   return (
     <div className="rounded-md border border-border bg-background p-4">
-      <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="mb-1 text-xs font-semibold text-muted-foreground">
         {selected ? 'Selected Event' : 'Hovered Event'}
       </div>
       <h2 className="text-base font-semibold">{event.conclusionType}</h2>
@@ -536,9 +536,9 @@ function EventDetail({ event, selected, t }) {
         ) : null}
       </dl>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Link to={`/events?eventId=${encodeURIComponent(event.recordName)}`} className="inline-flex h-8 items-center rounded-md border border-border bg-secondary px-2.5 text-xs hover:bg-accent">Open Event</Link>
-        <Link to={`/places?placeId=${encodeURIComponent(event.placeId)}`} className="inline-flex h-8 items-center rounded-md border border-border bg-secondary px-2.5 text-xs hover:bg-accent">Open Place</Link>
-        <Link to={`/views/media-gallery?targetId=${encodeURIComponent(event.recordName)}&targetType=${event.recordType}`} className="inline-flex h-8 items-center rounded-md border border-border bg-secondary px-2.5 text-xs hover:bg-accent">Related Media</Link>
+        <Link to={`/events?eventId=${encodeURIComponent(event.recordName)}`} className="inline-flex h-8 items-center rounded-md bg-secondary px-2.5 text-xs hover:bg-accent">Open Event</Link>
+        <Link to={`/places?placeId=${encodeURIComponent(event.placeId)}`} className="inline-flex h-8 items-center rounded-md bg-secondary px-2.5 text-xs hover:bg-accent">Open Place</Link>
+        <Link to={`/views/media-gallery?targetId=${encodeURIComponent(event.recordName)}&targetType=${event.recordType}`} className="inline-flex h-8 items-center rounded-md bg-secondary px-2.5 text-xs hover:bg-accent">Related Media</Link>
       </div>
     </div>
   );

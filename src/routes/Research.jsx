@@ -248,7 +248,7 @@ export default function Research() {
               <option value="">{t('research.wholeTree')}</option>
               {personSummaries.map(({ record, summary }) => <option key={record.recordName} value={record.recordName}>{summary.fullName}</option>)}
             </select>
-            <button type="button" onClick={() => setOptionsOpen((value) => !value)} aria-expanded={optionsOpen} className="h-9 rounded-md border border-border bg-secondary px-3 text-xs">{t('research.options')}</button>
+            <button type="button" onClick={() => setOptionsOpen((value) => !value)} aria-expanded={optionsOpen} className="h-9 rounded-md bg-secondary px-3 text-xs">{t('research.options')}</button>
           </div>
         </div>
         {optionsOpen && (
@@ -277,7 +277,7 @@ export default function Research() {
           </div>
           {grouped.length === 0 ? <p className="p-5 text-sm text-muted-foreground">{t('research.noMatches')}</p> : grouped.map((group) => (
             <section key={group.category}>
-              <h2 className="sticky top-[105px] bg-muted px-3 py-1.5 text-2xs font-bold uppercase tracking-wide text-muted-foreground">{t(`research.categories.${group.category}`)} · {group.questions.length}</h2>
+              <h2 className="sticky top-[105px] bg-muted px-3 py-1.5 text-2xs font-bold text-muted-foreground">{t(`research.categories.${group.category}`)} · {group.questions.length}</h2>
               <div role="listbox" aria-label={t(`research.categories.${group.category}`)}>
                 {group.questions.map((question) => (
                   <button
@@ -303,7 +303,7 @@ export default function Research() {
           ) : (
             <div className="mx-auto max-w-xl space-y-5">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(`research.categories.${selected.category}`)}</div>
+                <div className="text-xs font-semibold text-muted-foreground">{t(`research.categories.${selected.category}`)}</div>
                 <h1 className="mt-1 text-xl font-semibold">{t(`research.questionNames.${selected.kind}`)}</h1>
                 <p className="mt-3 text-base leading-relaxed">{questionText(selected, t)}</p>
               </div>
@@ -350,16 +350,16 @@ export default function Research() {
                 <label htmlFor="research-answer-note" className="block text-sm font-medium">{t('research.answerNote')}</label>
                 <textarea id="research-answer-note" value={answerNote} onChange={(event) => setAnswerNote(event.target.value)} placeholder={t('research.answerNotePlaceholder')} className="mt-2 min-h-20 w-full rounded-md border border-border bg-background px-3 py-2 text-sm" />
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => completeWithMessage(selected, answerNote.trim() || t('research.dontKnow'))} className="rounded-md border border-border bg-secondary px-3 py-2 text-xs">{t('research.dontKnow')}</button>
-                  <button type="button" onClick={() => completeWithMessage(selected, answerNote.trim() || t('research.none'))} className="rounded-md border border-border bg-secondary px-3 py-2 text-xs">{t('research.none')}</button>
-                  <button type="button" onClick={() => mark(selected, 'ignored', answerNote.trim() || t('research.later'))} className="rounded-md border border-border bg-secondary px-3 py-2 text-xs">{t('research.later')}</button>
+                  <button type="button" onClick={() => completeWithMessage(selected, answerNote.trim() || t('research.dontKnow'))} className="rounded-md bg-secondary px-3 py-2 text-xs">{t('research.dontKnow')}</button>
+                  <button type="button" onClick={() => completeWithMessage(selected, answerNote.trim() || t('research.none'))} className="rounded-md bg-secondary px-3 py-2 text-xs">{t('research.none')}</button>
+                  <button type="button" onClick={() => mark(selected, 'ignored', answerNote.trim() || t('research.later'))} className="rounded-md bg-secondary px-3 py-2 text-xs">{t('research.later')}</button>
                 </div>
               </section>
 
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-                <button type="button" onClick={() => setTodoQuestion(selected)} className="rounded-md border border-border bg-secondary px-3 py-2 text-xs">{t('research.createTodo')}</button>
-                <button type="button" onClick={() => mark(selected, 'ignored')} className="rounded-md border border-border bg-secondary px-3 py-2 text-xs">{t('research.ignore')}</button>
-                <button type="button" onClick={() => persistState((current) => ({ ...current, ignoredEntities: { ...current.ignoredEntities, [selected.personId]: true } }))} className="rounded-md border border-border bg-secondary px-3 py-2 text-xs">{t('research.ignoreAll')}</button>
+                <button type="button" onClick={() => setTodoQuestion(selected)} className="rounded-md bg-secondary px-3 py-2 text-xs">{t('research.createTodo')}</button>
+                <button type="button" onClick={() => mark(selected, 'ignored')} className="rounded-md bg-secondary px-3 py-2 text-xs">{t('research.ignore')}</button>
+                <button type="button" onClick={() => persistState((current) => ({ ...current, ignoredEntities: { ...current.ignoredEntities, [selected.personId]: true } }))} className="rounded-md bg-secondary px-3 py-2 text-xs">{t('research.ignoreAll')}</button>
               </div>
             </div>
           )}
@@ -369,7 +369,7 @@ export default function Research() {
           {!selected || !context ? <p className="text-sm text-muted-foreground">{t('research.contextEmpty')}</p> : (
             <div className="space-y-5">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('research.context')}</div>
+                <div className="text-xs font-semibold text-muted-foreground">{t('research.context')}</div>
                 <button type="button" onClick={() => navigate(`/person/${selected.personId}`)} className="mt-1 text-start text-base font-semibold text-interactive hover:underline">{selected.personName}</button>
                 <div className="text-xs text-muted-foreground">{[personSummary(selectedPerson)?.birthDate, personSummary(selectedPerson)?.deathDate].filter(Boolean).join(' – ') || t('research.noLifeDates')}</div>
               </div>
@@ -386,7 +386,7 @@ export default function Research() {
                 <h2 className="text-sm font-semibold">{t('research.researchLog', { count: journal.length })}</h2>
                 <label htmlFor="research-log-draft" className="sr-only">{t('research.logPlaceholder')}</label>
                 <textarea id="research-log-draft" value={journalDraft} onChange={(event) => setJournalDraft(event.target.value)} placeholder={t('research.logPlaceholder')} className="mt-2 min-h-20 w-full rounded-md border border-border bg-background px-3 py-2 text-xs" />
-                <button type="button" onClick={addJournalEntry} disabled={!journalDraft.trim()} className="mt-2 rounded-md border border-border bg-secondary px-3 py-1.5 text-xs disabled:opacity-50">{t('research.addLogEntry')}</button>
+                <button type="button" onClick={addJournalEntry} disabled={!journalDraft.trim()} className="mt-2 rounded-md bg-secondary px-3 py-1.5 text-xs disabled:opacity-50">{t('research.addLogEntry')}</button>
                 <ul className="mt-3 space-y-2">
                   {journal.slice(0, 5).map((entry) => <li key={entry.id} className="text-xs"><div className="text-2xs text-muted-foreground">{new Date(entry.createdAt).toLocaleString(localization?.locale || 'en')}</div><div className="whitespace-pre-wrap">{entry.text}</div></li>)}
                 </ul>
@@ -428,8 +428,8 @@ function GenerationOptions({ options, smartFilters, groups, onChange, onReset, o
         </fieldset>
       )}
       <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
-        <button type="button" onClick={onRestoreIgnored} className="rounded-md border border-border bg-secondary px-3 py-1.5 text-xs">{t('research.restoreIgnored')}</button>
-        <button type="button" onClick={onReset} className="rounded-md border border-border bg-secondary px-3 py-1.5 text-xs">{t('research.resetQuestions')}</button>
+        <button type="button" onClick={onRestoreIgnored} className="rounded-md bg-secondary px-3 py-1.5 text-xs">{t('research.restoreIgnored')}</button>
+        <button type="button" onClick={onReset} className="rounded-md bg-secondary px-3 py-1.5 text-xs">{t('research.resetQuestions')}</button>
       </div>
     </div>
   );

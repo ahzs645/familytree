@@ -161,7 +161,7 @@ function LegacyPreview({ rootPerson }) {
     <div className="max-w-4xl mx-auto p-6">
       {rootPerson ? (
         <section className="rounded-xl border border-border bg-card p-5 text-center">
-          <div className="text-xs uppercase tracking-wide text-muted-foreground">Subject</div>
+          <div className="text-xs text-muted-foreground">Subject</div>
           <div className="text-2xl font-bold">{summary?.fullName || rootPerson.recordName}</div>
           <div className="text-sm text-muted-foreground">
             {summary?.birthDate || '?'} – {summary?.deathDate || 'present'}

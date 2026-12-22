@@ -141,7 +141,7 @@
     --interactive-light: 161 56% 26.9%;
     --interactive-dark: 157 42% 59.4%;
     --interactive: var(--interactive-light);
-    --secondary: 150 12% 93.7%;
+    --secondary: 150 11% 91.6%;
     --secondary-foreground: 156 18% 11%;
     --muted: 150 12% 93.7%;
     /* 45%, not 46%: on `--muted` (the fill this pairs with most often — table
@@ -149,7 +149,7 @@
        body-text minimum. One point of lightness buys 4.58:1 there and 5.03:1
        on the page. */
     --muted-foreground: 156 8% 36.7%;
-    --accent: 150 13% 91.5%;
+    --accent: 150 11% 88.5%;
     --accent-foreground: 156 18% 11%;
     --destructive: 0 57% 50.8%;
     --destructive-foreground: 0 0% 100%;
@@ -199,11 +199,11 @@
     --primary: 157 42% 59.4%;
     --primary-foreground: 157 51% 8%;
     --interactive: var(--interactive-dark);
-    --secondary: 156 14% 14.1%;
+    --secondary: 156 13% 17%;
     --secondary-foreground: 150 14% 91.4%;
     --muted: 156 14% 14.1%;
     --muted-foreground: 152 8% 62.2%;
-    --accent: 156 13% 18%;
+    --accent: 156 12% 21.5%;
     --accent-foreground: 150 14% 91.4%;
     --destructive: 0 68% 61.6%;
     --destructive-foreground: 0 68% 6%;

@@ -10,7 +10,7 @@ import { clearTreeSnapshots } from '../lib/treeLibrary.js';
 import { PageTitle } from '../components/ui/PageTitle.jsx';
 
 const btn = buttonClasses({ variant: 'primary', size: 'md' });
-const btnSecondary = 'bg-secondary border border-border text-foreground rounded-md px-4 py-2 text-sm hover:bg-accent disabled:opacity-60';
+const btnSecondary = 'bg-secondary text-foreground rounded-md px-4 py-2 text-sm hover:bg-accent disabled:opacity-60';
 
 const HELP_LINKS = {
   manual: 'https://www.macfamilytree.com/manuals/',

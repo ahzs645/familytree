@@ -17,7 +17,7 @@ export function DictationButton({ value, onChange, className = '' }) {
       aria-pressed={listening}
       title={listening ? t('dictation.stop') : t('dictation.start')}
       aria-label={listening ? t('dictation.stop') : t('dictation.start')}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 text-xs hover:bg-accent ${listening ? 'text-destructive-text' : ''} ${className}`}
+      className={`inline-flex h-8 items-center gap-1.5 rounded-md bg-secondary px-2.5 text-xs hover:bg-accent ${listening ? 'text-destructive-text' : ''} ${className}`}
     >
       {listening ? <Square size={13} aria-hidden /> : <Mic size={14} aria-hidden />}
       <span>{listening ? t('dictation.stop') : t('dictation.start')}</span>

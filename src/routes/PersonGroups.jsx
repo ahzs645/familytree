@@ -191,12 +191,12 @@ export default function PersonGroups() {
             <option value="">{t('related.selectPerson', { defaultValue: 'Select person…' })}</option>
             {persons.map(({ rec, summary }) => <option key={rec.recordName} value={rec.recordName}>{summary.fullName}</option>)}
           </select>
-          <button onClick={addMember} className="bg-secondary border border-border rounded-md px-3 py-1.5 text-xs">
+          <button onClick={addMember} className="bg-secondary rounded-md px-3 py-1.5 text-xs">
             {t('personGroups.addNow', { defaultValue: 'Add now' })}
           </button>
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
-          <button onClick={() => setRelativeSheetOpen(true)} className="bg-secondary border border-border rounded-md px-3 py-1.5 text-xs">{t('relativeSelection.addSetToGroup')}</button>
+          <button onClick={() => setRelativeSheetOpen(true)} className="bg-secondary rounded-md px-3 py-1.5 text-xs">{t('relativeSelection.addSetToGroup')}</button>
         </div>
       </section>
     </div>

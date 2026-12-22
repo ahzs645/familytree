@@ -20,7 +20,7 @@ function ScoreLine({ label, score, total }) {
 
 function Avatar({ src, label, size = 'h-10 w-10' }) {
   return (
-    <div className={`${size} shrink-0 overflow-hidden rounded-full border border-border bg-secondary`}>
+    <div className={`${size} shrink-0 overflow-hidden rounded-full bg-secondary`}>
       {src ? <img src={src} alt="" className="h-full w-full object-cover" /> : (
         <div className="flex h-full w-full items-center justify-center text-muted-foreground">
           <ImageIcon className="h-4 w-4" aria-label={label || 'No image'} />

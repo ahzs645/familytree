@@ -174,7 +174,7 @@ export default function WebSearch() {
             <Info label="Birth" value={selected?.birthDate || 'Unknown'} />
             <Info label="Death" value={selected?.deathDate || 'Unknown'} />
             <Info label="FamilySearch ID" value={selected ? selectedRecordField(selected.recordName, personFields, 'familySearchID') : ''} />
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mt-5 mb-2">Recent Searches</h3>
+            <h3 className="text-xs font-semibold text-muted-foreground mt-5 mb-2">Recent Searches</h3>
             {history.length === 0 ? (
               <div className="text-sm text-muted-foreground">No searches yet.</div>
             ) : (
@@ -327,7 +327,7 @@ function uuid(prefix) {
 function Field({ label, children }) {
   return (
     <label className="block">
-      <span className="block text-2xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">{label}</span>
+      <span className="block text-2xs font-semibold text-muted-foreground mb-1">{label}</span>
       {children}
     </label>
   );
@@ -344,4 +344,4 @@ function Info({ label, value }) {
 
 const inputClass = formClasses.input;
 const primaryButton = buttonClasses({ variant: 'primary', size: 'md' });
-const secondaryButton = 'rounded-md border border-border bg-secondary px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-60';
+const secondaryButton = 'rounded-md bg-secondary px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-60';

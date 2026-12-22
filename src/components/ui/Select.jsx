@@ -165,7 +165,7 @@ export function Select({
         aria-controls={open ? menuId : undefined}
         aria-label={ariaLabel}
         className={cn(
-          'w-full h-10 rounded-md border border-input bg-secondary text-foreground text-sm ps-3 pe-8 text-start',
+          'w-full h-10 rounded-md border border-transparent bg-secondary text-foreground text-sm ps-3 pe-8 text-start',
           'outline-none focus:border-primary focus:ring-2 focus:ring-primary/20',
           'hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed',
           'inline-flex items-center relative',
@@ -204,7 +204,7 @@ export function Select({
             event.stopPropagation();
           }}
           className={cn(
-            'fixed z-[1000] w-max overflow-auto rounded-md border border-border bg-popover text-popover-foreground shadow-lg py-1',
+            'fixed z-[1000] w-max overflow-auto rounded-lg border border-border bg-popover text-popover-foreground shadow-lg p-1',
             !menuPosition && 'invisible'
           )}
           style={{
@@ -226,7 +226,7 @@ export function Select({
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => commit(index)}
                 className={cn(
-                  'cursor-pointer px-3 py-2 text-sm flex items-center gap-2',
+                  'cursor-pointer rounded-md px-3 py-2 text-sm flex items-center gap-2',
                   isActive ? 'bg-accent text-foreground' : 'text-foreground',
                   isSelected && 'font-semibold'
                 )}

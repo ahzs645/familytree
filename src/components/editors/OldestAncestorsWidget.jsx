@@ -36,7 +36,7 @@ export function OldestAncestorsWidget({ recordName }) {
         <li key={ancestor.recordName}>
           <button
             onClick={() => navigate(`/person/${ancestor.recordName}`)}
-            className="text-start w-full rounded-md border border-border bg-secondary px-2 py-1.5 hover:border-muted-foreground/50"
+            className="text-start w-full rounded-md bg-secondary px-2 py-1.5 hover:border-muted-foreground/50"
           >
             <div className="flex items-baseline justify-between gap-2">
               <span className="font-medium text-foreground truncate"><BdiText>{ancestor.fullName}</BdiText></span>

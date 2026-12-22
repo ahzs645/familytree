@@ -48,7 +48,7 @@ export function GalleryDetail({ record, assets, relations, onOpenRelated, isMobi
         <Button variant="destructiveOutline" onClick={onClose} className="mb-2.5" aria-label="Back to gallery">← Back</Button>
       )}
       <div className="mb-3.5">
-        <div className="text-muted-foreground text-xs uppercase tracking-wide">
+        <div className="text-muted-foreground text-xs">
           {record.recordType.replace('Media', '')}
         </div>
         <h2 className="text-base text-foreground mt-1 mb-0 font-bold leading-tight">
@@ -60,14 +60,14 @@ export function GalleryDetail({ record, assets, relations, onOpenRelated, isMobi
       </div>
       {description && (
         <div className="mb-3.5">
-          <div className="text-muted-foreground text-xs uppercase tracking-wide mb-1">
+          <div className="text-muted-foreground text-xs mb-1">
             Description
           </div>
           <div className="text-foreground text-sm leading-relaxed">{description}</div>
         </div>
       )}
       <div>
-        <div className="text-muted-foreground text-xs uppercase tracking-wide mb-1.5">
+        <div className="text-muted-foreground text-xs mb-1.5">
           Related Entries
         </div>
         {relations.length === 0 ? (

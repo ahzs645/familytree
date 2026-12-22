@@ -151,7 +151,7 @@ export function PersonList({ persons, activeId, onPick, selection = null, onTogg
     <div className="flex h-full flex-col border-e border-border bg-card">
       {/* `searchRowActions` shares this row rather than taking one of its own —
           on a phone the page's actions used to sit on a separate line above. */}
-      <div className="flex items-center gap-2 border-b border-border p-2.5">
+      <div className="flex items-center gap-2 p-2.5">
         <Input
           dir="auto"
           value={query}
@@ -183,7 +183,7 @@ export function PersonList({ persons, activeId, onPick, selection = null, onTogg
               ref={win.headerRef}
               onClick={() => toggleGroup(key)}
               aria-expanded={!collapsed}
-              className="sticky top-0 z-[5] flex w-full items-center gap-2 border-b border-border bg-muted px-3 py-1.5 text-start text-xs font-semibold tracking-wide text-muted-foreground"
+              className="sticky top-0 z-[5] flex w-full items-center gap-2 bg-card px-4 pb-1 pt-3 text-start text-xs font-semibold text-muted-foreground"
             >
               <span aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
               <span className="min-w-0 flex-1 truncate">{groupLabel}</span>
@@ -240,13 +240,13 @@ export function PersonList({ persons, activeId, onPick, selection = null, onTogg
                     onPick(p.recordName);
                   }}
                   className={cn(
-                    'cursor-pointer border-b border-border border-s-[3px] px-3 py-2',
+                    'mx-1.5 cursor-pointer rounded-md px-2.5 py-2',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                     isActive
-                      ? 'border-s-primary bg-secondary'
+                      ? 'bg-selected'
                       : isSelected
-                        ? 'border-s-primary/50 bg-primary/[0.08]'
-                        : 'border-s-transparent bg-transparent hover:bg-muted',
+                        ? 'bg-selected/50'
+                        : 'hover:bg-muted',
                     isMobile && 'min-h-11',
                     onToggleSelect ? 'flex items-center gap-2' : 'block'
                   )}
@@ -263,7 +263,7 @@ export function PersonList({ persons, activeId, onPick, selection = null, onTogg
                   ) : null}
                   <div className="min-w-0 flex-1">
                     {showColumn('fullName') ? (
-                      <div className="flex min-w-0 items-center gap-1.5 text-sm text-foreground">
+                      <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground">
                         <span className="min-w-0 overflow-hidden text-ellipsis"><BdiText>{localizeNoName(p.fullName)}</BdiText></span>
                         {renderBadge ? renderBadge(p) : null}
                       </div>

@@ -607,7 +607,7 @@ export function ReportsApp() {
       >
         {libraryOpen && (
           <aside className="flex min-h-0 min-w-0 flex-col border-e border-border bg-background">
-            <div className="m-3 flex items-center gap-2 rounded-md border border-border bg-secondary px-2.5 py-2 text-muted-foreground">
+            <div className="m-3 flex items-center gap-2 rounded-md bg-secondary px-2.5 py-2 text-muted-foreground">
               <Search size={15} />
               <input
                 value={reportSearch}
@@ -974,7 +974,7 @@ function InspectorSection({ title, children }) {
 function ExportSelect({ disabled, onExport }) {
   const { t } = useTranslation();
   return (
-    <label className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary ps-2.5 text-secondary-foreground">
+    <label className="inline-flex h-8 items-center gap-1.5 rounded-md bg-secondary ps-2.5 text-secondary-foreground">
       <Download size={15} />
       <select
         value=""
@@ -1097,7 +1097,7 @@ function storySubject(record, t) {
   };
 }
 
-const eyebrowClass = 'text-xs font-bold uppercase text-muted-foreground';
+const eyebrowClass = 'text-xs font-bold text-muted-foreground';
 /** Native <select> styled like the shared input; kept native for the value-reset action menus. */
 const selectClass = cn(formClasses.input, 'cursor-pointer');
 const microcopyClass = 'text-xs leading-snug text-muted-foreground';

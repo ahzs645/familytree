@@ -8,7 +8,7 @@ import { useTranslation } from '../../contexts/LocalizationContext.jsx';
  * ui/Select) because these live in width-sensitive flex-wrap toolbars and rely
  * on the browser auto-sizing to translated option labels.
  */
-const controlClass = 'h-10 cursor-pointer rounded-md border border-border bg-secondary text-secondary-foreground px-2.5 text-sm outline-none';
+const controlClass = 'h-10 cursor-pointer rounded-md bg-secondary text-secondary-foreground px-2.5 text-sm outline-none';
 /** Per-control caption. One rung below the group caption so the group still reads as the heading. */
 const captionClass = 'text-2xs text-muted-foreground';
 

@@ -41,7 +41,7 @@ export default function Publish() {
         </section>
 
         <section className="mb-6 rounded-lg border border-border bg-card p-4">
-          <div className="text-xs uppercase tracking-wide text-muted-foreground mb-1">Current tree</div>
+          <div className="text-xs text-muted-foreground mb-1">Current tree</div>
           <div className="text-xl font-semibold">{summary?.total?.toLocaleString() || 0} records</div>
           {summary && (
             <div className="text-xs text-muted-foreground mt-1">
@@ -60,7 +60,7 @@ export default function Publish() {
             >
               <h2 className="text-base font-semibold mb-2">{card.title}</h2>
               <p className="text-sm text-muted-foreground leading-relaxed mb-4">{card.body}</p>
-              <span className="inline-flex rounded-md bg-secondary border border-border px-3 py-1.5 text-xs font-medium">
+              <span className="inline-flex rounded-md bg-secondary px-3 py-1.5 text-xs font-medium">
                 {card.action}
               </span>
             </Link>

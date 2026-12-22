@@ -49,7 +49,7 @@ import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
 import { GroupBySelect } from '../components/lists/GroupBySelect.jsx';
-import { MobileFiltersMenu } from '../components/lists/MobileFiltersMenu.jsx';
+import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
 import { useGroupProfile } from '../components/lists/useGroupProfile.js';
 import { useSortProfile } from '../components/lists/useSortProfile.js';
 import { Select } from '../components/ui/Select.jsx';
@@ -444,7 +444,7 @@ export default function Events({
   const listToolbar = isMobile ? (
     <>
       {createActions}
-      <MobileFiltersMenu>{filterControls}</MobileFiltersMenu>
+      <FiltersMenu>{filterControls}</FiltersMenu>
     </>
   ) : (
     <>
@@ -627,7 +627,7 @@ export default function Events({
     <div className="flex flex-wrap items-center gap-2 px-5 py-2.5 border-b border-border bg-card">
       <PageTitle className="text-sm font-bold text-foreground me-1">Events</PageTitle>
       {showKindFilter ? (
-        <select aria-label="Filter events by kind" value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} className="rounded-md border border-border bg-secondary text-secondary-foreground px-2.5 py-1.5 text-xs cursor-pointer">
+        <select aria-label="Filter events by kind" value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} className="rounded-md bg-secondary text-secondary-foreground px-2.5 py-1.5 text-xs cursor-pointer">
           {KIND_FILTER_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}

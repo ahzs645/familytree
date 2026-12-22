@@ -98,13 +98,13 @@ export function NavigationDrawer({
 
   return (
     <aside
-      className="flex flex-col flex-shrink-0 border-e border-border bg-card text-foreground overflow-hidden"
+      className="flex flex-col flex-shrink-0 border-e border-border bg-background text-foreground overflow-hidden"
       style={{ width, transition: 'width 200ms ease' }}
-      aria-label="Primary navigation"
+      aria-label={t('nav.primary')}
     >
       {/* Brand + collapse toggle */}
       <div
-        className="flex items-center gap-2 px-2 py-3 border-b border-border"
+        className="flex items-center gap-2 px-2 pt-3 pb-1"
         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}
       >
         {!collapsed && (
@@ -129,7 +129,7 @@ export function NavigationDrawer({
       </div>
 
       {/* Current tree + switcher dropdown */}
-      <div className={cn('border-b border-border', collapsed ? 'px-1.5 py-2 flex justify-center' : 'px-2 py-2')}>
+      <div className={cn(collapsed ? 'px-1.5 py-2 flex justify-center' : 'px-2 py-2')}>
         <TreeSwitcher collapsed={collapsed} />
       </div>
 
@@ -140,7 +140,7 @@ export function NavigationDrawer({
             type="button"
             onClick={onOpenPalette}
             className={cn(
-              'flex items-center rounded-md border border-border bg-secondary/60 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors',
+              'flex items-center rounded-md bg-secondary text-muted-foreground hover:bg-accent hover:text-foreground transition-colors',
               collapsed
                 ? 'justify-center w-8 h-8 mx-auto'
                 : 'gap-2 w-full h-8 px-2'
@@ -154,7 +154,7 @@ export function NavigationDrawer({
                 <span className="flex-1 text-start text-[13px] truncate">
                   {t('commandPalette.placeholder')}
                 </span>
-                <kbd className="text-2xs font-semibold border border-border rounded px-1.5 py-0.5">⌘K</kbd>
+                <kbd className="text-2xs font-medium">⌘K</kbd>
               </>
             )}
           </button>
@@ -174,8 +174,6 @@ export function NavigationDrawer({
             />
           ))}
         </div>
-
-        <div className="border-t border-border my-1" />
 
         {visibleGroups.map((group) => {
           const isOpen = !collapsed && Boolean(openGroups[group.id]);
@@ -212,7 +210,7 @@ export function NavigationDrawer({
           above can scroll; the record count gets its own line so the locale
           <select> can't crowd it into a "6585 re…" truncation. */}
       {collapsed ? (
-        <div className="flex flex-col items-center gap-2 border-t border-border px-0 py-2 shadow-[0_-4px_8px_-4px_hsl(var(--foreground)/0.12)]">
+        <div className="flex flex-col items-center gap-2 px-0 py-2 shadow-[0_-1px_0_hsl(var(--border))]">
           <span
             className={cn(
               'inline-block w-2 h-2 rounded-full flex-shrink-0',
@@ -224,14 +222,14 @@ export function NavigationDrawer({
             type="button"
             onClick={toggle}
             className="flex items-center justify-center w-8 h-8 rounded text-muted-foreground hover:bg-accent hover:text-foreground"
-            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? t('nav.lightMode') : t('nav.darkMode')}
+            aria-label={theme === 'dark' ? t('nav.lightMode') : t('nav.darkMode')}
           >
             {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-2 border-t border-border px-2 py-2 shadow-[0_-4px_8px_-4px_hsl(var(--foreground)/0.12)]">
+        <div className="flex flex-col gap-2 px-2 py-2 shadow-[0_-1px_0_hsl(var(--border))]">
           <div className="flex items-center gap-2 min-w-0 px-2" title={recordCountLabel}>
             <span
               className={cn(
@@ -246,8 +244,8 @@ export function NavigationDrawer({
               type="button"
               onClick={toggle}
               className="flex items-center justify-center w-8 h-8 rounded text-muted-foreground hover:bg-accent hover:text-foreground flex-shrink-0"
-              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? t('nav.lightMode') : t('nav.darkMode')}
+              aria-label={theme === 'dark' ? t('nav.lightMode') : t('nav.darkMode')}
             >
               {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
             </button>
@@ -274,7 +272,7 @@ function GroupHeader({ group, collapsed, open, active, onActivate }) {
       type="button"
       onClick={onActivate}
       className={cn(
-        'flex items-center w-full mx-1 h-8 px-2 rounded-md text-[12px] font-semibold uppercase tracking-wide transition-colors',
+        'flex items-center w-full mx-1 h-8 px-2 rounded-md text-[13px] font-semibold transition-colors',
         // Carve enough horizontal space inside the rail
         collapsed ? 'justify-center w-[calc(100%-8px)]' : 'gap-2',
         active
@@ -317,7 +315,7 @@ function NavItem({ link, collapsed, indented, emphasized, pathname }) {
           collapsed && 'justify-center',
           indented && !collapsed && 'ms-3 me-1',
           active
-            ? 'bg-accent text-foreground font-medium'
+            ? 'bg-selected text-interactive font-medium'
             : emphasized
               ? 'text-foreground hover:bg-accent'
               : 'text-muted-foreground hover:bg-accent hover:text-foreground'

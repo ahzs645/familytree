@@ -210,7 +210,7 @@ export function MergeConflictSheet({ plan, onApply, onCancel, sourceLabel = '' }
                   value={resolutions[entry.recordName] || CONFLICT_RESOLUTION.KEEP_EXISTING}
                   onChange={(e) => setOne(entry.recordName, e.target.value)}
                   aria-label={t('merge.resolutionFor', { record: entry.recordName, defaultValue: `Resolution for ${entry.recordName}` })}
-                  className="h-8 rounded-md border border-border bg-secondary text-xs px-2"
+                  className="h-8 rounded-md bg-secondary text-xs px-2"
                 >
                   {Object.entries(resolutionLabels).map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
@@ -248,7 +248,7 @@ export function MergeConflictSheet({ plan, onApply, onCancel, sourceLabel = '' }
                       value={resolutions[`asset:${assetId}`] || CONFLICT_RESOLUTION.KEEP_EXISTING}
                       onChange={(e) => setOne(`asset:${assetId}`, e.target.value)}
                       aria-label={t('merge.resolutionFor', { record: assetId, defaultValue: `Resolution for ${assetId}` })}
-                      className="h-7 rounded-md border border-border bg-secondary text-xs px-2"
+                      className="h-7 rounded-md bg-secondary text-xs px-2"
                     >
                       {Object.entries(resolutionLabels).map(([value, label]) => (
                         <option key={value} value={value}>{label}</option>

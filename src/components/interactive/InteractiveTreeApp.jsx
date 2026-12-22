@@ -283,7 +283,7 @@ export function InteractiveTreeApp() {
               </Button>
             )}
             <div className="min-w-0 flex-1">
-              <div className="mb-0.5 text-xs font-bold uppercase text-muted-foreground">{t('interactiveTree.heading', { defaultValue: 'Interactive Tree' })}</div>
+              <div className="mb-0.5 text-xs font-bold text-muted-foreground">{t('interactiveTree.heading', { defaultValue: 'Interactive Tree' })}</div>
               <div className="truncate text-[17px] font-bold text-foreground" title={context?.selfSummary?.fullName || ''}>
                 <BdiText>{context?.selfSummary?.fullName || t('interactiveTree.noPersonSelected', { defaultValue: 'No person selected' })}</BdiText>
               </div>
@@ -319,14 +319,14 @@ export function InteractiveTreeApp() {
                 value={viewMode}
                 onChange={(event) => setViewMode(event.target.value)}
                 aria-label={t('interactiveTree.viewMode', { defaultValue: 'Tree view mode' })}
-                className="h-9 shrink-0 cursor-pointer rounded-md border border-border bg-secondary px-2.5 text-sm font-semibold text-secondary-foreground"
+                className="h-9 shrink-0 cursor-pointer rounded-md bg-secondary px-2.5 text-sm font-semibold text-secondary-foreground"
               >
                 {TREE_VIEW_MODES.map(([id, key, label]) => (
                   <option key={id} value={id}>{t(key, { defaultValue: label })}</option>
                 ))}
               </select>
             ) : (
-              <div className="flex max-w-full shrink-0 items-center gap-1 overflow-x-auto rounded-md border border-border bg-secondary p-1" role="tablist" aria-label={t('interactiveTree.viewMode', { defaultValue: 'Tree view mode' })}>
+              <div className="flex max-w-full shrink-0 items-center gap-1 overflow-x-auto rounded-md bg-secondary p-1" role="tablist" aria-label={t('interactiveTree.viewMode', { defaultValue: 'Tree view mode' })}>
                 {TREE_VIEW_MODES.map(([id, key, label]) => (
                   <button
                     key={id}
@@ -566,7 +566,7 @@ function InspectorSection({ title, children }) {
 function RelationGroup({ title, people, onPick }) {
   return (
     <div className="mb-3">
-      <div className="mb-1.5 text-xs font-extrabold uppercase text-muted-foreground">{title}</div>
+      <div className="mb-1.5 text-xs font-extrabold text-muted-foreground">{title}</div>
       {people.length === 0 ? (
         <div className="text-xs text-muted-foreground">None recorded.</div>
       ) : (

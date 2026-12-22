@@ -1819,7 +1819,8 @@
     "dataHint": "استورد ملف شجرة عائلة آخر، أو احذف كل ما هو مخزَّن في هذا المتصفح.",
     "dataTitle": "البيانات",
     "importFile": "استيراد ملف",
-    "untitledTree": "شجرة عائلتك"
+    "untitledTree": "شجرة عائلتك",
+    "treeActions": "إجراءات أخرى لـ {name}"
   },
   "import": {
     "body": "أسقط مجلد .mftpkg، أو ملف .mftsql، أو قاعدة بيانات SQLite، أو GEDCOM (.ged/.uged/.uged16)، أو GedZip .zip، أو ملف .json. تُخزَّن البيانات محلياً في IndexedDB ولن تغادر جهازك.",
@@ -2151,7 +2152,8 @@
     "themeCompact": "مضغوط",
     "themePresentation": "عرض تقديمي",
     "unknownGroup": "غير محدد",
-    "filters": "المرشحات"
+    "filters": "المرشحات",
+    "filtersActive": "{label}، {count} مفعّلة"
   },
   "marriageList": {
     "emptyHint": "تظهر صفوف العائلات هنا بعد استيراد أو إنشاء سجلات الشركاء.",
@@ -2527,7 +2529,11 @@
     "websites": "المواقع",
     "welcome": "مرحبًا",
     "workspace": "مساحة العمل",
-    "worldHistory": "تاريخ العالم"
+    "worldHistory": "تاريخ العالم",
+    "more": "المزيد",
+    "primary": "التنقل الرئيسي",
+    "lightMode": "الوضع الفاتح",
+    "darkMode": "الوضع الداكن"
   },
   "newPerson": {
     "confirmBody": "سيؤدي ذلك إلى إنشاء سجل شخص فارغ في شجرتك جاهز للتعديل.",

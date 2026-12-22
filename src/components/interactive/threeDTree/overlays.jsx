@@ -7,7 +7,7 @@ import { buildTreeNavigationOptions, firstNavigationOption } from './navigationO
 import { localizeNoName } from '../../../lib/personDisplayName.js';
 
 const DOCK_SELECT_CLASS =
-  'h-8 cursor-pointer rounded-md border border-border bg-secondary ps-2 pe-6 text-xs font-bold text-secondary-foreground';
+  'h-8 cursor-pointer rounded-md bg-secondary ps-2 pe-6 text-xs font-bold text-secondary-foreground';
 
 export function Metric({ label, value }) {
   return (

@@ -67,7 +67,7 @@ function Block({ block: b, pageStyle = {}, theme, pageBreakLabel = '' }) {
       return (
         <table className="my-3.5 w-full border-collapse text-sm">
           <thead>
-            <tr>{b.columns.map((c) => <th key={c} className={`${cellBorder} px-2 py-1.5 text-start text-xs font-semibold uppercase tracking-[0.3px] text-[#5b6072]`}>{c}</th>)}</tr>
+            <tr>{b.columns.map((c) => <th key={c} className={`${cellBorder} px-2 py-1.5 text-start text-xs font-semibold text-[#5b6072]`}>{c}</th>)}</tr>
           </thead>
           <tbody>
             {b.rows.map((r, i) => (
