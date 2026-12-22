@@ -17,6 +17,7 @@ import { ImportDropZone } from '../components/ImportDropZone.jsx';
 import { normalizeDateDigits } from '../lib/dateWords.js';
 import { generateId } from '../lib/ids.js';
 import { createWithChangeLog } from '../lib/recordWrite.js';
+import { loadSampleTree } from '../lib/sampleTree.js';
 import { saveActiveTree, startNewTree } from '../lib/treeLibrary.js';
 import { saveFound } from '../lib/webSearch.js';
 import { Gender } from '../models/index.js';
@@ -77,6 +78,18 @@ export default function Welcome() {
   // ImportDropZone stored the file already, and asked first if a tree is open.
   const onImported = () => navigate('/tree', { replace: true });
 
+  const openSample = async () => {
+    setBusy(true);
+    try {
+      await loadSampleTree(t('home.sampleName'));
+      onImported();
+    } catch (err) {
+      console.error('[welcome] failed to open the sample tree', err);
+      await modal.alert(t('onboarding.error'));
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="flex h-full flex-col">
       <PageHeader title={t('onboarding.title')} />
@@ -129,6 +142,10 @@ export default function Welcome() {
           <section>
             <h2 className="mb-2 text-base font-semibold">{t('onboarding.importTitle')}</h2>
             <ImportDropZone onImported={onImported} />
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Button size="md" disabled={busy} onClick={openSample}>{t('home.loadSample')}</Button>
+              <span className="text-sm text-muted-foreground">{t('home.sampleHint')}</span>
+            </div>
           </section>
         </div>
       </div>

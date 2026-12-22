@@ -117,6 +117,13 @@ describe('statisticGraph', () => {
     }
   });
 
+  it('names the only sex there is, instead of leaving its colour unexplained', () => {
+    const records = { persons: [person('x', { name: 'Uma' }), person('y', { name: 'Vera' })], families: [] };
+    const { svg, spec } = statisticGraph('givenNames', records);
+    expect(spec.options.legend).toBe('bottom');
+    expect(svg).toContain('>Female<');
+  });
+
   it('uses the digits of the language and says what was left out', () => {
     const graph = statisticGraph('ageAtDeath', tree(), { localization: { locale: 'ar', numberingSystem: 'arab' } });
     expect(graph.svg).toContain('٥٠–٥٩');

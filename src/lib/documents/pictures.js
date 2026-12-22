@@ -34,7 +34,8 @@ async function readPicture(source) {
     await image.decode();
     const width = image.naturalWidth || 1200;
     const height = image.naturalHeight || 800;
-    const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
+    // A drawing has no pixels of its own: as many as the page can use.
+    const scale = Math.min(blob.type.startsWith('image/svg') ? 3 : 1, MAX_SIDE / Math.max(width, height));
     if (startsWith(bytes, PNG) && scale === 1) return { bytes, width, height };
     const canvas = newCanvas(Math.round(width * scale), Math.round(height * scale));
     canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);

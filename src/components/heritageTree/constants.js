@@ -1,26 +1,33 @@
 /**
- * Geographic origins the tree infers from a person's birth or death place
- * (see originForPlace in appTreeAdapter.js).
- *
- * Names are translated — they used to be a hard-coded English map, which put
- * "Czech Republic" on an otherwise Arabic page. Colours are not: they key the
- * card badges, the donut, and the bar chart to each other, so the colour is
- * the data.
+ * Origins: the country a person was born in, or died in when only that is
+ * known, as placeCountryId() tells it. "other" is a place in no country we
+ * recognise.
  */
-export const ORIGIN_KEYS = [
-  'polish', 'czech', 'slovak', 'austrian', 'lebanese', 'american', 'german', 'french', 'swiss',
-  'irish', 'english', 'scottish', 'italian', 'spanish', 'canadian', 'mexican', 'russian',
-  'ukrainian', 'chinese', 'syrian', 'hungarian', 'turkish', 'rusyn', 'generic',
-];
+import { countryName } from '../../lib/placeCountry.js';
 
-/** Localized name for an origin key. Pass the `t` from useTranslation. */
+export const OTHER_ORIGIN = 'other';
+
 export function originLabel(t, origin) {
-  if (!origin) return '';
-  return t(`heritageTree.origins.${origin}`, { defaultValue: origin });
+  return origin === OTHER_ORIGIN ? t('heritageTree.otherOrigin') : countryName(origin);
 }
 
-export const originColors = {
-  polish: '#ef4444', czech: '#f97316', slovak: '#8b5cf6', austrian: '#06b6d4', lebanese: '#10b981', american: '#3b82f6',
-  german: '#eab308', french: '#ec4899', swiss: '#14b8a6', irish: '#22c55e', english: '#6366f1', scottish: '#0ea5e9', italian: '#84cc16',
-  spanish: '#f59e0b', canadian: '#f43f5e', mexican: '#059669', russian: '#4338ca', ukrainian: '#d946ef', chinese: '#b91c1c', syrian: '#9333ea', hungarian: '#16a34a', turkish: '#be123c', rusyn: '#0033a0', generic: '#94a3b8'
-};
+function hslToHex(hue, saturation, lightness) {
+  const channel = (n) => {
+    const k = (n + hue / 30) % 12;
+    const value = lightness - saturation * Math.min(lightness, 1 - lightness) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(value * 255).toString(16).padStart(2, '0');
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
+
+/**
+ * Every country keeps its colour in every tree. `badge` is dark enough for
+ * white letters; `graph` shows on a light and on a dark card.
+ */
+export function originColor(origin, use = 'badge') {
+  if (!origin || origin === OTHER_ORIGIN) return use === 'badge' ? '#5f6664' : '#8a918f';
+  const number = [...origin].reduce((sum, letter) => sum * 26 + letter.charCodeAt(0), 0);
+  // The golden angle keeps neighbouring numbers far apart on the colour wheel.
+  const hue = (number * 137.508) % 360;
+  return use === 'badge' ? hslToHex(hue, 0.5, 0.3) : hslToHex(hue, 0.45, 0.5);
+}

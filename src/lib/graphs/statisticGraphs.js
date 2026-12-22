@@ -6,7 +6,7 @@ import { formatCenturyOrdinal, sampleCoverage } from '../genealogyMetrics.js';
 import { formatDecimal, formatInteger, languageCode, localeWithExtensions } from '../i18n.js';
 import { translate } from '../translate.js';
 
-const SEX_LABELS = {
+export const SEX_LABELS = {
   male: 'onboarding.genderMale',
   female: 'onboarding.genderFemale',
   intersex: 'statistics.genderIntersex',
@@ -83,13 +83,15 @@ export function graphFromStatistic(model, localization) {
     horizontal: Boolean(model.horizontal),
     stacked: Boolean(model.stacked),
     percent: Boolean(percent),
+    // One sex alone still has to say which its colour is.
+    legend: model.series.length > 1 || Boolean(SEX_LABELS[model.series[0].key]),
     categoryTitle: t(`graphs.titles.${CATEGORY_TITLES[model.categories[0].type]}`),
     valueTitle: percent ? t('graphs.titles.filled') : model.kind === 'box' ? t('graphs.titles.age') : t(`graphs.titles.${unitTitle}`),
     categories: model.categories.map(text),
     series: model.series.map((row) => {
       const words = row.label && text(row.label);
       return {
-        label: words ? words.full : SERIES_LABELS[row.key] && model.series.length > 1 ? t(SERIES_LABELS[row.key]) : percent ? t('graphs.titles.filled') : t(`graphs.titles.${unitTitle}`),
+        label: words ? words.full : SEX_LABELS[row.key] || (SERIES_LABELS[row.key] && model.series.length > 1) ? t(SERIES_LABELS[row.key]) : percent ? t('graphs.titles.filled') : t(`graphs.titles.${unitTitle}`),
         color: row.color,
         colors: row.colors,
         values: row.values,

@@ -1,7 +1,7 @@
 From 17ae9bf40cd2937011edc7baa473c4bd47ee54a0 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 22 Dec 2026 18:11:37 +0000
-Subject: [PATCH 3/4] Draw letters a face lacks from another font the caller
+Subject: [PATCH 3/5] Draw letters a face lacks from another font the caller
  named
 
 A Latin family and its Arabic sister handed in together now cover a document

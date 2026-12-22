@@ -1,4 +1,4 @@
-From 807072feb457bb766b1e8a3de46ca8231bf5d831 Mon Sep 17 00:00:00 2001
+From e68bde924b10574a331fcc9c3f9a86fa3d00e41a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 22 Dec 2026 18:18:33 +0000
 Subject: [PATCH 2/2] Refine styled figures: line labels, touching dots, long
@@ -7,21 +7,28 @@ Subject: [PATCH 2/2] Refine styled figures: line labels, touching dots, long
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_017XFCanYKBTibwitUgCkwHg
 ---
- README.md            |  6 +++++-
+ README.md            |  9 ++++++---
  src/analysis.ts      |  4 ++--
  src/labels.ts        |  9 ++++++---
- src/report-core.ts   |  9 ++++++---
- src/report-figure.ts | 30 +++++++++++++++++++++++-------
+ src/report-core.ts   | 11 +++++++----
+ src/report-figure.ts | 42 +++++++++++++++++++++++++++---------------
+ src/report-style.ts  |  4 ++--
  src/report-xy.ts     |  6 +++---
+ src/report.ts        |  1 -
  test/figure.test.mjs | 27 +++++++++++++++++++++++++++
- 7 files changed, 72 insertions(+), 19 deletions(-)
+ 9 files changed, 80 insertions(+), 33 deletions(-)
 
 diff --git a/README.md b/README.md
-index fe835ee..4e73a5b 100644
+index 1658b62..16c0e79 100644
 --- a/README.md
 +++ b/README.md
-@@ -237,6 +237,9 @@ const svg = renderChartSvg({
-   without a style.
+@@ -258,10 +258,12 @@ const svg = renderChartSvg({
+   ellipsis. Pass `{ measure(text, size) }` as the second argument of
+   `figureArtwork` to fit them with the page's own font.
+ - `palette`, `ramp` (low and high end of a matrix), `textSize` and `rowHeight`
+-  are optional. `colors` on an XY series sets one colour per point, with or
+-  without a style.
++  are optional. `colors` on a series also colours the dots of a styled line.
  - Styled figures print no fixed English. Counts left out of a histogram belong
    in `source`, the note under the figure. A box row ends in its `note` or `n`.
 +- `dataLabels` writes the values at bars and at a single line, where they fit.
@@ -30,7 +37,7 @@ index fe835ee..4e73a5b 100644
  - `title` and then `description` are drawn above the figure. Leave the title
    empty if the host prints one, the description still names the SVG.
  
-@@ -252,7 +255,8 @@ lists each share, or each value with `show: 'value'`.
+@@ -277,7 +279,8 @@ lists each share, or each value with `show: 'value'`.
  every value, its series and index, the area that belongs to it and the point
  where a readout attaches. Areas do not overlap, and those of a line chart cover
  the plot, so any pointer position names the nearest value. `along` says which
@@ -41,7 +48,7 @@ index fe835ee..4e73a5b 100644
  ### Figure editing and printing
  
 diff --git a/src/analysis.ts b/src/analysis.ts
-index cb3f34c..70f56c1 100644
+index fccdbbe..cd6d0f1 100644
 --- a/src/analysis.ts
 +++ b/src/analysis.ts
 @@ -1,6 +1,6 @@
@@ -52,7 +59,7 @@ index cb3f34c..70f56c1 100644
  import { csvRow } from './report-data.js'
  import { readFigureStyle, type FigureStyle } from './report-style.js'
  import type { AxisLabel } from './report-xy.js'
-@@ -129,7 +129,7 @@ export function readAnalysis(input: unknown): AnalysisFigure {
+@@ -135,7 +135,7 @@ export function readAnalysis(input: unknown): AnalysisFigure {
    check(data.version === 1, 'unsupported analysis version')
    const meta: Metadata = { version: 1, options: { title: label(o.title) } }
    if (o.description !== undefined) meta.options.description = label(o.description)
@@ -96,7 +103,7 @@ index dcc0807..bc1ab43 100644
    }
    if (words.length) out.push(shorten(words.join(' '), space, size, measure))
 diff --git a/src/report-core.ts b/src/report-core.ts
-index aab0d65..79d2af7 100644
+index f8101d2..62ba505 100644
 --- a/src/report-core.ts
 +++ b/src/report-core.ts
 @@ -25,7 +25,7 @@ export interface FrameOptions {
@@ -122,10 +129,28 @@ index aab0d65..79d2af7 100644
    return value
  }
  function size(value: unknown, min: number, max: number) {
+@@ -73,7 +76,7 @@ export function frameOptions(raw: Record<string, unknown>, styled = false): Fram
+ }
+ 
+ /** Round steps of 1, 2 or 5, as d3 picks them for a live axis. */
+-function tickStep(lo: number, hi: number, count: number) {
++export function tickStep(lo: number, hi: number, count: number) {
+   const raw = (hi - lo) / Math.max(1, count)
+   const power = 10 ** Math.floor(Math.log10(raw))
+   const f = raw / power
 diff --git a/src/report-figure.ts b/src/report-figure.ts
-index c4c061f..a629355 100644
+index c4c061f..a93966d 100644
 --- a/src/report-figure.ts
 +++ b/src/report-figure.ts
+@@ -4,7 +4,7 @@
+  * Everything is laid out from the reading start and mirrored once, in `at()`. */
+ import type { Bins, Boxes, Matrix, Parts } from './analysis.js'
+ import { estimateWidth, isolate, shorten, wrap, wraps, type Measure } from './labels.js'
+-import { check, escape, outlinedLabel, px, renderSeriesLine, type Point, type ReportFont } from './report-core.js'
++import { check, escape, outlinedLabel, px, renderSeriesLine, tickStep, type Point, type ReportFont } from './report-core.js'
+ import { inkOn, mix, resolveStyle, type ResolvedStyle } from './report-style.js'
+ import type { AxisLabel, XYChart } from './report-xy.js'
+ 
 @@ -28,7 +28,7 @@ export interface FigureMark extends MarkArea {
  }
  export interface FigureArtwork {
@@ -135,7 +160,24 @@ index c4c061f..a629355 100644
    body: string
    width: number
    height: number
-@@ -186,6 +186,8 @@ export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureAr
+@@ -42,13 +42,9 @@ export interface FigureArtwork {
+ type Anchor = 'start' | 'middle' | 'end'
+ type Entry = { label: string; value?: string; color: string; line?: boolean; dash?: string }
+ 
+-/** Round steps of 1, 2 or 5 that cover the range. Counts never get half steps. */
+-export function niceScale(low: number, high: number, steps: number, whole = false) {
+-  const span = high - low || Math.max(1, Math.abs(high))
+-  const raw = span / Math.max(1, steps)
+-  const power = 10 ** Math.floor(Math.log10(raw))
+-  let step = ([1, 2, 5, 10].find((m) => m * power >= raw * (1 - 1e-9)) ?? 10) * power
+-  if (whole) step = Math.max(1, Math.round(step))
++/** Whole steps around a range, one size for the ends and the ticks. Counts never get half steps. */
++function niceScale(low: number, high: number, steps: number, whole = false) {
++  const step = Math.max(whole ? 1 : 0, tickStep(low, high > low ? high : low + Math.max(1, Math.abs(low)), steps))
+   const from = Math.floor(low / step + 1e-9) * step,
+     to = Math.ceil(high / step - 1e-9) * step
+   const count = Math.max(1, Math.round((to - from) / step))
+@@ -186,6 +182,8 @@ export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureAr
    function categoryLabels(labels: { x: number; label: string }[], slot: number, y: number, edges = false) {
      const widest = Math.max(...labels.map((l) => pen.measure(l.label, size)))
      const space = slot - 4
@@ -144,7 +186,7 @@ index c4c061f..a629355 100644
      const mark = (x: number, label: string) => {
        // Keep the first and last inside the drawing.
        const half = pen.measure(label, size) / 2
-@@ -358,22 +360,36 @@ export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureAr
+@@ -358,22 +356,36 @@ export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureAr
        const at = new Map<number, { i: number; index: number; y: number }[]>()
        for (const { s, i, color } of visible) {
          const points = s.points.map(([x, y]): Point => [pen.at(category(x)), amount(y)])
@@ -183,7 +225,7 @@ index c4c061f..a629355 100644
        }
        // Share the plot out between the points: nearest position first, then nearest value.
        const stops = [...at.keys()].sort((a, b) => a - b)
-@@ -620,7 +636,7 @@ export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureAr
+@@ -620,7 +632,7 @@ export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureAr
  
    if (figure.source?.trim()) {
      top += size * 0.5
@@ -192,7 +234,7 @@ index c4c061f..a629355 100644
        top += size * 1.25
        pen.text(edge, top, part, size * 0.92, { color: style.muted })
      }
-@@ -628,11 +644,11 @@ export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureAr
+@@ -628,11 +640,11 @@ export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureAr
    const height = Math.ceil(top + size * 0.5)
    check(height <= 7100, 'reduce the number of rows')
    const name = o.title?.trim() || o.description?.trim() || ''
@@ -207,13 +249,25 @@ index c4c061f..a629355 100644
 +  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img">${about}${body}</svg>`
    return { svg, body, width, height, marks, plot, along }
  }
+diff --git a/src/report-style.ts b/src/report-style.ts
+index 0adbf71..6872c21 100644
+--- a/src/report-style.ts
++++ b/src/report-style.ts
+@@ -114,5 +114,5 @@ export function luminance(c: string): number {
+   const [r, g, b] = channels(c).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+   return 0.2126 * r + 0.7152 * g + 0.0722 * b
+ }
+-/** Black or white, whichever reads better on the fill. */
+-export const inkOn = (fill: string) => (luminance(fill) > 0.18 ? '#111111' : '#ffffff')
++/** Black or white, whichever reads better on the fill. One of them always reaches 4.5:1. */
++export const inkOn = (fill: string) => (luminance(fill) > 0.179 ? '#000000' : '#ffffff')
 diff --git a/src/report-xy.ts b/src/report-xy.ts
-index 1b0bd1a..a6073ce 100644
+index c90bc54..8c569a5 100644
 --- a/src/report-xy.ts
 +++ b/src/report-xy.ts
 @@ -1,4 +1,4 @@
--import { outlinedLabel, type ReportFont, check, escape, frameOptions, label, number, px, readStyle, record, renderSeriesLine, reportLimits, seriesStyle } from './report-core.js'
-+import { outlinedLabel, type ReportFont, check, escape, frameOptions, label, number, px, readStyle, record, renderSeriesLine, reportLimits, seriesStyle, sourceNote } from './report-core.js'
+-import { grouped, niceRange, niceTicks, outlinedLabel, type ReportFont, check, color, escape, frameOptions, label, number, px, readStyle, record, renderSeriesLine, reportLimits, seriesStyle } from './report-core.js'
++import { grouped, niceRange, niceTicks, outlinedLabel, type ReportFont, check, color, escape, frameOptions, label, number, px, readStyle, record, renderSeriesLine, reportLimits, seriesStyle, sourceNote } from './report-core.js'
  import { readFigureStyle, type FigureStyle } from './report-style.js'
  import type { FrameOptions, Point, SeriesStyle } from './report-core.js'
  
@@ -226,8 +280,8 @@ index 1b0bd1a..a6073ce 100644
      options.dataLabels = raw.dataLabels
    }
    if (raw.description !== undefined) options.description = label(raw.description)
-@@ -122,7 +122,7 @@ function parseChart(input: unknown) {
-     return out
+@@ -121,7 +121,7 @@ function parseChart(input: unknown) {
+     return result
    })
    const spec: XYChart = { kind: 'xy', version: 1, series, options }
 -  if (data.source !== undefined) spec.source = label(data.source)
@@ -235,11 +289,23 @@ index 1b0bd1a..a6073ce 100644
    if (styled) spec.style = readFigureStyle(data.style)
    return { spec, domain: ranges(spec) }
  }
+diff --git a/src/report.ts b/src/report.ts
+index 4960491..387ff65 100644
+--- a/src/report.ts
++++ b/src/report.ts
+@@ -27,7 +27,6 @@ export function readFigure(input: unknown): Figure {
+ }
+ 
+ export type { FigureArtwork, FigureFont, FigureMark, MarkArea, StyledFigure } from './report-figure.js'
+-export { niceScale } from './report-figure.js'
+ export type { FigureStyle } from './report-style.js'
+ 
+ /** Validate and draw a figure that has a `style`, returning its marks for a host that adds a readout. */
 diff --git a/test/figure.test.mjs b/test/figure.test.mjs
-index 77e3701..9d47823 100644
+index 3449611..0b47f3f 100644
 --- a/test/figure.test.mjs
 +++ b/test/figure.test.mjs
-@@ -122,11 +122,38 @@ test('long labels wrap, tilt or are cut, and stay inside', () => {
+@@ -120,11 +120,38 @@ test('long labels wrap, tilt or are cut, and stay inside', () => {
    assert.doesNotMatch(renderChartSvg(bars({}, { width: 900, categories: names })), /rotate/)
    assert.deepEqual(wrap('one two three', 60, 12, 2), ['one two', 'three'])
    assert.equal(shorten('Reservoir', 30, 12).at(-1), '…')

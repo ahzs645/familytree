@@ -19,7 +19,7 @@ and why, is in `docs/3d-tree.md`.
 | `renderer` | yes | A `THREE.WebGLRenderer`, or anything with `render(scene, camera)`. The host sets its shadow type. |
 | `on` | no | What the tree reports, see below. |
 | `requestFrame`, `cancelFrame`, `now` | no | Default: those of the platform. Without frames every movement ends at once; call `render()` yourself. |
-| `measureText(text, size, weight)` | no | Width in pixels. Without it widths are estimated, which leaves a little more room. |
+| `measureText(text, size, weight)` | no | Width in pixels. Without it widths are estimated per letter. |
 | `paint(width, height, ops)` | no | Paints names and marks and returns something three.js accepts as the image of a texture. Without it the tree draws no text and reports where the names belong. |
 | `loadImage(reference)` | no | Promise of a picture for a texture. The reference is the `photo` the host gave. |
 | `setCursor(name)` | no | For a mouse. |
@@ -73,45 +73,21 @@ and `turnBy(degrees)`, and reports `select`, `hover`, `camera`, `labels` and `re
 
 ## Example: React Native with expo-gl
 
-This has not been run yet; it shows the pieces a phone host needs. `makeRenderer`
-wraps the GL context in a `THREE.WebGLRenderer` with a stand-in canvas, and must
-call `gl.endFrameEXP()` after drawing.
+The phone app does this: `apps/mobile/src/platform/stage.tsx` is the surface,
+`stageLabels.tsx` beside it draws the names as native text, and
+`apps/mobile/src/features/tree/TreeStage.tsx` feeds the tree. What to know:
 
-```jsx
-function TreeStage({ graph, focusId, look, describe, title, onSelect, onFocus }) {
-  const tree = useRef(null);
-  const size = useRef(null);
-  const [labels, setLabels] = useState([]);
+- expo-gl hands over a WebGL 2 context but no canvas, so `WebGLRenderer` gets a
+  stand-in with a size and empty `addEventListener` and `removeEventListener`.
+- After each picture (`on.render`) the host must call `gl.endFrameEXP()`.
+- The buffer has every pixel of the screen, so the host makes the renderer's
+  `setPixelRatio` use the full density instead of the capped one.
+- Touch positions must count from the view: let the GL view and the names ignore
+  touches, and use `locationX` and `locationY` of the view around them.
+- `labels` come with every picture. Moving them must not lay out text each time.
 
-  const start = (gl) => {
-    tree.current = createTree3D({
-      renderer: makeRenderer(gl),
-      shadowSize: 1024,
-      loadImage: loadTexture,
-      on: { select: onSelect, focus: onFocus, labels: setLabels, render: () => gl.endFrameEXP() },
-    });
-    tree.current.resize(size.current.width, size.current.height, PixelRatio.get());
-    tree.current.update({ graph, focusId, look, describe, title });
-  };
-  useEffect(() => () => tree.current?.dispose(), []);
-
-  const touch = (type) => ({ nativeEvent }) => nativeEvent.changedTouches.forEach((finger) => tree.current?.pointer({
-    type, id: finger.identifier, x: finger.locationX, y: finger.locationY, touch: true, time: finger.timestamp,
-  }));
-  return (
-    <View
-      onLayout={({ nativeEvent }) => { size.current = nativeEvent.layout; }}
-      onTouchStart={touch('down')} onTouchMove={touch('move')} onTouchEnd={touch('up')} onTouchCancel={touch('cancel')}
-    >
-      <GLView style={{ flex: 1 }} onContextCreate={start} />
-      {labels.map((label) => <NameLabel key={label.key} {...label} />)}
-    </View>
-  );
-}
-```
-
-`labels` are `{ key, kind: 'person' | 'title', x, y, width, turn, opacity, scale, rows }`:
-x is the middle and y the upper edge in pixels, `rows` hold `{ text, y, size, weight, color }`.
+`labels` are `{ key, kind: 'person' | 'title' | 'pin', align, x, y, width, turn, opacity, rows }`:
+x is the middle and y the upper edge in pixels, `rows` hold `{ text, y, size, weight, color, opacity }`.
 A host with a canvas of its own, such as Skia, can give `paint` instead; the
 names then lie on the board and turn with it, as on the web.
 

@@ -1,7 +1,7 @@
 From 5d4cced673b06241782bd04e510d6540c8996a01 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 22 Dec 2026 18:18:52 +0000
-Subject: [PATCH 4/4] Keep a right-to-left paragraph at the left where the
+Subject: [PATCH 4/5] Keep a right-to-left paragraph at the left where the
  document says left
 
 A paragraph the reader guesses is right-to-left from its text was moved to the

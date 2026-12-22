@@ -1,6 +1,8 @@
 import calcTree from 'relatives-tree';
 import { getAppDataClient } from '../../lib/data/AppDataClient.js';
 import { getAppPreferences } from '../../lib/appPreferences.js';
+import { lifePlaceFinder } from '../../lib/lifePlaces.js';
+import { placeCountryId } from '../../lib/placeCountry.js';
 import { isPublicRecord } from '../../lib/privacy.js';
 import { refToRecordName } from '../../lib/recordRef.js';
 import { readField } from '../../lib/schema.js';
@@ -8,6 +10,7 @@ import { mediaAssetSrc } from '../../lib/mediaPresentation.js';
 import { Gender, personSummary } from '../../models/index.js';
 import { localizeNoName, noNameLabel } from '../../lib/personDisplayName.js';
 import { gregorianDateText } from '../../lib/genealogyDate.js';
+import { OTHER_ORIGIN } from './constants.js';
 
 export const CW = 192;
 const PX = 80;
@@ -16,14 +19,19 @@ const PY = 80;
 export async function loadHeritageTreeData() {
   await getAppPreferences();
   const client = getAppDataClient();
-  const [{ records: personRecords }, { records: familyRecords }, { records: childRelations }, { records: placeRecords }] = await Promise.all([
+  const [{ records: personRecords }, { records: familyRecords }, { records: childRelations }, { records: placeRecords }, { records: events }] = await Promise.all([
     client.records.query('Person', { limit: 100000 }),
     client.records.query('Family', { limit: 100000 }),
     client.records.query('ChildRelation', { limit: 100000 }),
     client.records.query('Place', { limit: 100000 }),
+    client.records.query('PersonEvent', { limit: 100000 }),
   ]);
+  const lifePlace = lifePlaceFinder(events.filter(isPublicRecord));
+  const countryOf = (person, field, written) => countries.get(lifePlace(person, field)) || (written ? placeCountryId({ fields: { placeName: { value: written } } }) : '');
 
-  const places = new Map(placeRecords.filter(isPublicRecord).map((record) => [record.recordName, placeLabel(record)]));
+  const publicPlaces = placeRecords.filter(isPublicRecord);
+  const places = new Map(publicPlaces.map((record) => [record.recordName, placeLabel(record)]));
+  const countries = new Map(publicPlaces.map((record) => [record.recordName, placeCountryId(record)]));
   const indis = {};
   const fams = {};
 
@@ -35,8 +43,8 @@ export async function loadHeritageTreeData() {
       const asset = await client.assets.get(thumbnailId);
       photoUrl = mediaAssetSrc(asset) || (String(thumbnailId).startsWith('data:') ? thumbnailId : null);
     }
-    const birthPlace = placeFromField(record, ['birthPlace', 'cached_birthPlace', 'cached_birthPlaceString'], places);
-    const deathPlace = placeFromField(record, ['deathPlace', 'cached_deathPlace', 'cached_deathPlaceString'], places);
+    const birthPlace = places.get(lifePlace(record, 'birthPlace')) || placeFromField(record, ['birthPlace', 'cached_birthPlace', 'cached_birthPlaceString'], places);
+    const deathPlace = places.get(lifePlace(record, 'deathPlace')) || placeFromField(record, ['deathPlace', 'cached_deathPlace', 'cached_deathPlaceString'], places);
     indis[record.recordName] = {
       id: record.recordName,
       type: 'INDI',
@@ -49,6 +57,8 @@ export async function loadHeritageTreeData() {
       death: summary?.deathDate || '',
       place: birthPlace,
       deathPlace,
+      birthCountry: countryOf(record, 'birthPlace', birthPlace),
+      deathCountry: countryOf(record, 'deathPlace', deathPlace),
       sex: summary?.gender === Gender.Female ? 'F' : summary?.gender === Gender.Male ? 'M' : 'U',
       famc: [],
       fams: [],
@@ -79,7 +89,7 @@ export async function loadHeritageTreeData() {
   }
 
   Object.values(indis).forEach((person) => {
-    person.origin = originForPlace(person.place || person.deathPlace);
+    person.origin = person.birthCountry || person.deathCountry || (person.place || person.deathPlace ? OTHER_ORIGIN : '');
   });
   Object.keys(indis).forEach((id) => getHeritage(id, indis, fams));
 
@@ -224,42 +234,12 @@ function placeLabel(record) {
   return readField(record, ['cached_standardizedLocationString', 'cached_normalLocationString', 'cached_normallocationString', 'placeName', 'name'], '');
 }
 
-function originForPlace(placeValue = '') {
-  const pl = String(placeValue).toLowerCase();
-  if (!pl) return '';
-  if (pl.includes('rusyn') || pl.includes('ruthenia') || pl.includes('carpatho')) return 'rusyn';
-  if (pl.includes('poland')) return 'polish';
-  if (pl.includes('czech')) return 'czech';
-  if (pl.includes('slovakia')) return 'slovak';
-  if (pl.includes('austria')) return 'austrian';
-  if (pl.includes('lebanon')) return 'lebanese';
-  if (pl.includes('germany') || pl.includes('deutschland')) return 'german';
-  if (pl.includes('france')) return 'french';
-  if (pl.includes('switzerland') || pl.includes('zurich')) return 'swiss';
-  if (pl.includes('ireland')) return 'irish';
-  if (pl.includes('united states') || pl.includes('usa') || pl.includes('america')) return 'american';
-  if (pl.includes('england') || pl.includes('united kingdom') || pl.includes('britain')) return 'english';
-  if (pl.includes('scotland')) return 'scottish';
-  if (pl.includes('italy')) return 'italian';
-  if (pl.includes('spain')) return 'spanish';
-  if (pl.includes('canada')) return 'canadian';
-  if (pl.includes('mexico')) return 'mexican';
-  if (pl.includes('ukraine')) return 'ukrainian';
-  if (pl.includes('russia')) return 'russian';
-  if (pl.includes('china')) return 'chinese';
-  if (pl.includes('syria')) return 'syrian';
-  if (pl.includes('hungary')) return 'hungarian';
-  if (pl.includes('turkey') || pl.includes('turkiye')) return 'turkish';
-  return 'generic';
-}
-
 function getHeritage(id, indis, fams, depth = 0) {
   if (depth > 50) return { untraced: 100 };
   const person = indis[id];
   if (!person) return { untraced: 100 };
   if (person.heritage) return person.heritage;
-  let org = person.origin || 'untraced';
-  if (org === 'american' || org === 'canadian' || org === 'generic') org = 'untraced';
+  const org = person.origin && person.origin !== OTHER_ORIGIN ? person.origin : 'untraced';
   if (person.famc.length === 0) {
     person.heritage = { [org]: 100 };
     return person.heritage;

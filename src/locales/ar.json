@@ -1517,38 +1517,13 @@
     "legend": {
       "descent": "نسب",
       "marriage": "زواج / اقتران",
-      "origins": "الأصل الجغرافي"
+      "origins": "الأصل الجغرافي",
+      "title": "مفتاح الرموز"
     },
     "loading": "جارٍ تحميل شجرة التراث...",
     "moreActions": "إجراءات أخرى",
     "notConnected": "لا أقارب مرتبطون",
     "originTitle": "الأصل الجغرافي",
-    "origins": {
-      "american": "الولايات المتحدة",
-      "austrian": "النمسا",
-      "canadian": "كندا",
-      "chinese": "الصين",
-      "czech": "التشيك",
-      "english": "إنجلترا",
-      "french": "فرنسا",
-      "generic": "أخرى",
-      "german": "ألمانيا",
-      "hungarian": "المجر",
-      "irish": "إيرلندا",
-      "italian": "إيطاليا",
-      "lebanese": "لبنان",
-      "mexican": "المكسيك",
-      "polish": "بولندا",
-      "russian": "روسيا",
-      "rusyn": "روثينيا الكارباتية",
-      "scottish": "اسكتلندا",
-      "slovak": "سلوفاكيا",
-      "spanish": "إسبانيا",
-      "swiss": "سويسرا",
-      "syrian": "سوريا",
-      "turkish": "تركيا",
-      "ukrainian": "أوكرانيا"
-    },
     "portraitAlt": "صورة {name}",
     "subtitle": {
       "zero": "{count} جيل",
@@ -1577,7 +1552,8 @@
       "upload": "رفع ملف GEDCOM",
       "zoomIn": "تكبير",
       "zoomOut": "تصغير"
-    }
+    },
+    "otherOrigin": "أخرى"
   },
   "home": {
     "anniversaryBirth": "ميلاد",
@@ -2930,7 +2906,8 @@
       "timeline-report": "الخط الزمني",
       "today-report": "في مثل هذا اليوم",
       "todo-list": "قائمة المهام",
-      "related-couples": "زواج الأقارب"
+      "related-couples": "زواج الأقارب",
+      "statistics-report": "الإحصاءات"
     },
     "categories": {
       "analysis": "التحليل",
@@ -2984,7 +2961,8 @@
       "timeline-report": "كل ما في الشجرة بترتيب التاريخ",
       "today-report": "من وُلد أو تزوج أو توفي في تاريخ معين",
       "todo-list": "ملاحظاتك عما بقي",
-      "related-couples": "أزواج لهم سلف مشترك"
+      "related-couples": "أزواج لهم سلف مشترك",
+      "statistics-report": "رسوم بيانية للولادات والأعمار والأسماء والأماكن والمهن"
     },
     "options": {
       "appendCitations": {

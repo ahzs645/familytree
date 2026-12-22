@@ -1,4 +1,4 @@
-From 038ce535bc0caad608c7fab7f01b9115e0600f72 Mon Sep 17 00:00:00 2001
+From e2b4b1e871ef0d4371d6b3316f86fc4ac6dc8836 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 22 Dec 2026 18:10:07 +0000
 Subject: [PATCH 1/2] Draw figures in either direction, any language and any
@@ -19,17 +19,17 @@ Claude-Session: https://claude.ai/code/session_017XFCanYKBTibwitUgCkwHg
  src/report-core.ts   |   4 +-
  src/report-figure.ts | 638 +++++++++++++++++++++++++++++++++++++++++++
  src/report-style.ts  | 118 ++++++++
- src/report-xy.ts     |  26 +-
+ src/report-xy.ts     |  10 +-
  src/report.ts        |  18 +-
- test/figure.test.mjs | 146 ++++++++++
- 10 files changed, 1143 insertions(+), 23 deletions(-)
+ test/figure.test.mjs | 144 ++++++++++
+ 10 files changed, 1128 insertions(+), 20 deletions(-)
  create mode 100644 src/labels.ts
  create mode 100644 src/report-figure.ts
  create mode 100644 src/report-style.ts
  create mode 100644 test/figure.test.mjs
 
 diff --git a/README.md b/README.md
-index 8de98fd..fe835ee 100644
+index be3780c..1658b62 100644
 --- a/README.md
 +++ b/README.md
 @@ -29,6 +29,7 @@ The fit uses all four pairs. Three points appear inside the axes. Exclusions bel
@@ -40,7 +40,7 @@ index 8de98fd..fe835ee 100644
  | `react/Axes`, `react/CategoryAxis`, `react/RefLines` | Fitted ticks and labels, grid, agreement lines, bands and markers |
  | `react/ScatterMark`, `react/ScatterLayer`, `react/HitLayer` | Point shapes, focus and pin overlays, nearest-point lookup and pointer events |
  | `react/SweepPlot`, `react/IntervalStrip` | Lines, steps, bars, intervals and grouped forest plots |
-@@ -200,6 +201,59 @@ rows and columns) and `radar` (normalized values and optional signed weights).
+@@ -225,6 +226,59 @@ rows and columns) and `radar` (normalized values and optional signed weights).
  Compute statistics and normalization in the producer. Use null for missing
  cells, summaries or radar values. See `test/analysis.test.mjs` for examples.
  
@@ -101,18 +101,18 @@ index 8de98fd..fe835ee 100644
  
  Use `openFigure(text)` from `editor` for named GraphKit assets or raw charts. The shared React editor accepts a `Figure`. It exposes presentation controls and a paged table for analysis data. Changes to the units label do not convert measurements. Set `marksOnly` on a panel trace for independent observations and interval whiskers.
 diff --git a/src/analysis-svg.ts b/src/analysis-svg.ts
-index 7b18451..27d9a99 100644
+index d9b0134..a78c4be 100644
 --- a/src/analysis-svg.ts
 +++ b/src/analysis-svg.ts
 @@ -1,6 +1,7 @@
- import { readAnalysis, type Extent, type Observation, type Panels } from './analysis.js'
- import { check, escape, outlinedLabel, px, type ReportFont } from './report-core.js'
+ import { readAnalysis, type Boxes, type Extent, type Observation, type Panels } from './analysis.js'
+ import { check, escape, grouped, niceRange, niceTicks, outlinedLabel, px, type ReportFont } from './report-core.js'
  import type { PlotArea } from './profile.js'
 +import { figureArtwork, type StyledFigure } from './report-figure.js'
  
  const ink = '#193940',
    muted = '#46616b',
-@@ -46,14 +47,25 @@ export function traceRuns(points: readonly Observation[], band = false, maxGap =
+@@ -48,14 +49,25 @@ export function traceRuns(points: readonly Observation[], band = false, maxGap =
    return runs
  }
  
@@ -140,7 +140,7 @@ index 7b18451..27d9a99 100644
    type Item = typeof a
    const pages: Item[] = []
    let domain: Extent | undefined
-@@ -82,7 +94,8 @@ export function analysisPages(input: unknown, font?: ReportFont) {
+@@ -84,7 +96,8 @@ export function analysisPages(input: unknown, font?: ReportFont) {
    )
  }
  
@@ -151,7 +151,7 @@ index 7b18451..27d9a99 100644
    const width = a.kind === 'matrix' ? Math.max(1060, 246 + a.columns.length * 84) : 1100
    const left = 106,
 diff --git a/src/analysis.ts b/src/analysis.ts
-index 3fb7ca4..cb3f34c 100644
+index 941865b..fccdbbe 100644
 --- a/src/analysis.ts
 +++ b/src/analysis.ts
 @@ -2,6 +2,7 @@
@@ -162,7 +162,7 @@ index 3fb7ca4..cb3f34c 100644
  import type { AxisLabel } from './report-xy.js'
  
  export type Extent = readonly [number, number]
-@@ -24,7 +25,13 @@ export type Panel = {
+@@ -30,7 +31,13 @@ export type Panel = {
    domain?: Extent
    references?: readonly Guide[]
  }
@@ -177,7 +177,7 @@ index 3fb7ca4..cb3f34c 100644
  export type Panels = Metadata & {
    kind: 'panels'
    xLabel: string
-@@ -41,6 +48,7 @@ export type Panels = Metadata & {
+@@ -47,6 +54,7 @@ export type Panels = Metadata & {
  export type Bins = Metadata & {
    kind: 'histogram'
    unit: string
@@ -185,7 +185,7 @@ index 3fb7ca4..cb3f34c 100644
    bins: readonly { from: number; to: number; count: number; color?: string }[]
    below: number
    above: number
-@@ -51,7 +59,8 @@ export type BoxSummary = { min: number; q1: number; median: number; q3: number;
+@@ -57,7 +65,8 @@ export type BoxSummary = { min: number; q1: number; median: number; q3: number;
  export type Boxes = Metadata & {
    kind: 'box'
    unit: string
@@ -195,7 +195,7 @@ index 3fb7ca4..cb3f34c 100644
  }
  export type Matrix = Metadata & {
    kind: 'matrix'
-@@ -65,9 +74,20 @@ export type Radar = Metadata & {
+@@ -71,9 +80,20 @@ export type Radar = Metadata & {
    axes: readonly { label: string; weight?: number }[]
    series: readonly { name: string; color?: string; values: readonly (number | null)[] }[]
  }
@@ -218,7 +218,7 @@ index 3fb7ca4..cb3f34c 100644
  
  function finite(value: unknown) {
    check(number(value), 'expected a finite measurement')
-@@ -110,6 +130,13 @@ export function readAnalysis(input: unknown): AnalysisFigure {
+@@ -116,6 +136,13 @@ export function readAnalysis(input: unknown): AnalysisFigure {
    const meta: Metadata = { version: 1, options: { title: label(o.title) } }
    if (o.description !== undefined) meta.options.description = label(o.description)
    if (data.source !== undefined) meta.source = label(data.source)
@@ -232,7 +232,7 @@ index 3fb7ca4..cb3f34c 100644
    const { kind } = data
    if (kind === 'panels') {
      let remaining = 50000
-@@ -209,6 +236,28 @@ export function readAnalysis(input: unknown): AnalysisFigure {
+@@ -220,6 +247,28 @@ export function readAnalysis(input: unknown): AnalysisFigure {
      return { ...meta, kind, axes, series }
    }
    const unit = label(data.unit)
@@ -261,7 +261,7 @@ index 3fb7ca4..cb3f34c 100644
    if (kind === 'histogram') {
      let last: number | undefined
      const bins = many(data.bins, 512).map((value) => {
-@@ -220,13 +269,14 @@ export function readAnalysis(input: unknown): AnalysisFigure {
+@@ -231,13 +280,14 @@ export function readAnalysis(input: unknown): AnalysisFigure {
          'invalid bin edges',
        )
        last = to
@@ -277,7 +277,7 @@ index 3fb7ca4..cb3f34c 100644
        bins,
        markers,
        below: count(data.below),
-@@ -244,14 +294,18 @@ export function readAnalysis(input: unknown): AnalysisFigure {
+@@ -255,14 +305,18 @@ export function readAnalysis(input: unknown): AnalysisFigure {
    }
    check(kind === 'box', 'unsupported analysis figure')
    const boxes = many(data.boxes, 360).map((entry) => {
@@ -300,7 +300,7 @@ index 3fb7ca4..cb3f34c 100644
    })
    return { ...meta, kind, unit, boxes }
  }
-@@ -294,6 +348,10 @@ export function analysisRows(input: AnalysisFigure): (string | number)[][] {
+@@ -305,6 +359,10 @@ export function analysisRows(input: AnalysisFigure): (string | number)[][] {
            s?.n ?? 0,
          ]),
        ]
@@ -385,10 +385,10 @@ index 0000000..dcc0807
 +  return own === direction ? value : '\u2068' + value + '\u2069'
 +}
 diff --git a/src/report-core.ts b/src/report-core.ts
-index 33fe2c1..aab0d65 100644
+index 29a5e09..f8101d2 100644
 --- a/src/report-core.ts
 +++ b/src/report-core.ts
-@@ -49,10 +49,10 @@ function color(value: unknown) {
+@@ -49,10 +49,10 @@ export function color(value: unknown) {
    return value
  }
  
@@ -1170,22 +1170,22 @@ index 0000000..0adbf71
 +/** Black or white, whichever reads better on the fill. */
 +export const inkOn = (fill: string) => (luminance(fill) > 0.18 ? '#111111' : '#ffffff')
 diff --git a/src/report-xy.ts b/src/report-xy.ts
-index 4cf7639..1b0bd1a 100644
+index e964c9c..c90bc54 100644
 --- a/src/report-xy.ts
 +++ b/src/report-xy.ts
-@@ -1,13 +1,19 @@
- import { outlinedLabel, type ReportFont, check, escape, frameOptions, label, number, px, readStyle, record, renderSeriesLine, reportLimits, seriesStyle } from './report-core.js'
+@@ -1,17 +1,19 @@
+ import { grouped, niceRange, niceTicks, outlinedLabel, type ReportFont, check, color, escape, frameOptions, label, number, px, readStyle, record, renderSeriesLine, reportLimits, seriesStyle } from './report-core.js'
 +import { readFigureStyle, type FigureStyle } from './report-style.js'
  import type { FrameOptions, Point, SeriesStyle } from './report-core.js'
  
  export type AxisLabel = { value: number; label: string }
  export type ChartAnnotation = AxisLabel & { axis: 'x' | 'y' }
--export interface XYSeries extends SeriesStyle { points: Point[] }
-+export interface XYSeries extends SeriesStyle {
-+  points: Point[]
-+  /** One colour per point, in place of the series colour. */
-+  colors?: string[]
-+}
+ export interface XYSeries extends SeriesStyle {
+   points: Point[]
+-  /** One colour per bar, in point order. The series colour fills in for any left out. */
++  /** One colour per bar, or per dot of a styled line, in point order. The series colour fills in for any left out. */
+   colors?: string[]
+ }
  export interface XYChart {
    kind: 'xy'
    version: 1
@@ -1194,7 +1194,7 @@ index 4cf7639..1b0bd1a 100644
    series: XYSeries[]
    options: FrameOptions & {
      view: 'line' | 'scatter' | 'bar'
-@@ -37,11 +43,12 @@ function parseChart(input: unknown) {
+@@ -41,11 +43,12 @@ function parseChart(input: unknown) {
    const data = record(input)
    check(data.kind === 'xy' && data.version === 1, 'unsupported chart kind or version')
    const raw = record(data.options)
@@ -1209,18 +1209,7 @@ index 4cf7639..1b0bd1a 100644
        'categories require 1 to 64 bar labels')
      options.categories = raw.categories.map(label)
      check(options.categories.every(v => v.trim()) && new Set(options.categories).size === options.categories.length,
-@@ -106,10 +113,17 @@ function parseChart(input: unknown) {
-       if (options.categories) check(Number.isInteger(p[0]) && p[0] >= 0 && p[0] < options.categories.length, 'invalid category index')
-       return [p[0], p[1]]
-     })
--    return { ...readStyle(s), points }
-+    const out: XYSeries = { ...readStyle(s), points }
-+    if (s.colors !== undefined) {
-+      check(Array.isArray(s.colors) && s.colors.length === points.length && s.colors.every(c => typeof c === 'string' && /^#[a-f0-9]{6}$/i.test(c)),
-+        'expected one #rrggbb colour per point')
-+      out.colors = s.colors.slice()
-+    }
-+    return out
+@@ -119,6 +122,7 @@ function parseChart(input: unknown) {
    })
    const spec: XYChart = { kind: 'xy', version: 1, series, options }
    if (data.source !== undefined) spec.source = label(data.source)
@@ -1228,24 +1217,6 @@ index 4cf7639..1b0bd1a 100644
    return { spec, domain: ranges(spec) }
  }
  
-@@ -263,7 +277,7 @@ export function renderXYChartSvg(input: unknown, face?: ReportFont): string {
-         start = j
-       }
-     } else if (o.view === 'bar') {
--      for (const point of s.points) {
-+      for (const [j, point] of s.points.entries()) {
-         const [a, b] = point
-         const start = category(a) + ((o.stacked ? 0 : i) - group / 2) * bar
-         const l = Math.max(flip ? top : left, start), r = Math.min(flip ? bottom : right, start + bar)
-@@ -273,7 +287,7 @@ export function renderXYChartSvg(input: unknown, face?: ReportFont): string {
-         const base = bound(origin), end = bound(total)
-         const near = Math.min(base, end), span = Math.abs(base - end)
-         const [bx, by, bw, bh] = flip ? [near, l, span, r - l] : [l, near, r - l, span]
--        svg.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="${color}"/>`)
-+        svg.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="${s.colors?.[j] ?? color}"/>`)
-         if (o.dataLabels && total >= y0 && total <= y1) {
-           const mid = (l + r) / 2
-           if (o.stacked || flip) {
 diff --git a/src/report.ts b/src/report.ts
 index 85a73f3..4960491 100644
 --- a/src/report.ts
@@ -1288,10 +1259,10 @@ index 85a73f3..4960491 100644
  export function svgDataUrl(svg: string): string {
 diff --git a/test/figure.test.mjs b/test/figure.test.mjs
 new file mode 100644
-index 0000000..77e3701
+index 0000000..3449611
 --- /dev/null
 +++ b/test/figure.test.mjs
-@@ -0,0 +1,146 @@
+@@ -0,0 +1,144 @@
 +import { test } from 'node:test'
 +import assert from 'node:assert/strict'
 +import { analysisCsv, figureArtwork, readFigure, renderChartSvg } from '../dist/report.js'
@@ -1364,14 +1335,12 @@ index 0000000..77e3701
 +  for (const part of ['#fefefe', '#aabbcc', '#223344', 'font-family="Inter, sans-serif"']) assert.ok(svg.includes(part), part)
 +})
 +
-+test('every point can have its own colour', () => {
-+  const series = [{ name: 'A', points: [[0, 1], [1, 2], [2, 3]], colors: ['#111111', '#222222', '#333333'] }]
-+  for (const style of [undefined, {}]) {
-+    const { style: _, ...figure } = bars(style, {}, series)
-+    const svg = renderChartSvg(style ? { ...figure, style } : figure)
-+    for (const color of series[0].colors) assert.ok(svg.includes(`fill="${color}"`))
++test('points of a styled figure without a colour of their own take that of the series', () => {
++  const series = [{ name: 'A', color: '#444444', points: [[0, 1], [1, 2], [2, 3]], colors: ['#111111', '#222222'] }]
++  for (const options of [{}, { view: 'line' }]) {
++    const { body } = figureArtwork(bars({}, options, series))
++    for (const color of ['#111111', '#222222', '#444444']) assert.ok(body.includes(`fill="${color}"`))
 +  }
-+  assert.throws(() => readFigure(bars({}, {}, [{ ...series[0], colors: ['#111111'] }])), /colour per point/)
 +})
 +
 +test('the areas of a line chart share out the plot without overlapping', () => {

@@ -246,6 +246,7 @@ const TERM_KEYS = {
   'Facts List': 'reports.builders.facts-list',
   'Marriage List': 'reports.builders.marriage-list',
   'Timeline Report': 'reports.builders.timeline-report',
+  Statistics: 'reports.builders.statistics-report',
   'Status Report': 'reports.builders.status-report',
   'Map Report': 'reports.builders.map-report',
   'ToDo List': 'reports.builders.todo-list',

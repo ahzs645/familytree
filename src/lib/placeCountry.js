@@ -57,11 +57,21 @@ function countryCodes() {
   return codes;
 }
 
-/** The country's name, or '' when the place does not say. */
-export function placeCountry(place, localization = getCurrentLocalization()) {
+/** The country's two-letter code; its name as recorded when it is no country today; '' when the place does not say. */
+export function placeCountryId(place) {
   const recorded = String(readField(place, ['country', 'placetemplate_keyname_country'], '') || '').trim();
   const written = String(readField(place, ['cached_normallocationString', 'cached_normalLocationString', 'cached_standardizedLocationString', 'placeName'], '') || '');
   const last = written.split(/[,،]/).map((part) => part.trim()).filter(Boolean).at(-1) || '';
-  const code = countryCodes().get(fold(recorded || last));
-  return code ? displayNames(languageCode(localization?.locale || localization)).of(code) || recorded || last : recorded;
+  return countryCodes().get(fold(recorded || last)) || recorded;
+}
+
+/** The name of what placeCountryId() returned. */
+export function countryName(id, localization = getCurrentLocalization()) {
+  if (!/^[A-Z]{2}$/.test(id)) return id || '';
+  return displayNames(languageCode(localization?.locale || localization)).of(id) || displayNames('en').of(id) || id;
+}
+
+/** The country's name, or '' when the place does not say. */
+export function placeCountry(place, localization = getCurrentLocalization()) {
+  return countryName(placeCountryId(place), localization);
 }

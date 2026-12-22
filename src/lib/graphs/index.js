@@ -49,7 +49,7 @@ export function statisticGraph(name, records, { localization, theme = 'print', w
 const permitted = new WeakMap();
 
 /** The same records without what the policy hides. */
-function permittedRecords(records, policy) {
+export function permittedRecords(records, policy) {
   if (!permitted.has(records)) permitted.set(records, new Map());
   const done = permitted.get(records);
   const key = JSON.stringify(policy);

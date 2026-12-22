@@ -38,7 +38,7 @@ export function reportToDocument(report, { theme, localization, pictures = new M
     }));
   }
   if (body.length || !cover.length) {
-    sections.push(section(body.flatMap((entry) => toBlocks(entry, context)), {
+    sections.push(section(body.flatMap((entry, index) => toBlocks(entry, { ...context, next: body[index + 1] })), {
       page,
       header: backdrop,
       footer: footerBlocks(report, t),
@@ -95,7 +95,8 @@ function toBlocks(entry, context) {
     case 'title':
       return [heading(headingLevel(entry, context), entry.text)];
     case 'paragraph':
-      return entry.text ? [paragraph(entry.text)] : [];
+      // What a picture shows is said on the same page as the picture.
+      return entry.text ? [paragraph(entry.text, context.next?.kind === 'image' ? { keepWithNext: true } : {})] : [];
     case 'list':
       return entry.items?.length ? [list(entry.items.map(String))] : [];
     case 'table':
@@ -156,7 +157,7 @@ function imageBlocks(entry, { pictures }) {
   return [figure(image, {
     fit: { width: 468, height: 420 },
     align: 'center',
-    ...(entry.caption ? { note: entry.caption, alt: entry.caption } : {}),
+    ...(entry.caption ? { note: entry.caption, alt: entry.caption } : entry.alt ? { alt: entry.alt } : {}),
   })];
 }
 

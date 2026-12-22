@@ -5,7 +5,7 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { Graph } from '../graphs/Graph.jsx';
-import { originColors } from './constants.js';
+import { originColor } from './constants.js';
 
 /** @param {{ kind: 'ring'|'segments', title: string, shares: { origin: string, label: string, exactPct: number }[] }} props */
 export default function OriginGraph({ kind, title, shares, heading }) {
@@ -19,7 +19,7 @@ export default function OriginGraph({ kind, title, shares, heading }) {
     series: [{
       label: t('graphs.titles.share'),
       values: shares.map(({ exactPct }) => exactPct),
-      colors: shares.map(({ origin }) => originColors[origin] || originColors.generic),
+      colors: shares.map(({ origin }) => originColor(origin, 'graph')),
     }],
   }), [kind, title, shares, t]);
   return <Graph graph={graph} heading={heading} height={200} />;

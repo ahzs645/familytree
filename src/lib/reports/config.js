@@ -29,6 +29,7 @@ import {
   buildMediaGalleryReport,
   buildTimelineReport,
   buildStatusReport,
+  buildRichStatisticsReport,
   buildTodayReport,
   buildChangesListReport,
   buildFactsListReport,
@@ -139,6 +140,7 @@ export const REPORT_BUILDERS = [
   { id: 'media-gallery-report', category: 'Story & Media', label: 'Media Gallery Report', needsSubject: false, includeHeader: true, defaultOptions: {}, optionsSchema: [
     { key: 'groupBy', label: 'Group into sections', type: 'select', default: 'none', choices: [['none', 'Single list'], ['type', 'By media type']] },
   ], helpText: 'Lists media records and their file or URL references.', run: (rn, o) => buildMediaGalleryReport(o) },
+  { id: 'statistics-report', category: 'Analysis', label: 'Statistics', needsSubject: false, includeHeader: true, defaultOptions: {}, helpText: 'Graphs and numbers about the whole tree.', run: (rn, o) => buildRichStatisticsReport(o) },
   { id: 'status-report', category: 'Analysis', label: 'Status Report', needsSubject: false, includeHeader: true, defaultOptions: {}, helpText: 'Shows high-level database completeness and count metrics.', run: () => buildStatusReport() },
   { id: 'today-report', category: 'Analysis', label: 'Today Report', needsSubject: false, includeHeader: true, defaultOptions: {}, optionsSchema: [
     { key: 'forDate', label: 'Generate for date', type: 'text', default: '', placeholder: 'YYYY-MM-DD (blank = today)' },

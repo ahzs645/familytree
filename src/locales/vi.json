@@ -1427,38 +1427,13 @@
     "legend": {
       "descent": "Huyết thống",
       "marriage": "Hôn nhân / kết hợp",
-      "origins": "Nguồn gốc địa lý"
+      "origins": "Nguồn gốc địa lý",
+      "title": "Chú giải"
     },
     "loading": "Đang tải cây nguồn gốc...",
     "moreActions": "Thao tác khác",
     "notConnected": "Chưa liên kết người thân",
     "originTitle": "Nguồn gốc địa lý",
-    "origins": {
-      "american": "Hoa Kỳ",
-      "austrian": "Áo",
-      "canadian": "Canada",
-      "chinese": "Trung Quốc",
-      "czech": "Cộng hoà Séc",
-      "english": "Anh",
-      "french": "Pháp",
-      "generic": "Khác",
-      "german": "Đức",
-      "hungarian": "Hungary",
-      "irish": "Ireland",
-      "italian": "Ý",
-      "lebanese": "Liban",
-      "mexican": "Mexico",
-      "polish": "Ba Lan",
-      "russian": "Nga",
-      "rusyn": "Ruthenia Karpat",
-      "scottish": "Scotland",
-      "slovak": "Slovakia",
-      "spanish": "Tây Ban Nha",
-      "swiss": "Thuỵ Sĩ",
-      "syrian": "Syria",
-      "turkish": "Thổ Nhĩ Kỳ",
-      "ukrainian": "Ukraina"
-    },
     "portraitAlt": "Chân dung của {name}",
     "subtitle": "{count} thế hệ",
     "themes": {
@@ -1480,7 +1455,8 @@
       "upload": "Tải lên tệp GEDCOM",
       "zoomIn": "Phóng to",
       "zoomOut": "Thu nhỏ"
-    }
+    },
+    "otherOrigin": "Khác"
   },
   "home": {
     "anniversaryBirth": "Ngày sinh",
@@ -2692,7 +2668,8 @@
       "timeline-report": "Dòng thời gian",
       "today-report": "Ngày này năm xưa",
       "todo-list": "Việc cần làm",
-      "related-couples": "Hôn nhân giữa họ hàng"
+      "related-couples": "Hôn nhân giữa họ hàng",
+      "statistics-report": "Thống kê"
     },
     "categories": {
       "analysis": "Phân tích",
@@ -2746,7 +2723,8 @@
       "timeline-report": "Mọi thứ trong cây, theo thứ tự ngày",
       "today-report": "Ai sinh, cưới hoặc mất vào một ngày",
       "todo-list": "Ghi chú về việc còn lại",
-      "related-couples": "Các cặp có chung tổ tiên"
+      "related-couples": "Các cặp có chung tổ tiên",
+      "statistics-report": "Biểu đồ về ngày sinh, tuổi, tên, nơi chốn và nghề nghiệp"
     },
     "options": {
       "appendCitations": {

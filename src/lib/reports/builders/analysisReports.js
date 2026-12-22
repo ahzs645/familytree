@@ -62,10 +62,20 @@ export async function buildStatusReport() {
   return report;
 }
 
-export async function buildRichStatisticsReport() {
-  const records = await loadGenealogyMetricRecords();
+/** Drawn as well as listed, in this order. */
+const FIGURES = [
+  'eventsOverTime', 'ageAtDeath', 'lifespanByCentury', 'ageAtMarriage', 'childrenPerFamily',
+  'birthMonths', 'marriageMonths', 'givenNames', 'surnames', 'countries', 'occupations', 'completeness',
+];
+
+export async function buildRichStatisticsReport({ localization } = {}) {
+  const [{ permittedRecords, statisticGraph }, everything] = await Promise.all([
+    import('../../graphs/index.js'),
+    loadGenealogyMetricRecords(),
+  ]);
+  const records = permittedRecords(everything, reportPrivacyPolicy());
   const stats = computeRichStatistics(records);
-  const report = emptyReport('Rich Statistics');
+  const report = emptyReport('Statistics');
   report.blocks.push(block.title(report.title, 1));
   report.blocks.push(
     block.table(
@@ -76,19 +86,21 @@ export async function buildRichStatisticsReport() {
         ['Places', formatInteger(stats.totals.places)],
         ['Remarried persons', formatInteger(stats.totals.remarriagePersons)],
         ['Average lifespan', stats.lifespan.averageYears == null ? '' : `${Math.round(stats.lifespan.averageYears)} years`],
-        ['Birth-date completeness', `${stats.completeness.birthDate}%`],
-        ['Death-date completeness', `${stats.completeness.deathDate}%`],
-        ['Parent-family completeness', `${stats.completeness.parentFamily}%`],
       ]
     )
   );
-  addCountTable(report, 'Age at Marriage', ['Age Range', 'Count'], stats.ageAtMarriage, 'name');
-  addCountTable(report, 'Children Per Family', ['Children', 'Families'], stats.childrenPerFamily, 'children');
+  for (const name of FIGURES) {
+    const figure = statisticGraph(name, records, { localization, heading: false });
+    if (!figure) continue;
+    // Its words are in the reader's language already.
+    report.blocks.push({ ...block.title(figure.title, 2), own: true });
+    if (figure.note) report.blocks.push({ ...block.paragraph(figure.note), own: true });
+    report.blocks.push({ ...block.image(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(figure.svg)}`), alt: figure.title, own: true });
+    report.blocks.push({ ...block.table(figure.table.columns, figure.table.text), own: true });
+  }
   addCountTable(report, 'Parent-Child Age Gaps', ['Age Range', 'Count'], stats.parentChildAgeGaps, 'name');
-  addCountTable(report, 'Top Occupations', ['Occupation', 'Count'], stats.topOccupations, 'name');
   addCountTable(report, 'Birth Places', ['Place', 'Count'], stats.birthPlaces, 'name');
   addCountTable(report, 'Marriage Places', ['Place', 'Count'], stats.marriagePlaces, 'name');
-  addCountTable(report, 'Marriage Months', ['Month', 'Count'], stats.marriageMonths, 'month');
   return report;
 }
 

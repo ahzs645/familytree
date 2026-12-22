@@ -8,7 +8,7 @@ export const REPORT_GROUPS = [
   { id: 'dates', reports: ['timeline-report', 'anniversary-list', 'today-report'] },
   { id: 'lists', reports: ['persons-list', 'marriage-list', 'events-list', 'facts-list', 'places-list', 'map-report', 'sources-list'] },
   { id: 'stories', reports: ['story-report', 'media-gallery-report', 'dna-report'] },
-  { id: 'check', reports: ['status-report', 'person-analysis', 'plausibility-list', 'source-citation-audit', 'changes-list', 'todo-list'] },
+  { id: 'check', reports: ['statistics-report', 'status-report', 'person-analysis', 'plausibility-list', 'source-citation-audit', 'changes-list', 'todo-list'] },
 ];
 
 /** Groups with their builders; one that is in no group yet is still offered, under "other". */

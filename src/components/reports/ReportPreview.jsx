@@ -101,7 +101,7 @@ function Block({ block: b, pageStyle = {}, theme, pageBreakLabel = '' }) {
     case 'image':
       return (
         <figure className="my-4 text-center">
-          <img src={b.src} alt={b.caption || ''} className="mx-auto max-h-96 max-w-full" />
+          <img src={b.src} alt={b.caption || b.alt || ''} className="mx-auto max-h-96 max-w-full" />
           {b.caption ? <figcaption className="mt-1.5 text-xs opacity-75"><BdiText>{b.caption}</BdiText></figcaption> : null}
         </figure>
       );

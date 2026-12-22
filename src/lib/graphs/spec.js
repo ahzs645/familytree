@@ -12,6 +12,7 @@
  *   subtitle    drawn under the title in a picture
  *   horizontal, stacked, percent, provisional
  *   max         where the value axis ends
+ *   legend      name the series under the graph, by default when there are several
  *   valueLabels write the numbers beside the marks, or not. By default where they fit
  *   positions   years for a `lines` graph over time
  *   bins, markers (histogram)   boxes, boxNotes, boxTitles (box)
@@ -85,7 +86,7 @@ export function graphSpec(graph, { theme, localization, width, height = 280, row
   if (graph.kind === 'box') {
     return {
       ...base, kind: 'box', options, unit,
-      boxes: graph.categories.map((category, index) => ({ label: words(category), summary: graph.boxes[index], note: graph.boxNotes?.[index], color: color(first.color) })),
+      boxes: graph.categories.map((category, index) => ({ label: words(category), summary: graph.boxes[index], note: width < 300 ? formatInteger(graph.boxes[index].n, localization) : graph.boxNotes?.[index], color: color(first.color) })),
     };
   }
   if (graph.kind === 'histogram' && shape !== 'lines') {
@@ -107,7 +108,7 @@ export function graphSpec(graph, { theme, localization, width, height = 280, row
     options: {
       ...options,
       view: lines ? 'line' : 'bar',
-      legend: graph.series.length > 1 ? 'bottom' : 'none',
+      legend: graph.legend ?? graph.series.length > 1 ? 'bottom' : 'none',
       yMin: 0,
       ...(horizontal ? { horizontal: true } : { yLabel: unit, xLabel: clean(graph.categoryTitle) }),
       ...(graph.stacked && !lines ? { stacked: true } : {}),

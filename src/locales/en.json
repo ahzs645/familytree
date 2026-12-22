@@ -1427,38 +1427,13 @@
     "legend": {
       "descent": "Descent",
       "marriage": "Marriage / union",
-      "origins": "Geographic origin"
+      "origins": "Geographic origin",
+      "title": "Key"
     },
     "loading": "Loading heritage tree...",
     "moreActions": "More actions",
     "notConnected": "No relatives linked",
     "originTitle": "Geographic origin",
-    "origins": {
-      "american": "United States",
-      "austrian": "Austria",
-      "canadian": "Canada",
-      "chinese": "China",
-      "czech": "Czech Republic",
-      "english": "England",
-      "french": "France",
-      "generic": "Other",
-      "german": "Germany",
-      "hungarian": "Hungary",
-      "irish": "Ireland",
-      "italian": "Italy",
-      "lebanese": "Lebanon",
-      "mexican": "Mexico",
-      "polish": "Poland",
-      "russian": "Russia",
-      "rusyn": "Carpathian Ruthenia",
-      "scottish": "Scotland",
-      "slovak": "Slovakia",
-      "spanish": "Spain",
-      "swiss": "Switzerland",
-      "syrian": "Syria",
-      "turkish": "Türkiye",
-      "ukrainian": "Ukraine"
-    },
     "portraitAlt": "Portrait of {name}",
     "subtitle": "{count} generations",
     "themes": {
@@ -1480,7 +1455,8 @@
       "upload": "Upload GEDCOM file",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out"
-    }
+    },
+    "otherOrigin": "Other"
   },
   "home": {
     "anniversaryBirth": "Birth",
@@ -2692,7 +2668,8 @@
       "timeline-report": "Timeline",
       "today-report": "On this day",
       "todo-list": "To-do list",
-      "related-couples": "Marriages between relatives"
+      "related-couples": "Marriages between relatives",
+      "statistics-report": "Statistics"
     },
     "categories": {
       "analysis": "Analysis",
@@ -2746,7 +2723,8 @@
       "timeline-report": "Everything in the tree, in order of date",
       "today-report": "Who was born, married or died on a date",
       "todo-list": "Your notes on what is left to do",
-      "related-couples": "Couples who share an ancestor"
+      "related-couples": "Couples who share an ancestor",
+      "statistics-report": "Graphs of births, ages, names, places and work"
     },
     "options": {
       "appendCitations": {

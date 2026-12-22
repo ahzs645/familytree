@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeRichStatistics } from './genealogyMetrics.js';
 import { placeCountry } from './placeCountry.js';
-import { statisticsDrilldown } from './statistics.js';
+import { familyStatistic } from './graphs/familyStatistics.js';
 
 const place = (recordName, fields) => ({
   recordName,
@@ -41,5 +41,6 @@ it('counts one country once however it is written, and opens the same places', (
   const statistics = computeRichStatistics(records);
   expect(statistics.countriesByCount).toEqual([{ name: 'Iraq', count: 2 }]);
   expect(statistics.coverage.countries).toMatchObject({ sample: 2, population: 3 });
-  expect(statisticsDrilldown(records, { kind: 'placeCountry', value: 'Iraq' }).map((row) => row.id).sort()).toEqual(['a', 'b']);
+  const { categories, series } = familyStatistic('countries', records);
+  expect([...series[0].ids[categories.findIndex((country) => country.value === 'Iraq')]].sort()).toEqual(['a', 'b']);
 });

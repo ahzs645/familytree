@@ -476,10 +476,12 @@ function genderBucket(gender) {
 }
 
 function eventPlaceLabel(event, placesById) {
-  const direct = readField(event, ['placeName', 'cached_placeName', 'place']);
-  if (direct && typeof direct === 'string' && !direct.includes('recordName')) return direct;
-  const placeId = refToRecordName(event?.fields?.place?.value);
-  const place = placesById?.get(placeId);
+  const direct = readField(event, ['placeName', 'cached_placeName']);
+  if (direct && typeof direct === 'string') return direct;
+  const { assignedPlace, place: written } = event?.fields || {};
+  const place = placesById?.get(refToRecordName(assignedPlace?.value) || refToRecordName(written?.value));
+  // Some imports write the place's name where its record would be named.
+  if (!place) return typeof written?.value === 'string' && !written.value.includes('---') ? written.value : '';
   return readField(place, ['cached_normallocationString', 'cached_normalLocationString', 'cached_standardizedLocationString', 'placeName']);
 }
 

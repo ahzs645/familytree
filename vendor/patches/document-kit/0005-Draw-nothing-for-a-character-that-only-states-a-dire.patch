@@ -1,0 +1,113 @@
+From 7d6c9fc8fd0a1f9e91459dc0a4d2054b49864485 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 18:45:35 +0000
+Subject: [PATCH 5/5] Draw nothing for a character that only states a direction
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017XFCanYKBTibwitUgCkwHg
+---
+ docs/ream-upstream.md              |  3 ++-
+ src/ream/layout/styled-layout.ts   | 43 ++++++++++++++++++++++++++++--
+ tests/layout/right-to-left.test.ts | 11 ++++++++
+ 3 files changed, 54 insertions(+), 3 deletions(-)
+
+diff --git a/docs/ream-upstream.md b/docs/ream-upstream.md
+index 715c3d3..6dafcd6 100644
+--- a/docs/ream-upstream.md
++++ b/docs/ream-upstream.md
+@@ -363,7 +363,8 @@ over a fresh copy, shows only the changes listed here.
+    flag. A tab in a line with right-to-left text is a tab, advancing to its stop from the edge the line starts at
+    (`tokenizePlansBidi`, `resolveTabs`); it was drawn as a missing glyph. A letter no other face has is
+    drawn from any face the document embeds or the caller named (`embeddedFallback`). A
+-   paragraph whose text alone is right-to-left keeps a `w:jc="left"` it states. Pinned by `tests/ream/rtl-shaper.test.ts` and `tests/layout/right-to-left.test.ts`.
++   paragraph whose text alone is right-to-left keeps a `w:jc="left"` it states. Direction marks (U+200E and the rest)
++   set the levels and are then left out of what is drawn (`withoutDirectionMarks`). Pinned by `tests/ream/rtl-shaper.test.ts` and `tests/layout/right-to-left.test.ts`.
+ 
+ ## Bringing in a newer upstream
+ 
+diff --git a/src/ream/layout/styled-layout.ts b/src/ream/layout/styled-layout.ts
+index b272b42..550417d 100644
+--- a/src/ream/layout/styled-layout.ts
++++ b/src/ream/layout/styled-layout.ts
+@@ -6890,7 +6890,7 @@ function tokenizeParagraph(
+ 
+   if (!needsBidi) {
+     // Fast path — everything at level 0, no reordering.
+-    return tokenizePlansLtr(plans);
++    return tokenizePlansLtr(withoutDirectionMarks(plans).plans);
+   }
+ 
+   // Per-real-position embedding levels via the core/bidi segment facade —
+@@ -6905,7 +6905,46 @@ function tokenizeParagraph(
+     baseDir,
+   );
+ 
+-  return tokenizePlansBidi(plans, realLevels);
++  const shown = withoutDirectionMarks(plans, realLevels);
++  return tokenizePlansBidi(shown.plans, shown.levels);
++}
++
++/**
++ * document-kit: the characters that only state a direction (UAX #9 §2). Once
++ * the levels are known they have done their work, and there is nothing of them
++ * to draw: most faces have no glyph for them, so a percentage as Arabic writes
++ * it, between two marks, came out between two empty boxes.
++ */
++const DIRECTION_MARKS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
++
++/** The runs without their direction marks, and the levels of what is left. */
++function withoutDirectionMarks(
++  plans: ReadonlyArray<RunPlan>,
++  levels: ReadonlyArray<number> = [],
++): { plans: ReadonlyArray<RunPlan>; levels: ReadonlyArray<number> } {
++  const object = (plan: RunPlan): boolean => plan.isImage || plan.math !== undefined;
++  if (!plans.some((plan) => !object(plan) && DIRECTION_MARKS.test(plan.run.text))) return { plans, levels };
++  const kept: Array<number> = [];
++  let at = 0;
++  const shown = plans.map((plan) => {
++    if (object(plan)) {
++      kept.push(levels[at++] ?? 0);
++      return plan;
++    }
++    const chars = [...plan.run.text];
++    const drawn = chars.map((ch) => !DIRECTION_MARKS.test(ch));
++    for (const isDrawn of drawn) {
++      if (isDrawn) kept.push(levels[at] ?? 0);
++      at++;
++    }
++    if (drawn.every(Boolean)) return plan;
++    return {
++      ...plan,
++      run: { ...plan.run, text: chars.filter((_, i) => drawn[i]).join('') },
++      ...(plan.charColorsHex ? { charColorsHex: plan.charColorsHex.filter((_, i) => drawn[i]) } : {}),
++    };
++  });
++  return { plans: shown, levels: kept };
+ }
+ 
+ /** A stretch of a paragraph between two of its §17.3.3.1 breaks. */
+diff --git a/tests/layout/right-to-left.test.ts b/tests/layout/right-to-left.test.ts
+index fef957b..9b5251a 100644
+--- a/tests/layout/right-to-left.test.ts
++++ b/tests/layout/right-to-left.test.ts
+@@ -104,6 +104,17 @@ describe('a right-to-left document', () => {
+     expect(await leftmost('left')).toBeLessThan(80);
+   });
+ 
++  it('draws nothing for a character that only states a direction', async () => {
++    for (const direction of ['rtl', undefined] as const) {
++      const words = (text: string) => document([section([paragraph(text)])], { theme: { body: { font: FAMILY } }, ...(direction ? { direction } : {}) });
++      const marked = await docxToPdf(await writeDocx(words('\u200e9.7%\u200e')), options);
++      expect(marked.losses.filter((loss) => loss.severity === 'dropped')).toEqual([]);
++      const withMarks = (await docxToPages(await writeDocx(words('\u200e9.7%\u200e')), options)).pages;
++      const without = (await docxToPages(await writeDocx(words('9.7%')), options)).pages;
++      if (direction) expect(withMarks).toEqual(without);
++    }
++  });
++
+   it('turns the HTML page and its sides', () => {
+     const html = writeHtml(report('rtl'), { lang: 'ar' });
+     expect(html).toContain('<html lang="ar" dir="rtl">');
+-- 
+2.43.0
+

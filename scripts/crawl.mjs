@@ -64,6 +64,8 @@ if (tree) {
   const context = await chromium.launchPersistentContext(profile, VIEWS.desktop);
   const page = await context.newPage();
   await page.goto(`${base}/`);
+  // The home page of an empty browser moves on to this one.
+  await page.waitForURL('**/welcome');
   await page.locator('input[type=file]').first().setInputFiles(tree);
   const confirm = page.getByRole('dialog').getByRole('button').last();
   await confirm.click({ timeout: 5000 }).catch(() => {});
