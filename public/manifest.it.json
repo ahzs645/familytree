@@ -1,0 +1,78 @@
+{
+  "id": "./",
+  "name": "Albero genealogico - CloudTreeWeb",
+  "short_name": "Genealogia",
+  "description": "Un albero genealogico che resta sul tuo dispositivo.",
+  "lang": "it",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#f6f8f7",
+  "background_color": "#f6f8f7",
+  "categories": [
+    "lifestyle",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Albero genealogico",
+      "url": "./tree"
+    },
+    {
+      "name": "Persone",
+      "url": "./persons"
+    },
+    {
+      "name": "Cerca",
+      "url": "./search"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "name": "File di albero genealogico",
+      "accept": {
+        "application/x-gedcom": [
+          ".ged",
+          ".gedcom",
+          ".gdz"
+        ],
+        "application/x-mftpkg": [
+          ".mftpkg",
+          ".mftsql"
+        ],
+        "application/x-locked-tree": [
+          ".locked"
+        ]
+      },
+      "launch_type": "single-client"
+    }
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  }
+}

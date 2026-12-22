@@ -402,7 +402,7 @@ export function Home() {
           // disk, not about the tree, and Clear data is destructive.
           <section className="border-t border-border pt-5">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="min-w-0 flex-1">
+              <div className="w-full min-w-0 sm:w-auto sm:flex-1">
                 <h2 className="text-base font-semibold">
                   {t('home.dataTitle', { defaultValue: 'Data' })}
                 </h2>

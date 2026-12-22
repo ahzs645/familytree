@@ -8,6 +8,7 @@
  */
 import { Gender } from '../../models/constants.js';
 import { gregorianDateText } from '../genealogyDate.js';
+import { hasQualifier } from '../dateQualifiers.js';
 import { parseEventDate } from '../../utils/formatDate.js';
 import { formatInteger, formatList } from '../i18n.js';
 
@@ -15,7 +16,8 @@ export function writeSentence(say, tools) {
   const { t, localization, date, detail, type } = tools;
   const locale = localization || undefined;
   const form = say.gender === Gender.Male ? 'm' : say.gender === Gender.Female ? 'f' : 'u';
-  const write = (id, params = {}) => t(`reports.say.${id}.${form}`, { name: say.name, ...params });
+  // Russian writes "г." after a year; at the end of a sentence one full stop will do.
+  const write = (id, params = {}) => t(`reports.say.${id}.${form}`, { name: say.name, ...params }).replace(/\.\.$/, '.');
   const when = whenText(say.date, t, date);
   const where = say.place ? t('reports.say.where', { place: say.place }) : '';
   const names = say.names?.length ? formatList(say.names, locale) : '';
@@ -27,7 +29,7 @@ export function writeSentence(say, tools) {
       return write(say.id, { when, where });
     case 'died': {
       const age = yearsBetween(say.birth, say.date);
-      return write(age == null ? 'died' : 'diedAged', { when, where, age: age == null ? '' : formatInteger(age, locale) });
+      return write(age == null ? 'died' : 'diedAged', { when, where, count: age ?? 0, age: age == null ? '' : formatInteger(age, locale) });
     }
     case 'educated':
       return write('educated', { where, detail: say.detail ? ` (${detail(say.detail)})` : '' });
@@ -68,11 +70,13 @@ export function writeSentence(say, tools) {
   }
 }
 
-/** "on 4 June 1930", or "in 1930" when only the year or month is known. */
+/** "on 4 June 1930", "in 1930" or "in June 1930" when no more is known, and "about 1930" as it is. */
 function whenText(raw, t, date) {
   if (!raw) return '';
+  if (hasQualifier(gregorianDateText(raw))) return ` ${date(raw)}`;
   const parts = parseEventDate(gregorianDateText(raw));
-  return t(parts?.day ? 'reports.say.onDate' : 'reports.say.inDate', { date: date(raw) });
+  const key = parts?.day ? 'onDate' : parts?.month ? 'inMonth' : 'inDate';
+  return t(`reports.say.${key}`, { date: date(raw) });
 }
 
 function yearsBetween(from, to) {

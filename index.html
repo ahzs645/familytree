@@ -40,12 +40,13 @@
             var preferred = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]);
             for (var i = 0; i < preferred.length; i++) {
               var code = String(preferred[i] || '').toLowerCase().split(/[-_]/)[0];
-              if (code === 'en' || code === 'vi' || code === 'ar') { localization.locale = code; break; }
+              if (code === 'no' || code === 'nn') code = 'nb';
+              if (/^(cs|da|de|en|es|fr|it|hu|nl|nb|pl|pt|fi|sv|vi|ru|ar)$/.test(code)) { localization.locale = code; break; }
             }
           }
           if (localization.locale) document.documentElement.lang = localization.locale;
           // The name an installed app gets follows the language too.
-          if (localization.locale === 'ar' || localization.locale === 'vi') {
+          if (/^(cs|da|de|es|fr|it|hu|nl|nb|pl|pt|fi|sv|vi|ru|ar)$/.test(localization.locale)) {
             var manifest = document.querySelector('link[rel="manifest"]');
             manifest.href = manifest.href.replace(/manifest\.json$/, 'manifest.' + localization.locale + '.json');
           }

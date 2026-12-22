@@ -29,13 +29,19 @@ export function parseMetricYear(value) {
 
 /** English ordinal suffixes keyed by the categories `Intl.PluralRules` returns. */
 const EN_ORDINAL_SUFFIXES = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI'];
+
+const roman = (value, digits) => ROMAN[value] || digits;
+/** Languages that do not write a plain number; a dot or "e" that always follows it is part of their statistics.centuryLabel. */
+const CENTURY_NUMBERS = {
+  en: (value, digits) => `${digits}${EN_ORDINAL_SUFFIXES[new Intl.PluralRules('en', { type: 'ordinal' }).select(value)]}`,
+  es: roman, fr: roman, it: roman, pl: roman, pt: roman, ru: roman,
+  sv: (value, digits) => `${digits}:${[1, 2].includes(value % 10) && ![11, 12].includes(value) ? 'a' : 'e'}`,
+};
 
 /**
- * Format a century number the way the current language writes it: "21st" in
- * English, plain localized digits everywhere else. An ordinal suffix is an
- * English-only concern — appending "th" to Vietnamese or Arabic would be
- * wrong — so the suffix is derived from `Intl.PluralRules(..., 'ordinal')`
- * and only when the UI language is actually English.
+ * A century number as the current language writes it: "19th", "XIX",
+ * "19:e", or the plain localized digits.
  *
  * @param {unknown} century
  * @param {object} [localization]
@@ -49,13 +55,7 @@ export function formatCenturyOrdinal(century, localization = getCurrentLocalizat
   if (!Number.isFinite(value)) return String(raw);
   const resolved = resolveLocalization(localization);
   const digits = formatInteger(value, resolved);
-  if (languageCode(resolved.locale) !== 'en') return digits;
-  try {
-    const category = new Intl.PluralRules(resolved.locale, { type: 'ordinal' }).select(value);
-    return `${digits}${EN_ORDINAL_SUFFIXES[category] || EN_ORDINAL_SUFFIXES.other}`;
-  } catch {
-    return `${digits}${EN_ORDINAL_SUFFIXES.other}`;
-  }
+  return CENTURY_NUMBERS[languageCode(resolved.locale)]?.(value, digits) ?? digits;
 }
 
 /**

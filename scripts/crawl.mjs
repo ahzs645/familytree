@@ -41,7 +41,7 @@ const list = (name, fallback) => option(name, fallback).split(',');
 const tree = option('tree', '');
 const shots = option('shots', '');
 const only = option('only', '');
-const LOCALES = { en: 'en-US', ar: 'ar-IQ', vi: 'vi-VN' };
+const LOCALES = { ar: 'ar-IQ' };
 const VIEWS = {
   desktop: { viewport: { width: 1440, height: 900 } },
   phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
@@ -111,7 +111,7 @@ async function crawl({ lang, view, theme }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crawl-'));
   copies.push(dir);
   fs.cpSync(profile, dir, { recursive: true });
-  const context = await chromium.launchPersistentContext(dir, { ...VIEWS[view], locale: LOCALES[lang], colorScheme: theme });
+  const context = await chromium.launchPersistentContext(dir, { ...VIEWS[view], locale: LOCALES[lang] || lang, colorScheme: theme });
   await context.addInitScript((value) => localStorage.setItem('cloudtreeweb:theme', value), theme);
   const page = await context.newPage();
   let errors = [];

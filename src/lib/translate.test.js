@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { flattenKeys, flattenMessages, MESSAGE_CATALOGS, translate } from './translate.js';
+import { SUPPORTED_LOCALES } from './i18n.js';
+
+const TRANSLATIONS = SUPPORTED_LOCALES.map(({ value }) => value).filter((value) => value !== 'en');
 
 describe('translation catalogs', () => {
-  it.each(['ar', 'vi'])('keeps the %s catalog keys aligned with English', (language) => {
+  it.each(TRANSLATIONS)('keeps the %s catalog keys aligned with English', (language) => {
     const en = flattenKeys(MESSAGE_CATALOGS.en).sort();
     expect(flattenKeys(MESSAGE_CATALOGS[language]).sort()).toEqual(en);
   });
 
   // A dropped or renamed placeholder silently loses the value it stood for.
   // Plural sets are compared as a whole: "one" may legitimately omit {count}.
-  it.each(['ar', 'vi'])('keeps the %s placeholders aligned with English', (language) => {
+  it.each(TRANSLATIONS)('keeps the %s placeholders aligned with English', (language) => {
     const names = (message) => [...new Set(JSON.stringify(message).match(/\{\w+\}/g) || [])].sort();
     const at = (catalog, key) => key.split('.').reduce((node, part) => node?.[part], catalog);
     const drift = flattenKeys(MESSAGE_CATALOGS.en).filter((key) => (

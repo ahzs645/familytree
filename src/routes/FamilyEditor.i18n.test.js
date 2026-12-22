@@ -54,7 +54,7 @@ describe('FamilyEditor translation coverage', () => {
     expect(calls.length).toBeGreaterThanOrEqual(45);
   });
 
-  it.each(['en', 'ar', 'vi'])('names only messages that exist in %s', (locale) => {
+  it.each(Object.keys(MESSAGE_CATALOGS))('names only messages that exist in %s', (locale) => {
     const missing = calls
       .map(({ key }) => key)
       .filter((key) => !key.includes('${'))
@@ -68,7 +68,7 @@ describe('FamilyEditor translation coverage', () => {
       ...REFERENCE_NUMBER_FIELDS.map((field) => `editor.person.refField.${field.id}`),
       ...CHILD_RELATION_TYPES.map((type) => `editor.family.childRelation.${type.id}`),
     ];
-    for (const locale of ['en', 'ar', 'vi']) {
+    for (const locale of Object.keys(MESSAGE_CATALOGS)) {
       for (const key of templated) expect(resolves(MESSAGE_CATALOGS[locale], key), `${locale} ${key}`).toBe(true);
     }
   });

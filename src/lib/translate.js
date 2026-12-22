@@ -11,6 +11,20 @@ export const MESSAGE_CATALOGS = { en };
 
 const CATALOG_LOADERS = {
   ar: () => import('../locales/ar.json'),
+  cs: () => import('../locales/cs.json'),
+  da: () => import('../locales/da.json'),
+  de: () => import('../locales/de.json'),
+  es: () => import('../locales/es.json'),
+  fi: () => import('../locales/fi.json'),
+  fr: () => import('../locales/fr.json'),
+  hu: () => import('../locales/hu.json'),
+  it: () => import('../locales/it.json'),
+  nb: () => import('../locales/nb.json'),
+  nl: () => import('../locales/nl.json'),
+  pl: () => import('../locales/pl.json'),
+  pt: () => import('../locales/pt.json'),
+  ru: () => import('../locales/ru.json'),
+  sv: () => import('../locales/sv.json'),
   vi: () => import('../locales/vi.json'),
 };
 

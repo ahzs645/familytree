@@ -3,9 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FAMILY_EVENT_TYPES, PERSON_EVENT_TYPES, PERSON_FACT_TYPES, ADDITIONAL_NAME_TYPES } from '@core/catalogs.js';
 import { flattenKeys, flattenMessages } from '@core/translate.js';
-import ar from '../src/locales/ar.json';
+import { SUPPORTED_LOCALES } from '@core/i18n.js';
 import en from '../src/locales/en.json';
-import vi from '../src/locales/vi.json';
 import { createFormatter, type Localization } from '../src/i18n/format';
 
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (
@@ -15,15 +14,13 @@ const keys = new Set(flattenKeys(en) as string[]);
 const base: Localization = { locale: 'en', direction: 'ltr', numberingSystem: 'auto', calendar: 'gregory' };
 
 describe('translations', () => {
-  it('has every key, with the same placeholders, in all three languages', () => {
-    for (const catalog of [ar, vi]) {
-      expect(new Set(flattenKeys(catalog) as string[])).toEqual(keys);
-      expect((flattenMessages(catalog) as [string, string][]).filter(([, message]) => !message.trim() && message !== ' ')).toEqual([]);
-    }
-    const holes = (catalog: object) => Object.fromEntries((flattenMessages(catalog) as [string, string][])
-      .filter(([key]) => keys.has(key)).map(([key, message]) => [key, (message.match(/\{\w+\}/g) ?? []).sort().join()]));
-    expect(holes(ar)).toEqual(holes(en));
-    expect(holes(vi)).toEqual(holes(en));
+  it.each(SUPPORTED_LOCALES.map(({ value }) => value))('has every key, with the same placeholders, in %s', (language) => {
+    const catalog = JSON.parse(readFileSync(path.join(__dirname, `../src/locales/${language}.json`), 'utf8'));
+    expect(new Set(flattenKeys(catalog) as string[])).toEqual(keys);
+    expect((flattenMessages(catalog) as [string, string][]).filter(([, message]) => !message.trim() && message !== ' ')).toEqual([]);
+    const at = (tree: any, key: string) => key.split('.').reduce((node, part) => node[part], tree);
+    const holes = (tree: object, key: string) => [...new Set(JSON.stringify(at(tree, key)).match(/\{\w+\}/g) ?? [])].sort().join();
+    expect([...keys].filter((key) => holes(catalog, key) !== holes(en, key))).toEqual([]);
   });
 
   it('defines every key the screens ask for', () => {

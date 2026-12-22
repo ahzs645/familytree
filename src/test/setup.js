@@ -2,11 +2,10 @@
 // synchronously; the app itself fetches them on demand.
 import { afterAll } from 'vitest';
 import { registerCatalog } from '../lib/translate.js';
-import ar from '../locales/ar.json';
-import vi from '../locales/vi.json';
 
-registerCatalog('ar', ar);
-registerCatalog('vi', vi);
+for (const [file, messages] of Object.entries(import.meta.glob('../locales/*.json', { eager: true, import: 'default' }))) {
+  registerCatalog(file.slice(-7, -5), messages);
+}
 
 if (typeof window !== 'undefined') {
   // The default second is too short for a page that loads a tree while the

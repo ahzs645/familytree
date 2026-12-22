@@ -1,26 +1,15 @@
-/**
- * Every language is bundled: the app works offline from the first launch.
- * The shared catalogs from the web app are registered as they are, with the
- * strings that only the mobile app needs added under `m`.
- */
-import { registerCatalog, translate } from '@core/translate.js';
-import coreAr from '@core-src/locales/ar.json';
-import coreEn from '@core-src/locales/en.json';
-import coreVi from '@core-src/locales/vi.json';
-import ar from '../locales/ar.json';
-import en from '../locales/en.json';
-import vi from '../locales/vi.json';
+import { SUPPORTED_LOCALES } from '@core/i18n.js';
+import { isCatalogLoaded, registerCatalog, translate } from '@core/translate.js';
+import { CATALOGS } from './catalogs';
 
-export const LANGUAGES = [
-  { code: 'en', label: 'English' },
-  { code: 'ar', label: 'العربية' },
-  { code: 'vi', label: 'Tiếng Việt' },
-] as const;
+export type Language = keyof typeof CATALOGS;
 
-export type Language = (typeof LANGUAGES)[number]['code'];
+export const LANGUAGES = SUPPORTED_LOCALES.map(({ value, nativeLabel }) => ({ code: value as Language, label: nativeLabel }));
 
-registerCatalog('en', { ...coreEn, m: en });
-registerCatalog('ar', { ...coreAr, m: ar });
-registerCatalog('vi', { ...coreVi, m: vi });
+registerCatalog('en', CATALOGS.en());
+
+export function loadLanguage(language: Language): void {
+  if (!isCatalogLoaded(language)) registerCatalog(language, CATALOGS[language]());
+}
 
 export { translate };

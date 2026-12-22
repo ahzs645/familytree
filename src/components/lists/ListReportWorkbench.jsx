@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Braces, FileDown, FileText, Settings2, Share2, Sheet } from 'lucide-react';
-import { formatInteger, getCurrentLocalization, languageCode, resolveLocalization } from '../../lib/i18n.js';
+import { formatInteger, getCurrentLocalization, languageCode, resolveLocalization, SUPPORTED_LOCALES } from '../../lib/i18n.js';
 import { getDefaultPageStyle } from '../../lib/presentationSettings.js';
+import { loadCatalog } from '../../lib/translate.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { useModal } from '../../contexts/ModalContext.jsx';
 import { Select } from '../ui/Select.jsx';
@@ -12,13 +13,6 @@ import { copyTextToClipboard } from '../../lib/clipboard.js';
 import { AnchoredPopover } from '../ui/AnchoredPopover.jsx';
 
 const REPORT_COLUMN_SLOTS = 6;
-
-const LANGUAGE_OPTIONS = [
-  ['en', 'lists.langEnglish'],
-  ['ar', 'lists.langArabic'],
-  ['he', 'lists.langHebrew'],
-  ['system', 'lists.langSystem'],
-];
 
 const CITATION_OPTIONS = [
   ['short', 'lists.citationShort'],
@@ -261,7 +255,7 @@ function ListReportOptionsPanel({ anchorRef, columns, options, update, onClose }
           ))}
         </OptionGroup>
         <OptionGroup title={t('lists.localization')}>
-          <SelectField label={t('lists.localization')} value={options.localization} onChange={(value) => update('localization', value)} options={LANGUAGE_OPTIONS.map(([value, key]) => [value, t(key)])} />
+          <SelectField label={t('lists.localization')} value={options.localization} onChange={(value) => update('localization', value)} options={[['system', t('lists.langSystem')], ...SUPPORTED_LOCALES.map((entry) => [entry.value, entry.nativeLabel])]} />
         </OptionGroup>
         <OptionGroup title={t('lists.citations')}>
           <CheckField label={t('lists.sourceCitations')} checked={options.sourceCitations} onChange={(value) => update('sourceCitations', value)} />
@@ -405,6 +399,7 @@ function CheckField({ label, checked, onChange }) {
 
 /** The list as the report preview shows it, as a document of its own. */
 async function saveListReport(format, title, rows, columns, options) {
+  if (options.localization !== 'system') await loadCatalog(options.localization);
   const { block, emptyReport } = await import('../../lib/reports/ast.js');
   const { downloadReport } = await import('../../lib/reports/export.js');
   const exportColumns = reportColumns(columns, options);

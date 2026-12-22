@@ -87,7 +87,7 @@ describe('message catalog coverage', () => {
     const { hasMessageCatalog } = await import('./translate.js');
     for (const { value } of SUPPORTED_LOCALES) expect(hasMessageCatalog(value), value).toBe(true);
     expect(hasMessageCatalog('ar-IQ')).toBe(true);
-    expect(hasMessageCatalog('de')).toBe(false);
+    expect(hasMessageCatalog('ja')).toBe(false);
   });
 });
 
@@ -121,12 +121,13 @@ describe('normalizeSearchText honorific handling', () => {
 describe('detectPreferredLocale', () => {
   it('picks the first supported language from the browser list', () => {
     expect(detectPreferredLocale(['ar-IQ', 'en-US'])).toBe('ar');
-    expect(detectPreferredLocale(['fr-CA', 'ar'])).toBe('ar');
+    expect(detectPreferredLocale(['ja-JP', 'ar'])).toBe('ar');
     expect(detectPreferredLocale(['vi'])).toBe('vi');
+    expect(detectPreferredLocale(['nn-NO', 'en'])).toBe('nb');
   });
 
   it('falls back to English when nothing matches', () => {
-    expect(detectPreferredLocale(['fr-CA', 'de'])).toBe('en');
+    expect(detectPreferredLocale(['ja-JP', 'tr'])).toBe('en');
     expect(detectPreferredLocale([])).toBe('en');
   });
 

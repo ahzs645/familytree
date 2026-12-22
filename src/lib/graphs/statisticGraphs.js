@@ -33,7 +33,7 @@ const CATEGORY_TITLES = { period: 'years', century: 'century', ages: 'age', chil
 const formatYear = (year, localization) => new Intl.NumberFormat(localeWithExtensions(localization), { useGrouping: false }).format(year);
 
 function monthLabel(month, localization, form) {
-  // Vietnamese months are numbers; "Tháng 3" twelve times would not fit an axis.
+  // Some languages number their months; "Tháng 3" twelve times would not fit an axis.
   if (form !== 'long' && languageCode(localization.locale) === 'vi') return formatInteger(month, localization);
   return new Intl.DateTimeFormat(localization.locale, { month: form, timeZone: 'UTC' }).format(new Date(Date.UTC(2000, month - 1, 15)));
 }

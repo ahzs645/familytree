@@ -7,11 +7,29 @@ export const DEFAULT_LOCALIZATION = {
   calendar: 'gregory',
 };
 
+/** In the order of their own names, as people look for them. */
 export const SUPPORTED_LOCALES = [
+  { value: 'cs', label: 'Czech', nativeLabel: 'Čeština' },
+  { value: 'da', label: 'Danish', nativeLabel: 'Dansk' },
+  { value: 'de', label: 'German', nativeLabel: 'Deutsch' },
   { value: 'en', label: 'English', nativeLabel: 'English' },
+  { value: 'es', label: 'Spanish', nativeLabel: 'Español' },
+  { value: 'fr', label: 'French', nativeLabel: 'Français' },
+  { value: 'it', label: 'Italian', nativeLabel: 'Italiano' },
+  { value: 'hu', label: 'Hungarian', nativeLabel: 'Magyar' },
+  { value: 'nl', label: 'Dutch', nativeLabel: 'Nederlands' },
+  { value: 'nb', label: 'Norwegian', nativeLabel: 'Norsk bokmål' },
+  { value: 'pl', label: 'Polish', nativeLabel: 'Polski' },
+  { value: 'pt', label: 'Portuguese', nativeLabel: 'Português' },
+  { value: 'fi', label: 'Finnish', nativeLabel: 'Suomi' },
+  { value: 'sv', label: 'Swedish', nativeLabel: 'Svenska' },
   { value: 'vi', label: 'Vietnamese', nativeLabel: 'Tiếng Việt' },
+  { value: 'ru', label: 'Russian', nativeLabel: 'Русский' },
   { value: 'ar', label: 'Arabic', nativeLabel: 'العربية' },
 ];
+
+/** Browsers say "no" or "nn" for Norwegian; the app has it as Bokmål. */
+const SAME_LANGUAGE = { no: 'nb', nn: 'nb' };
 
 export const DIRECTION_OPTIONS = [
   { value: 'auto', label: 'Auto' },
@@ -52,7 +70,8 @@ export function detectPreferredLocale(navigatorLanguages) {
   }
   for (const candidate of candidates) {
     const language = String(candidate || '').trim().split(/[-_]/)[0].toLowerCase();
-    if (supported.has(language)) return language;
+    const known = SAME_LANGUAGE[language] || language;
+    if (supported.has(known)) return known;
   }
   return DEFAULT_LOCALIZATION.locale;
 }

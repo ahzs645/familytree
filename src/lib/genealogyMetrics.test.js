@@ -1,3 +1,4 @@
+import { translate } from './translate.js';
 import { describe, expect, it } from 'vitest';
 import {
   MIN_REPRESENTATIVE_SAMPLE,
@@ -271,6 +272,10 @@ describe('parseMetricYear', () => {
 });
 
 describe('formatCenturyOrdinal', () => {
+  it.each([['de', '19. Jh.'], ['fr', 'XIXe s.'], ['it', 'XIX sec.'], ['pl', 'XIX w.'], ['ru', 'XIX в.'], ['sv', '19:e årh.'], ['es', 's. XIX']])('reads right in a label in %s', (locale, label) => {
+    expect(translate('statistics.centuryLabel', { century: formatCenturyOrdinal(19, { locale }) }, { localization: { locale } })).toBe(label);
+  });
+
   const en = { locale: 'en' };
 
   it('uses the correct English ordinal suffix', () => {

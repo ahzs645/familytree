@@ -12,7 +12,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.familytree.mobile",
       "infoPlist": {
-        "CFBundleLocalizations": ["en", "ar", "vi"],
+        "CFBundleLocalizations": ["cs", "da", "de", "en", "es", "fr", "it", "hu", "nl", "nb", "pl", "pt", "fi", "sv", "vi", "ru", "ar"],
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -31,7 +31,7 @@
     "plugins": [
       "expo-router",
       "expo-font",
-      ["expo-localization", { "supportedLocales": { "ios": ["en", "ar", "vi"], "android": ["en", "ar", "vi"] } }],
+      ["expo-localization", { "supportedLocales": { "ios": ["cs", "da", "de", "en", "es", "fr", "it", "hu", "nl", "nb", "pl", "pt", "fi", "sv", "vi", "ru", "ar"], "android": ["cs", "da", "de", "en", "es", "fr", "it", "hu", "nl", "nb", "pl", "pt", "fi", "sv", "vi", "ru", "ar"] } }],
       ["expo-splash-screen", {
         "image": "./assets/splash.png",
         "imageWidth": 120,

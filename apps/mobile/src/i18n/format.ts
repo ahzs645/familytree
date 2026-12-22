@@ -2,7 +2,7 @@ import { parseEventDate } from '@core-src/utils/formatDate.js';
 import { parseQualifiedDate, PREFIX } from '@core/dateQualifiers.js';
 import { localeWithExtensions } from '@core/i18n.js';
 import { normalizeConclusionTypeId } from '@core/catalogs.js';
-import { translate, type Language } from './messages';
+import { loadLanguage, translate, type Language } from './messages';
 
 export interface Localization {
   locale: Language;
@@ -44,6 +44,7 @@ const cache = <A,>(make: (key: string) => A) => {
 };
 
 export function createFormatter(localization: Localization): Formatter {
+  loadLanguage(localization.locale);
   const locale = localeWithExtensions(localization as never) as string;
   const gregorian = localeWithExtensions({ ...localization, calendar: 'gregory' } as never) as string;
   const hijri = localization.calendar !== 'gregory';

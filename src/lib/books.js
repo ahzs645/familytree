@@ -41,7 +41,7 @@ import { listSavedReports } from './reports/savedReports.js';
 import { generateId } from './ids.js';
 import { listChartDocuments } from './chartDocuments.js';
 import { compareStrings, formatInteger, getCurrentLocalization, resolveLocalization } from './i18n.js';
-import { translate } from './translate.js';
+import { loadCatalog, translate } from './translate.js';
 import { personSummary, sourceSummary } from '../models/index.js';
 import {
   formatBibliography,
@@ -405,6 +405,7 @@ export async function compileBook(book) {
   compiled.bookTheme = bookThemeFor(book.themeId);
   compiled.outputLanguage = book.outputLanguage || 'en';
   compiled.localization = resolveLocalization({ locale: compiled.outputLanguage });
+  await loadCatalog(compiled.outputLanguage);
   const t = (key, params = {}) => translate(key, params, { localization: compiled.localization });
   const paginateSections = presentationSettings.pageStyle.paginate;
   const tocEntries = []; // collected as we compile so TOC placeholder can materialize
@@ -415,7 +416,7 @@ export async function compileBook(book) {
 
   for (let i = 0; i < (book.sections || []).length; i++) {
     const s = book.sections[i];
-    const sectionBlocks = await sectionToBlocks(s, author, t);
+    const sectionBlocks = await sectionToBlocks(s, author, t, compiled.localization);
     // Renderer-only metadata stays non-enumerable so the public report AST
     // remains backward compatible for text/CSV/RTF exporters and consumers.
     sectionBlocks.forEach((entry) => tagBlock(entry, 'bookSectionKind', s.kind));
@@ -549,12 +550,9 @@ async function resolveBookSectionPersonIds(section) {
   return bookSectionPersonIds(section, { families, childRelations });
 }
 
-function localizedReportBlocks(report, t) {
-  return localizeReportAst(report, t, getCurrentLocalization()).blocks || [];
-}
-
-async function sectionToBlocks(section, author = null, t = null) {
-  const options = bookSectionReportOptions(section);
+async function sectionToBlocks(section, author, t, localization) {
+  const options = { ...bookSectionReportOptions(section), localization };
+  const localizedReportBlocks = (report) => localizeReportAst(report, t, localization).blocks || [];
   switch (section.kind) {
     case 'cover':
     case 'title':
@@ -572,67 +570,67 @@ async function sectionToBlocks(section, author = null, t = null) {
       return [{ kind: '__toc_placeholder__', tocStyle: section.tocStyle || 'numbered' }];
     case 'person-summary': {
       const r = await buildPersonSummary(section.targetRecordName, options);
-      return localizedReportBlocks(r, t);
+      return localizedReportBlocks(r);
     }
     case 'ancestor-narrative': {
       const r = await buildAncestorNarrative(section.targetRecordName, section.generations || 5);
-      return localizedReportBlocks(r, t);
+      return localizedReportBlocks(r);
     }
     case 'descendant-narrative': {
       const r = await buildDescendantNarrative(section.targetRecordName, section.generations || 4);
-      return localizedReportBlocks(r, t);
+      return localizedReportBlocks(r);
     }
     case 'narrative-report': {
       const r = await buildNarrativeReport(section.targetRecordName, section.generations || 4, options);
-      return localizedReportBlocks(r, t);
+      return localizedReportBlocks(r);
     }
     case 'ahnentafel-report': {
       const r = await buildAhnentafelReport(section.targetRecordName, section.generations || 6);
-      return localizedReportBlocks(r, t);
+      return localizedReportBlocks(r);
     }
     case 'register-report': {
       const r = await buildRegisterReport(section.targetRecordName, section.generations || 4);
-      return localizedReportBlocks(r, t);
+      return localizedReportBlocks(r);
     }
     case 'descendancy-report': {
       const r = await buildDescendancyReport(section.targetRecordName, section.generations || 5, options);
-      return localizedReportBlocks(r, t);
+      return localizedReportBlocks(r);
     }
     case 'family-group-sheet': {
       const r = await buildFamilyGroupSheet(section.targetRecordName, options);
-      return localizedReportBlocks(r, t);
+      return localizedReportBlocks(r);
     }
     case 'person-group':
-      return localizedReportBlocks({ blocks: await buildPersonGroupInsert(section.groupRecordName, options) }, t);
+      return localizedReportBlocks({ blocks: await buildPersonGroupInsert(section.groupRecordName, options) });
     case 'source-insert':
-      return localizedReportBlocks({ blocks: await buildSourceInsert(section.sourceRecordName) }, t);
+      return localizedReportBlocks({ blocks: await buildSourceInsert(section.sourceRecordName) });
     case 'persons-list': {
       const personIds = await resolveBookSectionPersonIds(section);
       const r = await buildPersonsList({ ...options, ...(personIds ? { personIds } : {}) });
-      return localizedReportBlocks(r, t);
+      return localizedReportBlocks(r);
     }
     case 'places-list': {
       const r = await buildPlacesList(options);
-      return localizedReportBlocks(r, t);
+      return localizedReportBlocks(r);
     }
     case 'sources-list': {
       const r = await buildSourcesList(options);
-      return localizedReportBlocks(r, t);
+      return localizedReportBlocks(r);
     }
     case 'bibliography':
-      return localizedReportBlocks({ blocks: await buildBibliographyInsert(section.config) }, t);
+      return localizedReportBlocks({ blocks: await buildBibliographyInsert(section.config) });
     case 'footnotes':
-      return localizedReportBlocks({ blocks: await buildFootnotesInsert(section.config) }, t);
+      return localizedReportBlocks({ blocks: await buildFootnotesInsert(section.config) });
     case 'media-gallery': {
       const r = await buildMediaGalleryReport(options);
-      return localizedReportBlocks(r, t);
+      return localizedReportBlocks(r);
     }
     case 'media-page':
-      return localizedReportBlocks({ blocks: await buildMediaPageInsert(section.targetRecordName, section.caption) }, t);
+      return localizedReportBlocks({ blocks: await buildMediaPageInsert(section.targetRecordName, section.caption) });
     case 'saved-report':
-      return localizedReportBlocks({ blocks: await buildSavedReportInsert(section.savedReportId) }, t);
+      return localizedReportBlocks({ blocks: await buildSavedReportInsert(section.savedReportId) });
     case 'saved-chart':
-      return localizedReportBlocks({ blocks: await buildSavedChartInsert(section.savedChartId) }, t);
+      return localizedReportBlocks({ blocks: await buildSavedChartInsert(section.savedChartId) });
     default:
       return [block.paragraph(`Unsupported section: ${section.kind}`)];
   }

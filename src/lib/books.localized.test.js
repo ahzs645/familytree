@@ -51,6 +51,12 @@ describe('localized book report sections', () => {
     expect(vital.items.some((item) => item.startsWith('الجنس:'))).toBe(true);
   });
 
+  it('writes the dates in the language of the book, whatever the interface speaks', async () => {
+    mockState.records[0].fields.cached_birthDate.value = 'ABT 1900';
+    const report = await compileBook({ title: 'B', outputLanguage: 'vi', sections: [{ kind: 'person-summary', targetRecordName: 'p1' }] });
+    expect(report.blocks.find((entry) => entry.kind === 'list').items).toContain('Sinh: khoảng 1900');
+  });
+
   it('applies a list section scope and person filter during compilation', async () => {
     mockState.records.push({
       recordName: 'p2',

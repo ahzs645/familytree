@@ -8,7 +8,7 @@ import { BookPlus, ChevronLeft, FileCog, Pencil, Redo2, Save, SaveAll, Square, U
 import { listAllPersons, findStartPerson } from '../../lib/treeQuery.js';
 import { getAppDataClient } from '../../lib/data/AppDataClient.js';
 import { compareStrings, formatInteger, resolveLocalization, SUPPORTED_LOCALES } from '../../lib/i18n.js';
-import { translate } from '../../lib/translate.js';
+import { loadCatalog, translate } from '../../lib/translate.js';
 import { readField } from '../../lib/schema.js';
 import {
   REPORT_BUILDERS,
@@ -228,6 +228,7 @@ export function ReportsApp() {
 
     (async () => {
       try {
+        await loadCatalog(reportLocalization.locale);
         const ast = await builder.run(targetId, { ...normalizedOptions, localization: reportLocalization }, secondTargetId);
         const optioned = applyReportContentOptions(ast, normalizedOptions);
         const localized = localizeReportAst(optioned, reportT, reportLocalization);

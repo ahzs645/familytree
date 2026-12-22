@@ -8,7 +8,7 @@ mobile app, on the phone): there is no account and no upload.
 - **Trees and charts**: 3D and flat trees, ancestor, descendant, fan, hourglass and relationship charts, statistics, maps and a globe
 - **Kinship**: what two people are to each other, in the words each language uses («ابن عم», «خال»), marriages between relatives, milk kinship, tribal affiliations
 - **Sharing**: GEDCOM, MacFamilyTree packages, websites, books, reports, and merging a relative's edits back in
-- **Languages**: English, Arabic (right to left, Hijri dates) and Vietnamese
+- **Languages**: 17. Arabic (right to left, Hijri dates), Czech, Danish, Dutch, English, Finnish, French, German, Hungarian, Italian, Norwegian, Polish, Portuguese, Russian, Spanish, Swedish and Vietnamese ([how they are put together](docs/languages.md))
 
 ## Run it
 

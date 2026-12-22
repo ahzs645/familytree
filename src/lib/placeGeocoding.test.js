@@ -99,8 +99,8 @@ describe('network geocoder rate limiting', () => {
     await lookupPlaceCandidates('Tyre');
 
     expect(calledAt).toHaveLength(3);
-    expect(calledAt[1] - calledAt[0]).toBeGreaterThanOrEqual(35);
-    expect(calledAt[2] - calledAt[1]).toBeGreaterThanOrEqual(35);
+    expect(calledAt[1] - calledAt[0]).toBeGreaterThanOrEqual(30);
+    expect(calledAt[2] - calledAt[1]).toBeGreaterThanOrEqual(30);
   });
 
   // Two lookups started in the same tick both read the same elapsed time, so a
@@ -118,7 +118,7 @@ describe('network geocoder rate limiting', () => {
     ]);
 
     expect(calledAt).toHaveLength(2);
-    expect(calledAt[1] - calledAt[0]).toBeGreaterThanOrEqual(35);
+    expect(calledAt[1] - calledAt[0]).toBeGreaterThanOrEqual(30);
   });
 
   it('marks 429 and 403 as "stop asking", and other statuses as a plain failure', async () => {

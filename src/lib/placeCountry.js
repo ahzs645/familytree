@@ -10,7 +10,7 @@
 import { getCurrentLocalization, languageCode } from './i18n.js';
 import { readField } from './schema.js';
 
-const LANGUAGES = ['en', 'ar', 'vi', 'de', 'fr', 'es', 'it', 'nl', 'pt', 'tr', 'fa', 'ru'];
+const LANGUAGES = ['en', 'ar', 'vi', 'de', 'fr', 'es', 'it', 'nl', 'pt', 'ru', 'pl', 'cs', 'hu', 'sv', 'nb', 'da', 'fi', 'tr', 'fa'];
 const OTHER_NAMES = {
   US: ['usa', 'u.s.a.', 'united states of america', 'أمريكا', 'الولايات المتحدة الأمريكية'],
   GB: ['uk', 'great britain', 'england', 'scotland', 'wales', 'northern ireland', 'بريطانيا', 'إنجلترا'],

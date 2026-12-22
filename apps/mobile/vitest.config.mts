@@ -20,6 +20,8 @@ function coreRedirects(): Plugin {
       else if (source.startsWith('.') && from) absolute = path.resolve(path.dirname(from), source);
       // expo-sqlite needs a device; node:sqlite runs the same SQL.
       if (absolute === path.join(appRoot, 'src/platform/database')) return path.join(appRoot, 'tests/platform.node.ts');
+      // Reads the texts with require(), which only Metro understands.
+      if (absolute === path.join(appRoot, 'src/i18n/catalogs')) return path.join(appRoot, 'tests/catalogs.node.ts');
       if (absolute) {
         const replacement = fileMap.get(absolute);
         if (replacement) return replacement;

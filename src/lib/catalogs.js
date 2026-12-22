@@ -8,7 +8,7 @@
  */
 
 import { humanizeType } from '../utils/humanizeType.js';
-import { VIETNAMESE_CATALOG_LABELS } from './catalogLabels.vi.js';
+import { loadCatalog, MESSAGE_CATALOGS } from './translate.js';
 
 export const ADDITIONAL_NAME_TYPES = [
   { id: 'AdoptiveName', label: 'Adoptive Name' },
@@ -28,137 +28,6 @@ export const ADDITIONAL_NAME_TYPES = [
   { id: 'Title', label: 'Title' },
 ];
 
-const ARABIC_CATALOG_LABELS = {
-  AdoptiveName: 'اسم بالتبني',
-  ArtistsName: 'اسم فني',
-  FamilyName: 'اسم العائلة',
-  Kunya: 'الكنية',
-  Laqab: 'لقب تشريفي',
-  MaidenName: 'اسم الميلاد',
-  NameVariation: 'صيغة أخرى للاسم',
-  Nickname: 'اللقب',
-  ProfessionalName: 'الاسم المهني',
-  ReligiousName: 'الاسم الديني',
-  Title: 'اللقب الرسمي',
-  Birth: 'ميلاد',
-  Burial: 'دفن',
-  Death: 'وفاة',
-  Nationality: 'الجنسية',
-  Occupation: 'المهنة',
-  Residence: 'مكان الإقامة',
-  Religion: 'الدين',
-  Adoption: 'تبن',
-  Baptism: 'تعميد',
-  Christening: 'تعميد',
-  Circumcision: 'ختان',
-  Education: 'تعليم',
-  Funeral: 'جنازة',
-  Marriage: 'زواج',
-  Contract: 'عقد زواج',
-  Divorced: 'طلاق',
-  Engagement: 'خطوبة',
-  MarriageReligion: 'زواج ديني',
-  Separation: 'انفصال',
-  Clan: 'عشيرة',
-  CasteName: 'طبقة اجتماعية',
-  Race: 'الأصل العرقي',
-  NationalOrTribalOrigin: 'الأصل الوطني أو القبلي',
-  TribeName: 'قبيلة',
-  // Additional names
-  DoubleBarrelledName: 'اسم مركّب',
-  FormalName: 'الاسم الرسمي',
-  MarriedName: 'اسم بعد الزواج',
-  Other: 'اسم آخر',
-  // Person events
-  AdultChristening: 'تعميد البالغين',
-  Apprenticeship: 'تدريب مهني',
-  BarMitzvah: 'بار متسفا',
-  BasMitzvah: 'بات متسفا',
-  Blessing: 'مباركة',
-  CauseOfDeath: 'سبب الوفاة',
-  Census: 'تعداد سكاني',
-  Confirmation: 'تثبيت',
-  Cremation: 'حرق الجثمان',
-  Deed: 'وثيقة / صك',
-  Degree: 'شهادة علمية',
-  Elected: 'منصب انتخابي',
-  Emigration: 'هجرة إلى الخارج',
-  Excommunication: 'حرمان كنسي',
-  FirstCommunion: 'المناولة الأولى',
-  FosterChild: 'طفل بالكفالة',
-  GenericEvent: 'حدث آخر',
-  Graduation: 'تخرّج',
-  Illness: 'مرض',
-  Immigration: 'هجرة إلى الداخل',
-  LDSBaptism: 'تعميد (المورمون)',
-  LDSChildSealing: 'ختم بالوالدين (المورمون)',
-  LDSConfirmation: 'تثبيت (المورمون)',
-  LDSEndowment: 'وقف (المورمون)',
-  LDSInitiatory: 'مراسم تمهيدية (المورمون)',
-  LandTransaction: 'معاملة أرض',
-  MedicalInformation: 'معلومات طبية',
-  MilitaryAward: 'وسام عسكري',
-  MilitaryDischarge: 'تسريح عسكري',
-  MilitaryInduction: 'تجنيد',
-  MilitaryService: 'خدمة عسكرية',
-  Miscarriage: 'إجهاض',
-  Mission: 'بعثة تبشيرية',
-  Naturalization: 'تجنّس',
-  NickName: 'اللقب',
-  NobilityTypeTitle: 'لقب نبالة',
-  NumberOfMarriages: 'عدد الزيجات',
-  Ordination: 'رسامة دينية',
-  Probate: 'تصديق الوصية',
-  Retirement: 'تقاعد',
-  Stillbirth: 'ولادة ميت',
-  Will: 'وصية',
-  // Family events
-  AlternateMarriage: 'زواج بديل',
-  Annuled: 'إبطال الزواج',
-  Bann: 'إعلان الزواج',
-  Divorce_Filing: 'رفع دعوى طلاق',
-  LDSSpouseSealing: 'ختم بالزوج (المورمون)',
-  License: 'رخصة زواج',
-  MarriageBanns: 'إعلان الزواج',
-  MarriageCivil: 'زواج مدني',
-  OtherEvent: 'حدث آخر',
-  Partnership: 'شراكة مدنية',
-  Settlement: 'اتفاق ما قبل الزواج',
-  // Person facts
-  BloodType: 'فصيلة الدم',
-  Email: 'البريد الإلكتروني',
-  EyeColor: 'لون العينين',
-  HairColor: 'لون الشعر',
-  Height: 'الطول',
-  Hobby: 'هواية',
-  Honors: 'أوسمة وتكريمات',
-  NationalID: 'رقم الهوية الوطنية',
-  Phone: 'رقم الهاتف',
-  PhysicalDescription: 'وصف جسدي',
-  Possession: 'ممتلكات',
-  SkinColor: 'لون البشرة',
-  SocialSecurityNumber: 'رقم الضمان الاجتماعي',
-  Weight: 'الوزن',
-  // Parent-child and associate relation types
-  Biological: 'بيولوجي',
-  Adopted: 'بالتبنّي',
-  Step: 'بالزواج',
-  Foster: 'بالكفالة',
-  BestFriend: 'صديق مقرّب',
-  Boss: 'رئيس في العمل',
-  CoWorker: 'زميل عمل',
-  Friend: 'صديق',
-  Godparent: 'عرّاب',
-  Neighbor: 'جار',
-  Servant: 'خادم',
-  Teacher: 'معلّم',
-  WitnessOfBirth: 'شاهد على الميلاد',
-  WitnessOfDeath: 'شاهد على الوفاة',
-  WitnessOfCivilMarriage: 'شاهد على الزواج المدني',
-  WitnessOfMarriage: 'شاهد على الزواج',
-  WitnessOfReligiousMarriage: 'شاهد على الزواج الديني',
-};
-
 let catalogLabelPreferences = {
   preferArabicCatalogLabels: false,
   locale: 'en',
@@ -169,27 +38,20 @@ export function setCatalogLabelPreferences(value = {}) {
     preferArabicCatalogLabels: !!value.preferArabicCatalogLabels,
     locale: String(value.locale || 'en'),
   };
+  if (catalogLabelPreferences.preferArabicCatalogLabels) loadCatalog('ar');
 }
 
 const ENGLISH = Object.freeze({});
 
-/**
- * Type names in the interface language, keyed by type id; empty for English,
- * whose names are the catalog's own. The Arabic/Islamic preference asks for
- * Arabic names whatever the interface language is.
- */
-function localizedLabels() {
-  if (catalogLabelPreferences.preferArabicCatalogLabels) return ARABIC_CATALOG_LABELS;
-  const language = catalogLabelPreferences.locale.toLowerCase().split(/[-_]/)[0];
-  if (language === 'ar') return ARABIC_CATALOG_LABELS;
-  return language === 'vi' ? VIETNAMESE_CATALOG_LABELS : ENGLISH;
-}
-
-/** Type names in one language, keyed by type id, whatever the app's own language is. */
+/** Type names in one language, keyed by type id. Empty for English, whose names are those in the lists below. */
 export function catalogLabelsIn(locale) {
   const language = String(locale || 'en').toLowerCase().split(/[-_]/)[0];
-  if (language === 'ar') return ARABIC_CATALOG_LABELS;
-  return language === 'vi' ? VIETNAMESE_CATALOG_LABELS : ENGLISH;
+  return (language !== 'en' && MESSAGE_CATALOGS[language]?.typeNames) || ENGLISH;
+}
+
+/** The Arabic/Islamic preference asks for Arabic names whatever the interface language is. */
+function localizedLabels() {
+  return catalogLabelsIn(catalogLabelPreferences.preferArabicCatalogLabels ? 'ar' : catalogLabelPreferences.locale);
 }
 
 /** Localized label for one catalog entry (`{ id, label }`). */

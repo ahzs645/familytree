@@ -101,24 +101,13 @@ function formatDateParts(d, locale) {
   }).format(d.year);
 }
 
-const PREFIX_PROSE = {
+const QUALIFIER_KEYS = {
   [PREFIX.ABT]: 'about',
   [PREFIX.CAL]: 'calculated',
   [PREFIX.EST]: 'estimated',
   [PREFIX.BEF]: 'before',
   [PREFIX.AFT]: 'after',
   [PREFIX.INT]: 'interpreted',
-};
-
-const PREFIX_PROSE_BY_LANGUAGE = {
-  vi: {
-    [PREFIX.ABT]: 'khoảng',
-    [PREFIX.CAL]: 'tính toán',
-    [PREFIX.EST]: 'ước tính',
-    [PREFIX.BEF]: 'trước',
-    [PREFIX.AFT]: 'sau',
-    [PREFIX.INT]: 'diễn giải',
-  },
 };
 
 export function formatEventDate(raw, localization = getCurrentLocalization()) {
@@ -130,22 +119,18 @@ export function formatEventDate(raw, localization = getCurrentLocalization()) {
   if (!hasQualifier(raw)) {
     return formatAtomicDate(raw, localization);
   }
-  const lang = String(localization?.locale || localization || '').split('-')[0].toLowerCase();
-  const prefixProse = PREFIX_PROSE_BY_LANGUAGE[lang] || PREFIX_PROSE;
+  const say = (key, params) => translate(`dates.${key}`, params, { localization });
   const { prefix, date1, date2, era, phrase } = parseQualifiedDate(raw);
-  const d1 = date1 ? formatAtomicDate(date1, localization) : '';
-  const d2 = date2 ? formatAtomicDate(date2, localization) : '';
-  let text;
+  const from = date1 ? formatAtomicDate(date1, localization) : '';
+  const to = date2 ? formatAtomicDate(date2, localization) : '';
+  let text = from;
   if (isRangePrefix(prefix)) {
-    const sep = lang === 'vi' ? (prefix === PREFIX.BET ? 'và' : 'đến') : (prefix === PREFIX.BET ? 'and' : 'to');
-    const lead = lang === 'vi' ? (prefix === PREFIX.BET ? 'giữa' : 'từ') : (prefix === PREFIX.BET ? 'between' : 'from');
-    text = [lead, d1, d2 ? sep : '', d2].filter(Boolean).join(' ');
-  } else if (prefix) {
-    text = `${prefixProse[prefix] || prefix.toLowerCase()} ${d1}`.trim();
-  } else {
-    text = d1;
+    if (from && to) text = say(prefix === PREFIX.BET ? 'between' : 'fromTo', { from, to });
+    else if (from && prefix !== PREFIX.BET) text = say('since', { date: from });
+  } else if (QUALIFIER_KEYS[prefix] && from) {
+    text = say(QUALIFIER_KEYS[prefix], { date: from });
   }
-  if (era === ERA.BC && text) text = `${text} BC`;
+  if (era === ERA.BC && text) text = say('bc', { date: text });
   if (phrase) text = text ? `${text} (${phrase})` : `(${phrase})`;
   return text;
 }
@@ -154,15 +139,6 @@ export function formatEventDate(raw, localization = getCurrentLocalization()) {
 export function usesHijriCalendar(localization = getCurrentLocalization()) {
   return String(localization?.calendar || '').startsWith('islamic');
 }
-
-const QUALIFIER_KEYS = {
-  [PREFIX.ABT]: 'about',
-  [PREFIX.CAL]: 'calculated',
-  [PREFIX.EST]: 'estimated',
-  [PREFIX.BEF]: 'before',
-  [PREFIX.AFT]: 'after',
-  [PREFIX.INT]: 'interpreted',
-};
 
 /**
  * "1380 AH (1960–1961)": the date as recorded, then the other calendar in
@@ -211,7 +187,7 @@ function describeAtom(atom, localization) {
   }
 
   const parts = atom.comparable;
-  if (parts.year <= 0) return `${gregorian({ ...parts, year: 1 - parts.year })} BC`;
+  if (parts.year <= 0) return say('bc', { date: gregorian({ ...parts, year: 1 - parts.year }) });
   const recorded = say('gregorian', { date: gregorian(parts) });
   if (atom.calendar !== CALENDAR.GREGORIAN) return gregorian(parts);
   const first = gregorianToHijri({ year: parts.year, month: parts.month || 1, day: parts.day || 1 });
