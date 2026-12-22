@@ -2,11 +2,8 @@
  * The ways to draw the tree. Both take the same props and offer the same
  * handle, so the screen around them (search, modes, panel, zoom buttons) does
  * not care which one is showing.
- *
- * To plug in the 3D scene, set `TREE_VIEWS['3d']` to its component. The choice
- * between 2D and 3D appears under Tree options as soon as it is there.
  */
-import type { ComponentType, Ref } from 'react';
+import { lazy, type ComponentType, type Ref } from 'react';
 import type { FamilyModel } from '@/data/family';
 import type { TreeLayout, TreeNode } from './layout';
 import { TreeCanvas } from './TreeCanvas';
@@ -40,11 +37,14 @@ export interface TreeViewProps {
   onRefocus(personId: string): void;
   /** Opens or closes the relatives behind a card. */
   onToggle(node: TreeNode, side: 'up' | 'down'): void;
+  /** Someone wants the flat tree because this view cannot be drawn here. */
+  onUnavailable(): void;
 }
 
 export type TreeViewKind = '2d' | '3d';
 
-export const TREE_VIEWS: Record<TreeViewKind, ComponentType<TreeViewProps> | null> = {
+export const TREE_VIEWS: Record<TreeViewKind, ComponentType<TreeViewProps>> = {
   '2d': TreeCanvas,
-  '3d': null,
+  // Loaded when first opened: three.js is large, and many never need it.
+  '3d': lazy(() => import('./TreeStage')),
 };

@@ -1,83 +1,54 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { computeStatistics } from '@core/statistics.js';
 import { ChartColumn } from '@/components/icons';
 import { Empty, Loading, Screen, Section } from '@/components/layout';
 import { Text } from '@/components/Text';
+import { loadStatistics, type Statistic, type StatisticsOverview } from '@/data/statistics';
 import { useApp } from '@/state/preferences';
 import { useTree } from '@/state/tree';
+import type { Palette } from '@/theme/colors';
 import { radius, space } from '@/theme/type';
-
-type Named = { name: string; count: number }[];
-interface Coverage { sample: number; population: number; provisional: boolean }
-interface Statistics {
-  persons: number;
-  genderCounts: Record<string, number>;
-  avgLifespan: number | null;
-  probablyLiving: number;
-  withDeath: number;
-  noBirthDate: number;
-  coverage: Record<string, Coverage>;
-  rich: {
-    totals: { remarriagePersons: number };
-    birthsByCentury: { century: number; count: number }[];
-    topSurnames: Named;
-    topFirstNamesBySex: Record<'male' | 'female', Named>;
-    childrenPerFamily: { children: number; count: number }[];
-    topOccupations: Named;
-  };
-}
 
 export default function StatisticsScreen() {
   const app = useApp();
-  const { t, number, percent, colors } = app;
+  const { t, number, percent, localization } = app;
   const { model, ready } = useTree();
-  const [stats, setStats] = useState<Statistics | null>(null);
+  const [stats, setStats] = useState<StatisticsOverview | null>(null);
 
   useEffect(() => {
     if (!ready) return undefined;
     let cancelled = false;
-    void (computeStatistics() as unknown as Promise<Statistics>).then((next) => {
-      if (!cancelled) setStats(next);
-    });
+    loadStatistics(localization).then(
+      (next) => {
+        if (!cancelled) setStats(next);
+      },
+      (error: unknown) => {
+        // Thrown while drawing, so the screen's error view shows it instead of waiting for ever.
+        if (!cancelled) setStats(() => { throw error; });
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [model, ready]);
+  }, [model, ready, localization]);
 
   if (!stats) return <Screen title={t('statistics.title')}><Loading /></Screen>;
-  if (!stats.persons) return <Screen title={t('statistics.title')}><Empty icon={ChartColumn} title={t('statistics.empty')} body={t('home.emptyBody')} /></Screen>;
+  if (!stats.people) return <Screen title={t('statistics.title')}><Empty icon={ChartColumn} title={t('statistics.empty')} body={t('home.emptyBody')} /></Screen>;
 
-  const { rich, coverage } = stats;
-  const covered = (key: string) => {
-    const entry = coverage[key];
-    return entry && entry.sample < entry.population ? t('statistics.basis', { sample: entry.sample, total: entry.population }) : undefined;
-  };
-  const sexes = (['male', 'female', 'unknown'] as const).map((sex) => ({
-    label: t(`sex.${sex}`), value: sex === 'unknown' ? model.people.filter((person) => person.sex === 'unknown').length : model.people.filter((person) => person.sex === sex).length, color: colors[sex],
-  })).filter((row) => row.value);
-  const total = stats.persons;
-  const named = (rows: Named, limit = 8) => rows.slice(0, limit).map((row) => ({ label: row.name, value: row.count }));
-
+  const { averageOf } = stats;
   return (
     <Screen title={t('statistics.title')}>
       <View style={styles.tiles}>
-        <Tile value={number(total)} label={t('home.people')} />
+        <Tile value={number(stats.people)} label={t('home.people')} />
         <Tile value={number(model.families.length)} label={t('home.families')} />
-        <Tile value={percent(1 - stats.noBirthDate / total)} label={t('statistics.withBirth')} />
-        <Tile value={stats.avgLifespan == null ? '–' : t('statistics.years', { count: stats.avgLifespan })} label={t('statistics.lifespan')} note={covered('lifespan')} />
+        <Tile value={percent(stats.withBirth / stats.people)} label={t('statistics.withBirth')} />
+        <Tile
+          value={stats.averageAge == null ? '–' : t('statistics.years', { count: stats.averageAge })}
+          label={t('statistics.lifespan')}
+          note={averageOf ? t('statistics.basis', { sample: averageOf.sample, total: averageOf.total }) : undefined}
+        />
       </View>
-      <Bars title={t('person.sex')} rows={sexes} total={total} />
-      <Bars
-        title={t('statistics.births')}
-        note={covered('birthsByCentury')}
-        rows={rich.birthsByCentury.map((row) => ({ label: t('statistics.century', { from: app.year((row.century - 1) * 100), to: app.year(row.century * 100 - 1) }), value: row.count }))}
-      />
-      <Bars title={t('statistics.familyNames')} note={covered('surnames')} rows={named(rich.topSurnames)} />
-      <Bars title={t('statistics.maleNames')} rows={named(rich.topFirstNamesBySex.male)} color={colors.male} />
-      <Bars title={t('statistics.femaleNames')} rows={named(rich.topFirstNamesBySex.female)} color={colors.female} />
-      <Bars title={t('statistics.familySize')} rows={rich.childrenPerFamily.map((row) => ({ label: t('families.children', { count: Number(row.children) }), value: row.count }))} />
-      <Bars title={t('statistics.occupations')} rows={named(rich.topOccupations)} />
+      {stats.graphs.map((graph) => <Bars key={graph.id} graph={graph} />)}
     </Screen>
   );
 }
@@ -93,27 +64,48 @@ function Tile({ value, label, note }: { value: string; label: string; note?: str
   );
 }
 
+const partColor = (colors: Palette, name: string, provisional: boolean) => {
+  if (name === 'male' || name === 'female' || name === 'unknown') return colors[name];
+  if (name === 'intersex') return colors.bands[0];
+  return provisional ? colors.secondary : colors.accent;
+};
+
 /** Horizontal bars with the figure beside each: long names stay readable on a phone. */
-function Bars({ title, rows, note, color, total }: {
-  title: string; rows: { label: string; value: number; color?: string }[]; note?: string; color?: string; total?: number;
-}) {
+function Bars({ graph }: { graph: Statistic }) {
   const { colors, number, percent, t } = useApp();
-  if (!rows.length) return null;
-  const most = Math.max(...rows.map((row) => row.value));
+  const { rows, legend, note, provisional } = graph;
+  const show = (value: number) => (graph.percent ? percent(value / 100) : number(value));
+  const most = graph.percent ? 100 : Math.max(...rows.map((row) => row.total), 1);
   return (
-    <Section title={title}>
+    <Section title={graph.title}>
       <View style={styles.bars}>
-        {rows.map((row) => (
-          <View key={row.label} accessible accessibilityLabel={`${row.label}${t('list.separator')}${number(row.value)}`} style={styles.bar}>
-            <View style={styles.barHead}>
-              <Text variant="label" weight="regular" numberOfLines={1} style={{ flex: 1 }}>{row.label}</Text>
-              <Text variant="label">{number(row.value)}{total ? ` (${percent(row.value / total)})` : ''}</Text>
-            </View>
-            <View style={[styles.track, { backgroundColor: colors.sunken }]}>
-              <View style={[styles.fill, { width: `${Math.max(1, (row.value / most) * 100)}%`, backgroundColor: row.color ?? color ?? colors.accent }]} />
-            </View>
+        {legend.length ? (
+          <View style={styles.legend}>
+            {legend.map((entry) => (
+              <View key={entry.label} style={styles.legendEntry}>
+                <View style={[styles.swatch, { backgroundColor: partColor(colors, entry.color, provisional) }]} />
+                <Text variant="small" tone="secondary">{entry.label}</Text>
+              </View>
+            ))}
           </View>
-        ))}
+        ) : null}
+        {rows.map((row, index) => {
+          const said = legend.length ? row.parts.map((part) => `${part.label} ${show(part.value)}`) : [show(row.total)];
+          return (
+            <View key={index} accessible accessibilityLabel={[row.label, ...said, row.detail].filter(Boolean).join(t('list.separator'))} style={styles.bar}>
+              <View style={styles.barHead}>
+                <Text variant="label" weight="regular" numberOfLines={1} style={{ flex: 1 }}>{row.label}</Text>
+                <Text variant="label">{show(row.total)}</Text>
+              </View>
+              <View style={[styles.track, { backgroundColor: colors.sunken }]}>
+                {row.parts.map((part) => (
+                  <View key={part.label} style={[styles.fill, { width: `${Math.max(1, (part.value / most) * 100)}%`, backgroundColor: partColor(colors, part.color, provisional) }]} />
+                ))}
+              </View>
+              {row.detail ? <Text variant="small" tone="secondary">{row.detail}</Text> : null}
+            </View>
+          );
+        })}
         {note ? <Text variant="small" tone="secondary">{note}</Text> : null}
       </View>
     </Section>
@@ -127,6 +119,9 @@ const styles = StyleSheet.create({
   bars: { padding: space.lg, gap: space.md },
   bar: { gap: 4 },
   barHead: { flexDirection: 'row', gap: space.md },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.xs },
+  legendEntry: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  swatch: { width: 10, height: 10, borderRadius: 3 },
+  track: { flexDirection: 'row', gap: 2, height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
 });

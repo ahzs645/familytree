@@ -15,6 +15,7 @@ import { emitRecordChanges } from '@core/data/recordEvents.js';
 import { DATASET_SCHEMA_VERSION_META_KEY, datasetSchemaVersionForImport } from '@core/datasetSchemaVersion.js';
 import { compareStrings, matchesSearchText, startsWithSearchText } from '@core/i18n.js';
 import { refToRecordName } from '@core/recordRef.js';
+import { portableTreeMeta } from '@core/treeMeta.js';
 import type { SqlDriver, SqlValue } from './driver';
 import type { QueryOptions, RecordMutation, TreeAsset, TreeDataset, TreeRecord } from './records';
 
@@ -309,6 +310,8 @@ export class LocalDatabase {
         await this.putMeta(driver, DATASET_SCHEMA_VERSION_META_KEY, datasetSchemaVersionForImport(dataset));
         if (meta) await this.putMeta(driver, 'importInfo', meta);
         if (zones) await this.putMeta(driver, 'zones', zones);
+        // Books, saved reports and other work a backup carries beside its records.
+        for (const [key, value] of Object.entries(portableTreeMeta((dataset as TreeDataset).treeMeta))) await this.putMeta(driver, key, value);
         await this.putAssets(driver, assets);
       });
       mirror.byName.clear();
@@ -377,6 +380,19 @@ export class LocalDatabase {
 
   async setMeta(key: string, value: unknown) {
     await this.write((driver) => this.putMeta(driver, key, value));
+  }
+
+  async getAllMeta(): Promise<Record<string, unknown>> {
+    await this.open();
+    if (!this.driver) return {};
+    const rows = await this.driver.all<{ key: string; json: string }>('SELECT key, json FROM meta');
+    return Object.fromEntries(rows.map((row) => [row.key, JSON.parse(row.json) as unknown]));
+  }
+
+  async setManyMeta(entries: Record<string, unknown>) {
+    await this.write(async (driver) => {
+      for (const [key, value] of Object.entries(entries ?? {})) await this.putMeta(driver, key, value);
+    });
   }
 
   // -- Person graph --

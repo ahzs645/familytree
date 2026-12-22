@@ -2,6 +2,7 @@
 export { default as ArrowDown } from 'lucide-react-native/icons/arrow-down';
 export { default as ArrowUpDown } from 'lucide-react-native/icons/arrow-up-down';
 export { default as BookOpen } from 'lucide-react-native/icons/book-open';
+export { default as Box } from 'lucide-react-native/icons/box';
 export { default as Calendar } from 'lucide-react-native/icons/calendar';
 export { default as CalendarHeart } from 'lucide-react-native/icons/calendar-heart';
 export { default as ChartColumn } from 'lucide-react-native/icons/chart-column';

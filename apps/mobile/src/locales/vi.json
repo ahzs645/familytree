@@ -103,7 +103,8 @@
       "network": "Không tải được tệp. Hãy kiểm tra liên kết và kết nối.",
       "tooLarge": "Tệp này quá lớn để mở trên thiết bị này.",
       "address": "Nhập liên kết đầy đủ bắt đầu bằng https.",
-      "unknown": "Không thể mở cây: {reason}"
+      "unknown": "Không thể mở cây: {reason}",
+      "locked": "Tệp này được khóa bằng mật khẩu. Hãy mở tệp trong ứng dụng web, xuất lại không có mật khẩu rồi mở tệp đó ở đây."
     }
   },
   "trees": {
@@ -415,22 +416,21 @@
     "years": {
       "other": "{n} năm"
     },
-    "basis": "Dựa trên {sample} trên {total}",
-    "births": "Số người sinh theo thế kỷ",
-    "century": "{from} – {to}",
-    "familyNames": "Họ phổ biến nhất",
-    "maleNames": "Tên nam phổ biến nhất",
-    "femaleNames": "Tên nữ phổ biến nhất",
-    "familySize": "Số con mỗi gia đình",
-    "occupations": "Nghề nghiệp"
+    "basis": "Dựa trên {sample} trên {total}"
   },
   "tree": {
     "hourglass": "Cả hai",
     "ancestors": "Tổ tiên",
     "descendants": "Hậu duệ",
-    "view": "Kiểu xem",
-    "flat": "2D",
-    "space": "3D",
+    "toStage": "Xem dạng 3D",
+    "toFlat": "Xem cây phẳng",
+    "stage": "Cây gia đình dạng 3D",
+    "missingTitle": "Không xem được 3D",
+    "missingBody": "Thiết bị này không vẽ được cây dạng 3D. Cây phẳng hiển thị cùng những người đó.",
+    "lostTitle": "Hình bị gián đoạn",
+    "lostBody": "Hình sẽ tự trở lại sau giây lát, hoặc bạn có thể dùng cây phẳng.",
+    "openFlat": "Mở cây phẳng",
+    "hintStage": "Kéo một ngón để di chuyển, hai ngón để phóng to và xoay. Chạm vào một người để chọn, chạm hai lần để đặt người đó làm trung tâm. Dấu cộng mở những người thân đang ẩn.",
     "mode": "Nội dung hiển thị",
     "options": "Tùy chọn cây",
     "orientation": "Hướng",

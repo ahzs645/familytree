@@ -48,7 +48,15 @@ fixtures are invented; keep real family files out of the repository.
 
 ## Platforms
 
-@@PLATFORMS@@
+What was really built and run, December 2026:
+
+| Platform | State |
+| --- | --- |
+| Android phone | Release APK built (arm64 and x86_64) and run on an Android 14 emulator: import, home, people, places, statistics, both trees, backup, English and Arabic, light and dark. The emulator had neither a real processor nor a real graphics chip, so speed, touch feel and graphics drivers are unknown. Not run on a real phone. |
+| Android tablet | Same APK. Not run. |
+| iPhone, iPad | JavaScript bundled and the Xcode project generated. Never compiled or run: that needs a Mac. |
+| Browser | Every screen opened at 390 pixels in Arabic, 820 in English and 1440 in Vietnamese. |
+| macOS, Windows | Not started, see [Desktop](#desktop). |
 
 ## Native projects are generated
 
@@ -77,6 +85,10 @@ Records keep the web app's shape, so files and backups move both ways. A shared
 module that needs a browser API must not be imported here; if one does, add an
 adapter to that list instead of editing the web app.
 
+The phones' JavaScript engine lacks parts of `Intl`; `src/i18n/polyfills.ts`
+adds them. It has no WebCrypto either, so files the web app locked with a
+password cannot be opened here.
+
 ## Languages
 
 `src/i18n/messages.ts` registers the web app's catalogs plus this app's own
@@ -102,9 +114,29 @@ rotation and split screen.
 
 ### Tree views
 
-`src/features/tree/views.ts` lists the ways to draw the tree. The 2D canvas is
-there. A 3D scene implements `TreeViewProps`, is set as `TREE_VIEWS['3d']`, and
-the 2D/3D choice then appears under Tree options.
+`src/features/tree/views.ts` lists the ways to draw the tree: `2d` is this
+app's own canvas, `3d` is the web app's scene from `src/lib/tree3d`. The round
+button on the tree switches between them. The 3D code and three.js load the
+first time it is opened.
+
+`src/platform/stage.tsx` draws the 3D scene with expo-gl and puts the names on
+top as native text; `stage.web.tsx` uses the web app's own canvas. One finger
+moves the tree, two fingers zoom and turn it. On phones the names therefore
+stay upright instead of lying on the boards, people show as figures without
+their photos, the small marks on them are left out, and Android draws edges
+without smoothing. A device without 3D graphics gets a message and a button to
+the flat tree.
+
+expo-gl creates its view by reflection and ships no rule for the Android code
+shrinker, so `app.json` keeps its classes through `expo-build-properties`.
+Without that rule a release build closes when the 3D tree opens. Debug builds
+are not shrunk, so check native changes in a release build.
+
+### Statistics
+
+`src/data/statistics.ts` takes the graphs of `src/lib/graphs` that are made of
+bars. The core's four other forms (events over time, lifespan by century, and
+the two heat maps) are not shown here.
 
 ## Desktop
 

@@ -42,7 +42,12 @@
       "expo-sharing",
       "expo-image",
       "expo-status-bar",
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      ["expo-build-properties", {
+        "android": {
+          "extraProguardRules": "# expo-gl creates its view by reflection and ships no rule for it.\n-keep class expo.modules.gl.** { *; }"
+        }
+      }]
     ],
     "experiments": {
       "typedRoutes": false,

@@ -27,6 +27,8 @@ export interface TreeDataset {
   assets?: TreeAsset[];
   meta?: unknown;
   zones?: unknown;
+  /** Books, saved reports and other work a backup carries beside its records. */
+  treeMeta?: Record<string, unknown>;
   datasetSchemaVersion?: number;
   treeName?: string;
 }

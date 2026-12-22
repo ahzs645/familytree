@@ -9,6 +9,7 @@
 import { decodeGedcomBytes } from '@core/genealogyFileFormats.js';
 import { analyzeGedcomText, buildGedcomDataset, canImportGedcomAnalysis } from '@core/gedcomImport.js';
 import { parseSource } from '@core/import/parseSource.js';
+import { isLockedFile } from '@core/lockedFile.js';
 import { extractMFTPKGDataset } from '@core/mftpkgExtractor.js';
 import { DATASET_SCHEMA_VERSION } from '@core/datasetSchemaVersion.js';
 import { openPackageDatabase } from '../platform/database';
@@ -18,7 +19,7 @@ import type { TreeDataset } from './records';
 export type ImportStage = 'reading' | 'converting' | 'saving';
 
 export class ImportError extends Error {
-  constructor(readonly code: 'empty' | 'unsupported' | 'gedcom' | 'legacy' | 'network' | 'tooLarge', message?: string) {
+  constructor(readonly code: 'empty' | 'unsupported' | 'gedcom' | 'legacy' | 'locked' | 'network' | 'tooLarge', message?: string) {
     super(message ?? code);
   }
 }
@@ -80,6 +81,8 @@ function fromGedcom(bytes: Uint8Array, sourceName: string, resourceFiles: Resour
 
 export async function readTreeFile(bytes: Uint8Array, fileName: string): Promise<ImportedTree> {
   if (!bytes.length) throw new ImportError('empty');
+  // Its cipher needs WebCrypto, which the phones' JavaScript engine does not have.
+  if (isLockedFile(bytes)) throw new ImportError('locked');
 
   let parsed: ParsedSource;
   try {

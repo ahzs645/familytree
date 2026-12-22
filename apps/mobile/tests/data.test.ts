@@ -6,7 +6,7 @@ import { exportBackup } from '@core/backup.js';
 import { buildGedcom } from '@core/gedcomExport.js';
 import { findRelationshipPaths } from '@core/relationshipPath.js';
 import { deletePerson } from '@core/subtree.js';
-import { LocalDatabase } from '../src/data/LocalDatabase';
+import { getLocalDatabase, LocalDatabase } from '../src/data/LocalDatabase';
 import * as library from '../src/data/treeLibrary';
 import { memoryDrivers } from './nodeDriver';
 import { person, sampleDataset, sampleRecords } from './fixtures';
@@ -84,9 +84,14 @@ describe('core modules running on it', () => {
     expect(gedcom).toContain('0 HEAD');
     expect(gedcom.match(/ INDI/g)).toHaveLength(10);
 
+    // Work kept beside the records travels along; settings of the app do not.
+    await getLocalDatabase().setManyMeta({ savedBooks: [{ title: 'Olive' }], appPreferences: { theme: 'dark' } });
     const backup = await exportBackup();
     expect(Object.keys(backup.records)).toHaveLength(sampleRecords().length);
     await library.createTree('Copy', backup as any);
+    const meta = await getLocalDatabase().getAllMeta();
+    expect(meta).toMatchObject({ savedBooks: [{ title: 'Olive' }] });
+    expect(meta).not.toHaveProperty('appPreferences');
     expect(await records().count()).toBe(sampleRecords().length);
 
     await deletePerson('omar');

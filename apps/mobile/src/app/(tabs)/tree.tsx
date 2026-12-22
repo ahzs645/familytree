@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, IconButton, Segmented } from '@/components/controls';
-import { ChevronBack, ChevronDown, ChevronUp, Close, Filter, Locate, Minus, Plus, Search, Shrink, Tree, UserPlus } from '@/components/icons';
+import { Box, ChevronBack, ChevronDown, ChevronUp, Close, Filter, Locate, Minus, Network, Plus, Search, Shrink, Tree, UserPlus } from '@/components/icons';
 import { Empty, Loading, Sheet, SheetScroll, useRail } from '@/components/layout';
 import { Avatar, personSpan } from '@/components/person';
 import { Text } from '@/components/Text';
@@ -38,7 +38,9 @@ export default function TreeScreen() {
   const showing = useIsFocused();
   const canvas = useRef<TreeViewHandle>(null);
 
-  const [settings, setSettings] = useState(DEFAULTS);
+  const [saved, setSaved] = useState<Partial<TreeSettings>>({});
+  // A phone is about four people wide at a size that can be read.
+  const settings: TreeSettings = useMemo(() => ({ ...DEFAULTS, ...(!rail && { up: 2 }), ...saved }), [rail, saved]);
   const [chosen, setChosen] = useState<string | null>(focus ?? null);
   const [history, setHistory] = useState<string[]>([]);
   const [open, setOpen] = useState<{ expanded: ReadonlySet<string>; collapsed: ReadonlySet<string> }>({ expanded: NOTHING, collapsed: NOTHING });
@@ -52,15 +54,15 @@ export default function TreeScreen() {
   const root = model.person(chosen) ?? model.person(home);
 
   useEffect(() => {
-    void readPreference<TreeSettings>('tree').then((saved) => {
-      if (saved) setSettings({ ...DEFAULTS, ...saved });
+    void readPreference<Partial<TreeSettings>>('tree').then((stored) => {
+      if (stored) setSaved(stored);
     });
   }, []);
 
   const change = (changes: Partial<TreeSettings>) => {
-    const next = { ...settings, ...changes };
-    setSettings(next);
-    setOpen({ expanded: NOTHING, collapsed: NOTHING });
+    const next = { ...saved, ...changes };
+    setSaved(next);
+    if (!changes.view) setOpen({ expanded: NOTHING, collapsed: NOTHING });
     void writePreference('tree', next);
   };
 
@@ -115,12 +117,16 @@ export default function TreeScreen() {
   }, []);
   const refocus = useCallback((personId: string) => focusOn(personId), [focusOn]);
 
+  // The 3D view answers to the zoom keys itself.
+  const flat = settings.view === '2d';
   useShortcuts({
     Escape: () => setSelected(null),
-    '+': () => canvas.current?.zoomBy(1.35),
-    '=': () => canvas.current?.zoomBy(1.35),
-    '-': () => canvas.current?.zoomBy(1 / 1.35),
-    0: () => canvas.current?.fit(),
+    ...(flat && {
+      '+': () => canvas.current?.zoomBy(1.35),
+      '=': () => canvas.current?.zoomBy(1.35),
+      '-': () => canvas.current?.zoomBy(1 / 1.35),
+      0: () => canvas.current?.fit(),
+    }),
   }, { enabled: showing });
 
   if (!ready) return <View style={[styles.fill, { backgroundColor: colors.bg }]}><Loading /></View>;
@@ -134,7 +140,7 @@ export default function TreeScreen() {
 
   const node = selected ? layout.nodes.find((entry) => (selected.key ? entry.key === selected.key : entry.personId === selected.personId)) ?? null : null;
   const person = model.person(selected?.personId);
-  const View2D3D = TREE_VIEWS[settings.view] ?? TREE_VIEWS['2d']!;
+  const View2D3D = TREE_VIEWS[settings.view] ?? TREE_VIEWS['2d'];
   const describe = (id: string) => {
     const descendants = model.descendantCount(id);
     return descendants ? t('home.descendants', { count: descendants }) : t('home.ancestors', { count: model.ancestorCount(id) });
@@ -143,18 +149,21 @@ export default function TreeScreen() {
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]}>
-      <View2D3D
-        ref={canvas}
-        layout={layout}
-        model={model}
-        focusId={root.id}
-        selected={selected}
-        insets={canvasInsets}
-        frame={`${tree?.id}:${root.id}:${settings.mode}:${settings.orientation}:${settings.up}:${settings.down}:${rtl}`}
-        onSelect={select}
-        onRefocus={refocus}
-        onToggle={toggle}
-      />
+      <Suspense fallback={<View style={styles.fill}><Loading /></View>}>
+        <View2D3D
+          ref={canvas}
+          layout={layout}
+          model={model}
+          focusId={root.id}
+          selected={selected}
+          insets={canvasInsets}
+          frame={`${tree?.id}:${root.id}:${settings.mode}:${settings.orientation}:${settings.up}:${settings.down}:${rtl}`}
+          onSelect={select}
+          onRefocus={refocus}
+          onToggle={toggle}
+          onUnavailable={() => change({ view: '2d' })}
+        />
+      </Suspense>
 
       <View
         pointerEvents="box-none"
@@ -188,6 +197,7 @@ export default function TreeScreen() {
       </View>
 
       <View pointerEvents="box-none" style={[styles.zoom, { bottom: (person && !rail ? panelHeight : 0) + space.lg + (rail ? insets.bottom : 0) }]}>
+        <IconButton filled icon={flat ? Box : Network} label={t(flat ? 'tree.toStage' : 'tree.toFlat')} onPress={() => change({ view: flat ? '3d' : '2d' })} />
         {rail ? <IconButton filled icon={Plus} label={t('tree.zoomIn')} onPress={() => canvas.current?.zoomBy(1.35)} /> : null}
         {rail ? <IconButton filled icon={Minus} label={t('tree.zoomOut')} onPress={() => canvas.current?.zoomBy(1 / 1.35)} /> : null}
         <IconButton filled icon={Shrink} label={t('tree.fit')} onPress={() => canvas.current?.fit()} />
@@ -225,14 +235,6 @@ export default function TreeScreen() {
       <PersonPicker visible={picking} onClose={() => setPicking(false)} title={t('tree.find')} onPick={(choice) => focusOn(choice.id)} />
       <Sheet visible={sheet} onClose={() => setSheet(false)} title={t('tree.options')}>
         <SheetScroll>
-          {TREE_VIEWS['3d'] ? (
-            <Segmented
-              label={t('tree.view')}
-              value={settings.view}
-              onChange={(view) => change({ view })}
-              options={[{ value: '2d', label: t('tree.flat') }, { value: '3d', label: t('tree.space') }]}
-            />
-          ) : null}
           <View style={styles.group}>
             <Text variant="label" tone="secondary">{t('tree.orientation')}</Text>
             <Segmented
@@ -244,7 +246,7 @@ export default function TreeScreen() {
           </View>
           {settings.mode !== 'descendants' ? <Stepper label={t('tree.generationsUp')} value={settings.up} onChange={(up) => change({ up })} format={number} /> : null}
           {settings.mode !== 'ancestors' ? <Stepper label={t('tree.generationsDown')} value={settings.down} onChange={(down) => change({ down })} format={number} /> : null}
-          <Text variant="small" tone="secondary">{t('tree.hint')}</Text>
+          <Text variant="small" tone="secondary">{t(flat ? 'tree.hint' : 'tree.hintStage')}</Text>
           <Button label={t('done')} onPress={() => setSheet(false)} />
         </SheetScroll>
       </Sheet>

@@ -103,7 +103,8 @@
       "network": "The file could not be downloaded. Check the link and your connection.",
       "tooLarge": "This file is too large to open on this device.",
       "address": "Enter a full link that starts with https.",
-      "unknown": "The tree could not be opened: {reason}"
+      "unknown": "The tree could not be opened: {reason}",
+      "locked": "This file is locked with a password. Open it in the web app, export it without a password, and open that file here."
     }
   },
   "trees": {
@@ -430,22 +431,21 @@
       "one": "{n} year",
       "other": "{n} years"
     },
-    "basis": "Based on {sample} of {total}",
-    "births": "Births by century",
-    "century": "{from} – {to}",
-    "familyNames": "Most common family names",
-    "maleNames": "Most common men’s names",
-    "femaleNames": "Most common women’s names",
-    "familySize": "Children per family",
-    "occupations": "Occupations"
+    "basis": "Based on {sample} of {total}"
   },
   "tree": {
     "hourglass": "Both",
     "ancestors": "Ancestors",
     "descendants": "Descendants",
-    "view": "View",
-    "flat": "2D",
-    "space": "3D",
+    "toStage": "Show in 3D",
+    "toFlat": "Show the flat tree",
+    "stage": "Family tree in 3D",
+    "missingTitle": "No 3D here",
+    "missingBody": "This device cannot draw the tree in 3D. The flat tree shows the same people.",
+    "lostTitle": "The picture was interrupted",
+    "lostBody": "It comes back by itself in a moment, or you can use the flat tree.",
+    "openFlat": "Open the flat tree",
+    "hintStage": "Drag with one finger to move, use two to zoom and turn. Tap someone to select them, tap twice to centre the tree on them. A plus sign opens hidden relatives.",
     "mode": "What to show",
     "options": "Tree options",
     "orientation": "Direction",

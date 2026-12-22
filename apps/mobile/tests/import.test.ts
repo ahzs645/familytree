@@ -46,6 +46,7 @@ describe('reading tree files', () => {
   it('explains files it cannot read', async () => {
     await expect(readTreeFile(new Uint8Array(), 'a.ged')).rejects.toMatchObject({ code: 'empty' });
     await expect(readTreeFile(text('hello'), 'a.txt')).rejects.toBeInstanceOf(ImportError);
+    await expect(readTreeFile(text(`CTWLOCK1${'x'.repeat(64)}`), 'a.mftpkg.locked')).rejects.toMatchObject({ code: 'locked' });
   });
 });
 

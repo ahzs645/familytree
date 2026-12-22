@@ -106,7 +106,7 @@ nothing moves by itself.
 
 - The people of far branches are loaded only when a branch is opened with its
   plus sign; the original has the whole file at hand.
-- The phone app does not show the trees yet. The code is ready for it, and has
-  not been run with `expo-gl`.
+- The phone app draws the interactive tree with `expo-gl`, without photos and
+  the small marks, and with the names upright. It does not have the virtual tree.
 - Exact shades and curves of the original figures are its artists' work and are
   not copied.
