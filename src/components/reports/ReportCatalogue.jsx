@@ -4,7 +4,7 @@ import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { matchesSearchText } from '../../lib/i18n.js';
 import { reportHelpText } from '../../lib/reports/reportLabels.js';
 import { EmptyState } from '../ui/EmptyState.jsx';
-import { Input } from '../ui/Input.jsx';
+import { ListSearch } from '../lists/ListHeader.jsx';
 import { PageHeader } from '../ui/PageHeader.jsx';
 import { MenuItem, ToolbarOverflow } from '../ui/ToolbarOverflow.jsx';
 import { reportCatalogue } from './catalogue.js';
@@ -25,14 +25,7 @@ export function ReportCatalogue({ saved, onOpen, onOpenSaved, onRename, onDelete
   return (
     <div className="flex h-full flex-col">
       <PageHeader title={t('nav.reports')}>
-        <Input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('reports.ui.findReport')}
-          aria-label={t('reports.ui.findReport')}
-          className="min-w-0 flex-1 md:max-w-sm"
-        />
+        <ListSearch value={query} onChange={setQuery} label={t('reports.ui.findReport')} className="md:max-w-sm" />
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-auto px-4 pb-8 pt-1 md:px-6">
         {savedShown.length ? (

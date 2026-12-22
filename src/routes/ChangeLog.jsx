@@ -30,7 +30,7 @@ import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
-import { Input } from '../components/ui/Input.jsx';
+import { ListSearch } from '../components/lists/ListHeader.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { Select } from '../components/ui/Select.jsx';
 import { Sheet } from '../components/ui/Sheet.jsx';
@@ -148,14 +148,7 @@ export default function ChangeLog() {
           </>
         )}
       >
-        <Input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('changeLogPage.search')}
-          aria-label={t('changeLogPage.search')}
-          className="min-w-0 max-w-sm flex-1"
-        />
+        <ListSearch value={query} onChange={setQuery} label={t('changeLogPage.search')} className="max-w-sm" />
       </PageHeader>
 
       <div className="min-h-0 flex-1 overflow-auto px-4 pb-8 md:px-6">

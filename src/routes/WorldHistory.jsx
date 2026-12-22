@@ -19,7 +19,7 @@ import { PersonPicker } from '../components/charts/PersonPicker.jsx';
 import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
-import { Input } from '../components/ui/Input.jsx';
+import { ListSearch } from '../components/lists/ListHeader.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { Switch } from '../components/ui/Switch.jsx';
 import { MenuItem, ToolbarOverflow } from '../components/ui/ToolbarOverflow.jsx';
@@ -143,14 +143,7 @@ export default function WorldHistory() {
           <PersonPicker persons={persons} value={recordName} onChange={setActivePerson} ariaLabel={t('worldHistory.person')} />
         </div>
         <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1 md:max-w-md">
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('worldHistory.search')}
-            aria-label={t('worldHistory.search')}
-            className="min-w-0 flex-1"
-          />
+          <ListSearch value={query} onChange={setQuery} label={t('worldHistory.search')} />
           <FiltersMenu showLabel activeCount={Number(Boolean(kinds)) + Number(wholeHistory)} onReset={reset}>
             <Switch label={t('worldHistory.wholeHistory')} checked={wholeHistory} onChange={setWholeHistory} />
             <fieldset>

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Heart, Shield, Sparkles, Trees } from 'lucide-react';
+import { Select } from './ui/Select.jsx';
 import { Sheet } from './ui/Sheet.jsx';
 import { Button } from './ui/Button.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
@@ -86,7 +87,7 @@ export function TreeArtworkEditorSheet({ snapshot, onClose, onSaved }) {
         </fieldset>
       ) : (
         <>
-          {draft.mode === 'mosaic' && <label className="grid gap-1 text-xs text-muted-foreground">{t('treeArtwork.gridSize')}<select value={draft.gridSize} onChange={(event) => setDraft((current) => ({ ...current, gridSize: Number(event.target.value) }))} className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground">{[1, 2, 3, 4].map((size) => <option key={size} value={size}>{size} × {size}</option>)}</select></label>}
+          {draft.mode === 'mosaic' && <label className="grid gap-1 text-xs text-muted-foreground">{t('treeArtwork.gridSize')}<Select value={draft.gridSize} onChange={(gridSize) => setDraft((current) => ({ ...current, gridSize }))} ariaLabel={t('treeArtwork.gridSize')} options={[1, 2, 3, 4].map((size) => ({ value: size, label: `${size} × ${size}` }))} /></label>}
           <fieldset>
             <legend className="mb-2 text-xs font-semibold text-muted-foreground">{t('treeArtwork.pictures')}</legend>
             {media.length === 0 ? <p className="text-sm text-muted-foreground">{t('treeArtwork.noPictures')}</p> : <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{media.map((item) => {

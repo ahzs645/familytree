@@ -8,6 +8,7 @@ import React from 'react';
 import { PersonPicker } from '../charts/PersonPicker.jsx';
 import { DatePicker } from '../ui/DatePicker.jsx';
 import { Field, RemoveBtn, inputClass } from './uiPrimitives.jsx';
+import { Select } from '../ui/Select.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 
 export function emptyMilkKinship(currentPersonId) {
@@ -43,11 +44,12 @@ export function MilkKinshipEditor({ item, persons, currentPersonId, onChange, on
     <div className="rounded-md bg-secondary/20 p-3">
       <div className="grid grid-cols-1 wide:grid-cols-[160px_1fr_auto] gap-2 items-end">
         <Field label={t('editor.milk.thisPersonIs', { defaultValue: 'This person is' })}>
-          <select value={role} onChange={(event) => updateRole(event.target.value)} className={inputClass()}>
-            <option value="child">{t('editor.milk.child', { defaultValue: 'Breastfed child' })}</option>
-            <option value="nursingMother">{t('editor.milk.nursingMother', { defaultValue: 'Nursing mother' })}</option>
-            <option value="milkFather">{t('editor.milk.milkFather', { defaultValue: 'Milk father' })}</option>
-          </select>
+          <Select
+            value={role}
+            onChange={updateRole}
+            ariaLabel={t('editor.milk.thisPersonIs')}
+            options={['child', 'nursingMother', 'milkFather'].map((value) => ({ value, label: t(`editor.milk.${value}`) }))}
+          />
         </Field>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {showMother ? (
@@ -86,10 +88,12 @@ export function MilkKinshipEditor({ item, persons, currentPersonId, onChange, on
           />
         </Field>
         <Field label={t('editor.milk.active', { defaultValue: 'Active' })}>
-          <select value={item.isActive === false ? 'no' : 'yes'} onChange={(event) => onChange({ ...item, isActive: event.target.value === 'yes' })} className={inputClass()}>
-            <option value="yes">{t('editor.milk.active', { defaultValue: 'Active' })}</option>
-            <option value="no">{t('editor.milk.inactive', { defaultValue: 'Inactive' })}</option>
-          </select>
+          <Select
+            value={item.isActive === false ? 'no' : 'yes'}
+            onChange={(value) => onChange({ ...item, isActive: value === 'yes' })}
+            ariaLabel={t('editor.milk.active')}
+            options={[{ value: 'yes', label: t('editor.milk.active') }, { value: 'no', label: t('editor.milk.inactive') }]}
+          />
         </Field>
       </div>
       <div className="mt-3">

@@ -4,7 +4,7 @@ import { getAppDataClient } from '../../lib/data/AppDataClient.js';
 import { logRecordCreated, logRecordDeleted, saveWithChangeLog } from '../../lib/changeLog.js';
 import { createWithChangeLog, deleteWithChangeLog } from '../../lib/recordWrite.js';
 import { readConclusionType, readRef, writeRef } from '../../lib/schema.js';
-import { personSummary, familySummary, placeSummary, sourceSummary } from '../../models/index.js';
+import { familySummary, lifeSpanLabel, personSummary, placeSummary, sourceSummary } from '../../models/index.js';
 import { affiliationLevelLabel, affiliationName } from '../../lib/tribalAffiliations.js';
 import {
   CERTAINTY,
@@ -27,10 +27,12 @@ import {
 } from '../../lib/citationEvidence.js';
 import { eventTypeLabel, localizeTypeOptions } from '../../lib/catalogs.js';
 import { compareStrings, formatDateTime } from '../../lib/i18n.js';
-import { localizeNoName } from '../../lib/personDisplayName.js';
+import { localizeNoName, noNameLabel } from '../../lib/personDisplayName.js';
 import { recordTypeName } from '../../lib/recordText.js';
 import { formatEventDate } from '../../utils/formatDate.js';
+import { Select } from '../ui/Select.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
+import { RecordPicker } from './RecordPicker.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { generateId } from '../../lib/ids.js';
 import { formClasses } from '../ui/formClasses.js';
@@ -44,6 +46,18 @@ const inputClass = formClasses.input;
 function certaintyLabel(t, value) {
   if (value === CERTAINTY.DONT_KNOW) return '—';
   return t(`related.certainty.${value}`, { defaultValue: CERTAINTY_LABELS[value] || value });
+}
+
+/** Records as choices of a RecordPicker, without those that are linked already. */
+function pickerOptions(records, taken = new Set()) {
+  const options = records.filter((record) => !taken.has(record.recordName)).map((record) => ({
+    value: record.recordName,
+    label: recordDisplayLabel(record),
+    meta: record.recordType === 'Person' ? lifeSpanLabel(personSummary(record)) : '',
+  }));
+  // Nobody looks for a record by the name it does not have.
+  const unnamed = noNameLabel();
+  return [...options.filter((option) => option.label !== unnamed), ...options.filter((option) => option.label === unnamed)];
 }
 
 function uuid(prefix) {
@@ -235,17 +249,8 @@ export function MediaRelationsEditor({ ownerRecordName, ownerRecordType, onChang
         </div>
       )}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr_auto]">
-        <select value={mediaType} onChange={(e) => { setMediaType(e.target.value); setMediaId(''); }} className={inputClass} aria-label={t('related.mediaType')}>
-          {MEDIA_TYPES.map((type) => <option key={type} value={type}>{recordTypeName(t, type)}</option>)}
-        </select>
-        <select value={mediaId} onChange={(e) => setMediaId(e.target.value)} className={inputClass} aria-label={t('related.mediaRecord')} dir="auto">
-          <option value="">{t('related.selectMedia')}</option>
-          {filteredMedia.map((record) => (
-            <option key={record.recordName} value={record.recordName} disabled={attachedIds.has(record.recordName)}>
-              {recordDisplayLabel(record)}
-            </option>
-          ))}
-        </select>
+        <Select value={mediaType} onChange={(type) => { setMediaType(type); setMediaId(''); }} ariaLabel={t('related.mediaType')} options={MEDIA_TYPES.map((type) => ({ value: type, label: recordTypeName(t, type) }))} />
+        <RecordPicker value={mediaId} onChange={setMediaId} ariaLabel={t('related.mediaRecord')} placeholder={t('related.selectMedia')} options={pickerOptions(filteredMedia, attachedIds)} />
         <Button className="h-10" onClick={addRelation} disabled={!mediaId || attachedIds.has(mediaId)}>{t('related.attachNow')}</Button>
       </div>
     </div>
@@ -404,14 +409,18 @@ export function SourceCitationsEditor({ ownerRecordName, ownerRecordType, ownerR
           {relations.length > 1 ? (
             <label className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
               {t('common.sort')}
-              <select value={sortMode} onChange={(e) => setSortMode(e.target.value)} className={inputClass} aria-label={t('common.sort')}>
-                <option value="title">{ownerRole === 'source'
-                  ? t('related.sortByTypeTitle')
-                  : t('related.sortBySourceTitle')}</option>
-                <option value="certainty">{t('related.sortByCertainty')}</option>
-                <option value="date">{t('related.sortBySourceDate')}</option>
-                <option value="page">{t('related.sortByPage')}</option>
-              </select>
+              <Select
+                className="w-56 max-w-full"
+                value={sortMode}
+                onChange={setSortMode}
+                ariaLabel={t('common.sort')}
+                options={[
+                  { value: 'title', label: ownerRole === 'source' ? t('related.sortByTypeTitle') : t('related.sortBySourceTitle') },
+                  { value: 'certainty', label: t('related.sortByCertainty') },
+                  { value: 'date', label: t('related.sortBySourceDate') },
+                  { value: 'page', label: t('related.sortByPage') },
+                ]}
+              />
             </label>
           ) : null}
           <div className={ROWS_CLASS}>
@@ -455,16 +464,15 @@ export function SourceCitationsEditor({ ownerRecordName, ownerRecordType, ownerR
                       aria-label={t('related.citationTranscription')}
                     />
                     <div className="space-y-2">
-                      <select
+                      <Select
                         value={draft.confidence || EVIDENCE_CONFIDENCE.UNKNOWN}
-                        onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, confidence: e.target.value } }))}
-                        className={inputClass}
-                        aria-label={t('related.evidenceConfidence')}
-                      >
-                        {Object.entries(EVIDENCE_CONFIDENCE_LABELS).map(([value]) => (
-                          <option key={value} value={value}>{value === EVIDENCE_CONFIDENCE.UNKNOWN ? t('related.confidenceUnset') : t('related.confidenceOption', { level: t(`related.confidence.${value}`) })}</option>
-                        ))}
-                      </select>
+                        onChange={(confidence) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, confidence } }))}
+                        ariaLabel={t('related.evidenceConfidence')}
+                        options={Object.keys(EVIDENCE_CONFIDENCE_LABELS).map((value) => ({
+                          value,
+                          label: value === EVIDENCE_CONFIDENCE.UNKNOWN ? t('related.confidenceUnset') : t('related.confidenceOption', { level: t(`related.confidence.${value}`) }),
+                        }))}
+                      />
                       <input
                         value={draft.attribution || ''}
                         onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, attribution: e.target.value } }))}
@@ -478,18 +486,12 @@ export function SourceCitationsEditor({ ownerRecordName, ownerRecordType, ownerR
                     {CERTAINTY_AXES.map(({ key, values }) => (
                       <label key={key} className="text-xs text-muted-foreground">
                         <span className="block mb-0.5">{t('related.qualityAxis', { axis: t(`related.certaintyAxis.${key}`) })}</span>
-                        <select
+                        <Select
                           value={draft[key] || CERTAINTY.DONT_KNOW}
-                          onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, [key]: e.target.value } }))}
-                          className={inputClass}
-                        >
-                          {values.map((value) => (
-                            <option key={value} value={value}>{certaintyLabel(t, value)}</option>
-                          ))}
-                          {!values.includes(draft[key]) && draft[key] ? (
-                            <option value={draft[key]}>{certaintyLabel(t, draft[key])}</option>
-                          ) : null}
-                        </select>
+                          onChange={(value) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, [key]: value } }))}
+                          ariaLabel={t('related.qualityAxis', { axis: t(`related.certaintyAxis.${key}`) })}
+                          options={[...new Set([...values, draft[key]])].filter(Boolean).map((value) => ({ value, label: certaintyLabel(t, value) }))}
+                        />
                       </label>
                     ))}
                   </div>
@@ -501,23 +503,19 @@ export function SourceCitationsEditor({ ownerRecordName, ownerRecordType, ownerR
         </>
       )}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr_auto]">
-        <select value={selectedType} onChange={(e) => { setSelectedType(e.target.value); setSelectedId(''); }} className={inputClass} aria-label={ownerRole === 'source'
-          ? t('related.citationTargetType')
-          : t('related.citationSourceType')}>
-          {poolTypes.map((type) => <option key={type} value={type}>{recordTypeName(t, type)}</option>)}
-        </select>
-        <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} className={inputClass} aria-label={ownerRole === 'source'
-          ? t('related.citationTargetRecord')
-          : t('related.citationSourceRecord')} dir="auto">
-          <option value="">{ownerRole === 'source'
-            ? t('related.selectTarget')
-            : t('related.selectSource')}</option>
-          {filteredPool.map((record) => (
-            <option key={record.recordName} value={record.recordName} disabled={attachedIds.has(record.recordName)}>
-              {recordDisplayLabel(record)}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={selectedType}
+          onChange={(type) => { setSelectedType(type); setSelectedId(''); }}
+          ariaLabel={ownerRole === 'source' ? t('related.citationTargetType') : t('related.citationSourceType')}
+          options={poolTypes.map((type) => ({ value: type, label: recordTypeName(t, type) }))}
+        />
+        <RecordPicker
+          value={selectedId}
+          onChange={setSelectedId}
+          ariaLabel={ownerRole === 'source' ? t('related.citationTargetRecord') : t('related.citationSourceRecord')}
+          placeholder={ownerRole === 'source' ? t('related.selectTarget') : t('related.selectSource')}
+          options={pickerOptions(filteredPool, attachedIds)}
+        />
         <Button className="h-10" onClick={addRelation} disabled={!selectedId || attachedIds.has(selectedId)}>{t('related.attachNow')}</Button>
       </div>
       {lineage && (
@@ -625,6 +623,8 @@ export function AssociateRelationsEditor({ ownerRecordName, ownerRecordType, rel
 
   useEffect(() => { reload(); }, [reload]);
 
+  const personOptions = useMemo(() => pickerOptions(persons), [persons]);
+  const typeOptions = localizeTypeOptions(relationTypes).map((type) => ({ value: type.id, label: type.label }));
   const relationLabel = useCallback((id) => localizeTypeOptions(relationTypes).find((type) => type.id === id)?.label || id || t('record.type.AssociateRelation'), [relationTypes, t]);
 
   const addRelation = useCallback(async () => {
@@ -693,25 +693,20 @@ export function AssociateRelationsEditor({ ownerRecordName, ownerRecordType, rel
                 onRemove={() => removeRelation(rel)}
               >
                 <div className="grid grid-cols-1 gap-2 md:grid-cols-[160px_1fr_140px_auto] mt-2">
-                  <select
+                  <Select
                     value={draft.type || ''}
-                    onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, type: e.target.value } }))}
-                    className={inputClass}
-                    aria-label={t('related.associateType')}
-                  >
-                    <option value="">{t('related.selectRelationType')}</option>
-                    {localizeTypeOptions(relationTypes).map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
-                  </select>
-                  <select
+                    onChange={(type) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, type } }))}
+                    ariaLabel={t('related.associateType')}
+                    placeholder={t('related.selectRelationType')}
+                    options={typeOptions}
+                  />
+                  <RecordPicker
                     value={draft.targetPerson || ''}
-                    onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, targetPerson: e.target.value } }))}
-                    className={inputClass}
-                    aria-label={t('related.associatePerson')}
-                    dir="auto"
-                  >
-                    <option value="">{t('related.selectPerson')}</option>
-                    {persons.map((person) => <option key={person.recordName} value={person.recordName}>{recordDisplayLabel(person)}</option>)}
-                  </select>
+                    onChange={(targetPerson) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, targetPerson } }))}
+                    ariaLabel={t('related.associatePerson')}
+                    placeholder={t('related.selectPerson')}
+                    options={personOptions}
+                  />
                   <input
                     value={draft.date || ''}
                     onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, date: e.target.value } }))}
@@ -727,13 +722,8 @@ export function AssociateRelationsEditor({ ownerRecordName, ownerRecordType, rel
         </div>
       )}
       <div className="grid grid-cols-1 gap-2 md:grid-cols-[160px_1fr_140px_auto]">
-        <select value={typeId} onChange={(e) => setTypeId(e.target.value)} className={inputClass} aria-label={t('related.newAssociateType')}>
-          {localizeTypeOptions(relationTypes).map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
-        </select>
-        <select value={personId} onChange={(e) => setPersonId(e.target.value)} className={inputClass} aria-label={t('related.newAssociatePerson')} dir="auto">
-          <option value="">{t('related.selectPerson')}</option>
-          {persons.map((person) => <option key={person.recordName} value={person.recordName}>{recordDisplayLabel(person)}</option>)}
-        </select>
+        <Select value={typeId} onChange={setTypeId} ariaLabel={t('related.newAssociateType')} options={typeOptions} />
+        <RecordPicker value={personId} onChange={setPersonId} ariaLabel={t('related.newAssociatePerson')} placeholder={t('related.selectPerson')} options={personOptions} />
         <input value={newDate} onChange={(e) => setNewDate(e.target.value)} className={inputClass} placeholder={t('related.dateOptional')} aria-label={t('related.newAssociateDate')} />
         <Button className="h-10" onClick={addRelation} disabled={!personId || !typeId}>{t('related.attachNow')}</Button>
       </div>

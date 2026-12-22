@@ -18,7 +18,7 @@ import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { RelativesSelectionSheet } from '../components/editors/RelativesSelectionSheet.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
-import { Input } from '../components/ui/Input.jsx';
+import { ListSearch } from '../components/lists/ListHeader.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { SegmentedButtons } from '../components/ui/SegmentedButtons.jsx';
 import { MenuItem, ToolbarOverflow } from '../components/ui/ToolbarOverflow.jsx';
@@ -136,14 +136,7 @@ export default function SubtreeWizard() {
           </>
         )}
       >
-        <Input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('subtreePage.search')}
-          aria-label={t('subtreePage.search')}
-          className="min-w-0 max-w-sm flex-1"
-        />
+        <ListSearch value={query} onChange={setQuery} label={t('subtreePage.search')} className="max-w-sm" />
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2 px-4 pb-3 md:px-6">

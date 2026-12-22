@@ -244,7 +244,7 @@ describe('PersonList selection across the window boundary', () => {
 
 describe('PersonList filtering', () => {
   function search(container, value) {
-    const input = container.querySelector('input[type="text"], input:not([type])');
+    const input = container.querySelector('input[type="search"], input:not([type])');
     act(() => {
       fireEvent.change(input, { target: { value } });
     });

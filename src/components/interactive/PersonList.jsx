@@ -16,7 +16,7 @@ import { useIsMobile } from '../../lib/useIsMobile.js';
 import { lifeSpanLabel } from '../../models/index.js';
 import { Gender } from '../../models/constants.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
-import { Input } from '../ui/Input.jsx';
+import { ListSearch } from '../lists/ListHeader.jsx';
 import { cn } from '../../lib/utils.js';
 import { ESTIMATED_ROW_HEIGHT, ESTIMATED_ROW_HEIGHT_COARSE, useWindowedList } from '../lists/useWindowedList.js';
 
@@ -152,13 +152,7 @@ export function PersonList({ persons, activeId, onPick, selection = null, onTogg
       {/* `searchRowActions` shares this row rather than taking one of its own —
           on a phone the page's actions used to sit on a separate line above. */}
       <div className="flex items-center gap-2 p-2.5">
-        <Input
-          dir="auto"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('persons.searchPlaceholder')}
-          className="h-10 min-w-0 flex-1"
-        />
+        <ListSearch value={query} onChange={setQuery} label={t('persons.searchPlaceholder')} />
         {searchRowActions}
       </div>
       {/* Only a slice of the rows is in the DOM, so the count a screen reader

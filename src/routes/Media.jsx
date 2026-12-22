@@ -16,6 +16,7 @@ import { BulkLabelMenu } from '../components/lists/BulkLabelMenu.jsx';
 import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
 import { ListHeader, ListSearch, listSummary } from '../components/lists/ListHeader.jsx';
 import { ListActionsMenu } from '../components/lists/ListReportWorkbench.jsx';
+import { OverflowMenu } from '../components/lists/OverflowMenu.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { ColumnField, FilterField, FilterSelect, SortField } from '../components/lists/listFilterFields.jsx';
 import { useColumnVisibility } from '../components/lists/useColumnVisibility.js';
@@ -323,6 +324,12 @@ export default function Media() {
     }
   };
 
+  const selectionActions = [
+    { key: 'slideshow', label: t('mediaManager.actions.slideshow'), icon: Play, run: playSlideshow },
+    { key: 'files', label: t('mediaManager.actions.exportFiles'), icon: Download, run: exportFiles },
+    { key: 'csv', label: t('lists.exportCsv'), icon: SheetIcon, run: () => downloadRowsAsCsv('media-selected', selectedRecords, columns) },
+  ];
+
   // ---- Adding ------------------------------------------------------------------------
   const [sheet, setSheet] = useState(null); // 'add' | 'entryImage'
   const [busy, setBusy] = useState(false);
@@ -593,9 +600,17 @@ export default function Media() {
                 onAssigned={selection.clear}
               />
             )}
-            <Button variant="ghost" onClick={playSlideshow}><Play size={15} aria-hidden="true" />{t('mediaManager.actions.slideshow')}</Button>
-            <Button variant="ghost" onClick={exportFiles}><Download size={15} aria-hidden="true" />{t('mediaManager.actions.exportFiles')}</Button>
-            <Button variant="ghost" onClick={() => downloadRowsAsCsv('media-selected', selectedRecords, columns)}><SheetIcon size={15} aria-hidden="true" />{t('lists.exportCsv')}</Button>
+            {/* On a phone these three would make the bar four rows tall. */}
+            {isMobile ? (
+              <OverflowMenu
+                sections={[{
+                  key: 'selected',
+                  items: selectionActions.map(({ key, label, icon, run }) => ({ key, label, icon, onSelect: run })),
+                }]}
+              />
+            ) : selectionActions.map(({ key, label, icon: Icon, run }) => (
+              <Button key={key} variant="ghost" onClick={run}><Icon size={15} aria-hidden="true" />{label}</Button>
+            ))}
             {readOnly ? null : <Button variant="destructiveOutline" onClick={() => requestDelete(selectedRecords)}>{t('common.delete')}</Button>}
           </BulkActionBar>
         </div>

@@ -7,6 +7,7 @@
  */
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { Select } from '../ui/Select.jsx';
 import { Button } from '../ui/Button.jsx';
 import { getAppDataClient } from '../../lib/data/AppDataClient.js';
 import { generateId } from '../../lib/ids.js';
@@ -392,18 +393,13 @@ export default function PersonEditForm({ id, mode, finishRef }) {
                     {t('editor.person.linkRelative', { defaultValue: 'Link an existing relative' })}
                   </h4>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-[130px_1fr_auto]">
-                    <select
+                    <Select
                       value={relativeType}
-                      onChange={(event) => setRelativeType(event.target.value)}
-                      aria-label={t('editor.person.relationType', { defaultValue: 'Relationship' })}
-                      className={inputClass()}
-                    >
-                      <option value="parent">{t('editor.person.relation.parent', { defaultValue: 'Parent' })}</option>
-                      <option value="spouse">{t('editor.person.relation.spouse', { defaultValue: 'Spouse' })}</option>
-                      <option value="child">{t('editor.person.relation.child', { defaultValue: 'Child' })}</option>
-                      <option value="sibling">{t('editor.person.relation.sibling', { defaultValue: 'Sibling' })}</option>
-                    </select>
-                    <PersonPicker persons={allPersons.filter((person) => person.recordName !== id)} value={relativeId} onChange={setRelativeId} />
+                      onChange={setRelativeType}
+                      ariaLabel={t('editor.person.relationType')}
+                      options={['parent', 'spouse', 'child', 'sibling'].map((value) => ({ value, label: t(`editor.person.relation.${value}`) }))}
+                    />
+                    <PersonPicker persons={allPersons.filter((person) => person.recordName !== id)} value={relativeId} onChange={setRelativeId} className="max-w-none" />
                     <Button variant="secondary" size="md" onClick={onLinkRelative} disabled={!relativeId} className="w-full sm:w-auto">
                       {t('editor.person.link', { defaultValue: 'Link' })}
                     </Button>
@@ -427,19 +423,17 @@ export default function PersonEditForm({ id, mode, finishRef }) {
                     </Field>
                   ))}
                   <Field label={t('editor.person.field.gender', { defaultValue: 'Gender' })}>
-                    <select
+                    <Select
                       value={record.fields?.gender?.value ?? Gender.UnknownGender}
-                      onChange={(e) => {
-                        const v = +e.target.value;
-                        setRecord((r) => ({ ...r, fields: { ...r.fields, gender: { value: v, type: 'NUMBER' } } }));
-                      }}
-                      className={inputClass()}
-                    >
-                      <option value={Gender.Male}>{t('gender.male', { defaultValue: 'Male' })}</option>
-                      <option value={Gender.Female}>{t('gender.female', { defaultValue: 'Female' })}</option>
-                      <option value={Gender.UnknownGender}>{t('gender.unknown', { defaultValue: 'Unknown Gender' })}</option>
-                      <option value={Gender.Intersex}>{t('gender.intersex', { defaultValue: 'Intersex' })}</option>
-                    </select>
+                      onChange={(value) => setRecord((r) => ({ ...r, fields: { ...r.fields, gender: { value, type: 'NUMBER' } } }))}
+                      ariaLabel={t('editor.person.field.gender')}
+                      options={[
+                        { value: Gender.Male, label: t('gender.male') },
+                        { value: Gender.Female, label: t('gender.female') },
+                        { value: Gender.UnknownGender, label: t('gender.unknown') },
+                        { value: Gender.Intersex, label: t('gender.intersex') },
+                      ]}
+                    />
                   </Field>
                 </div>
               </Section>
@@ -457,14 +451,13 @@ export default function PersonEditForm({ id, mode, finishRef }) {
                   />
                 ) : additionalNames.map((it, i) => (
                   <div key={it.recordName || i} className="flex items-center gap-2 mb-2">
-                    <select
+                    <Select
+                      className="w-44 max-w-[45%] shrink-0"
                       value={it.type}
-                      aria-label={t('editor.person.nameType', { defaultValue: 'Name type' })}
-                      onChange={(e) => setAdditionalNames((a) => a.map((x, j) => j === i ? { ...x, type: e.target.value } : x))}
-                      className={inputClass() + ' max-w-[180px]'}
-                    >
-                      {localizeTypeOptions(nameTypes).map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
-                    </select>
+                      onChange={(type) => setAdditionalNames((a) => a.map((x, j) => (j === i ? { ...x, type } : x)))}
+                      ariaLabel={t('editor.person.nameType')}
+                      options={localizeTypeOptions(nameTypes).map((type) => ({ value: type.id, label: type.label }))}
+                    />
                     <input
                       value={it.value}
                       placeholder={t('editor.person.namePlaceholder', { defaultValue: 'Name' })}
