@@ -29,11 +29,10 @@
  * The pin is the single source of truth for the position: a candidate sets it,
  * a click sets it, a drag moves it, and the two number fields edit it. That
  * matters for the offline case — the basemap tiles come from a remote CDN and
- * `ui/Map.jsx` falls back to an empty local style when they cannot be reached,
- * but MapLibre still reports `click` and `dragend` in map coordinates, so
- * dropping a pin keeps working against a blank backdrop. The numbers next to
- * the map are the proof of what was captured, and they stay editable either
- * way.
+ * `map/Map.jsx` falls back to an outline of the world when they cannot be
+ * reached, but MapLibre still reports `click` and `dragend` in map coordinates,
+ * so dropping a pin keeps working. The numbers next to the map are the proof of
+ * what was captured, and they stay editable either way.
  *
  * Coordinates are written through `placeCoordinates.js`, which stores both the
  * decimal pair and MacFamilyTree's DMS columns — see that file for why both.
@@ -42,7 +41,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin } from 'lucide-react';
 import { Sheet } from '../ui/Sheet.jsx';
 import { Button } from '../ui/Button.jsx';
-import { Map as MapView } from '../ui/Map.jsx';
+import { Map as MapView } from '../map/Map.jsx';
 import { Select } from '../ui/Select.jsx';
 import { formClasses } from '../ui/formClasses.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
@@ -86,7 +85,7 @@ function emptyDetails() {
 }
 
 /**
- * The bounding box of a candidate set, in ui/Map.jsx's `[[minLng, minLat],
+ * The bounding box of a candidate set, in map/Map.jsx's `[[minLng, minLat],
  * [maxLng, maxLat]]` shape. A single candidate (or several at the same spot)
  * gets a small pad so `fitBounds` has a box with area to work with instead of
  * a degenerate point.
@@ -189,7 +188,7 @@ export function PlaceSelector({
     const longitude = parseLongitude(initialCoordinates?.longitude);
     return latitude != null && longitude != null ? { latitude, longitude } : null;
   });
-  // The camera. `bounds` wins over `center`/`zoom` inside ui/Map.jsx, and it is
+  // The camera. `bounds` wins over `center`/`zoom` inside map/Map.jsx, and it is
   // set only while a candidate set is on screen, so every suggestion is
   // visible at once; committing to one clears it and zooms to that point.
   const [mapView, setMapView] = useState(() => {
@@ -743,7 +742,7 @@ export function PlaceSelector({
             />
           </div>
           {/* The legend sits below the map, in normal flow. Everything floating
-              over the canvas belongs to ui/Map.jsx: its own chrome is one
+              over the canvas belongs to map/Map.jsx: its own chrome is one
               top-anchored stack, and the bottom-right corner is MapLibre's
               attribution and zoom cluster. */}
           {candidates.length > 0 && (

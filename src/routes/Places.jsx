@@ -31,7 +31,7 @@ import { compareStrings } from '../lib/i18n.js';
 import { compareListValues } from '../lib/listGrouping.js';
 import { fieldName } from '../lib/recordText.js';
 import { MediaRelationsEditor, NotesEditor, SourceCitationsEditor } from '../components/editors/RelatedRecordEditors.jsx';
-import { Map as MapView } from '../components/ui/Map.jsx';
+import { Map as MapView } from '../components/map/Map.jsx';
 import { BatchPlaceLookupSheet } from '../components/BatchPlaceLookupSheet.jsx';
 import { PlaceLookupCandidateSheet } from '../components/PlaceLookupCandidateSheet.jsx';
 import { FreeformPlaceLookupSheet } from '../components/FreeformPlaceLookupSheet.jsx';

@@ -5123,30 +5123,30 @@
   },
   "map": {
     "basemapError": {
-      "message": "Background map could not load — you may be offline, or the tile service is unreachable. Places are still plotted in their correct positions.",
+      "message": "The detailed map could not load. You may be offline. Your places are shown on a simple outline of the world.",
       "retry": "Retry",
-      "retryHint": "Try loading the background map again",
+      "retryHint": "Try loading the detailed map again",
       "unavailable": "The map could not load in this browser. Reload the page to try again."
     },
     "controls": {
       "basemap": "Basemap",
       "basemapAuto": "Auto",
       "basemapDark": "Dark",
-      "basemapHint": "Basemap style",
       "basemapLight": "Light",
       "basemapVoyager": "Voyager",
-      "cluster": "Cluster",
       "clusterHint": "Cluster nearby markers",
       "labels": "Labels",
-      "labelsHint": "Toggle map labels",
-      "nearCenter": "Near center",
-      "nearCenterHint": "Recenter to the marker nearest the current map center",
-      "reset": "Reset",
-      "resetHint": "Reset zoom and center"
+      "nearCenterHint": "Recenter to the marker nearest the current map center"
     },
     "settings": "Map settings",
     "youAreHere": "You are here",
-    "marker": "Point on the map"
+    "marker": "Point on the map",
+    "pinsTogether": "{count} points here",
+    "morePins": "{count} more",
+    "savePicture": "Save as picture",
+    "savingPicture": "Saving the picture…",
+    "pictureFailed": "The picture could not be saved.",
+    "pictureFile": "Map"
   },
   "personGroups": {
     "empty": {
@@ -7018,7 +7018,7 @@
         "light": "Light"
       },
       "tileNames": {
-        "auto": "As on the map",
+        "auto": "In the app's language",
         "international": "International",
         "national": "Local"
       },

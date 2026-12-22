@@ -9,6 +9,8 @@
    also crawl docs/, apps/ and fixtures/. */
 @source './**/*.{js,jsx,ts,tsx}';
 @source '../index.html';
+@source '../vendor/geo-toolkit/src/map/map-markers.tsx';
+@source '../vendor/geo-toolkit/src/map/map.tsx';
 
 @custom-variant dark (&:where(.dark, .dark *));
 

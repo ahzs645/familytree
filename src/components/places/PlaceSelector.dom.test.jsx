@@ -2,121 +2,16 @@
 /**
  * DOM tests for the unified place selector.
  *
- * MapLibre needs a WebGL canvas jsdom cannot provide, so the engine is stubbed
- * the same way ui/Map.dom.test.jsx stubs it: the fake records the handlers the
- * wrapper registers, and a test fires the events MapLibre itself would fire.
- * That is what makes the important case testable at all — a map whose basemap
- * never loads still reports `click` and `dragend`, and the whole point of this
- * component is that dropping a pin keeps working when the tile CDN does not.
+ * A map whose background never loads still reports `click` and `dragend`, and
+ * the whole point of this component is that dropping a pin keeps working then.
  */
 import 'fake-indexeddb/auto';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
+import { forgetMaps, liveMarkers, maps } from '../../test/fakeMaplibre.js';
 
-const { mapInstances, markerInstances, maplibreStub } = vi.hoisted(() => {
-  const maps = [];
-  const markers = [];
-
-  class FakeMap {
-    constructor(options) {
-      this.options = options;
-      this.handlers = new Map();
-      this.setStyleCalls = [];
-      this.fitBoundsCalls = [];
-      this.jumpToCalls = [];
-      this.style = { layers: [{ id: 'background' }] };
-      maps.push(this);
-    }
-
-    on(type, layerOrHandler, maybeHandler) {
-      const handler = typeof layerOrHandler === 'function' ? layerOrHandler : maybeHandler;
-      if (typeof handler === 'function') {
-        this.handlers.set(type, [...(this.handlers.get(type) || []), handler]);
-      }
-      return this;
-    }
-
-    once(type, handler) { return this.on(type, handler); }
-    off() { return this; }
-
-    emit(type, event) {
-      for (const handler of [...(this.handlers.get(type) || [])]) handler(event);
-    }
-
-    setStyle(style) {
-      this.setStyleCalls.push(style);
-      this.style = typeof style === 'string' ? { layers: [{ id: 'background' }] } : style;
-    }
-
-    getStyle() { return this.style; }
-    isStyleLoaded() { return true; }
-    addControl() {}
-    removeControl() {}
-    remove() {}
-    resize() {}
-    jumpTo(options) { this.jumpToCalls.push(options); }
-    easeTo() {}
-    fitBounds(bounds, options) { this.fitBoundsCalls.push({ bounds, options }); }
-    getCenter() { return { lng: 0, lat: 0 }; }
-    getZoom() { return 1; }
-    getCanvas() { return { style: {} }; }
-    getLayer() { return null; }
-    getSource() { return null; }
-    addSource() {}
-    addLayer() {}
-    removeLayer() {}
-    removeSource() {}
-    queryRenderedFeatures() { return []; }
-  }
-
-  class FakeMarker {
-    constructor(options = {}) {
-      this.options = options;
-      this.element = options.element || null;
-      this.lngLat = null;
-      this.handlers = new Map();
-      this.removed = false;
-      markers.push(this);
-    }
-
-    setLngLat(value) { this.lngLat = value; return this; }
-    getLngLat() { return { lng: this.lngLat?.[0], lat: this.lngLat?.[1] }; }
-    setPopup() { return this; }
-    addTo() { return this; }
-    remove() { this.removed = true; return this; }
-    on(type, handler) { this.handlers.set(type, handler); return this; }
-    togglePopup() { return this; }
-
-    /** Simulate a user dragging this marker somewhere else. */
-    dragTo(lng, lat) {
-      this.lngLat = [lng, lat];
-      this.handlers.get('dragend')?.();
-    }
-  }
-
-  class FakePopup {
-    setLngLat() { return this; }
-    setText() { return this; }
-    addTo() { return this; }
-    remove() { return this; }
-  }
-
-  return {
-    mapInstances: maps,
-    markerInstances: markers,
-    maplibreStub: {
-      setWorkerUrl: () => {},
-      Map: FakeMap,
-      NavigationControl: class { onAdd() { return document.createElement('div'); } onRemove() {} },
-      Marker: FakeMarker,
-      Popup: FakePopup,
-      setRTLTextPlugin: () => Promise.resolve(),
-    },
-  };
-});
-
-vi.mock('maplibre-gl', () => maplibreStub);
+vi.mock('maplibre-gl', async () => (await import('../../test/fakeMaplibre.js')).maplibre);
 
 const MAP_PREFERENCES = {
   provider: 'nominatim',
@@ -235,7 +130,7 @@ async function renderSelector(props = {}) {
   });
   return {
     view: within(utils.container),
-    map: mapInstances[mapInstances.length - 1],
+    map: maps.at(-1),
   };
 }
 
@@ -245,26 +140,19 @@ async function emit(map, type, event) {
 
 /** Bring the map up to the state where it renders markers. */
 async function loadMap(map) {
-  await emit(map, 'style.load', {});
-  await emit(map, 'load', {});
+  await act(async () => { map.load(); });
 }
 
 /** Kill the basemap the way an unreachable tile CDN does. */
 async function breakBasemap(map) {
   await emit(map, 'error', { error: new Error('Failed to fetch') });
   await act(async () => { vi.advanceTimersByTime(2000); });
-  // The local fallback style still fires `load`, which is what keeps the
-  // markers alive on a blank canvas.
-  await emit(map, 'load', {});
-}
-
-function pinMarkers() {
-  return markerInstances.filter((marker) => !marker.removed && marker.lngLat);
+  // The outline of the world is a style like any other, and loads.
+  await act(async () => { map.load(); });
 }
 
 beforeEach(() => {
-  mapInstances.length = 0;
-  markerInstances.length = 0;
+  forgetMaps();
   placeRecords.length = 0;
   coordinateRecords.length = 0;
   created.length = 0;
@@ -311,7 +199,7 @@ describe('picking an existing place', () => {
     await act(async () => { fireEvent.click(view.getAllByRole('option')[0]); });
 
     expect(view.getByTestId('place-selector-dms').textContent).toBe(`33°20'26"N 44°24'02"E`);
-    const pin = pinMarkers().at(-1);
+    const pin = liveMarkers().at(-1);
     expect(pin.lngLat).toEqual([BAGHDAD.longitude, BAGHDAD.latitude]);
   });
 
@@ -383,7 +271,7 @@ describe('setting the position by hand', () => {
     await emit(map, 'click', { lngLat: { lng: BAGHDAD.longitude, lat: BAGHDAD.latitude } });
 
     expect(view.getByTestId('place-selector-dms').textContent).toBe(`33°20'26"N 44°24'02"E`);
-    expect(pinMarkers().at(-1).lngLat).toEqual([BAGHDAD.longitude, BAGHDAD.latitude]);
+    expect(liveMarkers().at(-1).lngLat).toEqual([BAGHDAD.longitude, BAGHDAD.latitude]);
   });
 
   it('follows the pin when it is dragged', async () => {
@@ -391,14 +279,14 @@ describe('setting the position by hand', () => {
     await loadMap(map);
     await emit(map, 'click', { lngLat: { lng: BAGHDAD.longitude, lat: BAGHDAD.latitude } });
 
-    await act(async () => { pinMarkers().at(-1).dragTo(44.5, 33.5); });
+    await act(async () => { liveMarkers().at(-1).dragTo(44.5, 33.5); });
 
     expect(view.getByTestId('place-selector-dms').textContent).toBe(`33°30'00"N 44°30'00"E`);
   });
 
   it('still drops a pin when the basemap cannot load', async () => {
     // The case this component has to survive: offline, or a proxy blocking the
-    // tile CDN. ui/Map.jsx swaps in an empty local style and shows its banner;
+    // tile CDN. map/Map.jsx draws an outline of the world and shows its banner;
     // the coordinates are what matter and they still arrive.
     const { view, map } = await renderSelector({});
     await breakBasemap(map);
@@ -407,10 +295,10 @@ describe('setting the position by hand', () => {
     await emit(map, 'click', { lngLat: { lng: BAGHDAD.longitude, lat: BAGHDAD.latitude } });
 
     expect(view.getByTestId('place-selector-dms').textContent).toBe(`33°20'26"N 44°24'02"E`);
-    expect(pinMarkers().at(-1).lngLat).toEqual([BAGHDAD.longitude, BAGHDAD.latitude]);
+    expect(liveMarkers().at(-1).lngLat).toEqual([BAGHDAD.longitude, BAGHDAD.latitude]);
 
-    // …and it is still draggable against the blank canvas.
-    await act(async () => { pinMarkers().at(-1).dragTo(44.5, 33.5); });
+    // …and it is still draggable.
+    await act(async () => { liveMarkers().at(-1).dragTo(44.5, 33.5); });
     expect(view.getByTestId('place-selector-dms').textContent).toBe(`33°30'00"N 44°30'00"E`);
   });
 
@@ -453,7 +341,7 @@ describe('geocoding by name', () => {
     await act(async () => { fireEvent.click(view.getByRole('button', { name: /Find it by name/ })); });
 
     // Two provisional markers, plus the auto-applied pin.
-    const positions = pinMarkers().map((marker) => marker.lngLat);
+    const positions = liveMarkers().map((marker) => marker.lngLat);
     expect(positions).toEqual(expect.arrayContaining([[45.818928, 32.512363], [78.5, 27.7]]));
     // …and the whole set is framed, so a match in the wrong country is visible
     // rather than off in an unseen hemisphere.
@@ -491,13 +379,13 @@ describe('geocoding by name', () => {
 
     // Preview markers are added before the committed pin, so the first live
     // marker at a position is the suggestion and the last is the pin.
-    const liveAt = (lng) => markerInstances.filter((marker) => !marker.removed && marker.lngLat?.[0] === lng);
-    const sizeOf = (lng) => liveAt(lng)[0].element.style.width;
+    const liveAt = (lng) => liveMarkers().filter((marker) => marker.lngLat[0] === lng);
+    const sizeOf = (lng) => liveAt(lng)[0].pin.style.width;
 
     // The pin sits on the auto-applied first candidate and is drawn last and
     // largest, so it stays dominant over the suggestion underneath it.
     expect(liveAt(45.818928)).toHaveLength(2);
-    expect(liveAt(45.818928).at(-1).element.style.width).toBe('20px');
+    expect(liveAt(45.818928).at(-1).pin.style.width).toBe('20px');
 
     // c1 is the highlighted row, so its suggestion marker is the large one.
     expect(sizeOf(45.818928)).toBe('16px');
@@ -521,8 +409,8 @@ describe('geocoding by name', () => {
     await loadMap(map);
     await act(async () => { fireEvent.click(view.getByRole('button', { name: /Find it by name/ })); });
 
-    const preview = markerInstances.find((marker) => !marker.removed && marker.lngLat?.[0] === 78.5);
-    await act(async () => { fireEvent.click(preview.element); });
+    const preview = liveMarkers().find((marker) => marker.lngLat[0] === 78.5);
+    await act(async () => { fireEvent.click(preview.pin); });
 
     expect(view.getAllByRole('radio')[1].checked).toBe(true);
     expect(view.getByTestId('place-selector-dms').textContent).toBe(`27°42'00"N 78°30'00"E`);
@@ -535,7 +423,7 @@ describe('geocoding by name', () => {
     await act(async () => { fireEvent.click(view.getByRole('button', { name: /Find it by name/ })); });
 
     expect(view.getByText(BASEMAP_FAILURE)).toBeTruthy();
-    const positions = pinMarkers().map((marker) => marker.lngLat);
+    const positions = liveMarkers().map((marker) => marker.lngLat);
     expect(positions).toEqual(expect.arrayContaining([[45.818928, 32.512363], [78.5, 27.7]]));
   });
 

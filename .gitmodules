@@ -8,3 +8,8 @@
 	url = https://github.com/ahzs645/graph-kit.git
 	shallow = true
 	ignore = dirty
+[submodule "vendor/geo-toolkit"]
+	path = vendor/geo-toolkit
+	url = https://github.com/ahzs645/geo-toolkit.git
+	shallow = true
+	ignore = dirty

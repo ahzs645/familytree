@@ -7,7 +7,7 @@ import { useMapEvents } from '../components/charts/useMapEvents.js';
 import { VisualOptionsDrawer } from '../components/charts/VisualOptionsDrawer.jsx';
 import { MissingCoordinatesChip, MissingCoordinatesEmptyState } from '../components/PlaceCoordinateCoverage.jsx';
 import { Button } from '../components/ui/Button.jsx';
-import { Map as MapView } from '../components/ui/Map.jsx';
+import { Map as MapView } from '../components/map/Map.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { Select } from '../components/ui/Select.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
@@ -94,7 +94,7 @@ export default function Globe() {
         <MissingCoordinatesChip coverage={coverage} />
       </PageHeader>
       <div className="relative flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1" style={{ background: options.globeBackground === 'light' ? '#eef2f7' : '#0a0a14' }}>
+        <div className="relative min-w-0 flex-1">
           <MapView
             center={center}
             zoom={1.6}
@@ -103,15 +103,17 @@ export default function Globe() {
             connections={connections}
             heatmap={heatmapOptions(options, usesHeatMap(options))}
             projection={GLOBE}
+            background={options.globeBackground === 'light' ? '#eef2f7' : '#0a0a14'}
             connectionOptions={{ pattern: options.connectionPattern, width: options.connectionWidth, animate: options.animateConnections }}
             sunMode={options.sunMode}
             tileNames={options.tileNames}
             mapType={options.mapType}
             displayCurrentLocation={options.displayCurrentLocation}
             emptyMessage={loading || coverageExplainsEmpty ? '' : t(events.length ? 'maps.noMatch' : 'maps.noEvents')}
-          />
+          >
+            <MapLegend items={legend} />
+          </MapView>
           <MissingCoordinatesEmptyState coverage={coverage} visible={nothingPlotted} />
-          <MapLegend items={legend} />
         </div>
         {optionsOpen ? (
           <VisualOptionsDrawer kind="globe" options={options} onChange={setOptions} onClose={() => setOptionsOpen(false)} without={['slideshow']} />

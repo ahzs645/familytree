@@ -33,7 +33,7 @@ function offlineFileList() {
   return {
     name: 'offline-file-list',
     generateBundle(_options, bundle) {
-      const files = Object.keys(bundle).filter((name) => /\.(js|css|woff2)$/.test(name));
+      const files = Object.keys(bundle).filter((name) => /\.(js|css|woff2|geojson)$/.test(name));
       this.emitFile({
         type: 'asset',
         fileName: 'offline.json',

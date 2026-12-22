@@ -14,7 +14,7 @@ import { VisualOptionsDrawer } from '../components/charts/VisualOptionsDrawer.js
 import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
 import { MissingCoordinatesChip, MissingCoordinatesEmptyState } from '../components/PlaceCoordinateCoverage.jsx';
 import { Button, buttonClasses } from '../components/ui/Button.jsx';
-import { Map as MapView } from '../components/ui/Map.jsx';
+import { Map as MapView } from '../components/map/Map.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { Select } from '../components/ui/Select.jsx';
 import { SidePanel } from '../components/ui/SidePanel.jsx';
@@ -257,9 +257,10 @@ export default function MapsDiagram() {
             displayCurrentLocation={options.displayCurrentLocation}
             heatmap={heatmapOptions(options, !source.aggregate && (source.mode === 'heat' || usesHeatMap(options)))}
             emptyMessage={loading || coverageExplainsEmpty ? '' : t(events.length === 0 ? 'maps.noEvents' : source.aggregate ? 'maps.noStatistic' : 'maps.noMatch')}
-          />
+          >
+            {legend()}
+          </MapView>
           <MissingCoordinatesEmptyState coverage={coverage} visible={nothingPlotted} />
-          {legend()}
         </div>
         {sidePanel()}
       </div>

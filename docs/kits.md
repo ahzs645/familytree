@@ -1,14 +1,17 @@
 # The shared kits
 
-Two of our own libraries live under `vendor/` as Git submodules, so every app that uses them draws the same way:
+Three of our own libraries live under `vendor/` as Git submodules, so every app that uses them draws the same way:
 
 | Kit | What it does here | Where the app uses it |
 | --- | --- | --- |
 | [document-kit](https://github.com/ahzs645/document-kit) | Every document the app writes: Word, PDF, web page, Excel | `src/lib/documents/` |
 | [graph-kit](https://github.com/ahzs645/graph-kit) | Every data graph: statistics, distributions, breakdowns | `src/lib/graphs/`, `src/components/graphs/` |
+| [geo-toolkit](https://github.com/ahzs645/geo-toolkit) | Every map and the globe, the same way PG Maps uses it | `src/components/map/` |
 
 They are compiled from source with the app. `kits.config.js` maps their package names to files under `vendor/`; there is
 no separate build step and nothing is published to npm.
+
+geo-toolkit has a submodule of its own, another copy of graph-kit. The app does not use that part, so it is left empty.
 
 ## Getting them
 
@@ -45,3 +48,16 @@ A report or book is plain data (`src/lib/reports/ast.js`). `src/lib/documents/` 
 PDFs are laid out by the kit from the same Word file, so the two match page for page. The typefaces cover Latin, Greek,
 Cyrillic, Vietnamese and Arabic. A document with other letters (Chinese, Hebrew, emoji) cannot be drawn as a PDF here:
 `writeReport` throws `UndrawableTextError`, and the app opens the browser's print window instead.
+
+## Maps
+
+`src/components/map/Map.jsx` is the only component that uses geo-toolkit's map. Pages give it pins, connections, heat and
+options; they never touch MapLibre.
+
+- `basemap.js` lists the backgrounds, `useBasemap.js` notices when one cannot be fetched. The app then draws the outline
+  in `src/assets/world-land.geojson` (Natural Earth, public domain), and everything of the tree stays on it.
+- `pinGroups.js` and `MapPins.jsx` draw events at one place as a single pin that lists them.
+- `layers.jsx` holds the heat map, the lines between events, night, satellite pictures and the language of place names.
+- `mapPicture.js` saves the map as a picture large enough to print.
+
+In tests, replace MapLibre by `src/test/fakeMaplibre.js`: jsdom has no WebGL.

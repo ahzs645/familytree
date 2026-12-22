@@ -5087,30 +5087,30 @@
   },
   "map": {
     "basemapError": {
-      "message": "Không tải được bản đồ nền — có thể bạn đang ngoại tuyến hoặc không kết nối được dịch vụ ô bản đồ. Địa điểm vẫn được đặt đúng vị trí.",
+      "message": "Không tải được bản đồ chi tiết. Có thể bạn đang ngoại tuyến. Các địa điểm của bạn được hiển thị trên bản đồ thế giới đơn giản.",
       "retry": "Thử lại",
-      "retryHint": "Thử tải lại bản đồ nền",
+      "retryHint": "Thử tải lại bản đồ chi tiết",
       "unavailable": "Bản đồ không tải được trong trình duyệt này. Hãy tải lại trang để thử lại."
     },
     "controls": {
       "basemap": "Bản đồ nền",
       "basemapAuto": "Tự động",
       "basemapDark": "Tối",
-      "basemapHint": "Kiểu bản đồ nền",
       "basemapLight": "Sáng",
       "basemapVoyager": "Voyager",
-      "cluster": "Gom cụm",
       "clusterHint": "Gom các điểm đánh dấu gần nhau",
       "labels": "Nhãn",
-      "labelsHint": "Bật/tắt nhãn bản đồ",
-      "nearCenter": "Gần tâm",
-      "nearCenterHint": "Căn lại vào điểm đánh dấu gần tâm bản đồ nhất",
-      "reset": "Đặt lại",
-      "resetHint": "Đặt lại mức thu phóng và tâm"
+      "nearCenterHint": "Căn lại vào điểm đánh dấu gần tâm bản đồ nhất"
     },
     "settings": "Cài đặt bản đồ",
     "youAreHere": "Bạn đang ở đây",
-    "marker": "Điểm trên bản đồ"
+    "marker": "Điểm trên bản đồ",
+    "pinsTogether": "{count} điểm ở đây",
+    "morePins": "{count} điểm khác",
+    "savePicture": "Lưu thành ảnh",
+    "savingPicture": "Đang lưu ảnh…",
+    "pictureFailed": "Không lưu được ảnh.",
+    "pictureFile": "Bản đồ"
   },
   "personGroups": {
     "empty": {
@@ -6977,7 +6977,7 @@
         "light": "Sáng"
       },
       "tileNames": {
-        "auto": "Như trên bản đồ",
+        "auto": "Theo ngôn ngữ của ứng dụng",
         "international": "Quốc tế",
         "national": "Địa phương"
       },

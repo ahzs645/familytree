@@ -11,92 +11,9 @@ import 'fake-indexeddb/auto';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
+import { forgetMaps, liveMarkers, maps } from '../../test/fakeMaplibre.js';
 
-const { mapInstances, markerInstances, maplibreStub } = vi.hoisted(() => {
-  const maps = [];
-  const markers = [];
-
-  class FakeMap {
-    constructor(options) {
-      this.options = options;
-      this.handlers = new Map();
-      maps.push(this);
-    }
-
-    on(type, layerOrHandler, maybeHandler) {
-      const handler = typeof layerOrHandler === 'function' ? layerOrHandler : maybeHandler;
-      if (typeof handler === 'function') {
-        this.handlers.set(type, [...(this.handlers.get(type) || []), handler]);
-      }
-      return this;
-    }
-
-    once(type, handler) { return this.on(type, handler); }
-    off() { return this; }
-    emit(type, event) { for (const handler of [...(this.handlers.get(type) || [])]) handler(event); }
-    setStyle() {}
-    getStyle() { return { layers: [{ id: 'background' }] }; }
-    isStyleLoaded() { return true; }
-    addControl() {}
-    removeControl() {}
-    remove() {}
-    resize() {}
-    jumpTo() {}
-    easeTo() {}
-    fitBounds() {}
-    getCenter() { return { lng: 0, lat: 0 }; }
-    getZoom() { return 1; }
-    getCanvas() { return { style: {} }; }
-    getLayer() { return null; }
-    getSource() { return null; }
-    addSource() {}
-    addLayer() {}
-    removeLayer() {}
-    removeSource() {}
-    queryRenderedFeatures() { return []; }
-  }
-
-  class FakeMarker {
-    constructor(options = {}) {
-      this.element = options.element || null;
-      this.lngLat = null;
-      this.handlers = new Map();
-      this.removed = false;
-      markers.push(this);
-    }
-
-    setLngLat(value) { this.lngLat = value; return this; }
-    getLngLat() { return { lng: this.lngLat?.[0], lat: this.lngLat?.[1] }; }
-    setPopup() { return this; }
-    addTo() { return this; }
-    remove() { this.removed = true; return this; }
-    on(type, handler) { this.handlers.set(type, handler); return this; }
-    togglePopup() { return this; }
-    dragTo(lng, lat) { this.lngLat = [lng, lat]; this.handlers.get('dragend')?.(); }
-  }
-
-  class FakePopup {
-    setLngLat() { return this; }
-    setText() { return this; }
-    addTo() { return this; }
-    remove() { return this; }
-  }
-
-  return {
-    mapInstances: maps,
-    markerInstances: markers,
-    maplibreStub: {
-      setWorkerUrl: () => {},
-      Map: FakeMap,
-      NavigationControl: class { onAdd() { return document.createElement('div'); } onRemove() {} },
-      Marker: FakeMarker,
-      Popup: FakePopup,
-      setRTLTextPlugin: () => Promise.resolve(),
-    },
-  };
-});
-
-vi.mock('maplibre-gl', () => maplibreStub);
+vi.mock('maplibre-gl', async () => (await import('../../test/fakeMaplibre.js')).maplibre);
 
 const MAP_PREFERENCES = {
   provider: 'nominatim', defaultZoom: 9, batchLimit: 10,
@@ -147,18 +64,17 @@ async function renderSheet(element) {
       </ThemeProvider>,
     );
   });
-  const map = mapInstances[mapInstances.length - 1];
-  await act(async () => { map.emit('style.load', {}); map.emit('load', {}); });
+  const map = maps.at(-1);
+  await act(async () => { map.load(); });
   return { view: within(utils.container), map };
 }
 
 function livePin() {
-  return markerInstances.filter((marker) => !marker.removed && marker.lngLat).at(-1);
+  return liveMarkers().at(-1);
 }
 
 beforeEach(() => {
-  mapInstances.length = 0;
-  markerInstances.length = 0;
+  forgetMaps();
   created.length = 0;
   globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
   Object.defineProperty(window, 'matchMedia', {

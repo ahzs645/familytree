@@ -32,7 +32,7 @@ vi.mock('../lib/data/useRecords.js', () => ({
   invalidateRecords: () => {},
 }));
 
-vi.mock('../components/ui/Map.jsx', () => ({
+vi.mock('../components/map/Map.jsx', () => ({
   Map: ({ markers = [], bounds, emptyMessage }) => (
     <div data-testid="basemap" data-markers={markers.length} data-bounds={JSON.stringify(bounds ?? null)}>{emptyMessage || ''}</div>
   ),

@@ -95,6 +95,6 @@ async function saveForOffline() {
   if ((await self.clients.matchAll({ type: 'window' })).length > 1) return;
   const assets = new URL('assets/', self.registration.scope).href;
   const current = new Set(wanted);
-  await Promise.all([...saved].filter((url) => url.startsWith(assets) && !current.has(url) && /\.(js|css|woff2)$/.test(url))
+  await Promise.all([...saved].filter((url) => url.startsWith(assets) && !current.has(url) && /\.(js|css|woff2|geojson)$/.test(url))
     .map((url) => cache.delete(url)));
 }

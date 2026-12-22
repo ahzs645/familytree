@@ -1,0 +1,29 @@
+/* What geo-toolkit's map needs from its stylesheet, in this app's look. The
+   stylesheet itself is written for Tailwind 3 and resets everything inside a
+   map, so it is not taken whole. */
+.geo-map-chrome {
+  display: contents;
+}
+
+.geo-map .maplibregl-ctrl-attrib {
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+}
+
+.geo-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+.dark .geo-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
+.mapcn-popup .maplibregl-popup-content {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.mapcn-popup .maplibregl-popup-tip {
+  display: none;
+}

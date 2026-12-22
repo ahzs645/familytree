@@ -25,7 +25,7 @@ vi.mock('../lib/data/useRecords.js', () => ({
 }));
 
 // MapLibre needs WebGL. Only the wrapper's inputs matter here.
-vi.mock('../components/ui/Map.jsx', () => ({
+vi.mock('../components/map/Map.jsx', () => ({
   Map: ({ markers, emptyMessage }) => (
     <div data-testid="basemap" data-markers={markers.length}>
       {emptyMessage ? <div>{emptyMessage}</div> : null}

@@ -22,7 +22,7 @@ npm run prepare:assets
 npm run dev
 ```
 
-In a copy cloned without `--recurse-submodules`, `npm ci` fetches the two kits
+In a copy cloned without `--recurse-submodules`, `npm ci` fetches the three kits
 in `vendor/` itself.
 
 `prepare:assets` copies the SQLite reader into `public/`; without it,
@@ -54,7 +54,7 @@ native screens. See [apps/mobile/README.md](apps/mobile/README.md).
 | `src/lib` | Everything that is not on screen: storage, import and export, kinship, dates, reports |
 | `src/locales` | Every text, in each language |
 | `apps/mobile` | The iOS and Android app |
-| `vendor` | Git submodules: [document-kit](https://github.com/ahzs645/document-kit) writes every document, [graph-kit](https://github.com/ahzs645/graph-kit) draws the statistics; see [docs/kits.md](docs/kits.md) |
+| `vendor` | Git submodules: [document-kit](https://github.com/ahzs645/document-kit) writes every document, [graph-kit](https://github.com/ahzs645/graph-kit) draws the statistics, [geo-toolkit](https://github.com/ahzs645/geo-toolkit) draws the maps; see [docs/kits.md](docs/kits.md) |
 | `docs` | Notes on the import, the 3D tree and the kits, and an archive of earlier audits |
 
 [src/ARCHITECTURE.md](src/ARCHITECTURE.md) explains how it fits together.

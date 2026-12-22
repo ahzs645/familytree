@@ -10,7 +10,7 @@ import { formatInteger } from '../lib/i18n.js';
 import { pointBounds } from '../lib/statisticMapData.js';
 import { lookupProviderLabel, placeLookupProvider } from '../lib/placeCoordinateCoverage.js';
 import { placeSummary } from '../models/index.js';
-import { Map as BaseMap } from '../components/ui/Map.jsx';
+import { Map as BaseMap } from '../components/map/Map.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import {
