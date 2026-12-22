@@ -10,7 +10,7 @@ import { downloadGraphvizDot } from '../lib/graphvizExport.js';
 import { downloadBackup, downloadMFTPackage } from '../lib/backup.js';
 import { listUndoableMerges, undoMerge } from '../lib/mergeImport.js';
 import { contactPickerSupported, importContactEntries, pickContactsViaPicker, readContactsFile } from '../lib/contactImport.js';
-import { getActivePrivacyPolicy } from '../lib/privacy.js';
+import { getActivePrivacyPolicy } from '../lib/appPreferences.js';
 import { listAllPersons } from '../lib/treeQuery.js';
 import { formatDateTime, formatInteger } from '../lib/i18n.js';
 import { cn } from '../lib/utils.js';
