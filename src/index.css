@@ -29,7 +29,11 @@
 /* The opposites. Tailwind derives these only from theme breakpoints, so without
    them a `max-md:` class silently does nothing. Widest first: narrower wins. */
 @custom-variant max-lg (@media (max-width: 1023.98px));
-@custom-variant max-md (@media (max-width: 767.98px), (max-height: 500.98px));
+@custom-variant max-md {
+  @media (max-width: 767.98px), (max-height: 500.98px) {
+    @slot;
+  }
+}
 @custom-variant max-wide (@media (max-width: 767.98px));
 @custom-variant max-sm (@media (max-width: 639.98px));
 @custom-variant sm (@media (min-width: 640px));
@@ -443,34 +447,39 @@ input[type="radio"]:not(.sr-only):disabled {
  * landscape and a tablet both get it while desktop density is untouched.
  * min-height only grows things, so flex/wrap toolbars absorb it. Inline prose
  * links are excluded by CSS itself — an inline box ignores min-height. */
+/* A floor, in the base layer so that a control asking for more (`min-h-11`) gets it. */
+@layer base {
+  @media (pointer: coarse) {
+    button,
+    [role="button"],
+    summary,
+    select,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+    textarea {
+      min-height: 40px;
+    }
+
+    /* Square, not just tall. The min-width used to be 24px, which left icon-only
+     * buttons stretched to 40 tall but as narrow as 32 — an audit of the chrome
+     * on all 90 routes found four of them, all on the same page. Text buttons are
+     * wider than 40px anyway, so this only ever squares up the icons.
+     *
+     * `summary` is here because a <details> disclosure is a real target — the
+     * Persons filter and the Heritage Tree overflow are both one — and it matches
+     * none of the selectors above.
+     *
+     * Unlike min-height, min-width can make something *smaller* than its content
+     * when the element is a flex item — see the `.no-scrollbar` exception below
+     * before widening this selector. */
+    button,
+    [role="button"],
+    summary {
+      min-width: 40px;
+    }
+  }
+}
+
 @media (pointer: coarse) {
-  button,
-  [role="button"],
-  summary,
-  select,
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
-  textarea {
-    min-height: 40px;
-  }
-
-  /* Square, not just tall. The min-width used to be 24px, which left icon-only
-   * buttons stretched to 40 tall but as narrow as 32 — an audit of the chrome
-   * on all 90 routes found four of them, all on the same page. Text buttons are
-   * wider than 40px anyway, so this only ever squares up the icons.
-   *
-   * `summary` is here because a <details> disclosure is a real target — the
-   * Persons filter and the Heritage Tree overflow are both one — and it matches
-   * none of the selectors above.
-   *
-   * Unlike min-height, min-width can make something *smaller* than its content
-   * when the element is a flex item — see the `.no-scrollbar` exception below
-   * before widening this selector. */
-  button,
-  [role="button"],
-  summary {
-    min-width: 40px;
-  }
-
   /* A horizontally scrolling strip is the one place `min-width` actively
    * hurts. On a flex item it replaces `min-width: auto`, and `auto` is what
    * gives the item its min-content floor — without it the item shrinks below
