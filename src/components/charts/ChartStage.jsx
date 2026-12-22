@@ -174,6 +174,7 @@ export function ChartStage({
             layoutOptions={data.virtualLayoutOptions}
             showGenerationBands={virtualOptions.virtualShowGenerationBands}
             onPick={(id) => openPersonInPanel({ recordName: id })}
+            onFlatView={() => virtualOptions.setVirtualViewMode('2d')}
           />
         ) : (
           <VirtualTreeDiagram

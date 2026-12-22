@@ -673,10 +673,6 @@
     "deleteDocumentConfirm": "Xoá tài liệu biểu đồ này?",
     "deleteDocumentTitle": "Xoá tài liệu",
     "deleteTemplateConfirm": "Xoá biểu đồ đã lưu này?",
-    "generationCount": {
-      "one": "{count} đời",
-      "other": "{count} đời"
-    },
     "importStatus": {
       "archived": "Mở dưới dạng bản vẽ mới; bố cục gốc vẫn được giữ",
       "binary": "Mở dưới dạng bản vẽ mới; bố cục gốc vẫn được giữ",
@@ -743,7 +739,8 @@
     "value": "Giá trị",
     "noFamilyDataYet": "Chưa tải cây gia phả nào. Hãy nhập tệp .mftpkg để bắt đầu.",
     "goToImport": "Mở trang nhập",
-    "done": "Xong"
+    "done": "Xong",
+    "choose": "Chọn…"
   },
   "constants": {
     "additionalNameDisplay": {
@@ -4290,10 +4287,8 @@
   },
   "statistics": {
     "averageLifespan": "Tuổi thọ trung bình",
-    "birthsByCentury": "Số người sinh theo thế kỷ",
     "computing": "Đang tính…",
     "genderIntersex": "Liên giới tính",
-    "genderSplit": "Phân bố giới tính",
     "genderUnknown": "Không rõ",
     "drilldownTitle": "Chi tiết thống kê",
     "drilldownCount": {
@@ -4307,9 +4302,7 @@
       "graphType": "Loại đồ thị",
       "bars": "Cột",
       "lines": "Đường",
-      "totals": "{persons} người · {families} gia đình · {places} địa điểm",
       "noData": "Không có dữ liệu cho số liệu này.",
-      "openBucket": "Mở bản ghi của {label}",
       "sections": {
         "gender": "Người theo giới tính",
         "birthsByCentury": "Số người sinh theo thế kỷ",
@@ -4330,38 +4323,19 @@
         "completeness": "Thông tin đã có"
       }
     },
-    "missingData": "Dữ liệu còn thiếu",
-    "noBirthDate": "Không có ngày sinh",
-    "noBirthDates": "Chưa có ngày sinh nào.",
-    "noCountries": "Chưa có địa điểm nào ghi quốc gia.",
-    "noDeathDate": "Không có ngày mất",
-    "noPhoto": "Không có ảnh",
-    "noSurnames": "Chưa ghi họ nào.",
     "people": "Mọi người",
-    "placesByCountry": "Địa điểm theo quốc gia",
     "probablyLiving": "Có lẽ còn sống",
     "probablyLivingHint": "Sinh chưa đến 110 năm, chưa ghi nhận mất",
     "records": "Bản ghi",
-    "subtitle": "Toàn cảnh cây của bạn hiện tại.",
     "title": "Thống kê",
-    "topSurnames": "Họ phổ biến",
     "totalPersons": "Tổng số người",
-    "withDeathDate": "Có ngày mất",
     "years": "{count} năm",
     "centuryLabel": "TK {century}",
-    "basisWithReason": "{basis} — {reason}",
-    "coverage": "Thông tin đã có",
     "coverageBirthDate": "Ngày sinh",
-    "coverageCaveat": "Mọi số liệu bên dưới phụ thuộc vào ngày tháng chỉ được tính từ các bản ghi đó. Số liệu đánh dấu tạm thời là chính xác với những bản ghi được tính, nhưng mô tả quá ít phần của cây để đại diện cho cả cây.",
     "coverageDeathDate": "Ngày mất",
-    "coverageDetail": "{percent}% · thiếu {missing}",
-    "coverageOpenMissing": "{label} — hiện {count} bản ghi",
     "coveragePhoto": "Ảnh",
     "coverageSummary": "Trong {total} người, {birth} người có ngày sinh và {death} người có ngày mất.",
-    "coverageValue": "{have} / {total}",
     "provisional": "Ít dữ liệu",
-    "provisionalReasonSample": "có ít hơn {min} bản ghi được tính",
-    "provisionalReasonShare": "dưới {min}% của cây được tính",
     "provisionalTitle": "Đúng với các bản ghi được tính, nhưng quá ít để đại diện cho cả cây.",
     "basisPeople": "Dựa trên {sample}/{total} người",
     "basisPeopleAll": "Dựa trên cả {total} người",
@@ -4470,14 +4444,7 @@
   "statisticMaps": {
     "aggregatePopup": "{place}: {value} ({count} mẫu)",
     "averageSamples": "Trung bình từ {count} giá trị tại địa điểm này",
-    "hoveredPlace": "Địa điểm đang trỏ",
-    "legend": {
-      "valuesAtPlace": "Giá trị tại địa điểm này"
-    },
     "loading": "Đang tải sự kiện…",
-    "openPlace": "Mở địa điểm",
-    "selectedPlace": "Địa điểm đã chọn",
-    "summary": "{shown} kết quả trên bản đồ từ {total} sự kiện có địa điểm · {source}",
     "units": {
       "children": "{value} con",
       "years": "{value} năm"
@@ -5241,7 +5208,8 @@
     "fromFacts": "Từ dữ kiện",
     "members": "Những người",
     "memberDetails": "Vai trò, độ chắc chắn và ngày",
-    "saveMember": "Lưu các chi tiết này"
+    "saveMember": "Lưu các chi tiết này",
+    "derivedNote": "Lấy từ các dữ kiện ghi về người trong nhóm."
   },
   "mapCoverage": {
     "chipHint": "Tra toạ độ cho các địa điểm chưa có. Mọi kết quả khớp đều được hiện để xem lại trước khi lưu.",
@@ -7161,7 +7129,9 @@
       "lineage": "{from} đến {to}",
       "surname": "Họ {name}",
       "generations": "Thế hệ {from}–{to}",
-      "withPrefix": "{prefix}: {name}"
+      "withPrefix": "{prefix}: {name}",
+      "generationsOf": "Thế hệ {from}–{to}: {name}",
+      "surnameLine": "Họ {name}: từ {person}"
     }
   },
   "sharedChart": {

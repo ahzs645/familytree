@@ -6,9 +6,9 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { formatCenturyOrdinal } from '../../lib/genealogyMetrics.js';
+import { SEX_LABELS } from '../../lib/graphs/statisticGraphs.js';
 import { compareStrings, formatInteger } from '../../lib/i18n.js';
 import { useIsMobile } from '../../lib/useIsMobile.js';
-import { Gender, genderLabel } from '../../models/index.js';
 import { CanvasGraph } from '../graphs/CanvasGraph.jsx';
 import { useGraphKit } from '../graphs/graphKit.js';
 import { ChartCanvas } from './ChartCanvas.jsx';
@@ -16,7 +16,7 @@ import { ChartEmptyState } from './ChartEmptyState.jsx';
 import { DEFAULT_THEME } from './theme.js';
 
 const MOST = 16;
-const GENDERS = { Male: [Gender.Male, 'male'], Female: [Gender.Female, 'female'], Intersex: [Gender.Intersex, 'intersex'] };
+const SEXES = { Male: 'male', Female: 'female', Intersex: 'intersex' };
 
 /** The builder's buckets as a plain graph. The builder names them in English. */
 export function distributionGraph(distributionData, distributionType, { t, localization, horizontal = false }) {
@@ -30,7 +30,7 @@ export function distributionGraph(distributionData, distributionType, { t, local
   if (byCentury) items.sort((a, b) => (Number.parseInt(a.label, 10) || Infinity) - (Number.parseInt(b.label, 10) || Infinity));
   const total = distributionData?.total || items.reduce((sum, item) => sum + item.count, 0) || 1;
   const nameOf = (value) => {
-    if (type === 'gender') return genderLabel(GENDERS[value]?.[0] ?? Gender.UnknownGender);
+    if (type === 'gender') return t(SEX_LABELS[SEXES[value] || 'unknown']);
     if (value === 'Unknown') return t('chartText.unknownGroup');
     const century = byCentury && Number.parseInt(value, 10);
     return century ? t('statistics.centuryLabel', { century: formatCenturyOrdinal(century, localization) }) : value;
@@ -50,7 +50,7 @@ export function distributionGraph(distributionData, distributionType, { t, local
     series: [{
       label: relative ? t('graphs.titles.share') : t('graphs.titles.people'),
       color: 'accent',
-      colors: type === 'gender' ? items.map((item) => GENDERS[item.label]?.[1] || 'unknown') : undefined,
+      colors: type === 'gender' ? items.map((item) => SEXES[item.label] || 'unknown') : undefined,
       values: items.map((item) => (relative ? (item.fraction ?? item.count / total) * 100 : item.count)),
     }],
   };

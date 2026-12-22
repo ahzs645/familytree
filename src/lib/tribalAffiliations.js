@@ -1,3 +1,4 @@
+import { translate } from './translate.js';
 import { normalizeConclusionTypeId } from './catalogs.js';
 import { readField, readRef, writeRef } from './schema.js';
 import { personSummary } from '../models/index.js';
@@ -145,7 +146,7 @@ export async function loadTribalAffiliationModel(db) {
         level: info.level,
         confidence: 'family-tradition',
         parentId: '',
-        notes: 'Derived from imported person facts.',
+        notes: translate('tribalAffiliations.derivedNote'),
         source: 'personFact',
         virtual: true,
       });

@@ -172,7 +172,7 @@ export function useChartDocumentIO({
     setCurrentDocumentName(normalized.name || '');
     setIsDirty(false);
     setIsReadOnly(Boolean(options.readOnly) || Boolean(normalized.importedMac?.sourceRecordName && options.readOnly !== false && options.fromImport));
-    const nextGenerations = Math.max(2, Math.min(8, Number(normalized.builderConfig.common.generations) || 5));
+    const nextGenerations = Math.max(1, Math.min(8, Number(normalized.builderConfig.common.generations) || 5));
     setChartType(normalized.chartType || 'ancestor');
     if (normalized.roots.primaryPersonId) {
       setRootId(normalized.roots.primaryPersonId);

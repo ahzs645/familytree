@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { translate } from '../../lib/translate.js';
 import { cn } from '../../lib/utils.js';
 
 const MENU_GAP = 4;
@@ -18,7 +19,7 @@ export function Select({
   value,
   onChange,
   options = [],
-  placeholder = 'Select…',
+  placeholder = translate('common.choose'),
   className,
   triggerClassName,
   style,

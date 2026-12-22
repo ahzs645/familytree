@@ -37,3 +37,31 @@ jobs:
         run: npx vite build --base=/familytree/
         env:
           VITE_ENABLE_REMOTE_IMPORT: 'true'
+
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+
+      # The app shares src/lib with the web app, and its packages.
+      - run: npm ci
+      - run: npm ci
+        working-directory: apps/mobile
+
+      - name: Typecheck
+        run: npm run typecheck
+        working-directory: apps/mobile
+
+      - name: Run tests
+        run: npm test
+        working-directory: apps/mobile

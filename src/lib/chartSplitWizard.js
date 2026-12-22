@@ -1,6 +1,6 @@
-import { loadFamilyGraph, surnameOf, personDisplayName } from './familyGraph.js';
-import { collectAncestorIds, collectDescendantIds } from './subtree.js';
-import { formatInteger, getCurrentLocalization } from './i18n.js';
+import { comparePeopleByBirthThenName, loadFamilyGraph, personDisplayName, surnameOf } from './familyGraph.js';
+import { collectDescendantIds } from './subtree.js';
+import { compareStrings, formatInteger, getCurrentLocalization } from './i18n.js';
 import { translate } from './translate.js';
 import { newChartDocumentId, saveChartDocument } from './chartDocuments.js';
 
@@ -35,22 +35,20 @@ export async function previewChartSplit(options = {}) {
 
   if (method === 'lineage') {
     const ids = await lineageBetween(options.startPersonId || rootId, options.endPersonId, graph);
-    return ids.length ? [makePreview('lineage', text('chartSplit.name.lineage', { from: nameOf(ids[0]), to: nameOf(ids.at(-1)) }), 'tree', ids[0], maxGenerations, { focusPersonIds: ids })] : [];
+    if (!ids.length) return [];
+    const label = text('chartSplit.name.lineage', { from: nameOf(ids[0]), to: nameOf(ids.at(-1)) });
+    return [makePreview('lineage', label, 'relationship', ids[0], ids.length, { secondId: ids.at(-1) })];
   }
 
   if (method === 'surname') {
-    const surnames = new Set(String(options.surnames || '').split(/[,،]/).map((s) => s.trim().toLowerCase()).filter(Boolean));
-    const groups = new Map();
-    for (const person of graph.persons) {
-      const surname = surnameOf(person);
-      if (!surname) continue;
-      if (surnames.size && !surnames.has(surname.toLowerCase())) continue;
-      if (!groups.has(surname)) groups.set(surname, []);
-      groups.get(surname).push(person.recordName);
-    }
-    return [...groups.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([surname, ids]) => makePreview(`surname-${surname}`, text('chartSplit.name.surname', { name: surname }), 'tree', ids[0], maxGenerations, { focusPersonIds: ids }));
+    const wanted = new Set(String(options.surnames || '').split(/[,،]/).map(foldSurname).filter(Boolean));
+    return surnameLines(graph, wanted).map(({ surname, headId, only }) => makePreview(
+      `surname-${headId}`,
+      text(only ? 'chartSplit.name.surname' : 'chartSplit.name.surnameLine', { name: surname, person: nameOf(headId) }),
+      'descendant',
+      headId,
+      maxGenerations,
+    ));
   }
 
   if (method === 'ancestor-descendant') {
@@ -60,13 +58,58 @@ export async function previewChartSplit(options = {}) {
     ];
   }
 
-  const chunks = [];
-  const per = clampNumber(options.generationsPerChart, 1, 6, 3);
-  for (let start = 0; start < maxGenerations; start += per) {
-    const end = Math.min(maxGenerations, start + per - 1);
-    chunks.push(makePreview(`gen-${start}-${end}`, text('chartSplit.name.generations', { from: formatInteger(start + 1), to: formatInteger(end + 1) }), start === 0 ? 'hourglass' : 'ancestor', rootId, end + 1, { generationRange: [start, end] }));
+  // The person is generation 1; a chart of generations 3–5 goes two further up
+  // than the person it starts with. The last generation of one chart is the
+  // first of the next, so a reader can follow somebody from chart to chart.
+  const per = clampNumber(options.generationsPerChart, 2, 8, 3);
+  const charts = [];
+  let heads = [rootId];
+  for (let first = 1; heads.length && (first === 1 || first < maxGenerations); first += per - 1) {
+    const last = Math.min(maxGenerations, first + per - 1);
+    const range = { from: formatInteger(first), to: formatInteger(last) };
+    for (const id of heads) {
+      const label = first === 1 ? text('chartSplit.name.generations', range) : text('chartSplit.name.generationsOf', { ...range, name: nameOf(id) });
+      charts.push(makePreview(`gen-${first}-${id}`, label, 'ancestor', id, last - first));
+    }
+    heads = ancestorsAt(graph, heads, last - first).filter((id) => parentsOf(graph, id).length);
   }
-  return chunks;
+  return charts;
+}
+
+const foldSurname = (name) => String(name || '').trim().toLowerCase();
+
+const parentsOf = (graph, id) => graph.getParents(id)
+  .flatMap(({ fatherId, motherId }) => [fatherId, motherId])
+  .filter((parentId) => parentId && graph.getPerson(parentId));
+
+/** The ancestors a number of generations above these people, each once. */
+function ancestorsAt(graph, ids, steps) {
+  let level = [...new Set(ids)];
+  for (let step = 0; step < steps; step += 1) level = [...new Set(level.flatMap((id) => parentsOf(graph, id)))];
+  return level;
+}
+
+/**
+ * Each line of a surname, by its oldest known member. Somebody alone with a
+ * surname, or whose children do not carry it, is no line.
+ */
+function surnameLines(graph, wanted) {
+  const carries = (id, key) => foldSurname(surnameOf(graph.getPerson(id))) === key;
+  const lines = [];
+  for (const person of graph.persons) {
+    const surname = surnameOf(person);
+    const key = foldSurname(surname);
+    const id = person.recordName;
+    if (!key || (wanted.size && !wanted.has(key))) continue;
+    if (parentsOf(graph, id).some((parentId) => carries(parentId, key))) continue;
+    if (!graph.getChildren(id).some((childId) => carries(childId, key))) continue;
+    lines.push({ surname, key, headId: id });
+  }
+  const count = new Map();
+  for (const { key } of lines) count.set(key, (count.get(key) || 0) + 1);
+  return lines
+    .map((line) => ({ ...line, only: count.get(line.key) === 1 }))
+    .sort((a, b) => compareStrings(a.surname, b.surname) || comparePeopleByBirthThenName(graph, a.headId, b.headId));
 }
 
 export async function createSplitChartDocuments(options = {}) {
@@ -79,19 +122,18 @@ export async function createSplitChartDocuments(options = {}) {
       name,
       chartType: item.chartType,
       rootId: item.rootPersonId,
+      secondId: item.options.secondId,
       generations: item.generations,
       page: { title: name },
       builderConfig: {
         common: { generations: item.generations, privacyMode: 'public' },
         activeChart: item.chartType,
-        ancestor: { compact: true, ...(item.options?.branch ? { branch: item.options.branch } : {}) },
-        splitWizard: item.options || {},
+        ancestor: { compact: true, ...(item.options.branch ? { branch: item.options.branch } : {}) },
+        descendant: { generations: item.generations },
       },
       metadata: {
         source: 'chart-split-wizard',
         splitMethod: options.method || 'generation',
-        focusPersonIds: item.options?.focusPersonIds || [],
-        generationRange: item.options?.generationRange || null,
       },
     }));
   }

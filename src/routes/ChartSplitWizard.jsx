@@ -96,9 +96,9 @@ export default function ChartSplitWizard() {
                   <TextOption label={t('chartSplit.surnames')} hint={t('chartSplit.surnamesHint')} value={options.surnames} onChange={update('surnames')} dir="auto" />
                 ) : null}
                 {method === 'lineage' || method === 'surname' ? null : personField('rootPersonId', t('chartSplit.person'))}
-                <RangeField label={t('chartSplit.generations')} min={1} max={12} value={options.generations} onChange={update('generations')} />
+                {method === 'lineage' ? null : <RangeField label={t('chartSplit.generations')} min={2} max={method === 'generation' ? 12 : 8} value={options.generations} onChange={update('generations')} />}
                 {method === 'generation' ? (
-                  <RangeField label={t('chartSplit.perChart')} min={1} max={6} value={options.generationsPerChart} onChange={update('generationsPerChart')} />
+                  <RangeField label={t('chartSplit.perChart')} min={2} max={8} value={options.generationsPerChart} onChange={update('generationsPerChart')} />
                 ) : null}
                 <TextOption label={t('chartSplit.prefix')} value={options.namePrefix} onChange={update('namePrefix')} dir="auto" />
                 <Button variant="primary" className="max-md:h-11" onClick={create} disabled={saving || previews.length === 0}>{t('chartSplit.create')}</Button>
@@ -111,7 +111,7 @@ export default function ChartSplitWizard() {
                       <li key={preview.id} className="py-3">
                         <div className="text-sm"><BdiText>{splitChartName(options.namePrefix, preview.name)}</BdiText></div>
                         <div className="text-xs text-muted-foreground">
-                          {t(`charts.chartType.${preview.chartType}`)} · {t('savedCharts.generationCount', { count: preview.generations })}
+                          {t(`charts.chartType.${preview.chartType}`)}
                         </div>
                       </li>
                     ))}

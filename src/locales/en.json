@@ -673,10 +673,6 @@
     "deleteDocumentConfirm": "Delete this chart document?",
     "deleteDocumentTitle": "Delete document",
     "deleteTemplateConfirm": "Delete this saved chart?",
-    "generationCount": {
-      "one": "{count} generation",
-      "other": "{count} generations"
-    },
     "importStatus": {
       "archived": "Opens as a new drawing; its original layout is kept",
       "binary": "Opens as a new drawing; its original layout is kept",
@@ -743,7 +739,8 @@
     "value": "Value",
     "noFamilyDataYet": "No family tree loaded yet. Import a .mftpkg file to get started.",
     "goToImport": "Open the import page",
-    "done": "Done"
+    "done": "Done",
+    "choose": "Choose…"
   },
   "constants": {
     "additionalNameDisplay": {
@@ -4326,10 +4323,8 @@
   },
   "statistics": {
     "averageLifespan": "Average lifespan",
-    "birthsByCentury": "Births by century",
     "computing": "Computing…",
     "genderIntersex": "Intersex",
-    "genderSplit": "Gender split",
     "genderUnknown": "Unknown",
     "drilldownTitle": "Statistics details",
     "drilldownCount": {
@@ -4343,9 +4338,7 @@
       "graphType": "Graph type",
       "bars": "Bars",
       "lines": "Lines",
-      "totals": "{persons} persons · {families} families · {places} places",
       "noData": "No data for this statistic.",
-      "openBucket": "Open records for {label}",
       "sections": {
         "gender": "Persons by gender",
         "birthsByCentury": "Births by century",
@@ -4366,38 +4359,19 @@
         "completeness": "What is filled in"
       }
     },
-    "missingData": "Missing data",
-    "noBirthDate": "No birth date",
-    "noBirthDates": "No birth dates yet.",
-    "noCountries": "None of the places say which country they are in.",
-    "noDeathDate": "No death date",
-    "noPhoto": "No photo",
-    "noSurnames": "No surnames recorded.",
     "people": "People",
-    "placesByCountry": "Places by country",
     "probablyLiving": "Probably living",
     "probablyLivingHint": "Born less than 110 years ago, with no death recorded",
     "records": "Records",
-    "subtitle": "A snapshot of what's in your tree right now.",
     "title": "Statistics",
-    "topSurnames": "Top surnames",
     "totalPersons": "Total persons",
-    "withDeathDate": "With death date",
     "years": "{count} yrs",
     "centuryLabel": "{century} c.",
-    "basisWithReason": "{basis} — {reason}",
-    "coverage": "What is filled in",
     "coverageBirthDate": "Birth date",
-    "coverageCaveat": "Anything below that depends on dates is derived from those records alone. Figures marked provisional are exact for the records they cover but describe too little of the tree to stand for it.",
     "coverageDeathDate": "Death date",
-    "coverageDetail": "{percent}% · {missing} missing",
-    "coverageOpenMissing": "{label} — show {count} records",
     "coveragePhoto": "Photo",
     "coverageSummary": "{birth} of {total} people have a birth date and {death} have a death date.",
-    "coverageValue": "{have} / {total}",
     "provisional": "Few records",
-    "provisionalReasonSample": "fewer than {min} records contributed",
-    "provisionalReasonShare": "under {min}% of the tree contributed",
     "provisionalTitle": "This is right for the records it covers, but they are too few to speak for the whole tree.",
     "basisPeople": "Based on {sample} of {total} people",
     "basisPeopleAll": "Based on all {total} people",
@@ -4506,14 +4480,7 @@
   "statisticMaps": {
     "aggregatePopup": "{place}: {value} ({count} samples)",
     "averageSamples": "Average from {count} values at this place",
-    "hoveredPlace": "Hovered place",
-    "legend": {
-      "valuesAtPlace": "Values at this place"
-    },
     "loading": "Loading events…",
-    "openPlace": "Open place",
-    "selectedPlace": "Selected place",
-    "summary": "{shown} mapped results from {total} placed events · {source}",
     "units": {
       "children": "{value} children",
       "years": "{value} years"
@@ -5277,7 +5244,8 @@
     "fromFacts": "From facts",
     "members": "People",
     "memberDetails": "Role, certainty and dates",
-    "saveMember": "Save these details"
+    "saveMember": "Save these details",
+    "derivedNote": "Taken from the facts recorded for its people."
   },
   "mapCoverage": {
     "chipHint": "Look up coordinates for the places that have none. Every match is shown for review before anything is saved.",
@@ -7202,7 +7170,9 @@
       "lineage": "{from} to {to}",
       "surname": "Surname {name}",
       "generations": "Generations {from}–{to}",
-      "withPrefix": "{prefix}: {name}"
+      "withPrefix": "{prefix}: {name}",
+      "generationsOf": "Generations {from}–{to}: {name}",
+      "surnameLine": "Surname {name}: from {person}"
     }
   },
   "sharedChart": {

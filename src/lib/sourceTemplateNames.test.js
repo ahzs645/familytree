@@ -19,6 +19,12 @@ describe('source template names', () => {
     expect(sourceTemplateName(t, record({ name: 'Village register', uniqueID: 'x' }))).toBe('Village register');
   });
 
+  it('sees through a name the import made out of the identifier', () => {
+    expect(sourceTemplateName(t, record({ uniqueID: 'SourceTemplate_Census_PhysicalCopy', name: 'Census, physical copy' }))).toBe('Census, Paper copy');
+    expect(sourceTemplateName(t, record({ uniqueID: 'SourceTemplate_Census_PhysicalCopy', name: 'Our census papers' }))).toBe('Our census papers');
+    expect(sourceTemplateFieldName(t, record({ localizeableNameKey: 'SourceTemplate_KeyName_FilmNumber' }))).toBe('Film number');
+  });
+
   it('names built-in fields and leaves other field names alone', () => {
     expect(sourceTemplateFieldName(t, record({ name: 'SourceTemplate_KeyName_FilmNumber' }))).toBe('Film number');
     expect(sourceTemplateFieldName(t, record({ name: 'Shelf' }))).toBe('Shelf');

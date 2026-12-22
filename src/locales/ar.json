@@ -697,13 +697,6 @@
     "deleteDocumentConfirm": "هل تريد حذف مستند المخطط هذا؟",
     "deleteDocumentTitle": "حذف المستند",
     "deleteTemplateConfirm": "هل تريد حذف المخطط المحفوظ هذا؟",
-    "generationCount": {
-      "one": "جيل واحد",
-      "two": "جيلان",
-      "few": "{count} أجيال",
-      "many": "{count} جيلاً",
-      "other": "{count} جيل"
-    },
     "importStatus": {
       "archived": "يُفتح كرسم جديد مع الاحتفاظ بتخطيطه الأصلي",
       "binary": "يُفتح كرسم جديد مع الاحتفاظ بتخطيطه الأصلي",
@@ -774,7 +767,8 @@
     "value": "القيمة",
     "noFamilyDataYet": "لم يتم تحميل أي شجرة عائلة بعد. استورد ملف ‎.mftpkg للبدء.",
     "goToImport": "فتح صفحة الاستيراد",
-    "done": "تم"
+    "done": "تم",
+    "choose": "اختر…"
   },
   "constants": {
     "additionalNameDisplay": {
@@ -4670,10 +4664,8 @@
   },
   "statistics": {
     "averageLifespan": "متوسط العمر",
-    "birthsByCentury": "المواليد حسب القرن",
     "computing": "جارٍ الحساب…",
     "genderIntersex": "ثنائي الجنس",
-    "genderSplit": "توزيع الجنس",
     "genderUnknown": "غير معروف",
     "drilldownTitle": "تفاصيل الإحصاءات",
     "drilldownCount": {
@@ -4691,9 +4683,7 @@
       "graphType": "نوع الرسم",
       "bars": "أعمدة",
       "lines": "خطوط",
-      "totals": "{persons} أشخاص · {families} عائلات · {places} أماكن",
       "noData": "لا توجد بيانات لهذه الإحصائية.",
-      "openBucket": "فتح سجلات {label}",
       "sections": {
         "gender": "الأشخاص حسب الجنس",
         "birthsByCentury": "المواليد حسب القرن",
@@ -4714,23 +4704,12 @@
         "completeness": "ما تم تسجيله"
       }
     },
-    "missingData": "بيانات ناقصة",
-    "noBirthDate": "بلا تاريخ ميلاد",
-    "noBirthDates": "لا توجد تواريخ ميلاد بعد.",
-    "noCountries": "لا يذكر أي مكان الدولة التي يقع فيها.",
-    "noDeathDate": "بلا تاريخ وفاة",
-    "noPhoto": "بلا صورة",
-    "noSurnames": "لا توجد ألقاب مسجّلة.",
     "people": "الأشخاص",
-    "placesByCountry": "الأماكن حسب البلد",
     "probablyLiving": "على الأرجح أحياء",
     "probablyLivingHint": "وُلدوا قبل أقل من 110 سنوات ولم تُسجل وفاتهم",
     "records": "السجلات",
-    "subtitle": "لمحة عمّا تحتويه شجرتك الآن.",
     "title": "الإحصاءات",
-    "topSurnames": "أكثر ألقاب العائلة",
     "totalPersons": "إجمالي الأشخاص",
-    "withDeathDate": "لديهم تاريخ وفاة",
     "years": {
       "zero": "{count} سنة",
       "one": "سنة",
@@ -4740,19 +4719,11 @@
       "other": "{count} سنة"
     },
     "centuryLabel": "القرن {century}",
-    "basisWithReason": "{basis} — {reason}",
-    "coverage": "ما تم تسجيله",
     "coverageBirthDate": "تاريخ الميلاد",
-    "coverageCaveat": "كل ما يلي مما يعتمد على التواريخ مستمدّ من تلك السجلات وحدها. والأرقام المُعلَّمة بأنها مبدئية دقيقة تمامًا للسجلات التي تشملها، لكنها تصف من الشجرة أقلّ من أن تنوب عنها.",
     "coverageDeathDate": "تاريخ الوفاة",
-    "coverageDetail": "{percent}٪ · ينقص {missing}",
-    "coverageOpenMissing": "{label} — عرض {count} من السجلات",
     "coveragePhoto": "الصورة",
     "coverageSummary": "{birth} من {total} شخص لديهم تاريخ ميلاد و{death} لديهم تاريخ وفاة.",
-    "coverageValue": "{have} / {total}",
     "provisional": "سجلات قليلة",
-    "provisionalReasonSample": "ساهم أقلّ من {min} سجلًا",
-    "provisionalReasonShare": "ساهم أقلّ من {min}٪ من الشجرة",
     "provisionalTitle": "هذا صحيح للسجلات التي يشملها، لكنها أقل من أن تمثل الشجرة كلها.",
     "basisPeople": "استنادًا إلى {sample} من الأشخاص وعددهم {total}",
     "basisPeopleAll": "استنادًا إلى الأشخاص جميعًا وعددهم {total}",
@@ -4887,14 +4858,7 @@
       "many": "متوسط {count} قيمة في هذا المكان",
       "other": "متوسط {count} قيمة في هذا المكان"
     },
-    "hoveredPlace": "المكان المشار إليه",
-    "legend": {
-      "valuesAtPlace": "القيم في هذا المكان"
-    },
     "loading": "جارٍ تحميل الأحداث…",
-    "openPlace": "فتح المكان",
-    "selectedPlace": "المكان المحدد",
-    "summary": "{shown} نتائج على الخريطة من {total} أحداث ذات مكان · {source}",
     "units": {
       "children": "{value} من الأبناء",
       "years": "{value} سنة"
@@ -5732,7 +5696,8 @@
     "fromFacts": "من الحقائق",
     "members": "الأشخاص",
     "memberDetails": "الدور ودرجة اليقين والتواريخ",
-    "saveMember": "حفظ هذه التفاصيل"
+    "saveMember": "حفظ هذه التفاصيل",
+    "derivedNote": "مأخوذ من الحقائق المسجلة لأفرادها."
   },
   "mapCoverage": {
     "chipHint": "ابحث عن إحداثيات الأماكن التي لا إحداثيات لها. يُعرض كل تطابق للمراجعة قبل حفظ أي شيء.",
@@ -7772,7 +7737,9 @@
       "lineage": "{from} إلى {to}",
       "surname": "لقب {name}",
       "generations": "الأجيال {from}–{to}",
-      "withPrefix": "{prefix}: {name}"
+      "withPrefix": "{prefix}: {name}",
+      "generationsOf": "الأجيال {from}–{to}: {name}",
+      "surnameLine": "لقب {name}: من {person}"
     }
   },
   "sharedChart": {

@@ -3,6 +3,7 @@
  * the types of events, facts and names. MacFamilyTree keeps these as records;
  * one kind of them is shown at a time.
  */
+import { sourceTemplateFieldName, sourceTemplateName } from '../lib/sourceTemplateNames.js';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { PaneCard } from '../components/editors/RecordPane.jsx';
 import { SimpleCrudList } from '../components/editors/SimpleCrudList.jsx';
@@ -36,7 +37,11 @@ export default function Templates() {
   );
   const byId = useMemo(() => new Map(named.map((record) => [record.recordName, record])), [named]);
   const fields = useMemo(() => templateFormFields(kind, t, named), [kind, t, named]);
-  const displayLabel = useCallback((record) => templateRecordLabel(record, byId), [byId]);
+  const displayLabel = useCallback((record) => {
+    if (record.recordType === 'SourceTemplate') return sourceTemplateName(t, record);
+    if (record.recordType === 'SourceTemplateKey') return sourceTemplateFieldName(t, record);
+    return templateRecordLabel(record, byId);
+  }, [byId, t]);
 
   const onSaveRecord = useCallback(async (previous, next) => {
     if (!isTemplateKey || !nameChanged(previous, next)) {

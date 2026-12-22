@@ -13,17 +13,15 @@ Covered cases:
 - `ANSEL.GED`: legacy ANSEL decoding through the `CHAR` tag.
 - `ULHCL.GED`, `ULHBOMCL.GED`, `UHLBOMCL.GED`: UTF-16LE explicit decode and UTF-16 BOM decode paths.
 
-## Import option TODOs
+## Where a file goes
 
-GEDCOM encoding and import mode are currently supported as saved defaults via
-`importPreferences.js` and the settings UI. The drop-zone importer does not yet
-accept per-file override options through `importFromFile()` or
-`importFromBytes()`, so the drop zone should not add encoding or strict/review
-mode controls until that API is threaded through.
+A file is read completely before anything is written (`src/lib/treeImport.js`),
+so a bad file changes nothing. Then the person chooses: a new tree beside the
+others, merge into the open tree, or replace it. The open tree is saved first.
 
-Candidate next step:
+## Character encoding
 
-- Add an options object to `MFTPKGImporter.importFromFile()` and
-  `MFTPKGImporter.importFromBytes()` for `{ gedcomEncoding, gedcomMode }`.
-- Pass those options to `_importGedcomBytes()`.
-- Add drop-zone controls only after the options affect the active import call.
+GEDCOM files say how they are encoded, and are not always right. When a file
+could be read in more than one way, `GedcomEncodingSheet` shows a sample of it
+in each and passes the choice on for that import only. The default is in
+Settings.

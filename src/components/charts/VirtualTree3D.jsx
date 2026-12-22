@@ -7,6 +7,7 @@ import { RotateCcw, RotateCw } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { COLORINGS, SYMBOLS, createBlur, createVirtualTree } from '../../lib/tree3d/virtual/index.js';
+import { Button } from '../ui/Button.jsx';
 import { CanvasControlButton, CanvasControls } from '../ui/CanvasControls.jsx';
 import { Select } from '../ui/Select.jsx';
 import { generationName } from '../interactive/threeDTree/canvasLabels.js';
@@ -31,6 +32,7 @@ export function VirtualTree3D({
   layoutOptions,
   showGenerationBands = false,
   onPick,
+  onFlatView,
 }) {
   const { t, localization } = useTranslation();
   const { theme } = useTheme();
@@ -115,9 +117,12 @@ export function VirtualTree3D({
           </CanvasControls>
         </>
       ) : (
-        <p role="alert" className="absolute inset-0 grid place-items-center bg-background p-6 text-center text-sm text-muted-foreground">
-          {t(graphics === 'lost' ? 'chartText.graphicsLost' : 'chartText.graphicsMissing')}
-        </p>
+        <div role="alert" className="absolute inset-0 grid place-items-center bg-background p-6">
+          <div className="flex max-w-sm flex-col items-center gap-4 text-center">
+            <p className="text-sm text-muted-foreground">{t(graphics === 'lost' ? 'chartText.graphicsLost' : 'chartText.graphicsMissing')}</p>
+            {onFlatView ? <Button className="max-md:h-11" onClick={onFlatView}>{t('interactiveTree.openFlatTree')}</Button> : null}
+          </div>
+        </div>
       )}
     </div>
   );

@@ -421,7 +421,8 @@ export async function compileBook(book) {
     sectionBlocks.forEach((entry) => tagBlock(entry, 'bookSectionKind', s.kind));
     // Record TOC entry for the first title in the section
     const firstTitle = sectionBlocks.find((b) => b.kind === 'title');
-    if (firstTitle && s.kind !== 'toc') {
+    // A book's contents start after its cover.
+    if (firstTitle && s.kind !== 'toc' && s.kind !== 'cover') {
       tagBlock(firstTitle, 'opensSection', true);
       tocEntries.push({ text: firstTitle.text, index: tocEntries.length + 1 });
     }
