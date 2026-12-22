@@ -16,7 +16,6 @@
     "copy-wasm": "cp node_modules/sql.js/dist/sql-wasm.js public/ && cp node_modules/sql.js/dist/sql-wasm.wasm public/",
     "kits": "node scripts/kits.mjs",
     "postinstall": "node scripts/kits.mjs",
-    "sync:mft-models": "node scripts/sync-mft-model-assets.mjs",
     "extract": "node scripts/extract-mftpkg.js",
     "prepare:assets": "npm run copy-wasm",
     "crawl": "node scripts/crawl.mjs",
