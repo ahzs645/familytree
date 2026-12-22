@@ -17,6 +17,7 @@ export function DatabaseStatusProvider({ children }) {
     const hasData = await client.records.hasData();
     const summary = hasData ? await client.records.summary() : null;
     setStatus({ loading: false, hasData, summary });
+    if (hasData) keepStorage();
   }, []);
 
   useEffect(() => {
@@ -33,6 +34,16 @@ export function DatabaseStatusProvider({ children }) {
       {children}
     </DatabaseStatusContext.Provider>
   );
+}
+
+/**
+ * The tree exists only on this device, and browsers clear a site's data when
+ * space runs low (Safari after a week without a visit) unless asked not to.
+ */
+function keepStorage() {
+  const storage = globalThis.navigator?.storage;
+  if (!storage?.persist) return;
+  storage.persisted().then((kept) => kept || storage.persist()).catch(() => {});
 }
 
 export function useDatabaseStatus() {

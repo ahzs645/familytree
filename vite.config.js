@@ -26,6 +26,22 @@ function privateDemoDataGuard() {
   };
 }
 
+// What the service worker stores so that every page opens without a network,
+// including pages this person has not visited yet.
+function offlineFileList() {
+  return {
+    name: 'offline-file-list',
+    generateBundle(_options, bundle) {
+      const files = Object.keys(bundle).filter((name) => /\.(js|css|woff2)$/.test(name));
+      this.emitFile({
+        type: 'asset',
+        fileName: 'offline.json',
+        source: JSON.stringify([...files, 'sql-wasm.js', 'sql-wasm.wasm'].sort()),
+      });
+    },
+  };
+}
+
 // Vite's dev server reserves `?url` as an internal import query, so a bare
 // `GET /?url=…` deep link (the remote-dataset import flow in main.jsx) is
 // rejected with "403 Restricted". Rewriting to /index.html serves the SPA
@@ -49,7 +65,7 @@ export default defineConfig({
     include: ['src/**/*.test.{js,jsx}'],
     setupFiles: ['./src/test/setup.js'],
   },
-  plugins: [react(), tailwindcss(), privateDemoDataGuard(), urlQueryDeepLinkDevFix()],
+  plugins: [react(), tailwindcss(), privateDemoDataGuard(), offlineFileList(), urlQueryDeepLinkDevFix()],
   server: {
     port: Number(process.env.PORT) || 3000,
     open: true,

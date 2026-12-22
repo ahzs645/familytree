@@ -15,16 +15,23 @@ import './index.css';
 import App from './App.jsx';
 import { loadCatalog } from './lib/translate.js';
 import { autoLoadDemoDataIfEmpty } from './lib/remoteDataset.js';
+import { listenForOpenedFiles } from './lib/openedFiles.js';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    const base = import.meta.env.BASE_URL || '/';
-    navigator.serviceWorker.register(`${base.replace(/\/?$/, '/')}sw.js`).catch((error) => {
+  window.addEventListener('load', async () => {
+    try {
+      const base = import.meta.env.BASE_URL || '/';
+      await navigator.serviceWorker.register(`${base.replace(/\/?$/, '/')}sw.js`);
+      const { active } = await navigator.serviceWorker.ready;
+      // The rest of the app, for later without a network. Not on a data saver.
+      if (!navigator.connection?.saveData) setTimeout(() => active.postMessage({ type: 'save-for-offline' }), 5000);
+    } catch (error) {
       console.warn('[CloudTreeWeb] service worker registration failed', error);
-    });
+    }
   });
 }
 
+listenForOpenedFiles();
 autoLoadDemoDataIfEmpty().catch(() => {});
 
 // index.html has already settled <html lang>; fetch that catalog before the
