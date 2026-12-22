@@ -26,6 +26,12 @@
 
    `fine` is about the input device: control heights follow the pointer, not
    the screen. Pair `h-10` with `fine:h-8`, never with `sm:h-8`. */
+/* The opposites. Tailwind derives these only from theme breakpoints, so without
+   them a `max-md:` class silently does nothing. Widest first: narrower wins. */
+@custom-variant max-lg (@media (max-width: 1023.98px));
+@custom-variant max-md (@media (max-width: 767.98px), (max-height: 500.98px));
+@custom-variant max-wide (@media (max-width: 767.98px));
+@custom-variant max-sm (@media (max-width: 639.98px));
 @custom-variant sm (@media (min-width: 640px));
 @custom-variant wide (@media (min-width: 768px));
 @custom-variant md (@media (min-width: 768px) and (min-height: 501px));
