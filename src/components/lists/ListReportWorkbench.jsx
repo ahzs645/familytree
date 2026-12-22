@@ -1,22 +1,27 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { FileDown, FileText, Rows3, Send, Settings2 } from 'lucide-react';
-import { formatInteger, getCurrentLocalization } from '../../lib/i18n.js';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Braces, FileDown, FileText, Settings2, Share2, Sheet } from 'lucide-react';
+import { formatInteger, getCurrentLocalization, languageCode } from '../../lib/i18n.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { Select } from '../ui/Select.jsx';
-import { listToolbarButtonClass, listToolbarIconButtonClass } from './listToolbarClasses.js';
+import { Button } from '../ui/Button.jsx';
+import { OverflowMenu } from './OverflowMenu.jsx';
+import { downloadRowsAsCsv, downloadRowsAsJson } from '../../lib/listExport.js';
 import { copyTextToClipboard } from '../../lib/clipboard.js';
 import { AnchoredPopover } from '../ui/AnchoredPopover.jsx';
 
-const INFO_COLUMN_DEFS = [
-  { value: '', labelKey: 'lists.infoDoNotShow' },
-  { value: 'fullName', labelKey: 'lists.infoName' },
-  { value: 'birthDate', labelKey: 'lists.infoBirthDate' },
-  { value: 'birthPlace', labelKey: 'lists.infoBirthPlace' },
-  { value: 'deathDate', labelKey: 'lists.infoDeathDate' },
-  { value: 'deathPlace', labelKey: 'lists.infoDeathPlace' },
-  { value: 'genderLabel', labelKey: 'lists.infoGender' },
-  { value: 'lifespan', labelKey: 'lists.infoLifespan' },
-  { value: 'id', labelKey: 'lists.infoRecordId' },
+const REPORT_COLUMN_SLOTS = 6;
+
+const LANGUAGE_OPTIONS = [
+  ['en', 'lists.langEnglish'],
+  ['ar', 'lists.langArabic'],
+  ['he', 'lists.langHebrew'],
+  ['system', 'lists.langSystem'],
+];
+
+const CITATION_OPTIONS = [
+  ['short', 'lists.citationShort'],
+  ['full', 'lists.citationFull'],
+  ['footnotes', 'lists.citationFootnotes'],
 ];
 
 const DEFAULT_LIST_REPORT_OPTIONS = Object.freeze({
@@ -25,9 +30,11 @@ const DEFAULT_LIST_REPORT_OPTIONS = Object.freeze({
   separateSections: true,
   sortAscending: true,
   hidePrivate: false,
-  personPictureColumn: true,
-  informationColumns: ['birthDate', 'birthPlace', '', '', '', ''],
-  localization: 'en',
+  personPictureColumn: false,
+  // Empty means the list's own first columns. Naming person fields here gave
+  // every other list a report of blank birth dates and birth places.
+  informationColumns: [],
+  localization: 'system',
   sourceCitations: false,
   citationMode: 'short',
   orientation: 'portrait',
@@ -36,90 +43,69 @@ const DEFAULT_LIST_REPORT_OPTIONS = Object.freeze({
 export function useListReportOptions(initial = {}) {
   const [options, setOptions] = useState(() => ({ ...DEFAULT_LIST_REPORT_OPTIONS, ...initial }));
   const update = (key, value) => setOptions((current) => ({ ...current, [key]: value }));
-  const updateInfoColumn = (index, value) => setOptions((current) => {
-    const informationColumns = [...current.informationColumns];
-    informationColumns[index] = value;
-    return { ...current, informationColumns };
-  });
-  return { options, setOptions, update, updateInfoColumn };
+  return { options, setOptions, update };
 }
 
-export function ListReportToolbar({
-  title,
-  rows = [],
-  columns = [],
-  options,
-  update,
-  updateInfoColumn,
-  onPreviewChange,
-  compact = false,
-}) {
+/**
+ * The "…" menu of a list page: the page's own actions, then everything that
+ * turns the list into a file or a printed page.
+ *
+ *   items     page actions, in OverflowMenu's item shape
+ *   sections  further groups of page actions
+ *   report    from useListReportOptions(); omit for lists with no report view
+ */
+export function ListActionsMenu({ title, filename, rows = [], columns = [], report = null, items = [], sections = [], label }) {
   const { t } = useTranslation();
-  // Single panel state: which tab is active inside the Customize popover.
-  // When `panel` is null the popover is closed.
-  const [panel, setPanel] = useState(null);
-  const ref = useRef(null);
-  const buttonRef = useRef(null);
-  const previewMode = Boolean(options.previewMode);
-
-  const directActions = [
-    { id: 'save', label: t('lists.saveReport'), icon: FileDown, onClick: () => downloadReportHtml(title, rows, columns, options) },
-    { id: 'share', label: t('lists.share'), icon: Send, onClick: () => shareReport(title, rows) },
-  ];
-
-  const openCustomize = () => setPanel((current) => (current ? null : 'report'));
+  const [showOptions, setShowOptions] = useState(false);
+  const triggerRef = useRef(null);
+  const options = report?.options || DEFAULT_LIST_REPORT_OPTIONS;
+  const previewing = Boolean(report && options.previewMode);
+  const base = filename || 'list';
 
   return (
-    <div ref={ref} className={`relative flex flex-wrap items-center gap-1.5 ${compact ? '' : 'ms-auto'}`}>
-      <button
-        type="button"
-        onClick={() => onPreviewChange?.(!previewMode)}
-        className={listToolbarButtonClass}
-        aria-pressed={previewMode}
-      >
-        {previewMode ? <Rows3 size={14} /> : <FileText size={14} />}
-        {previewMode ? t('lists.list') : t('lists.preview')}
-      </button>
-      {directActions.map((action) => {
-        const Icon = action.icon;
-        return (
-          <button
-            type="button"
-            key={action.id}
-            onClick={action.onClick}
-            className={listToolbarIconButtonClass}
-            title={action.label}
-            aria-label={action.label}
-          >
-            <Icon size={14} />
-          </button>
-        );
-      })}
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={openCustomize}
-        className={listToolbarButtonClass}
-        title={t('lists.customize')}
-        aria-haspopup="dialog"
-        aria-expanded={Boolean(panel)}
-      >
-        <Settings2 size={14} />
-        <span className={compact ? 'sr-only' : ''}>{t('lists.customize')}</span>
-      </button>
-      {panel && (
+    <OverflowMenu
+      label={label}
+      triggerRef={triggerRef}
+      sections={[
+        { key: 'page', items },
+        ...sections,
+        columns.length ? {
+          key: 'export',
+          label: t('lists.exportHeading'),
+          items: [
+            { key: 'csv', label: t('lists.exportCsv'), icon: Sheet, onSelect: () => downloadRowsAsCsv(base, rows, columns) },
+            { key: 'json', label: t('lists.exportJson'), icon: Braces, onSelect: () => downloadRowsAsJson(base, rows, columns) },
+            report && { key: 'html', label: t('lists.saveReport'), icon: FileDown, onSelect: () => downloadReportHtml(title, rows, columns, options) },
+            report && { key: 'share', label: t('lists.share'), icon: Share2, onSelect: () => shareReport(title, t('lists.entries', { count: rows.length, shown: formatInteger(rows.length) })) },
+            report && {
+              key: 'preview',
+              label: t('lists.previewReport'),
+              icon: FileText,
+              checked: previewing,
+              onSelect: () => report.update('previewMode', !previewing),
+            },
+            report && { key: 'options', label: t('lists.reportOptions'), icon: Settings2, onSelect: () => setShowOptions(true) },
+          ],
+        } : null,
+      ]}
+    >
+      {showOptions && report ? (
         <ListReportOptionsPanel
-          anchorRef={buttonRef}
-          panel={panel}
-          setPanel={setPanel}
+          anchorRef={triggerRef}
+          columns={columns}
           options={options}
-          update={update}
-          updateInfoColumn={updateInfoColumn}
-          onClose={() => setPanel(null)}
+          update={report.update}
+          onClose={() => setShowOptions(false)}
         />
-      )}
-    </div>
+      ) : null}
+    </OverflowMenu>
   );
+}
+
+/** The report menu on its own, for a page that builds its own toolbar. */
+export function ListReportToolbar({ title, rows = [], columns = [], options, update }) {
+  const { t } = useTranslation();
+  return <ListActionsMenu label={t('lists.report')} title={title} rows={rows} columns={columns} report={{ options, update }} />;
 }
 
 export function ListReportPreview({ title, rows = [], columns = [], options = DEFAULT_LIST_REPORT_OPTIONS }) {
@@ -138,22 +124,29 @@ export function ListReportPreview({ title, rows = [], columns = [], options = DE
     }
     return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, groupRows]) => ({
       key,
-      label: key === '#' ? t('lists.personsWithoutLastName') : key,
+      label: key === '#' ? t('lists.unknownGroup') : key,
       rows: groupRows,
     }));
   }, [preparedRows, options.separateSections, t]);
 
-  const languageLabel = options.localization === 'en' ? t('lists.langEnglish') : options.localization;
+  const reportLanguage = options.localization === 'system' ? languageCode(localization.locale) : options.localization;
+  const languageLabel = new Intl.DisplayNames([localization.locale], { type: 'language' }).of(reportLanguage);
+  const citationKey = CITATION_OPTIONS.find(([value]) => value === options.citationMode)?.[1];
   const headerLine = options.sourceCitations
-    ? t('lists.rowsWithCitations', { count: formatInteger(preparedRows.length, localization), language: languageLabel, mode: options.citationMode })
+    ? t('lists.rowsWithCitations', {
+      count: formatInteger(preparedRows.length, localization),
+      language: languageLabel,
+      mode: citationKey ? t(citationKey) : options.citationMode,
+    })
     : t('lists.rowsCount', { count: formatInteger(preparedRows.length, localization), language: languageLabel });
 
   return (
-    <div className="h-full overflow-auto bg-muted/30 p-4 md:p-8">
-      <article className={`mx-auto min-h-full max-w-5xl border border-border bg-white p-6 text-slate-950 shadow-sm ${options.orientation === 'landscape' ? 'aspect-[11/8.5]' : 'aspect-[8.5/11]'}`}>
+    <div className="h-full overflow-auto p-4 md:p-8">
+      {/* White in dark mode too: this is the sheet that comes out of the printer. */}
+      <article className={`mx-auto min-h-full max-w-5xl rounded-xl bg-white p-6 text-slate-950 ${options.orientation === 'landscape' ? 'aspect-[11/8.5]' : 'aspect-[8.5/11]'}`}>
         <header className="mb-5 border-b border-slate-200 pb-4">
           <div className="text-xs text-slate-500">{t('lists.reportPreview')}</div>
-          <h2 className="mt-1 text-2xl font-semibold">{title}</h2>
+          <h2 className="mt-1 text-xl font-semibold">{title}</h2>
           <div className="mt-1 text-xs text-slate-500">{headerLine}</div>
         </header>
         {grouped.map((group) => (
@@ -171,7 +164,7 @@ export function ListReportPreview({ title, rows = [], columns = [], options = DE
                   <tr key={`${row.id || row.recordName || 'row'}-${index}`} className="border-b border-slate-100">
                     {options.personPictureColumn && (
                       <td className="px-2 py-2">
-                        <div className="h-8 w-8 rounded-sm border border-slate-200 bg-slate-100" />
+                        <div className="h-8 w-8 rounded-sm bg-slate-100" />
                       </td>
                     )}
                     {visibleColumns.map((column) => (
@@ -188,85 +181,89 @@ export function ListReportPreview({ title, rows = [], columns = [], options = DE
   );
 }
 
-function ListReportOptionsPanel({ anchorRef, panel, setPanel, options, update, updateInfoColumn, onClose }) {
+function ListReportOptionsPanel({ anchorRef, columns, options, update, onClose }) {
   const { t } = useTranslation();
-  const infoColumnOptions = INFO_COLUMN_DEFS.map((item) => [item.value, t(item.labelKey)]);
-  const tabs = [
-    { id: 'report', label: t('lists.report') },
-    { id: 'page', label: t('lists.page') },
+  const panelRef = useRef(null);
+  const selectedKeys = effectiveColumnKeys(columns, options);
+  const columnChoices = [
+    ['', t('lists.infoDoNotShow')],
+    ...columns.filter((column) => column.export !== false).map((column) => [column.key, column.label]),
   ];
+
+  useEffect(() => {
+    panelRef.current?.focus();
+    const onDocClick = (event) => {
+      if (!anchorRef.current?.contains(event.target)) onClose();
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [anchorRef, onClose]);
+
+  const setColumn = (index, value) => {
+    const next = Array.from({ length: REPORT_COLUMN_SLOTS }, (_, slot) => selectedKeys[slot] || '');
+    next[index] = value;
+    update('informationColumns', next);
+  };
+
   return (
     <AnchoredPopover
+      ref={panelRef}
       anchorRef={anchorRef}
       align="end"
       gap={6}
       maxHeight="80vh"
       role="dialog"
-      aria-label={t('lists.customize')}
-      className="w-[360px] rounded-md border border-border bg-card p-4 text-sm shadow-xl"
+      tabIndex={-1}
+      aria-label={t('lists.reportOptions')}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        onClose();
+        anchorRef.current?.focus();
+      }}
+      className="w-[min(22rem,calc(100vw-1.5rem))] rounded-xl border border-border bg-popover p-4 text-sm text-popover-foreground shadow-xl outline-none"
     >
       <div className="mb-3 flex items-center gap-3">
-        <div className="text-sm font-semibold">{t('lists.customize')}</div>
-        <button type="button" onClick={onClose} className="ms-auto rounded-md bg-secondary px-2 py-1 text-xs hover:bg-accent">{t('lists.close')}</button>
+        <h3 className="me-auto text-base font-semibold">{t('lists.reportOptions')}</h3>
+        <Button variant="ghost" onClick={onClose}>{t('lists.close')}</Button>
       </div>
-      <div className="mb-3 flex flex-wrap gap-1 border-b border-border">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setPanel?.(tab.id)}
-            className={`px-2.5 py-1.5 text-xs font-semibold border-b-2 ${panel === tab.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            aria-pressed={panel === tab.id}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-      {panel === 'report' && (
-        <div className="space-y-4">
-          <OptionGroup title={t('lists.general')}>
-            <SelectField label={t('lists.sorting')} value={options.sorting} onChange={(value) => update('sorting', value)} options={[
-              ['current', t('lists.sortCurrent')],
-              ['lastName', t('lists.sortLastName')],
-              ['birthDate', t('lists.sortBirthDate')],
-              ['recordId', t('lists.sortRecordId')],
-            ]} />
-            <CheckField label={t('lists.separateSections')} checked={options.separateSections} onChange={(value) => update('separateSections', value)} />
-            <CheckField label={t('lists.sortAscending')} checked={options.sortAscending} onChange={(value) => update('sortAscending', value)} />
-            <CheckField label={t('lists.hidePrivate')} checked={options.hidePrivate} onChange={(value) => update('hidePrivate', value)} />
-          </OptionGroup>
-          <OptionGroup title={t('lists.columnsHeading')}>
-            <CheckField label={t('lists.personPictureColumn')} checked={options.personPictureColumn} onChange={(value) => update('personPictureColumn', value)} />
-            {options.informationColumns.map((value, index) => (
-              <SelectField key={index} label={t('lists.informationColumn', { index: index + 1 })} value={value} onChange={(next) => updateInfoColumn(index, next)} options={infoColumnOptions} />
-            ))}
-          </OptionGroup>
-          <OptionGroup title={t('lists.localization')}>
-            <SelectField label={t('lists.localization')} value={options.localization} onChange={(value) => update('localization', value)} options={[
-              ['en', t('lists.langEnglish')],
-              ['ar', t('lists.langArabic')],
-              ['he', t('lists.langHebrew')],
-              ['system', t('lists.langSystem')],
-            ]} />
-          </OptionGroup>
-          <OptionGroup title={t('lists.citations')}>
-            <CheckField label={t('lists.sourceCitations')} checked={options.sourceCitations} onChange={(value) => update('sourceCitations', value)} />
-            <SelectField label={t('lists.citationsMode')} value={options.citationMode} onChange={(value) => update('citationMode', value)} options={[
-              ['short', t('lists.citationShort')],
-              ['full', t('lists.citationFull')],
-              ['footnotes', t('lists.citationFootnotes')],
-            ]} />
-          </OptionGroup>
-        </div>
-      )}
-      {panel === 'page' && (
+      <div className="space-y-5">
+        <OptionGroup title={t('lists.general')}>
+          <SelectField label={t('lists.sorting')} value={options.sorting} onChange={(value) => update('sorting', value)} options={[
+            ['current', t('lists.sortCurrent')],
+            ['lastName', t('lists.sortLastName')],
+            ['birthDate', t('lists.sortBirthDate')],
+            ['recordId', t('lists.sortRecordId')],
+          ]} />
+          <CheckField label={t('lists.separateSections')} checked={options.separateSections} onChange={(value) => update('separateSections', value)} />
+          <CheckField label={t('lists.sortAscending')} checked={options.sortAscending} onChange={(value) => update('sortAscending', value)} />
+          <CheckField label={t('lists.hidePrivate')} checked={options.hidePrivate} onChange={(value) => update('hidePrivate', value)} />
+        </OptionGroup>
+        <OptionGroup title={t('lists.columnsHeading')}>
+          <CheckField label={t('lists.personPictureColumn')} checked={options.personPictureColumn} onChange={(value) => update('personPictureColumn', value)} />
+          {Array.from({ length: REPORT_COLUMN_SLOTS }, (_, index) => (
+            <SelectField
+              key={index}
+              label={t('lists.informationColumn', { index: formatInteger(index + 1) })}
+              value={selectedKeys[index] || ''}
+              onChange={(next) => setColumn(index, next)}
+              options={columnChoices}
+            />
+          ))}
+        </OptionGroup>
+        <OptionGroup title={t('lists.localization')}>
+          <SelectField label={t('lists.localization')} value={options.localization} onChange={(value) => update('localization', value)} options={LANGUAGE_OPTIONS.map(([value, key]) => [value, t(key)])} />
+        </OptionGroup>
+        <OptionGroup title={t('lists.citations')}>
+          <CheckField label={t('lists.sourceCitations')} checked={options.sourceCitations} onChange={(value) => update('sourceCitations', value)} />
+          <SelectField label={t('lists.citationsMode')} value={options.citationMode} onChange={(value) => update('citationMode', value)} options={CITATION_OPTIONS.map(([value, key]) => [value, t(key)])} />
+        </OptionGroup>
         <OptionGroup title={t('lists.page')}>
           <SelectField label={t('lists.orientation')} value={options.orientation} onChange={(value) => update('orientation', value)} options={[
             ['portrait', t('lists.orientationPortrait')],
             ['landscape', t('lists.orientationLandscape')],
           ]} />
         </OptionGroup>
-      )}
+      </div>
     </AnchoredPopover>
   );
 }
@@ -312,37 +309,37 @@ function compareValues(a, b) {
   return String(a).localeCompare(String(b));
 }
 
-function reportColumns(columns, options) {
+/** The columns a report prints: the ones picked, or the list's first six. */
+function effectiveColumnKeys(columns, options) {
+  if (options.informationColumns?.length) return options.informationColumns;
+  return columns.filter((column) => column.export !== false).slice(0, REPORT_COLUMN_SLOTS).map((column) => column.key);
+}
+
+export function reportColumns(columns, options) {
   const byKey = new Map(columns.map((column) => [column.key, column]));
-  const selected = options.informationColumns
-    .map((key) => byKey.get(key) || INFO_COLUMN_DEFS.find((column) => column.value === key))
-    .filter(Boolean)
-    .map((column) => ({ key: column.key || column.value, label: column.label || column.labelKey }));
-  if (selected.length) return selected;
-  return columns.slice(0, 6);
+  return effectiveColumnKeys(columns, options).map((key) => byKey.get(key)).filter(Boolean);
 }
 
+// Text rather than the column's own rendering: links and muted placeholders are
+// coloured for the app's theme, and in dark mode they vanish on white paper.
 function renderCell(row, column) {
-  if (column.render) return column.render(row);
-  const value = row[column.key];
-  if (value == null || value === '') return '—';
-  return String(value);
+  return exportCellValue(row, column) || '—';
 }
 
-// Resolves a plain-text cell value for HTML export, mirroring how the
-// on-screen `renderCell` resolves a displayable value. Prefers an explicit
-// `exportValue`, then the raw key value, then a text extraction of `render`.
-// Columns flagged `export: false` are skipped. Never throws.
-function exportCellValue(row, column) {
+/**
+ * One cell as plain text. What the column draws comes first, because that is
+ * the formatted, translated form; the raw value is the fallback.
+ */
+export function exportCellValue(row, column) {
   if (column.export === false) return '';
   try {
-    if (typeof column.exportValue === 'function') {
-      return stringifyCell(column.exportValue(row));
+    if (column.render) {
+      const drawn = stringifyCell(column.render(row));
+      if (drawn) return drawn;
     }
-    const value = row[column.key];
-    if (value != null && value !== '') return stringifyCell(value);
-    if (column.render) return stringifyCell(column.render(row));
-    return '';
+    const value = typeof column.exportValue === 'function' ? column.exportValue(row) : row[column.key];
+    if (typeof value === 'boolean') return value ? String(column.label) : '';
+    return stringifyCell(value);
   } catch {
     return '';
   }
@@ -367,7 +364,7 @@ function stringifyCell(value) {
 function OptionGroup({ title, children }) {
   return (
     <section>
-      <div className="mb-2 text-xs font-semibold text-muted-foreground">{title}</div>
+      <h4 className="mb-2 text-sm font-medium">{title}</h4>
       <div className="space-y-2">{children}</div>
     </section>
   );
@@ -375,21 +372,21 @@ function OptionGroup({ title, children }) {
 
 function SelectField({ label, value, onChange, options }) {
   return (
-    <label className="grid gap-1 text-xs text-muted-foreground">
-      <span>{label}</span>
+    <div className="grid gap-1">
+      <span className="text-xs text-muted-foreground">{label}</span>
       <Select
         value={value}
         onChange={onChange}
+        ariaLabel={label}
         options={options.map(([optionValue, optionLabel]) => ({ value: optionValue, label: optionLabel }))}
-        triggerClassName="h-9 px-2 text-xs"
       />
-    </label>
+    </div>
   );
 }
 
 function CheckField({ label, checked, onChange }) {
   return (
-    <label className="flex min-h-8 items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs">
+    <label className="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm">
       <input type="checkbox" checked={Boolean(checked)} onChange={(event) => onChange(event.target.checked)} />
       <span>{label}</span>
     </label>
@@ -397,12 +394,13 @@ function CheckField({ label, checked, onChange }) {
 }
 
 function downloadReportHtml(title, rows, columns, options) {
-  const safeTitle = String(title || 'Report').replace(/[^\w.-]+/g, '-').replace(/^-|-$/g, '') || 'report';
+  const safeTitle = String(title || 'Report').replace(/[^\p{L}\p{N}.-]+/gu, '-').replace(/^-|-$/g, '') || 'report';
   const exportColumns = reportColumns(columns, options);
   const preparedRows = prepareRows(rows, options);
   const header = exportColumns.map((column) => `<th>${escapeHtml(column.label)}</th>`).join('');
   const body = preparedRows.map((row) => `<tr>${exportColumns.map((column) => `<td>${escapeHtml(exportCellValue(row, column))}</td>`).join('')}</tr>`).join('');
-  const html = `<!doctype html><meta charset="utf-8"><title>${escapeHtml(title)}</title><h2>${escapeHtml(title)}</h2><table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table>`;
+  const { locale, direction } = getCurrentLocalization();
+  const html = `<!doctype html><html lang="${escapeHtml(locale)}" dir="${escapeHtml(direction)}"><meta charset="utf-8"><title>${escapeHtml(title)}</title><h2>${escapeHtml(title)}</h2><table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table>`;
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
@@ -411,10 +409,11 @@ function downloadReportHtml(title, rows, columns, options) {
   URL.revokeObjectURL(url);
 }
 
-async function shareReport(title, rows) {
-  const text = `${title}\n${rows.length.toLocaleString()} rows`;
+async function shareReport(title, summary) {
+  const text = `${title}\n${summary}`;
   if (navigator.share) {
-    await navigator.share({ title, text });
+    // Closing the share sheet rejects; that is not an error.
+    await navigator.share({ title, text }).catch(() => {});
     return;
   }
   await copyTextToClipboard(text);

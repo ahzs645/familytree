@@ -31,6 +31,7 @@ import {
   usesHeatMap,
   usesMarkerPins,
 } from '../lib/visualViewOptions.js';
+import { gregorianDateText } from '../lib/genealogyDate.js';
 
 const OVERLAY_TYPES = [
   { id: 'all', label: 'All events', match: () => true },
@@ -43,7 +44,7 @@ const OVERLAY_TYPES = [
 
 function yearFromDateValue(value) {
   if (!value) return null;
-  const match = String(value).match(/-?\d{4}/);
+  const match = gregorianDateText(value).match(/-?\d{4}/);
   return match ? Number(match[0]) : null;
 }
 

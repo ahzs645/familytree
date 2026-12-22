@@ -1,5 +1,18 @@
 import * as THREE from 'three';
 
+/** The app's fonts, spelled out because a canvas cannot read `--font-sans`. */
+export const CANVAS_FONT = '"IBM Plex Sans Variable", "IBM Plex Sans Arabic", system-ui, sans-serif';
+
+/** Resolves once text drawn into a texture will use the app's fonts. */
+export function canvasFontsReady() {
+  if (typeof document === 'undefined' || !document.fonts?.load) return Promise.resolve(false);
+  return Promise.all([
+    document.fonts.load('600 16px "IBM Plex Sans Variable"', 'Aa'),
+    document.fonts.load('600 16px "IBM Plex Sans Arabic"', 'اب'),
+    document.fonts.load('400 16px "IBM Plex Sans Arabic"', 'اب'),
+  ]).then(() => true, () => false);
+}
+
 export function clearGroup(group) {
   while (group.children.length > 0) {
     const child = group.children.pop();
@@ -9,7 +22,8 @@ export function clearGroup(group) {
 
 export function disposeObject(object) {
   object.traverse?.((child) => {
-    if (child.geometry) child.geometry.dispose();
+    // Figures of the same kind share one geometry (see referenceModels.js).
+    if (child.geometry && !child.geometry.userData.shared) child.geometry.dispose();
     if (child.material) {
       const materials = Array.isArray(child.material) ? child.material : [child.material];
       for (const material of materials) {
@@ -29,6 +43,15 @@ export function makePlaneFromTexture(texture, width, height) {
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
   plane.renderOrder = 5;
   return plane;
+}
+
+/** Text that always faces the reader, whatever the camera's tilt. */
+export function makeSprite(texture, width, height) {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false }));
+  // Every sprite shares three.js's one quad.
+  sprite.geometry.userData.shared = true;
+  sprite.scale.set(width, height, 1);
+  return sprite;
 }
 
 export function makeCanvasTexture(width, height, draw, options = {}) {

@@ -14,7 +14,9 @@ import {
   DEFAULT_ADDITIONAL_NAME_DISPLAY,
   DEFAULT_DISPLAY_FORMAT,
   DEFAULT_SORT_FORMAT,
+  DEFAULT_SURNAME_CASE,
   NAME_FORMAT_LABELS,
+  normalizeSurnameCase,
   setActiveNameFormats,
 } from './nameFormat.js';
 import {
@@ -31,41 +33,35 @@ import {
   setActiveVitalDisplay,
 } from './vitalFormat.js';
 import { setCatalogLabelPreferences } from './catalogs.js';
-import { privacyPolicyFromPreferences, DEFAULT_PRIVACY_POLICY } from './privacy.js';
+import { privacyPolicyFromPreferences, setShowPrivateRecords, DEFAULT_PRIVACY_POLICY } from './privacy.js';
+import { DEFAULT_DATE_STYLE, normalizeDateStyle, setActiveDateStyle } from './dateStyle.js';
+import { DEFAULT_PAGE_STYLE, normalizePageStyle, setDefaultPageStyle } from './presentationSettings.js';
 
 const META_KEY = 'appPreferences';
 export const APP_PREFERENCES_EVENT = 'cloudtreeweb:app-preferences-changed';
 
-const DEFAULT_APP_PREFERENCES = {
+/** Only settings something reads: a key added here needs its reader first. */
+export const DEFAULT_APP_PREFERENCES = {
   general: {
     startRoute: '/tree',
     confirmDeletes: true,
-    autoSaveEditors: false,
     showPrivateRecords: false,
     compactLists: false,
   },
   formats: {
-    nameOrder: 'given-family',
-    surnameCase: 'as-entered',
+    surnameCase: DEFAULT_SURNAME_CASE,
     nameDisplayFormat: DEFAULT_DISPLAY_FORMAT,
     nameSortFormat: DEFAULT_SORT_FORMAT,
     additionalNameDisplay: DEFAULT_ADDITIONAL_NAME_DISPLAY,
-    dateDisplayFormat: 'YYYY-MM-DD',
-    readableDateFormats: 'YYYY-MM-DD\nDD MM YYYY\nMM/DD/YYYY',
-    partialDateEntry: {
-      allowYearOnly: true,
-      allowYearMonth: true,
-      allowCalendarPrefixes: true,
-    },
+    dateStyle: DEFAULT_DATE_STYLE,
     vitalDisplay: DEFAULT_VITAL_DISPLAY,
   },
   arabicIslamic: {
     preferArabicCatalogLabels: false,
   },
-  treeLayout: {
-    atharaCoupleSafeguards: true,
-    cycleProtection: true,
-    singleParentCoupleFallback: true,
+  kinship: {
+    // The person relationships are described relative to ("me").
+    referencePersonId: '',
   },
   // Seeded from the browser's languages so a first-time visitor lands in
   // their own language; anything they save afterwards overrides it.
@@ -73,51 +69,26 @@ const DEFAULT_APP_PREFERENCES = {
   appearance: {
     accentColor: '',
     chartTheme: 'auto',
-    reportBackground: 'none',
+    reportBackground: DEFAULT_PAGE_STYLE.background,
   },
   media: {
     gallery: DEFAULT_MEDIA_GALLERY_PREFERENCES,
     slideshow: DEFAULT_MEDIA_SLIDESHOW_SETTINGS,
   },
+  // Where new reports and charts start; each one can still be changed.
   pdf: {
-    pageSize: 'letter',
-    orientation: 'portrait',
-    margin: 48,
-    embedFonts: true,
-    includeBookmarks: true,
-    compressImages: true,
-  },
-  history: {
-    showWorldEventsInTimeline: true,
-    worldHistoryCategories: ['politics', 'science', 'culture'],
-    lifespanYearsBeforeBirth: 5,
-    lifespanYearsAfterDeath: 5,
+    pageSize: DEFAULT_PAGE_STYLE.pageSize,
+    orientation: DEFAULT_PAGE_STYLE.orientation,
+    margin: DEFAULT_PAGE_STYLE.margin,
   },
   contentDownload: {
-    autoDownloadHistory: true,
-    autoDownloadFamilySearchSources: false,
-    concurrency: 3,
-    wifiOnly: false,
     geographicPackageBaseUrl: '',
   },
   editControllers: {
-    eventTypesCollapsed: false,
-    factTypesCollapsed: false,
     defaultEventType: 'Birth',
-    defaultFactType: 'Occupation',
-    defaultFamilyEventType: 'Marriage',
     applyDefaultEvents: false,
   },
-  categoryConfigurations: {
-    labelOrder: 'alphabetical',
-    groupOrder: 'custom',
-    hiddenCategories: [],
-  },
   exportDefaults: {
-    includePrivate: false,
-    includeMedia: true,
-    gedcomEncoding: 'utf-8',
-    websiteTheme: 'classic',
     csvSeparator: ',',
   },
   importDefaults: {
@@ -167,6 +138,22 @@ const DEFAULT_APP_PREFERENCES = {
 };
 
 /**
+ * Settings that nothing ever read. They are on disk for anyone who saved the
+ * old settings page, and in preference files downloaded from it.
+ */
+const RETIRED_PREFERENCES = [
+  'general.autoSaveEditors',
+  'formats.nameOrder', 'formats.dateDisplayFormat', 'formats.readableDateFormats', 'formats.partialDateEntry',
+  'treeLayout', 'history', 'categoryConfigurations',
+  'pdf.embedFonts', 'pdf.includeBookmarks', 'pdf.compressImages',
+  'contentDownload.autoDownloadHistory', 'contentDownload.autoDownloadFamilySearchSources',
+  'contentDownload.concurrency', 'contentDownload.wifiOnly',
+  'editControllers.eventTypesCollapsed', 'editControllers.factTypesCollapsed',
+  'editControllers.defaultFactType', 'editControllers.defaultFamilyEventType',
+  'exportDefaults.includePrivate', 'exportDefaults.includeMedia', 'exportDefaults.gedcomEncoding', 'exportDefaults.websiteTheme',
+];
+
+/**
  * Apply the appearance preferences to the live document.
  *
  * The chosen accent remains the solid `primary` fill, with a black or white
@@ -191,6 +178,20 @@ function setActiveExportDefaults(value) {
 // Synchronous mirror of the privacy policy so report/chart/list builders can
 // honor "hide marked-private / living" without an async preferences load.
 let activePrivacyPolicy = { ...DEFAULT_PRIVACY_POLICY };
+
+let activeChartTheme = 'auto';
+
+/** Whether charts draw on a dark page, given the theme the app is in. */
+export function chartsUseDark(appTheme) {
+  return activeChartTheme === 'auto' ? appTheme === 'dark' : activeChartTheme === 'dark';
+}
+
+let confirmDeletesActive = true;
+
+/** Whether to ask before deleting one record (see confirmDelete.js). */
+export function confirmsDeletes() {
+  return confirmDeletesActive;
+}
 
 export function getActivePrivacyPolicy() {
   return activePrivacyPolicy;
@@ -352,18 +353,8 @@ function ensureTextContrast(rgb, surface, direction) {
 export async function getAppPreferences() {
   const db = getAppDataClient().meta;
   const prefs = normalizePreferences(await db.get(META_KEY));
-  setActiveNameFormats({
-    display: prefs.formats.nameDisplayFormat,
-    sort: prefs.formats.nameSortFormat,
-    additionalNames: prefs.formats.additionalNameDisplay,
-  });
-  setActiveVitalDisplay(prefs.formats.vitalDisplay);
-  setActiveExportDefaults(prefs.exportDefaults);
-  setActivePrivacyPolicy(prefs);
-  setCatalogLabelPreferences({
-    preferArabicCatalogLabels: prefs.arabicIslamic.preferArabicCatalogLabels,
-    locale: prefs.localization.locale,
-  });
+  activatePreferences(prefs);
+  storeSnapshot(prefs);
   return prefs;
 }
 
@@ -375,10 +366,13 @@ export async function saveAppPreferences(next) {
   return normalized;
 }
 
-export async function patchAppPreferences(path, value) {
-  const prefs = await getAppPreferences();
-  const next = setPath(prefs, path, value);
-  return saveAppPreferences(next);
+let patches = Promise.resolve();
+
+/** Change one setting. Queued, because each write replaces the whole record. */
+export function patchAppPreferences(path, value) {
+  const run = async () => saveAppPreferences(setPath(await getAppPreferences(), path, value));
+  patches = patches.then(run, run);
+  return patches;
 }
 
 export async function resetAppPreferences() {
@@ -386,18 +380,20 @@ export async function resetAppPreferences() {
 }
 
 function normalizePreferences(value = {}) {
-  const merged = deepMerge(DEFAULT_APP_PREFERENCES, value || {});
+  const merged = withoutRetired(deepMerge(DEFAULT_APP_PREFERENCES, value || {}));
   merged.functions.favorites = uniqueRoutes(merged.functions.favorites, DEFAULT_FAVORITE_FUNCTIONS);
   merged.functions.hidden = uniqueRoutes(merged.functions.hidden, []);
   merged.functions.emphasized = uniqueRoutes(merged.functions.emphasized, []);
   merged.localization = normalizeLocalization(merged.localization);
-  merged.formats.partialDateEntry = normalizePartialDateEntry(merged.formats.partialDateEntry);
+  merged.formats.surnameCase = normalizeSurnameCase(merged.formats.surnameCase);
+  merged.formats.dateStyle = normalizeDateStyle(merged.formats.dateStyle);
   merged.formats.vitalDisplay = normalizeVitalDisplay(merged.formats.vitalDisplay);
+  merged.kinship = { referencePersonId: String(merged.kinship?.referencePersonId || '') };
   merged.arabicIslamic.preferArabicCatalogLabels = !!merged.arabicIslamic.preferArabicCatalogLabels;
-  merged.treeLayout.atharaCoupleSafeguards = merged.treeLayout.atharaCoupleSafeguards !== false;
-  merged.treeLayout.cycleProtection = merged.treeLayout.cycleProtection !== false;
-  merged.treeLayout.singleParentCoupleFallback = merged.treeLayout.singleParentCoupleFallback !== false;
-  merged.pdf.margin = clampNumber(merged.pdf.margin, 12, 144, DEFAULT_APP_PREFERENCES.pdf.margin);
+  if (!['auto', 'light', 'dark'].includes(merged.appearance.chartTheme)) merged.appearance.chartTheme = 'auto';
+  const pageStyle = normalizePageStyle({ ...merged.pdf, background: merged.appearance.reportBackground });
+  merged.pdf = { pageSize: pageStyle.pageSize, orientation: pageStyle.orientation, margin: pageStyle.margin };
+  merged.appearance.reportBackground = pageStyle.background;
   merged.webSearch.openInNewTab = merged.webSearch.openInNewTab !== false;
   if (!isPlainObject(merged.media)) merged.media = { ...DEFAULT_APP_PREFERENCES.media };
   merged.media.gallery = normalizeMediaGalleryPreferences(merged.media?.gallery);
@@ -423,12 +419,6 @@ function uniqueRoutes(value, fallback) {
   return [...new Set(list.filter(Boolean).map(String))];
 }
 
-function clampNumber(value, min, max, fallback) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, n));
-}
-
 function normalizeLocalization(value = {}) {
   const directionValues = new Set(DIRECTION_OPTIONS.map((option) => option.value));
   const numberingValues = new Set(NUMBERING_SYSTEM_OPTIONS.map((option) => option.value));
@@ -441,12 +431,13 @@ function normalizeLocalization(value = {}) {
   };
 }
 
-function normalizePartialDateEntry(value = {}) {
-  return {
-    allowYearOnly: value.allowYearOnly !== false,
-    allowYearMonth: value.allowYearMonth !== false,
-    allowCalendarPrefixes: value.allowCalendarPrefixes !== false,
-  };
+function withoutRetired(preferences) {
+  for (const path of RETIRED_PREFERENCES) {
+    const [section, key] = path.split('.');
+    if (key) delete preferences[section]?.[key];
+    else delete preferences[section];
+  }
+  return preferences;
 }
 
 function deepMerge(base, override) {
@@ -477,20 +468,51 @@ function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * Hand the settings to the synchronous code that needs them: name and date
+ * formatting, report defaults, privacy, list density.
+ */
+function activatePreferences(prefs) {
+  setActiveNameFormats({
+    display: prefs.formats.nameDisplayFormat,
+    sort: prefs.formats.nameSortFormat,
+    additionalNames: prefs.formats.additionalNameDisplay,
+    surnameCase: prefs.formats.surnameCase,
+  });
+  setActiveDateStyle(prefs.formats.dateStyle);
+  setActiveVitalDisplay(prefs.formats.vitalDisplay);
+  setActiveExportDefaults(prefs.exportDefaults);
+  setActivePrivacyPolicy(prefs);
+  setShowPrivateRecords(prefs.general.showPrivateRecords);
+  confirmDeletesActive = prefs.general.confirmDeletes !== false;
+  activeChartTheme = prefs.appearance.chartTheme;
+  setDefaultPageStyle({ ...prefs.pdf, background: prefs.appearance.reportBackground });
+  setCatalogLabelPreferences({
+    preferArabicCatalogLabels: prefs.arabicIslamic.preferArabicCatalogLabels,
+    locale: prefs.localization.locale,
+  });
+  if (typeof document !== 'undefined') {
+    document.documentElement.toggleAttribute('data-compact-lists', !!prefs.general.compactLists);
+  }
+}
+
+// Read before the database opens, so the first screen is already written in the
+// chosen name order and date style.
+const SNAPSHOT_KEY = 'cloudtreeweb:active-preferences';
+
+function storeSnapshot(prefs) {
+  try { localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(prefs)); } catch { /* private window */ }
+}
+
+try {
+  const snapshot = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || 'null');
+  if (snapshot) activatePreferences(normalizePreferences(snapshot));
+} catch { /* no storage, or not ours to read: the database copy follows */ }
+
 function announcePreferences(preferences) {
   persistLocalization(preferences?.localization);
-  setActiveNameFormats({
-    display: preferences?.formats?.nameDisplayFormat,
-    sort: preferences?.formats?.nameSortFormat,
-    additionalNames: preferences?.formats?.additionalNameDisplay,
-  });
-  setActiveVitalDisplay(preferences?.formats?.vitalDisplay);
-  setActiveExportDefaults(preferences?.exportDefaults);
-  setActivePrivacyPolicy(preferences);
-  setCatalogLabelPreferences({
-    preferArabicCatalogLabels: !!preferences?.arabicIslamic?.preferArabicCatalogLabels,
-    locale: preferences?.localization?.locale,
-  });
+  activatePreferences(preferences);
+  storeSnapshot(preferences);
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent(APP_PREFERENCES_EVENT, { detail: preferences }));
 }

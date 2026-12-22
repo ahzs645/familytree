@@ -6,7 +6,7 @@
  * the query patterns here keeps builders small and ensures consistent
  * reference parsing, privacy filtering, and field fallbacks.
  *
- * Record types covered (see docs/mac-to-web-chart-implementation-research.md):
+ * Record types covered (see docs/archive/mac-to-web-chart-implementation-research.md):
  *   - Person, Family, ChildRelation
  *   - PersonEvent, FamilyEvent, PersonFact
  *   - AssociateRelation (non-family links used by genogram/sociogram)
@@ -18,6 +18,7 @@
 import { getAppDataClient } from '../data/AppDataClient.js';
 import { readField, readRef, FIELD_ALIASES } from '../schema.js';
 import { isPublicRecord } from '../privacy.js';
+import { gregorianDateText } from '../genealogyDate.js';
 
 const DEFAULT_LIMIT = 100000;
 
@@ -118,7 +119,7 @@ export function parseYear(value) {
   if (value == null) return null;
   const raw = typeof value === 'object' && 'value' in value ? value.value : value;
   if (raw == null) return null;
-  const match = String(raw).match(/(\d{4})/);
+  const match = gregorianDateText(raw).match(/(\d{4})/);
   return match ? Number.parseInt(match[1], 10) : null;
 }
 

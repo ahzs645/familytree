@@ -25,8 +25,9 @@ function resolveGroundColor(palette, options = {}) {
 export function makeBottomPlane(palette, bounds, mode = 'grid', options = {}) {
   const groundColor = resolveGroundColor(palette, options);
   const group = new THREE.Group();
-  const sizeX = Math.max(5200, bounds.maxX - bounds.minX + 1800);
-  const sizeY = Math.max(3400, bounds.maxY - bounds.minY + 1800);
+  // Large enough that no edge shows when zoomed all the way out.
+  const sizeX = Math.max(9000, bounds.maxX - bounds.minX + 6000);
+  const sizeY = Math.max(9000, bounds.maxY - bounds.minY + 6000);
   const centerX = (bounds.minX + bounds.maxX) / 2;
   const centerY = (bounds.minY + bounds.maxY) / 2;
   const left = centerX - sizeX / 2;
@@ -61,8 +62,8 @@ export function makeBottomPlane(palette, bounds, mode = 'grid', options = {}) {
     const target = index % 4 === 0 ? strong : regular;
     target.push(left, y, -82, right, y, -82);
   }
-  group.add(makeLines(regular, palette.grid, mode === 'largeGrid' ? 0.36 : 0.42));
-  group.add(makeLines(strong, palette.gridStrong, mode === 'smallGrid' ? 0.22 : 0.3));
+  group.add(makeLines(regular, palette.grid, 0.8));
+  group.add(makeLines(strong, palette.gridStrong, 0.8));
   return group;
 }
 
@@ -71,16 +72,6 @@ function makeBottomPlaneTexture(mode, palette, groundColor = palette.background)
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = groundColor;
     ctx.fillRect(0, 0, w, h);
-    const paper = ctx.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.42, w * 0.78);
-    paper.addColorStop(0, 'rgba(255,255,255,0.58)');
-    paper.addColorStop(0.58, 'rgba(248,247,242,0.24)');
-    paper.addColorStop(1, 'rgba(224,220,208,0.08)');
-    ctx.fillStyle = paper;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(130, 122, 105, 0.01)';
-    for (let y = 0; y < h; y += 4) {
-      ctx.fillRect(0, y, w, 1);
-    }
 
     if (mode === 'checker' || mode === 'smallChecker' || mode === 'largeChecker') {
       drawChecker(ctx, w, h, mode === 'smallChecker' ? 32 : mode === 'largeChecker' ? 96 : 64);

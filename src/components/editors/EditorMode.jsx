@@ -74,6 +74,8 @@ export function useEditorMode({ recordId, isNew = false, onFinish, disabled = fa
     alwaysEdit,
     setAlwaysEdit,
     beginEditing: () => !disabled && setEditing(true),
+    /** Leave edit mode without saving; the caller asks first if needed. */
+    cancelEditing: () => setEditing(false),
     markNextRecordNew: () => { nextRecordIsNew.current = true; },
     finishEditing,
     toggleEditing,

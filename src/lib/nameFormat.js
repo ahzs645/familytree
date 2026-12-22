@@ -121,6 +121,21 @@ export const ADDITIONAL_NAME_DISPLAY_OPTIONS = Object.freeze([
 
 export const DEFAULT_ADDITIONAL_NAME_DISPLAY = ADDITIONAL_NAME_DISPLAY.NONE;
 
+export const SURNAME_CASES = Object.freeze(['as-entered', 'upper', 'title']);
+export const DEFAULT_SURNAME_CASE = 'as-entered';
+
+export function normalizeSurnameCase(value) {
+  return SURNAME_CASES.includes(value) ? value : DEFAULT_SURNAME_CASE;
+}
+
+/** "garcía lópez" as GARCÍA LÓPEZ or García López. Scripts without case are unchanged. */
+export function applySurnameCase(surname, surnameCase = activeSurnameCase) {
+  const text = String(surname || '');
+  if (surnameCase === 'upper') return text.toLocaleUpperCase();
+  if (surnameCase !== 'title') return text;
+  return text.toLocaleLowerCase().replace(/(^|[\s\-'’])(\p{L})/gu, (_, before, letter) => before + letter.toLocaleUpperCase());
+}
+
 /**
  * Module-level cache of the active preferences so sync code paths
  * (personSummary, list comparators) can consult them without an await.
@@ -129,8 +144,10 @@ export const DEFAULT_ADDITIONAL_NAME_DISPLAY = ADDITIONAL_NAME_DISPLAY.NONE;
 let activeDisplay = DEFAULT_DISPLAY_FORMAT;
 let activeSort = DEFAULT_SORT_FORMAT;
 let activeAdditionalNames = DEFAULT_ADDITIONAL_NAME_DISPLAY;
+let activeSurnameCase = DEFAULT_SURNAME_CASE;
 
-export function setActiveNameFormats({ display, sort, additionalNames } = {}) {
+export function setActiveNameFormats({ display, sort, additionalNames, surnameCase } = {}) {
+  if (surnameCase) activeSurnameCase = normalizeSurnameCase(surnameCase);
   if (display) activeDisplay = display;
   if (sort) activeSort = sort;
   if (additionalNames) activeAdditionalNames = additionalNames;
@@ -140,7 +157,15 @@ export function getActiveDisplayFormat() { return activeDisplay; }
 export function getActiveAdditionalNameDisplay() { return activeAdditionalNames; }
 
 export function formatDisplayName(record) {
-  return formatName(namePartsFromRecord(record), activeDisplay);
+  const parts = namePartsFromRecord(record);
+  return formatName({ ...parts, last: applySurnameCase(parts.last) }, activeDisplay);
+}
+
+/** Recase the surname inside a name that was stored whole. */
+export function recaseSurname(fullName, surname) {
+  if (!fullName || !surname || activeSurnameCase === DEFAULT_SURNAME_CASE) return fullName;
+  const at = fullName.lastIndexOf(surname);
+  return at < 0 ? fullName : fullName.slice(0, at) + applySurnameCase(surname) + fullName.slice(at + surname.length);
 }
 
 export function formatSortName(record) {

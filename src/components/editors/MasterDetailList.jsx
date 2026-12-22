@@ -1,43 +1,100 @@
 /**
- * Generic two-pane master/detail layout used by Places, Sources, Media, Events.
- * Left pane: search + list rows. Right pane: children (detail view).
- * On mobile (<768px) collapses to single pane; selecting an item pushes detail.
+ * The list-and-record page: Places, Sources, Events, Stories, to-dos…
  *
- * The left pane is windowed (see `useWindowedList`): above ~80 rows only the
+ * Desktop: header, list on one side, the picked record on the other. Phone: the
+ * list is the page; picking a row replaces it with the record and a way back.
+ *
+ * With `title` it draws the page header too:
+ *   title, total      page name and the count before any filter
+ *   filters           controls for the Filters menu; `filterCount` of them are
+ *                     on, `onResetFilters` clears them
+ *   menuItems, menuSections   entries for the "…" menu
+ *   exportColumns, exportName   adds CSV / JSON export to that menu
+ *   primaryAction     { label, icon, onClick }. On a phone, creating a record
+ *                     also opens it.
+ * Without `title` the page keeps its own header and this is only the two panes
+ * (`toolbar` then sits under the search field).
+ *
+ *   searchText(item)  what the search field looks at. Pass it: the fallback is
+ *                     the raw record, which matches field names and ids too.
+ *   notice            one line above the rows: what a list-wide action did
+ *   openRequest       change this to open the record pane on a phone (a deep
+ *                     link, a record just created)
+ *
+ * The list pane is windowed (see `useWindowedList`): above ~80 rows only the
  * slice near the viewport is in the DOM, with spacer divs standing in for the
  * skipped runs. Spacers rather than absolute positioning keeps the sticky group
  * headers and the row chrome behaving exactly as they did unwindowed; below the
- * threshold nothing changes at all, which is what keeps the small callers
- * (/labels, /todos, /person-groups…) risk-free.
+ * threshold nothing changes at all.
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, ListChecks } from 'lucide-react';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { useIsMobile } from '../../lib/useIsMobile.js';
-import { Input } from '../ui/Input.jsx';
 import { Button } from '../ui/Button.jsx';
+import { EmptyState } from '../ui/EmptyState.jsx';
 import { cn } from '../../lib/utils.js';
+import { getCurrentLocalization, matchesSearchText } from '../../lib/i18n.js';
 import { sectionRows } from '../../lib/listGrouping.js';
+import { FiltersMenu } from '../lists/FiltersMenu.jsx';
+import { ListHeader, ListSearch, listSummary } from '../lists/ListHeader.jsx';
+import { ListActionsMenu } from '../lists/ListReportWorkbench.jsx';
+import { GroupHeader } from '../lists/SortableListTable.jsx';
 import { ESTIMATED_ROW_HEIGHT, ESTIMATED_ROW_HEIGHT_COARSE, useWindowedList } from '../lists/useWindowedList.js';
 
 /** The id a caller's row is keyed and picked by. */
 const rowId = (item) => item.recordName || item.id;
 
-export function MasterDetailList({ items, activeId, onPick, renderRow, placeholder, detail, detailHeader = null, emptyTitle, emptyHint, selection = null, bulkBar = null, toolbar = null, groupBy = null }) {
+export function MasterDetailList({
+  items,
+  activeId,
+  onPick,
+  renderRow,
+  placeholder,
+  searchText = null,
+  detail,
+  detailHeader = null,
+  emptyTitle,
+  emptyHint,
+  emptyIcon,
+  emptyAction = null,
+  selection = null,
+  bulkBar = null,
+  toolbar = null,
+  groupBy = null,
+  title = null,
+  total,
+  filters = null,
+  filterCount = 0,
+  onResetFilters = null,
+  menuItems = [],
+  menuSections = [],
+  exportColumns = null,
+  exportName,
+  primaryAction = null,
+  openRequest = null,
+  notice = null,
+}) {
   const { t } = useTranslation();
   const searchLabel = placeholder ?? t('common.search');
   const [query, setQuery] = useState('');
-  const [mobileView, setMobileView] = useState('list');
+  const [mobileView, setMobileView] = useState(openRequest ? 'detail' : 'list');
+  const [selecting, setSelecting] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState(() => new Set());
   const isMobile = useIsMobile();
+  const localization = getCurrentLocalization();
+
+  useEffect(() => {
+    if (openRequest) setMobileView('detail');
+  }, [openRequest]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return items;
-    return items.filter((it) => {
-      const s = JSON.stringify(it).toLowerCase();
-      return s.includes(q);
-    });
-  }, [items, query]);
+    if (searchText) return items.filter((item) => matchesSearchText(searchText(item), q));
+    const lower = q.toLowerCase();
+    return items.filter((item) => JSON.stringify(item).toLowerCase().includes(lower));
+  }, [items, query, searchText]);
 
   const handlePick = (id) => {
     onPick(id);
@@ -78,42 +135,99 @@ export function MasterDetailList({ items, activeId, onPick, renderRow, placehold
 
   const showList = !isMobile || mobileView === 'list';
   const showDetail = !isMobile || mobileView === 'detail';
+  // On a desktop list the checkboxes are always there. On a phone they cost a
+  // sixth of every row, so they wait until the user asks to select.
+  const showChecks = Boolean(selection) && (!isMobile || selecting);
+  const stopSelecting = () => {
+    selection?.clear?.();
+    setSelecting(false);
+  };
+
+  const searchActive = Boolean(query.trim());
+  const resetAll = searchActive || (filterCount > 0 && onResetFilters)
+    ? () => { setQuery(''); onResetFilters?.(); }
+    : null;
+
+  const search = <ListSearch value={query} onChange={setQuery} label={searchLabel} />;
+  const filtersMenu = filters ? (
+    <FiltersMenu showLabel={!isMobile} activeCount={filterCount} onReset={onResetFilters}>{filters}</FiltersMenu>
+  ) : null;
+  const selectItem = selection && isMobile && !selecting
+    ? { key: 'select', label: t('lists.selectMode'), icon: ListChecks, onSelect: () => setSelecting(true) }
+    : null;
+  const pageItems = [...menuItems, selectItem].filter(Boolean);
+  const menu = pageItems.length || menuSections.length || exportColumns ? (
+    <ListActionsMenu
+      title={title}
+      filename={exportName}
+      rows={filtered}
+      columns={exportColumns || []}
+      items={pageItems}
+      sections={menuSections}
+    />
+  ) : null;
+  const wrappedPrimary = primaryAction && !React.isValidElement(primaryAction) && primaryAction.onClick
+    ? {
+      ...primaryAction,
+      onClick: async () => {
+        const result = await primaryAction.onClick();
+        if (result !== false && primaryAction.opensRecord !== false) setMobileView('detail');
+      },
+    }
+    : primaryAction;
+  const showSelectionBar = selection && bulkBar && (selection.count > 0 || (isMobile && selecting));
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-full flex-col">
+      {title && !(isMobile && !showList) ? (
+        <ListHeader
+          title={title}
+          summary={listSummary(t, filtered.length, total ?? items.length, localization)}
+          search={isMobile ? search : null}
+          filters={filtersMenu}
+          menu={menu}
+          primaryAction={wrappedPrimary}
+        />
+      ) : null}
+      <div className="flex min-h-0 flex-1">
       {showList && (
         <aside
           className={cn(
-            'bg-card text-card-foreground flex flex-col',
-            isMobile ? 'w-full' : 'w-[300px] border-e border-border flex-shrink-0'
+            'flex flex-col text-card-foreground',
+            isMobile ? 'w-full' : 'w-[min(320px,40vw)] flex-shrink-0 border-e border-border bg-card'
           )}
         >
-          <div className="p-2.5 border-b border-border">
-            <Input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={searchLabel}
-              aria-label={searchLabel}
-            />
-            <div className="text-muted-foreground text-xs mt-1.5">
-              {t('lists.rowsOfTotal', { count: filtered.length, total: items.length })}
+          {title && isMobile ? null : (
+            <div className="flex flex-wrap items-center gap-2 p-2.5">
+              {search}
+              {title ? null : menu}
+              {toolbar ? <div className="flex w-full flex-wrap items-center gap-2">{toolbar}</div> : null}
             </div>
-            {toolbar ? <div className="mt-2 flex flex-wrap items-center gap-2">{toolbar}</div> : null}
+          )}
+          {/* Only a slice of a long list is in the DOM, so state the count
+              instead of leaving a screen reader to infer it. */}
+          <div className="sr-only" role="status" aria-live="polite">
+            {t('lists.rowsOfTotal', { count: filtered.length, total: items.length })}
           </div>
-          {bulkBar ? <div className="px-2.5 py-2 border-b border-border">{bulkBar}</div> : null}
+          {notice ? <p role="status" className="px-4 pb-2 text-xs text-muted-foreground">{notice}</p> : null}
+          {showSelectionBar ? (
+            <div className="px-2.5 pb-2">
+              {React.isValidElement(bulkBar) && isMobile ? React.cloneElement(bulkBar, { onDone: stopSelecting }) : bulkBar}
+            </div>
+          ) : null}
           <div ref={win.scrollRef} data-list-viewport="master-detail" className="flex-1 overflow-auto">
             {filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center text-center px-6 py-12">
-                <div className="text-sm font-semibold text-foreground">
-                  {emptyTitle || t('lists.noRows')}
-                </div>
-                {emptyHint && (
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {emptyHint}
-                  </div>
-                )}
-              </div>
+              resetAll ? (
+                <EmptyState
+                  icon={emptyIcon}
+                  className="min-h-0"
+                  title={t('lists.noMatchesTitle')}
+                  description={t('lists.noMatchesHint')}
+                  action={{ label: t('lists.clearFilters'), onClick: resetAll }}
+                />
+              ) : (
+                <EmptyState icon={emptyIcon} className="min-h-0" title={emptyTitle || t('lists.noRows')} description={emptyHint} action={isMobile ? emptyAction : null} />
+              )
             ) : (
               win.slice.sections.map((sectionSlice) => {
                 const section = sections[sectionSlice.index];
@@ -124,17 +238,14 @@ export function MasterDetailList({ items, activeId, onPick, renderRow, placehold
                 return (
                 <React.Fragment key={section.key}>
                 {groupBy ? (
-                  <button
-                    type="button"
-                    ref={win.headerRef}
-                    onClick={() => toggleGroup(section.key)}
-                    aria-expanded={!collapsed}
-                    className="sticky top-0 z-[5] flex w-full items-center gap-2 border-b border-border bg-muted px-3 py-1.5 text-start text-xs font-semibold text-muted-foreground"
-                  >
-                    <span aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
-                    <span className="min-w-0 flex-1 truncate">{section.label}</span>
-                    <span>{section.rows.length}</span>
-                  </button>
+                  <GroupHeader
+                    buttonRef={win.headerRef}
+                    section={section}
+                    collapsed={collapsed}
+                    onToggle={() => toggleGroup(section.key)}
+                    localization={localization}
+                    className={cn('px-4', !isMobile && 'bg-card')}
+                  />
                 ) : null}
                 {/* `aria-setsize` per item is what keeps the announced count
                     honest once only a slice of the rows is in the DOM. The
@@ -169,7 +280,7 @@ export function MasterDetailList({ items, activeId, onPick, renderRow, placehold
                     // adds no box of its own) and what gets focused when
                     // keyboard navigation lands on an unrendered row.
                     ref={win.rowRef(itemId)}
-                    onClick={() => handlePick(itemId)}
+                    onClick={() => (selecting && showChecks ? selection.toggle(itemId) : handlePick(itemId))}
                     onFocus={() => win.onRowFocus(itemId)}
                     onKeyDown={(event) => {
                       // Arrow keys walk the list; with a roving tab index (and
@@ -177,32 +288,34 @@ export function MasterDetailList({ items, activeId, onPick, renderRow, placehold
                       if (win.onRowKeyDown(itemId, event)) return;
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
-                        handlePick(itemId);
+                        if (selecting && showChecks) selection.toggle(itemId);
+                        else handlePick(itemId);
                       }
                     }}
                     role="button"
                     tabIndex={win.rowTabIndex(itemId)}
                     aria-current={itemId === activeId ? 'true' : undefined}
                     className={cn(
-                      'px-3.5 py-2 cursor-pointer border-b border-border border-s-[3px]',
-                      isMobile && 'min-h-[44px]',
-                      selection && 'flex items-start gap-2',
-                      itemId === activeId
-                        ? 'bg-secondary border-s-primary'
-                        : cn('border-s-transparent', selection?.isSelected(itemId) && 'bg-primary/5')
+                      'mx-1.5 cursor-pointer rounded-md px-2.5 py-2',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                      isMobile && 'min-h-11',
+                      showChecks && 'flex items-center gap-2.5',
+                      itemId === activeId && !isMobile
+                        ? 'bg-selected'
+                        : showChecks && selection.isSelected(itemId) ? 'bg-selected/50' : 'hover:bg-muted'
                     )}
                   >
-                    {selection ? (
+                    {showChecks ? (
                       <input
                         type="checkbox"
                         checked={selection.isSelected(itemId)}
                         onClick={(event) => event.stopPropagation()}
                         onChange={(event) => selection.toggle(itemId, { range: event.nativeEvent?.shiftKey })}
                         aria-labelledby={rowLabelId}
-                        className="mt-0.5 flex-shrink-0"
+                        className="flex-shrink-0"
                       />
                     ) : null}
-                    <div id={rowLabelId} className={selection ? 'min-w-0 flex-1' : undefined}>{renderRow(it)}</div>
+                    <div id={rowLabelId} className="min-w-0 flex-1">{renderRow(it)}</div>
                   </div>
                   </div>
                 );
@@ -217,25 +330,24 @@ export function MasterDetailList({ items, activeId, onPick, renderRow, placehold
         </aside>
       )}
       {showDetail && (
-        <div className="flex-1 overflow-hidden flex flex-col">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {isMobile && (
-            <div className="px-3 py-2 border-b border-border bg-card flex-shrink-0">
-              <Button
-                variant="ghost"
-                size="md"
-                onClick={() => setMobileView('list')}
-                className="text-interactive font-semibold min-h-[40px] px-1"
-              >
-                {t('common.back')}
+            <div className="flex-shrink-0 px-2 pt-1">
+              <Button variant="ghost" size="md" onClick={() => setMobileView('list')} className="px-2 text-interactive">
+                <ArrowLeft size={18} aria-hidden="true" className="rtl:rotate-180" />
+                {title || t('common.back')}
               </Button>
             </div>
           )}
           {/* Optional pinned header (e.g. title + save + section nav) that
               stays put while the detail body scrolls underneath it. */}
           {detailHeader && <div className="flex-shrink-0">{detailHeader}</div>}
-          <div className="flex-1 overflow-auto">{detail}</div>
+          <div className="min-h-0 flex-1 overflow-auto">
+            {detail || (items.length ? <p className="p-10 text-sm text-muted-foreground">{t('editor.pickRecord')}</p> : null)}
+          </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

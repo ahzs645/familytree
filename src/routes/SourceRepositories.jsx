@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
+import { confirmDelete } from '../lib/confirmDelete.js';
 import { useSearchParams } from 'react-router';
 import { Button } from '../components/ui/Button.jsx';
 import { saveWithChangeLog } from '../lib/changeLog.js';
@@ -48,7 +49,6 @@ export default function SourceRepositories() {
     dirty, saving, status, setStatus, onCreate, onSave, onToggleLock,
   } = useRecordEditor({
     recordType: 'SourceRepository',
-    noun: 'repository',
     idPrefix: 'repo',
     fields: REPOSITORY_FIELDS,
     labelOf: repoName,
@@ -78,7 +78,7 @@ export default function SourceRepositories() {
     const message = linkedSources.length
       ? `Delete this repository and detach it from ${linkedSources.length} source record(s)?`
       : 'Delete this repository?';
-    if (!(await modal.confirm(message, { title: 'Delete repository', okLabel: 'Delete', destructive: true }))) return;
+    if (!(await confirmDelete(modal, message, { title: 'Delete repository', okLabel: 'Delete', destructive: true }))) return;
     for (const source of linkedSources) {
       const fields = { ...source.fields };
       delete fields.sourceRepository;

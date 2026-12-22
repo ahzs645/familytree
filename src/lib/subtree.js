@@ -1,5 +1,6 @@
 import { getAppDataClient } from './data/AppDataClient.js';
 import { refToRecordName } from './recordRef.js';
+import { refType } from './schema.js';
 import { buildDeletionLogEntries } from './changeLog.js';
 
 /**
@@ -45,91 +46,138 @@ export async function collectDescendantIds(personId, maxDepth = 5) {
   return [...result];
 }
 
-async function collectSubtreeRecordNames(rootPersonRecordName) {
-  const db = getAppDataClient().records;
-  const names = new Set();
-  const root = await db.get(rootPersonRecordName);
-  if (!root) return names;
+/** Records that belong to one person and go wherever that person goes. */
+const PERSONAL_TYPES = ['PersonEvent', 'PersonFact', 'AdditionalName', 'Note'];
+/** Links from anything to a source, a picture, a to-do or a label. */
+const ATTACHMENT_TYPES = ['SourceRelation', 'MediaRelation', 'ToDoRelation', 'LabelRelation'];
 
-  async function visitPerson(personId) {
-    if (!personId || names.has(personId)) return;
-    const person = await db.get(personId);
-    if (!person) return;
-    names.add(personId);
-    const relatedTypes = ['PersonEvent', 'PersonFact', 'AdditionalName', 'Note'];
-    for (const type of relatedTypes) {
-      const { records } = await db.query(type, { referenceField: 'person', referenceValue: personId, limit: 100000 });
-      for (const record of records) names.add(record.recordName);
-    }
-    const families = await db.childrenInformation(personId);
-    for (const familyInfo of families) {
-      names.add(familyInfo.family.recordName);
-      for (const child of familyInfo.children) {
-        const rels = await db.query('ChildRelation', { referenceField: 'child', referenceValue: child.recordName, limit: 100000 });
-        for (const rel of rels.records) {
-          if (refToRecordName(rel.fields?.family?.value) === familyInfo.family.recordName) names.add(rel.recordName);
-        }
-        await visitPerson(child.recordName);
-      }
-    }
-  }
-
-  await visitPerson(rootPersonRecordName);
-  for (const type of ['SourceRelation', 'MediaRelation', 'ToDoRelation', 'LabelRelation']) {
-    const { records } = await db.query(type, { limit: 100000 });
-    for (const record of records) {
-      const target = refToRecordName(record.fields?.target?.value) ||
-        refToRecordName(record.fields?.baseObject?.value) ||
-        refToRecordName(record.fields?.targetPerson?.value);
-      if (names.has(target)) names.add(record.recordName);
-    }
-  }
-  return names;
+async function recordsByType(db, types) {
+  const lists = await Promise.all(types.map(async (type) => (await db.query(type, { limit: 100000 })).records));
+  return lists.flat();
 }
 
-export async function exportSubtreeBackup(rootPersonRecordName) {
+function attachmentTarget(record) {
+  return refToRecordName(record.fields?.target?.value)
+    || refToRecordName(record.fields?.baseObject?.value)
+    || refToRecordName(record.fields?.targetPerson?.value);
+}
+
+function withoutMissingPartners(family, people) {
+  const fields = { ...(family.fields || {}) };
+  for (const role of ['man', 'woman']) {
+    const partner = refToRecordName(fields[role]?.value);
+    if (partner && !people.has(partner)) delete fields[role];
+  }
+  return { ...family, fields };
+}
+
+/**
+ * A backup holding exactly `personIds`: the people, what is recorded about
+ * them, the families that join them, and the places, sources and pictures all
+ * of that refers to. Nobody else is added; a partner who was not chosen is
+ * left out of the family.
+ */
+export async function exportPeopleBackup(personIds) {
   const client = getAppDataClient();
   const db = client.records;
-  const names = await collectSubtreeRecordNames(rootPersonRecordName);
+  const people = new Set(personIds);
   const records = {};
-  for (const name of names) {
-    const record = await db.get(name);
-    if (record) records[name] = record;
+  const queue = [];
+  const add = (record) => {
+    if (!record || records[record.recordName]) return;
+    records[record.recordName] = record;
+    queue.push(record);
+  };
+
+  for (const person of await db.getMany([...people])) add(person);
+  for (const record of await recordsByType(db, PERSONAL_TYPES)) {
+    if (people.has(refToRecordName(record.fields?.person?.value))) add(record);
   }
-  const allAssets = await client.assets.listAll();
-  const assets = allAssets.filter((asset) => names.has(asset.ownerRecordName));
+  const childLinks = (await recordsByType(db, ['ChildRelation']))
+    .filter((link) => people.has(refToRecordName(link.fields?.child?.value)));
+  const families = new Set();
+  for (const family of await recordsByType(db, ['Family'])) {
+    const partners = ['man', 'woman'].filter((role) => people.has(refToRecordName(family.fields?.[role]?.value)));
+    const children = childLinks.filter((link) => refToRecordName(link.fields?.family?.value) === family.recordName);
+    // Siblings stay siblings even when neither parent was chosen.
+    if (partners.length === 0 && children.length < 2) continue;
+    families.add(family.recordName);
+    add(withoutMissingPartners(family, people));
+    children.forEach(add);
+  }
+  for (const event of await recordsByType(db, ['FamilyEvent'])) {
+    if (families.has(refToRecordName(event.fields?.family?.value))) add(event);
+  }
+
+  // What those records point at, and what is attached to them, until nothing new turns up.
+  const attachments = await recordsByType(db, ATTACHMENT_TYPES);
+  const skip = new Set(['Person', 'Family', 'ChildRelation', 'FamilyEvent', ...PERSONAL_TYPES]);
+  while (queue.length) {
+    const wanted = new Set();
+    for (const record of queue.splice(0)) {
+      for (const field of Object.values(record.fields || {})) {
+        const type = refType(field);
+        if (type && !skip.has(type)) wanted.add(refToRecordName(field.value));
+      }
+    }
+    for (const record of await db.getMany([...wanted].filter((id) => id && !records[id]))) add(record);
+    for (const link of attachments) if (records[attachmentTarget(link)]) add(link);
+  }
+
+  const assets = (await client.assets.listAll()).filter((asset) => records[asset.ownerRecordName]);
   return {
     format: 'cloudtreeweb-backup',
     version: 2,
     exportedAt: new Date().toISOString(),
-    subtreeRoot: rootPersonRecordName,
     records,
     assets,
   };
 }
 
-export async function downloadSubtreeBackup(rootPersonRecordName) {
-  const backup = await exportSubtreeBackup(rootPersonRecordName);
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `cloudtreeweb-subtree-${rootPersonRecordName}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 200);
-  return Object.keys(backup.records).length;
-}
-
-export async function removeSubtree(rootPersonRecordName) {
-  const names = await collectSubtreeRecordNames(rootPersonRecordName);
+/**
+ * Delete exactly `personIds` and what is recorded about them. Families they
+ * leave stay while someone else is still in them. Returns how many people went.
+ */
+export async function removePeople(personIds) {
   const db = getAppDataClient().records;
+  const people = new Set((await db.getMany([...new Set(personIds)])).map((person) => person.recordName));
+  const doomed = new Set(people);
+
+  for (const record of await recordsByType(db, PERSONAL_TYPES)) {
+    if (people.has(refToRecordName(record.fields?.person?.value))) doomed.add(record.recordName);
+  }
+  const familiesWithChildren = new Set();
+  for (const link of await recordsByType(db, ['ChildRelation'])) {
+    if (people.has(refToRecordName(link.fields?.child?.value))) doomed.add(link.recordName);
+    else familiesWithChildren.add(refToRecordName(link.fields?.family?.value));
+  }
+  const changedFamilies = [];
+  for (const family of await recordsByType(db, ['Family'])) {
+    const partners = ['man', 'woman'].map((role) => refToRecordName(family.fields?.[role]?.value)).filter(Boolean);
+    const staying = partners.filter((id) => !people.has(id));
+    if (staying.length === partners.length) continue;
+    if (staying.length === 0 && !familiesWithChildren.has(family.recordName)) {
+      doomed.add(family.recordName);
+    } else {
+      const fields = { ...family.fields };
+      for (const role of ['man', 'woman']) {
+        if (people.has(refToRecordName(fields[role]?.value))) delete fields[role];
+      }
+      changedFamilies.push({ ...family, fields });
+    }
+  }
+  for (const event of await recordsByType(db, ['FamilyEvent'])) {
+    if (doomed.has(refToRecordName(event.fields?.family?.value))) doomed.add(event.recordName);
+  }
+  for (const link of await recordsByType(db, ATTACHMENT_TYPES)) {
+    if (doomed.has(attachmentTarget(link))) doomed.add(link.recordName);
+  }
+
   await db.transaction({
-    saveRecords: await deletionLogFor(db, names),
-    deleteRecordNames: [...names],
+    saveRecords: [...changedFamilies, ...await deletionLogFor(db, doomed)],
+    deleteRecordNames: [...doomed],
   });
-  return names.size;
+  return people.size;
 }
 
 /**

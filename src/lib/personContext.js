@@ -6,14 +6,23 @@
  */
 import { getAppDataClient } from './data/AppDataClient.js';
 import { refToRecordName } from './recordRef.js';
-import { isPublicRecord } from './privacy.js';
+import { isPublicRecord, isShownRecord } from './privacy.js';
 import { personSummary, familySummary, Gender } from '../models/index.js';
 import { MILK_KINSHIP_RECORD_TYPE, milkKinshipSummary } from './milkKinship.js';
 
-export async function buildPersonContext(recordName) {
+/**
+ * Charts, reports and exports get the public records; a screen may show more.
+ * `includeSelf` keeps the asked-for person even when private: their own page.
+ */
+function visibility(options) {
+  return options?.onScreen ? isShownRecord : isPublicRecord;
+}
+
+export async function buildPersonContext(recordName, options = {}) {
+  const isPublicRecord = visibility(options);
   const db = getAppDataClient().records;
   const self = await db.get(recordName);
-  if (!isPublicRecord(self)) return null;
+  if (!self || (!options.includeSelf && !isPublicRecord(self))) return null;
 
   const [parents, families, personEvents, personFacts, milkAsChild, milkAsMother, milkAsFather, persons] = await Promise.all([
     db.personsParents(recordName),
@@ -53,7 +62,8 @@ export async function buildPersonContext(recordName) {
 /**
  * All siblings (children of any parent family, excluding self).
  */
-export async function getSiblings(recordName) {
+export async function getSiblings(recordName, options = {}) {
+  const isPublicRecord = visibility(options);
   const db = getAppDataClient().records;
   const parents = await db.personsParents(recordName);
   const siblings = [];
@@ -80,7 +90,8 @@ export async function getSiblings(recordName) {
  * RenderPersonFamilyTreeAsJsonHandler:
  * subject, parents, siblings (with self injected), spouses, and children.
  */
-export async function buildFamilyTreeViewModel(recordName) {
+export async function buildFamilyTreeViewModel(recordName, options = {}) {
+  const isPublicRecord = visibility(options);
   const db = getAppDataClient().records;
   const subject = await db.get(recordName);
   if (!isPublicRecord(subject)) return null;

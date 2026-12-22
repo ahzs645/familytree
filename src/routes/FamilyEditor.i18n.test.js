@@ -18,7 +18,7 @@ import { CHILD_RELATION_TYPES, LABELS, REFERENCE_NUMBER_FIELDS } from '../lib/ca
  *    `editor.family.*` batch has to actually resolve in the catalog it claims
  *    to reuse.
  */
-const source = readFileSync(new URL('./FamilyEditor.jsx', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../components/editors/FamilyEditForm.jsx', import.meta.url), 'utf8');
 
 // Keys minted by this pass. src/locales/*.json is written by a separate
 // translation pass (the catalogs must move together or translate.test.js's

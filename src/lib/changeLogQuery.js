@@ -10,6 +10,7 @@
  */
 import { getAppDataClient } from './data/AppDataClient.js';
 import { refToRecordName } from './recordRef.js';
+import { fieldName as fieldText, recordTypeName } from './recordText.js';
 
 function timestampOf(entry) {
   const f = entry.fields || {};
@@ -53,22 +54,39 @@ export function authorOf(entry) {
   return entry.fields?.author?.value || entry.fields?.userName?.value || '';
 }
 
-export async function listChangeLogEntries({ entityType, lineageBatch, sourceRecord, targetRecord, limit = 500 } = {}) {
+/** Newest first. `limit` is for callers that show a page of them; the total is `length` without it. */
+export async function listChangeLogEntries({ entityType, limit = Infinity } = {}) {
   const db = getAppDataClient().records;
   const { records } = await db.query('ChangeLogEntry', { limit: 100000 });
-  let filtered = records;
-  if (entityType) {
-    filtered = filtered.filter((r) => entityTypeOf(r) === entityType);
+  const filtered = entityType ? records.filter((r) => entityTypeOf(r) === entityType) : [...records];
+  filtered.sort((a, b) => numericTimestamp(timestampOf(b)) - numericTimestamp(timestampOf(a)));
+  return Number.isFinite(limit) ? filtered.slice(0, limit) : filtered;
+}
+
+/**
+ * Records the entries are about, by the id each entry uses for them.
+ *
+ * Entries written here name a recordName. Imported ones carry
+ * MacFamilyTree's own UUID, which the importer keeps in `uniqueID` and which
+ * no recordName ever matches; looked up as one, every imported change read as
+ * a UUID with "this record no longer exists".
+ */
+export async function loadChangeLogTargets(entries) {
+  const db = getAppDataClient().records;
+  const targets = new Map();
+  const ids = new Set(entries.map(targetIdOf).filter(Boolean));
+  if (ids.size === 0) return targets;
+  for (const record of await db.getMany([...ids])) targets.set(record.recordName, record);
+  if (targets.size === ids.size) return targets;
+  const types = new Set(entries.map(entityTypeOf).filter(Boolean));
+  for (const type of types) {
+    const { records } = await db.query(type, { limit: 100000 });
+    for (const record of records) {
+      const uuid = record.fields?.uniqueID?.value;
+      if (uuid && ids.has(uuid)) targets.set(uuid, record);
+    }
   }
-  if (lineageBatch) filtered = filtered.filter((r) => refToRecordName(r.fields?.lineageBatch?.value) === lineageBatch);
-  if (sourceRecord) filtered = filtered.filter((r) => r.fields?.sourceRecord?.value === sourceRecord || refToRecordName(r.fields?.target?.value) === sourceRecord);
-  if (targetRecord) filtered = filtered.filter((r) => refToRecordName(r.fields?.target?.value) === targetRecord || r.fields?.mergeSurvivor?.value === targetRecord || r.fields?.mergeDiscarded?.value === targetRecord);
-  filtered.sort((a, b) => {
-    const ta = numericTimestamp(timestampOf(a));
-    const tb = numericTimestamp(timestampOf(b));
-    return tb - ta;
-  });
-  return filtered.slice(0, limit);
+  return targets;
 }
 
 function numericTimestamp(v) {
@@ -96,9 +114,7 @@ export async function getSubEntriesForEntry(entryRecordName) {
 function subEntrySummary(sub) {
   const f = sub.fields || {};
   const split = f.changeKeyValuesForFormatString?.value;
-  const fieldName = humanizePropertyKey(
-    f.changeKey?.value || f.changedKeyInChangeObject?.value || f.fieldName?.value
-  );
+  const fieldName = propertyKey(f.changeKey?.value || f.changedKeyInChangeObject?.value || f.fieldName?.value);
   let oldValue = f.oldValue?.value ?? '';
   let newValue = f.newValue?.value ?? '';
   if (split && typeof split === 'string' && split.includes('#####')) {
@@ -122,49 +138,49 @@ function subEntryKind(sub) {
 }
 
 /**
- * One-line natural-language description of a sub-entry, e.g.
- *   "Last name changed from 'مراد' to 'مهدي'"
- *   "First name added: 'غالب'"
- *   "Person added"
+ * One-line description of a sub-entry in the reader's language, e.g.
+ *   "Last name: Oak → Elm" · "Birth added" · "Person deleted"
  */
-export function subEntryDescription(sub, fallbackEntityName) {
+export function subEntryDescription(sub, fallbackEntityName, t) {
   const kind = subEntryKind(sub);
   const f = sub.fields || {};
   const { fieldName, oldValue, newValue } = subEntrySummary(sub);
-  const entity = f.changeObjectEntityName?.value || fallbackEntityName || 'Record';
   const key = f.changeKey?.value || '';
-  const isEntityLevel = !key || /_ChangeLogKey$/.test(key);
+  // Whole-record entries: "_Person_ChangeLog_Added", "Fact '%@' added", or no key at all.
+  const isRecordLevel = !fieldName || /%@/.test(key) || /_ChangeLogKey$|_ChangeLog_(Added|Deleted)$/.test(key) || / (added|deleted|removed)$/.test(key);
+  const type = recordTypeName(t, f.changeObjectEntityName?.value || fallbackEntityName);
+  const name = isRecordLevel
+    ? [type, readableName(oldValue || newValue)].filter(Boolean).join(' ')
+    : fieldText(t, fieldName);
 
   if (kind === 'Add') {
-    if (isEntityLevel) return `${entity} added`;
-    if (newValue) return `${fieldName} added: ${quote(newValue)}`;
-    return `${fieldName} added`;
+    return !isRecordLevel && newValue
+      ? t('changeLogPage.addedValue', { field: name, value: newValue })
+      : t('changeLogPage.added', { name });
   }
   if (kind === 'Delete') {
-    if (isEntityLevel) return `${entity} deleted`;
-    if (oldValue) return `${fieldName} deleted (was ${quote(oldValue)})`;
-    return `${fieldName} deleted`;
+    return !isRecordLevel && oldValue
+      ? t('changeLogPage.deletedValue', { field: name, value: oldValue })
+      : t('changeLogPage.deleted', { name });
   }
-  if (kind === 'ResolvedConflict') return `${fieldName} conflict resolved`;
-  // Change
-  return `${fieldName} changed from ${quote(oldValue)} to ${quote(newValue)}`;
+  if (kind === 'ResolvedConflict') return t('changeLogPage.conflictResolved', { field: name });
+  if (isRecordLevel) return t('changeLogPage.changed', { name });
+  if (!oldValue && newValue) return t('changeLogPage.setValue', { field: name, value: newValue });
+  if (oldValue && !newValue) return t('changeLogPage.clearedValue', { field: name, value: oldValue });
+  if (!oldValue && !newValue) return t('changeLogPage.changed', { name });
+  return t('changeLogPage.changedValue', { field: name, from: oldValue, to: newValue });
 }
 
-function quote(v) {
-  if (v == null || v === '') return "'No Value'";
-  return `'${v}'`;
+/** Imported placeholders and ids are not names. */
+function readableName(value) {
+  const text = String(value || '').trim();
+  return /^_|%@|^[0-9A-F]{8}-/i.test(text) ? '' : text;
 }
 
-function humanizePropertyKey(raw) {
-  if (!raw) return 'Field';
-  // _Person_ChangeLogPropertyKey_FirstName  →  "First Name"
-  // _Family_ChangeLogPropertyKey_MarriageDate → "Marriage Date"
-  const cleaned = String(raw)
-    .replace(/^_/, '')
-    .replace(/^[A-Za-z]+_ChangeLogPropertyKey_/, '')
-    .replace(/^[A-Za-z]+_ChangeLogKey$/, 'Record')
-    .replace(/_/g, ' ');
-  return cleaned.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
+/** "_Person_ChangeLogPropertyKey_FirstName" and "firstName" are one field. */
+function propertyKey(raw) {
+  const key = String(raw || '').replace(/^_?[A-Za-z]+_ChangeLogPropertyKey_/, '');
+  return key.charAt(0).toLowerCase() + key.slice(1);
 }
 
 export function timestampMillis(entry) {

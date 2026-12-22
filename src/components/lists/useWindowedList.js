@@ -76,6 +76,9 @@ export function useWindowedList({
   const headerEl = useRef(/** @type {HTMLElement | null} */(null));
   const pendingFocus = useRef(/** @type {string | null} */(null));
   const revealedId = useRef(/** @type {string | null} */(null));
+  // The row a reveal is still homing in on; null once it is on screen at its
+  // measured position, or once the user scrolls for themselves.
+  const settlingId = useRef(/** @type {string | null} */(null));
 
   const scrollRef = useCallback((el) => {
     scrollElRef.current = el;
@@ -148,7 +151,10 @@ export function useWindowedList({
       if (pos) out.push(pos);
     }
     return out;
-  }, [renderAll, focusedId, activeId, orderedRowIds, positions]);
+    // `probing` belongs here: without it the empty list computed while the
+    // scroller was unmeasured outlived the measurement, so no row carried the
+    // tab stop and Tab skipped the list.
+  }, [renderAll, probing, focusedId, activeId, orderedRowIds, positions]);
 
   const slice = useMemo(() => sliceListLayout(layout, {
     scrollTop,
@@ -223,13 +229,15 @@ export function useWindowedList({
   const scrollRowIntoView = useCallback((id) => {
     const el = scrollElRef.current;
     const pos = positions.get(id);
-    if (!el || !pos) return;
+    if (!el || !pos) return false;
     const next = scrollTopToReveal(layout, pos[0], pos[1], {
       scrollTop: el.scrollTop,
       viewportHeight: el.clientHeight,
       stickyHeaderHeight: headerHeight,
     });
-    if (next != null) el.scrollTop = next;
+    if (next == null) return false;
+    el.scrollTop = next;
+    return true;
   }, [layout, positions, headerHeight]);
 
   const scrollToTop = useCallback(() => {
@@ -239,12 +247,33 @@ export function useWindowedList({
 
   // A route that selects a person expects the list to reveal it. Only fires
   // when the active row changes, so it never fights a scrolling user.
+  //
+  // One scroll is not enough: the first one aims with estimated row heights,
+  // and on a long list of tall rows that lands thousands of pixels short. The
+  // rows it lands on are then measured, the layout moves, and this effect runs
+  // again (scrollRowIntoView changes with the layout) until the row is on
+  // screen at its measured position.
   useEffect(() => {
     if (!activeId || !(viewportHeight != null && viewportHeight > 0)) return;
-    if (revealedId.current === activeId) return;
-    revealedId.current = activeId;
-    scrollRowIntoView(activeId);
-  }, [activeId, viewportHeight, scrollRowIntoView]);
+    if (revealedId.current !== activeId) {
+      revealedId.current = activeId;
+      settlingId.current = activeId;
+    }
+    if (settlingId.current !== activeId) return;
+    const moved = scrollRowIntoView(activeId);
+    if (!moved && (short || measured.rows.has(activeId))) settlingId.current = null;
+  }, [activeId, viewportHeight, scrollRowIntoView, short, measured]);
+
+  // The user scrolling, pressing or typing in the list ends the homing: from
+  // then on the position is theirs.
+  useEffect(() => {
+    const el = scrollEl;
+    if (!el) return undefined;
+    const stop = () => { settlingId.current = null; };
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    events.forEach((type) => el.addEventListener(type, stop, { passive: true }));
+    return () => events.forEach((type) => el.removeEventListener(type, stop));
+  }, [scrollEl]);
 
   // Focus a row that arrow-key navigation asked for once it has mounted. It
   // always mounts, because `focusedId` pins it into the slice.

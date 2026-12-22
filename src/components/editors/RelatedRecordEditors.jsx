@@ -3,7 +3,7 @@ import { Button } from '../ui/Button.jsx';
 import { getAppDataClient } from '../../lib/data/AppDataClient.js';
 import { logRecordCreated, logRecordDeleted, saveWithChangeLog } from '../../lib/changeLog.js';
 import { createWithChangeLog, deleteWithChangeLog } from '../../lib/recordWrite.js';
-import { readRef, writeRef } from '../../lib/schema.js';
+import { readConclusionType, readRef, writeRef } from '../../lib/schema.js';
 import { personSummary, familySummary, placeSummary, sourceSummary } from '../../models/index.js';
 import { affiliationLevelLabel, affiliationName } from '../../lib/tribalAffiliations.js';
 import {
@@ -22,11 +22,15 @@ import {
 import {
   EVIDENCE_CONFIDENCE,
   EVIDENCE_CONFIDENCE_LABELS,
-  evidenceSummary,
   readCitationEvidence,
   writeCitationEvidenceFields,
 } from '../../lib/citationEvidence.js';
-import { BdiText } from '../BdiText.jsx';
+import { eventTypeLabel, localizeTypeOptions } from '../../lib/catalogs.js';
+import { compareStrings, formatDateTime } from '../../lib/i18n.js';
+import { localizeNoName } from '../../lib/personDisplayName.js';
+import { recordTypeName } from '../../lib/recordText.js';
+import { formatEventDate } from '../../utils/formatDate.js';
+import { Sheet } from '../ui/Sheet.jsx';
 import { useEditorReadMode } from './EditorMode.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { generateId } from '../../lib/ids.js';
@@ -36,9 +40,12 @@ import { DictationButton } from '../ui/DictationButton.jsx';
 const MEDIA_TYPES = ['MediaPicture', 'MediaPDF', 'MediaURL', 'MediaAudio', 'MediaVideo'];
 const CITABLE_TARGET_TYPES = ['Person', 'Family', 'Place', 'PersonEvent', 'FamilyEvent', 'PersonFact', 'TribalAffiliation', 'TribalAffiliationRelation', ...MEDIA_TYPES];
 
-const inputClass = formClasses.inputCompact;
-const buttonClass = formClasses.buttonSecondary;
-const primaryButtonClass = formClasses.buttonFilled;
+const inputClass = formClasses.input;
+
+function certaintyLabel(t, value) {
+  if (value === CERTAINTY.DONT_KNOW) return '—';
+  return t(`related.certainty.${value}`, { defaultValue: CERTAINTY_LABELS[value] || value });
+}
 
 function uuid(prefix) {
   return generateId(prefix);
@@ -62,7 +69,7 @@ function stripConclusionId(value) {
 
 export function recordDisplayLabel(record) {
   if (!record) return '';
-  if (record.recordType === 'Person') return personSummary(record)?.fullName || record.recordName;
+  if (record.recordType === 'Person') return localizeNoName(personSummary(record)?.fullName || '') || record.recordName;
   if (record.recordType === 'Family') return familySummary(record)?.familyName || fieldText(record, ['cached_familyName']) || record.recordName;
   if (record.recordType === 'Place') return placeSummary(record)?.displayName || placeSummary(record)?.name || record.recordName;
   if (record.recordType === 'Source') return sourceSummary(record)?.title || record.recordName;
@@ -74,14 +81,14 @@ export function recordDisplayLabel(record) {
   }
   if (record.recordType?.startsWith('Media')) return fieldText(record, ['caption', 'title', 'filename', 'fileName', 'url']) || record.recordName;
   if (record.recordType === 'PersonFact') {
-    return [fieldText(record, ['description', 'value', 'text']), fieldText(record, ['date'])]
+    return [eventTypeLabel(readConclusionType(record), ''), fieldText(record, ['description', 'value', 'text']), formatEventDate(fieldText(record, ['date']))]
       .filter(Boolean)
-      .join(' - ') || record.recordName;
+      .join(', ') || record.recordName;
   }
   if (record.recordType === 'PersonEvent' || record.recordType === 'FamilyEvent') {
-    return [fieldText(record, ['eventType', 'type', 'description']), fieldText(record, ['date'])]
+    return [eventTypeLabel(readConclusionType(record), '') || fieldText(record, ['description']), formatEventDate(fieldText(record, ['date']))]
       .filter(Boolean)
-      .join(' - ') || record.recordName;
+      .join(', ') || record.recordName;
   }
   return fieldText(record, ['title', 'name', 'text', 'description']) || record.recordName;
 }
@@ -90,28 +97,29 @@ async function loadRecordPool(types) {
   const client = getAppDataClient();
   const rows = await Promise.all(types.map((type) => client.records.query(type, { limit: 100000 })));
   const records = rows.flatMap((row) => row.records);
-  records.sort((a, b) => recordDisplayLabel(a).localeCompare(recordDisplayLabel(b)));
+  records.sort((a, b) => compareStrings(recordDisplayLabel(a), recordDisplayLabel(b)));
   return records;
 }
 
 function Empty({ title, hint }) {
-  return (
-    <div className="text-center py-6">
-      <div className="text-sm text-foreground">{title}</div>
-      {hint && <div className="text-xs text-muted-foreground mt-1">{hint}</div>}
-    </div>
-  );
+  const readMode = useEditorReadMode();
+  return <p className="mb-3 text-sm text-muted-foreground">{readMode || !hint ? title : hint}</p>;
 }
+
+/** Attached records, separated by a hairline: they sit inside a section card already. */
+const ROWS_CLASS = 'mb-3 divide-y divide-border';
 
 function RelationRow({ rel, target, label, typeLabel, children, onRemove, onLineage }) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-md bg-secondary/30 border border-border/60 p-2.5">
+    <div className="py-3 first:pt-0">
       <div className="flex items-center gap-2">
-        <span className="text-xs text-muted-foreground min-w-20">{typeLabel || target?.recordType || t('related.record', { defaultValue: 'Record' })}</span>
-        <span className="text-sm flex-1 min-w-0 truncate"><BdiText>{label || recordDisplayLabel(target) || readRef(rel.fields?.target) || rel.recordName}</BdiText></span>
-        {onLineage && <button onClick={onLineage} className="text-xs text-muted-foreground hover:underline">{t('related.viewLineage', { defaultValue: 'View lineage' })}</button>}
-        <button onClick={onRemove} className="text-xs text-destructive-text hover:underline" title={t('related.detachHint', { defaultValue: 'Detach this citation. The source record will not be deleted.' })}>{t('related.detach', { defaultValue: 'Detach' })}</button>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium"><bdi>{label || recordDisplayLabel(target) || t('related.missingRecord')}</bdi></div>
+          <div className="text-xs text-muted-foreground">{typeLabel}</div>
+        </div>
+        {onLineage ? <Button variant="ghost" onClick={onLineage}>{t('related.viewLineage')}</Button> : null}
+        <Button variant="ghost" className="text-destructive-text" onClick={onRemove} title={t('related.detachHint')}>{t('related.detach')}</Button>
       </div>
       {children}
     </div>
@@ -214,11 +222,11 @@ export function MediaRelationsEditor({ ownerRecordName, ownerRecordType, onChang
     <div>
       {relations.length === 0 ? (
         <Empty
-          title={t('related.noMedia', { defaultValue: 'No media attached' })}
-          hint={emptyHint || t('related.noMediaHint', { defaultValue: 'Attach media records to this entry.' })}
+          title={t('related.noMedia')}
+          hint={emptyHint || t('related.noMediaHint')}
         />
       ) : (
-        <div className="space-y-2 mb-3">
+        <div className={ROWS_CLASS}>
           {relations.map(({ rel, target }) => {
             const isPicture = target?.recordType === 'MediaPicture';
             const isEntry = supportsEntryImage && isPicture && !!ownerThumb && ownerThumb === mediaPictureIdentifier(target);
@@ -227,16 +235,14 @@ export function MediaRelationsEditor({ ownerRecordName, ownerRecordType, onChang
                 key={rel.recordName}
                 rel={rel}
                 target={target}
-                typeLabel={target?.recordType?.replace('Media', '') || 'Media'}
+                typeLabel={recordTypeName(t, target?.recordType || 'MediaRelation')}
                 onRemove={() => removeRelation(rel)}
               >
                 {supportsEntryImage && isPicture && (
                   <div className="mt-1.5">
-                    {isEntry ? (
-                      <button onClick={() => setEntryImage(target, false)} className="text-xs text-interactive hover:underline" title={t('related.entryImageRemoveHint', { defaultValue: 'Stop using this picture as the entry image.' })}>{t('related.entryImageRemove', { defaultValue: '★ Entry image — remove' })}</button>
-                    ) : (
-                      <button onClick={() => setEntryImage(target, true)} className="text-xs text-muted-foreground hover:underline" title={t('related.entryImageUseHint', { defaultValue: 'Use this picture as the profile/entry image.' })}>{t('related.entryImageUse', { defaultValue: 'Use as entry image' })}</button>
-                    )}
+                    <Button variant="ghost" className={isEntry ? 'text-interactive' : undefined} onClick={() => setEntryImage(target, !isEntry)} title={isEntry ? t('related.entryImageRemoveHint') : t('related.entryImageUseHint')}>
+                      {isEntry ? t('related.entryImageRemove') : t('related.entryImageUse')}
+                    </Button>
                   </div>
                 )}
               </RelationRow>
@@ -244,19 +250,19 @@ export function MediaRelationsEditor({ ownerRecordName, ownerRecordType, onChang
           })}
         </div>
       )}
-      <Composer className="grid grid-cols-1 gap-2 sm:grid-cols-[130px_1fr_auto]">
-        <select value={mediaType} onChange={(e) => { setMediaType(e.target.value); setMediaId(''); }} className={inputClass} aria-label={t('related.mediaType', { defaultValue: 'Media type' })}>
-          {MEDIA_TYPES.map((type) => <option key={type} value={type}>{type.replace('Media', '')}</option>)}
+      <Composer className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr_auto]">
+        <select value={mediaType} onChange={(e) => { setMediaType(e.target.value); setMediaId(''); }} className={inputClass} aria-label={t('related.mediaType')}>
+          {MEDIA_TYPES.map((type) => <option key={type} value={type}>{recordTypeName(t, type)}</option>)}
         </select>
-        <select value={mediaId} onChange={(e) => setMediaId(e.target.value)} className={inputClass} aria-label={t('related.mediaRecord', { defaultValue: 'Media record' })} dir="auto">
-          <option value="">{t('related.selectMedia', { defaultValue: 'Select media…' })}</option>
+        <select value={mediaId} onChange={(e) => setMediaId(e.target.value)} className={inputClass} aria-label={t('related.mediaRecord')} dir="auto">
+          <option value="">{t('related.selectMedia')}</option>
           {filteredMedia.map((record) => (
             <option key={record.recordName} value={record.recordName} disabled={attachedIds.has(record.recordName)}>
               {recordDisplayLabel(record)}
             </option>
           ))}
         </select>
-        <button onClick={addRelation} disabled={!mediaId || attachedIds.has(mediaId)} className={primaryButtonClass}>{t('related.attachNow', { defaultValue: 'Attach now' })}</button>
+        <Button className="h-10" onClick={addRelation} disabled={!mediaId || attachedIds.has(mediaId)}>{t('related.attachNow')}</Button>
       </Composer>
     </div>
   );
@@ -390,7 +396,7 @@ export function SourceCitationsEditor({ ownerRecordName, ownerRecordType, ownerR
     if (sortMode === 'certainty') return rows.sort((a, b) => certaintySortKey(b.rel) - certaintySortKey(a.rel));
     if (sortMode === 'date') return rows.sort((a, b) => String(b.target?.fields?.cached_date?.value || b.target?.fields?.date?.value || '').localeCompare(String(a.target?.fields?.cached_date?.value || a.target?.fields?.date?.value || '')));
     if (sortMode === 'page') return rows.sort((a, b) => String(a.rel.fields?.page?.value || '').localeCompare(String(b.rel.fields?.page?.value || ''), undefined, { numeric: true }));
-    return rows.sort((a, b) => recordDisplayLabel(a.target).localeCompare(recordDisplayLabel(b.target)));
+    return rows.sort((a, b) => compareStrings(recordDisplayLabel(a.target), recordDisplayLabel(b.target)));
   }, [relations, sortMode]);
 
   const showLineage = useCallback(async (rel) => {
@@ -403,28 +409,28 @@ export function SourceCitationsEditor({ ownerRecordName, ownerRecordType, ownerR
       {relations.length === 0 ? (
         <Empty
           title={ownerRole === 'source'
-            ? t('related.noReferencedEntries', { defaultValue: 'No referenced entries present' })
-            : t('related.noSourceCitations', { defaultValue: 'No source citations' })}
+            ? t('related.noReferencedEntries')
+            : t('related.noSourceCitations')}
           hint={ownerRole === 'source'
-            ? t('related.noReferencedEntriesHint', { defaultValue: 'Add entries assigned to this source.' })
-            : t('related.noSourceCitationsHint', { defaultValue: 'Attach sources that document this entry.' })}
+            ? t('related.noReferencedEntriesHint')
+            : t('related.noSourceCitationsHint')}
         />
       ) : (
         <>
           {relations.length > 1 ? (
             <label className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
-              {t('common.sort', { defaultValue: 'Sort' })}
-              <select value={sortMode} onChange={(e) => setSortMode(e.target.value)} className={inputClass} aria-label={t('common.sort', { defaultValue: 'Sort' })}>
+              {t('common.sort')}
+              <select value={sortMode} onChange={(e) => setSortMode(e.target.value)} className={inputClass} aria-label={t('common.sort')}>
                 <option value="title">{ownerRole === 'source'
-                  ? t('related.sortByTypeTitle', { defaultValue: 'By Type/Title' })
-                  : t('related.sortBySourceTitle', { defaultValue: 'By Source Title' })}</option>
-                <option value="certainty">{t('related.sortByCertainty', { defaultValue: 'By Certainty' })}</option>
-                <option value="date">{t('related.sortBySourceDate', { defaultValue: 'By Source Date' })}</option>
-                <option value="page">{t('related.sortByPage', { defaultValue: 'By Page Number' })}</option>
+                  ? t('related.sortByTypeTitle')
+                  : t('related.sortBySourceTitle')}</option>
+                <option value="certainty">{t('related.sortByCertainty')}</option>
+                <option value="date">{t('related.sortBySourceDate')}</option>
+                <option value="page">{t('related.sortByPage')}</option>
               </select>
             </label>
           ) : null}
-          <div className="space-y-2 mb-3">
+          <div className={ROWS_CLASS}>
             {orderedRelations.map(({ rel, target }) => {
               const draft = drafts[rel.recordName] || {};
               return (
@@ -432,103 +438,103 @@ export function SourceCitationsEditor({ ownerRecordName, ownerRecordType, ownerR
                   key={rel.recordName}
                   rel={rel}
                   target={target}
-                  typeLabel={target?.recordType || rel.fields?.targetType?.value || t('related.record', { defaultValue: 'Record' })}
-                  label={recordDisplayLabel(target) || readRef(rel.fields?.[relatedField])}
+                  typeLabel={recordTypeName(t, target?.recordType || rel.fields?.targetType?.value)}
+                  label={recordDisplayLabel(target)}
                   onRemove={() => removeRelation(rel)}
                   onLineage={() => showLineage(rel)}
                 >
-                  {evidenceSummary(rel) && (
-                    <div className="mt-1 text-2xs text-muted-foreground">{evidenceSummary(rel)}</div>
-                  )}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-[120px_1fr_auto] mt-2">
                     <input
                       value={draft.page || ''}
                       onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, page: e.target.value } }))}
                       className={inputClass}
-                      placeholder={t('related.page', { defaultValue: 'Page' })}
-                      aria-label={t('related.citationPage', { defaultValue: 'Citation page' })}
+                      placeholder={t('related.page')}
+                      aria-label={t('related.citationPage')}
                     />
                     <input
                       value={draft.citation || ''}
                       onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, citation: e.target.value } }))}
                       className={inputClass}
-                      placeholder={t('related.citationText', { defaultValue: 'Citation text' })}
-                      aria-label={t('related.citationText', { defaultValue: 'Citation text' })}
+                      placeholder={t('related.citationText')}
+                      aria-label={t('related.citationText')}
                     />
-                    <button onClick={() => saveRelation(rel)} className={buttonClass}>{t('related.saveCitation', { defaultValue: 'Save citation now' })}</button>
+                    <Button className="h-10" onClick={() => saveRelation(rel)}>{t('common.save')}</Button>
                   </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_150px] mt-2">
+                  <details className="mt-2">
+                    <summary className="inline-flex min-h-9 cursor-pointer items-center text-xs text-interactive">{t('related.evidenceDetails')}</summary>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_170px] mt-2">
                     <textarea
                       value={draft.transcription || ''}
                       onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, transcription: e.target.value } }))}
-                      className={`${inputClass} min-h-16 resize-y`}
-                      placeholder={t('related.transcription', { defaultValue: 'Transcription / excerpt' })}
-                      aria-label={t('related.citationTranscription', { defaultValue: 'Citation transcription' })}
+                      className={formClasses.textarea}
+                      placeholder={t('related.transcription')}
+                      aria-label={t('related.citationTranscription')}
                     />
                     <div className="space-y-2">
                       <select
                         value={draft.confidence || EVIDENCE_CONFIDENCE.UNKNOWN}
                         onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, confidence: e.target.value } }))}
                         className={inputClass}
-                        aria-label={t('related.evidenceConfidence', { defaultValue: 'Evidence confidence' })}
+                        aria-label={t('related.evidenceConfidence')}
                       >
-                        {Object.entries(EVIDENCE_CONFIDENCE_LABELS).map(([value, text]) => (
-                          <option key={value} value={value}>{t('related.confidenceOption', { level: t(`related.confidence.${value}`, { defaultValue: text }), defaultValue: `${text} confidence` })}</option>
+                        {Object.entries(EVIDENCE_CONFIDENCE_LABELS).map(([value]) => (
+                          <option key={value} value={value}>{value === EVIDENCE_CONFIDENCE.UNKNOWN ? t('related.confidenceUnset') : t('related.confidenceOption', { level: t(`related.confidence.${value}`) })}</option>
                         ))}
                       </select>
                       <input
                         value={draft.attribution || ''}
                         onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, attribution: e.target.value } }))}
                         className={inputClass}
-                        placeholder={t('related.attribution', { defaultValue: 'Attribution' })}
-                        aria-label={t('related.citationAttribution', { defaultValue: 'Citation attribution' })}
+                        placeholder={t('related.attribution')}
+                        aria-label={t('related.citationAttribution')}
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 mt-2" role="group" aria-label={t('related.citationCertainty', { defaultValue: 'Citation certainty' })}>
-                    {CERTAINTY_AXES.map(({ key, label, values }) => (
-                      <label key={key} className="text-2xs text-muted-foreground">
-                        <span className="block mb-0.5">{t('related.qualityAxis', { axis: t(`related.certaintyAxis.${key}`, { defaultValue: label }), defaultValue: `${label} quality` })}</span>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 mt-2" role="group" aria-label={t('related.citationCertainty')}>
+                    {CERTAINTY_AXES.map(({ key, values }) => (
+                      <label key={key} className="text-xs text-muted-foreground">
+                        <span className="block mb-0.5">{t('related.qualityAxis', { axis: t(`related.certaintyAxis.${key}`) })}</span>
                         <select
                           value={draft[key] || CERTAINTY.DONT_KNOW}
                           onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, [key]: e.target.value } }))}
                           className={inputClass}
                         >
                           {values.map((value) => (
-                            <option key={value} value={value}>{CERTAINTY_LABELS[value]}</option>
+                            <option key={value} value={value}>{certaintyLabel(t, value)}</option>
                           ))}
                           {!values.includes(draft[key]) && draft[key] ? (
-                            <option value={draft[key]}>{CERTAINTY_LABELS[draft[key]] || draft[key]}</option>
+                            <option value={draft[key]}>{certaintyLabel(t, draft[key])}</option>
                           ) : null}
                         </select>
                       </label>
                     ))}
                   </div>
+                  </details>
                 </RelationRow>
               );
             })}
           </div>
         </>
       )}
-      <Composer className="grid grid-cols-1 gap-2 sm:grid-cols-[130px_1fr_auto]">
+      <Composer className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr_auto]">
         <select value={selectedType} onChange={(e) => { setSelectedType(e.target.value); setSelectedId(''); }} className={inputClass} aria-label={ownerRole === 'source'
-          ? t('related.citationTargetType', { defaultValue: 'Citation target type' })
-          : t('related.citationSourceType', { defaultValue: 'Citation source type' })}>
-          {poolTypes.map((type) => <option key={type} value={type}>{type.replace('Media', '')}</option>)}
+          ? t('related.citationTargetType')
+          : t('related.citationSourceType')}>
+          {poolTypes.map((type) => <option key={type} value={type}>{recordTypeName(t, type)}</option>)}
         </select>
         <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} className={inputClass} aria-label={ownerRole === 'source'
-          ? t('related.citationTargetRecord', { defaultValue: 'Citation target record' })
-          : t('related.citationSourceRecord', { defaultValue: 'Citation source record' })} dir="auto">
+          ? t('related.citationTargetRecord')
+          : t('related.citationSourceRecord')} dir="auto">
           <option value="">{ownerRole === 'source'
-            ? t('related.selectTarget', { defaultValue: 'Select target…' })
-            : t('related.selectSource', { defaultValue: 'Select source…' })}</option>
+            ? t('related.selectTarget')
+            : t('related.selectSource')}</option>
           {filteredPool.map((record) => (
             <option key={record.recordName} value={record.recordName} disabled={attachedIds.has(record.recordName)}>
               {recordDisplayLabel(record)}
             </option>
           ))}
         </select>
-        <button onClick={addRelation} disabled={!selectedId || attachedIds.has(selectedId)} className={primaryButtonClass}>{t('related.attachNow', { defaultValue: 'Attach now' })}</button>
+        <Button className="h-10" onClick={addRelation} disabled={!selectedId || attachedIds.has(selectedId)}>{t('related.attachNow')}</Button>
       </Composer>
       {lineage && (
         <LineageDrawer lineage={lineage} onClose={() => setLineage(null)} />
@@ -543,46 +549,58 @@ function LineageDrawer({ lineage, onClose }) {
   const events = lineage?.events || [];
   const batch = lineage?.batch;
   const citation = relation ? readCitationEvidence(relation) : {};
+  const operationLabel = (value) => t(`related.lineage.operation.${value || 'unknown'}`, { defaultValue: t('related.lineage.operation.unknown') });
   return (
-    <div className="fixed inset-0 z-50 bg-black/30 flex justify-end" role="dialog" aria-modal="true">
-      <div className="h-full w-full max-w-lg overflow-auto border-l border-border bg-background p-5 shadow-xl">
-        <div className="flex items-center gap-3 mb-4">
-          <h3 className="text-base font-semibold flex-1">{t('related.lineage.title', { defaultValue: 'Citation lineage' })}</h3>
-          <button onClick={onClose} className={buttonClass}>{t('common.close', { defaultValue: 'Close' })}</button>
-        </div>
-        {lineage.loading ? (
-          <div className="text-sm text-muted-foreground">{t('related.lineage.loading', { defaultValue: 'Loading lineage…' })}</div>
-        ) : (
-          <div className="space-y-4">
-            <div className="rounded-md border border-border bg-card p-3">
-              <div className="text-xs text-muted-foreground mb-1">{t('related.lineage.citation', { defaultValue: 'Citation' })}</div>
-              <div className="text-sm">{t('related.lineage.source', { defaultValue: 'Source' })}: <BdiText>{recordDisplayLabel(lineage.source) || readRef(relation?.fields?.source) || t('common.unknown', { defaultValue: 'Unknown' })}</BdiText></div>
-              <div className="text-sm">{t('related.lineage.target', { defaultValue: 'Target' })}: <BdiText>{recordDisplayLabel(lineage.target) || readRef(relation?.fields?.target) || t('common.unknown', { defaultValue: 'Unknown' })}</BdiText></div>
-              {citation.page && <div className="text-sm">{t('related.page', { defaultValue: 'Page' })}: {citation.page}</div>}
-              {citation.citation && <div className="text-sm">{t('related.lineage.citation', { defaultValue: 'Citation' })}: {citation.citation}</div>}
-              {citation.transcription && <div className="text-sm">{t('related.lineage.transcriptionPresent', { defaultValue: 'Transcription present' })}</div>}
-            </div>
-            <div className="rounded-md border border-border bg-card p-3">
-              <div className="text-xs text-muted-foreground mb-1">{t('related.lineage.batch', { defaultValue: 'Batch' })}</div>
-              <div className="text-sm">{batch?.fields?.summary?.value || batch?.fields?.kind?.value || relation?.fields?.lineageOperation?.value || t('related.lineage.unknownOrigin', { defaultValue: 'Legacy / unknown origin' })}</div>
-              {batch?.fields?.sourceName?.value && <div className="text-xs text-muted-foreground mt-1">{batch.fields.sourceName.value}</div>}
-            </div>
-            <div>
-              <div className="text-xs font-medium text-muted-foreground mb-2">{t('related.lineage.timeline', { defaultValue: 'Timeline' })}</div>
-              {events.length === 0 ? (
-                <div className="text-sm text-muted-foreground">{t('related.lineage.unknownOrigin', { defaultValue: 'Legacy / unknown origin' })}</div>
-              ) : events.map((event) => (
-                <div key={event.recordName} className="rounded-md border border-border bg-card p-3 mb-2">
-                  <div className="text-sm font-medium">{event.fields?.eventType?.value || t('related.lineage.event', { defaultValue: 'event' })} · {event.fields?.operation?.value || t('related.lineage.unknownOperation', { defaultValue: 'unknown' })}</div>
-                  <div className="text-xs text-muted-foreground">{event.fields?.timestamp?.value || ''}</div>
-                  {event.fields?.details?.value && <div className="text-sm mt-1">{event.fields.details.value}</div>}
-                </div>
-              ))}
-            </div>
+    <Sheet
+      title={t('related.lineage.title')}
+      ariaLabel={t('related.lineage.title')}
+      scroll="card"
+      footer={<Button onClick={onClose}>{t('common.close')}</Button>}
+    >
+      {lineage.loading ? (
+        <p className="text-sm text-muted-foreground">{t('related.lineage.loading')}</p>
+      ) : (
+        <div className="space-y-5">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+            <LineageFact label={t('related.lineage.source')}>{recordDisplayLabel(lineage.source) || t('common.unknown')}</LineageFact>
+            <LineageFact label={t('related.lineage.target')}>{recordDisplayLabel(lineage.target) || t('common.unknown')}</LineageFact>
+            <LineageFact label={t('related.page')}>{citation.page}</LineageFact>
+            <LineageFact label={t('related.lineage.citation')}>{citation.citation}</LineageFact>
+            <LineageFact label={t('related.transcription')}>{citation.transcription}</LineageFact>
+            <LineageFact label={t('related.lineage.batch')}>
+              {operationLabel(relation?.fields?.lineageOperation?.value || batch?.fields?.kind?.value)}
+            </LineageFact>
+          </dl>
+          <div>
+            <h3 className="mb-2 text-sm font-medium">{t('related.lineage.timeline')}</h3>
+            {events.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t('related.lineage.unknownOrigin')}</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {events.map((event) => (
+                  <li key={event.recordName} className="py-2 text-sm">
+                    {t(`related.lineage.eventType.${event.fields?.eventType?.value || 'edited'}`, { defaultValue: event.fields?.eventType?.value || '' })}
+                    <div className="text-xs text-muted-foreground">
+                      {[formatDateTime(event.fields?.timestamp?.value), operationLabel(event.fields?.operation?.value)].filter(Boolean).join(' · ')}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function LineageFact({ label, children }) {
+  if (!children) return null;
+  return (
+    <>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words"><bdi>{children}</bdi></dd>
+    </>
   );
 }
 
@@ -604,7 +622,7 @@ export function AssociateRelationsEditor({ ownerRecordName, ownerRecordType, rel
       client.records.query('AssociateRelation', { referenceField: ownerField, referenceValue: ownerRecordName, limit: 100000 }),
       client.records.query('Person', { limit: 100000 }),
     ]);
-    const sortedPersons = personRows.records.sort((a, b) => recordDisplayLabel(a).localeCompare(recordDisplayLabel(b)));
+    const sortedPersons = personRows.records.sort((a, b) => compareStrings(recordDisplayLabel(a), recordDisplayLabel(b)));
     const personsById = new Map(sortedPersons.map((person) => [person.recordName, person]));
     setPersons(sortedPersons);
     setRelations(relRows.records.map((rel) => ({
@@ -623,7 +641,7 @@ export function AssociateRelationsEditor({ ownerRecordName, ownerRecordType, rel
 
   useEffect(() => { reload(); }, [reload]);
 
-  const relationLabel = useCallback((id) => relationTypes.find((type) => type.id === id)?.label || id || 'Associate', [relationTypes]);
+  const relationLabel = useCallback((id) => localizeTypeOptions(relationTypes).find((type) => type.id === id)?.label || id || t('record.type.AssociateRelation'), [relationTypes, t]);
 
   const addRelation = useCallback(async () => {
     if (!ownerRecordName || !typeId || !personId) return;
@@ -675,11 +693,11 @@ export function AssociateRelationsEditor({ ownerRecordName, ownerRecordType, rel
     <div>
       {relations.length === 0 ? (
         <Empty
-          title={t('related.noInfluential', { defaultValue: 'No influential persons' })}
-          hint={t('related.noInfluentialHint', { defaultValue: 'Attach witnesses, friends, neighbors, or other associated people.' })}
+          title={t('related.noInfluential')}
+          hint={t('related.noInfluentialHint')}
         />
       ) : (
-        <div className="space-y-2 mb-3">
+        <div className={ROWS_CLASS}>
           {relations.map(({ rel, target }) => {
             const draft = drafts[rel.recordName] || {};
             return (
@@ -690,50 +708,50 @@ export function AssociateRelationsEditor({ ownerRecordName, ownerRecordType, rel
                 typeLabel={relationLabel(draft.type)}
                 onRemove={() => removeRelation(rel)}
               >
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr_130px_auto] mt-2">
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-[160px_1fr_140px_auto] mt-2">
                   <select
                     value={draft.type || ''}
                     onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, type: e.target.value } }))}
                     className={inputClass}
-                    aria-label={t('related.associateType', { defaultValue: 'Associate relation type' })}
+                    aria-label={t('related.associateType')}
                   >
-                    <option value="">{t('related.selectRelationType', { defaultValue: 'Relation type…' })}</option>
-                    {relationTypes.map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
+                    <option value="">{t('related.selectRelationType')}</option>
+                    {localizeTypeOptions(relationTypes).map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
                   </select>
                   <select
                     value={draft.targetPerson || ''}
                     onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, targetPerson: e.target.value } }))}
                     className={inputClass}
-                    aria-label={t('related.associatePerson', { defaultValue: 'Associate person' })}
+                    aria-label={t('related.associatePerson')}
                     dir="auto"
                   >
-                    <option value="">{t('related.selectPerson', { defaultValue: 'Select person…' })}</option>
+                    <option value="">{t('related.selectPerson')}</option>
                     {persons.map((person) => <option key={person.recordName} value={person.recordName}>{recordDisplayLabel(person)}</option>)}
                   </select>
                   <input
                     value={draft.date || ''}
                     onChange={(e) => setDrafts((state) => ({ ...state, [rel.recordName]: { ...draft, date: e.target.value } }))}
                     className={inputClass}
-                    placeholder={t('common.date', { defaultValue: 'Date' })}
-                    aria-label={t('related.associateDate', { defaultValue: 'Associate relation date' })}
+                    placeholder={t('common.date')}
+                    aria-label={t('related.associateDate')}
                   />
-                  <button onClick={() => saveRelation(rel)} disabled={!draft.type || !draft.targetPerson} className={buttonClass}>{t('related.saveRelation', { defaultValue: 'Save relation now' })}</button>
+                  <Button className="h-10" onClick={() => saveRelation(rel)} disabled={!draft.type || !draft.targetPerson}>{t('common.save')}</Button>
                 </div>
               </RelationRow>
             );
           })}
         </div>
       )}
-      <Composer className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr_130px_auto]">
-        <select value={typeId} onChange={(e) => setTypeId(e.target.value)} className={inputClass} aria-label={t('related.newAssociateType', { defaultValue: 'New associate relation type' })}>
-          {relationTypes.map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
+      <Composer className="grid grid-cols-1 gap-2 md:grid-cols-[160px_1fr_140px_auto]">
+        <select value={typeId} onChange={(e) => setTypeId(e.target.value)} className={inputClass} aria-label={t('related.newAssociateType')}>
+          {localizeTypeOptions(relationTypes).map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
         </select>
-        <select value={personId} onChange={(e) => setPersonId(e.target.value)} className={inputClass} aria-label={t('related.newAssociatePerson', { defaultValue: 'New associate person' })} dir="auto">
-          <option value="">{t('related.selectPerson', { defaultValue: 'Select person…' })}</option>
+        <select value={personId} onChange={(e) => setPersonId(e.target.value)} className={inputClass} aria-label={t('related.newAssociatePerson')} dir="auto">
+          <option value="">{t('related.selectPerson')}</option>
           {persons.map((person) => <option key={person.recordName} value={person.recordName}>{recordDisplayLabel(person)}</option>)}
         </select>
-        <input value={newDate} onChange={(e) => setNewDate(e.target.value)} className={inputClass} placeholder={t('related.dateOptional', { defaultValue: 'Date (optional)' })} aria-label={t('related.newAssociateDate', { defaultValue: 'New associate relation date' })} />
-        <button onClick={addRelation} disabled={!personId || !typeId} className={primaryButtonClass}>{t('related.attachNow', { defaultValue: 'Attach now' })}</button>
+        <input value={newDate} onChange={(e) => setNewDate(e.target.value)} className={inputClass} placeholder={t('related.dateOptional')} aria-label={t('related.newAssociateDate')} />
+        <Button className="h-10" onClick={addRelation} disabled={!personId || !typeId}>{t('related.attachNow')}</Button>
       </Composer>
     </div>
   );
@@ -742,12 +760,15 @@ export function AssociateRelationsEditor({ ownerRecordName, ownerRecordType, rel
 export function NotesEditor({ ownerRecordName, ownerRecordType, onChanged }) {
   const { t } = useTranslation();
   const [notes, setNotes] = useState([]);
+  // Removing the last note still has to be saved.
+  const [storedCount, setStoredCount] = useState(0);
   const [saving, setSaving] = useState(false);
   const ownerField = ownerRecordType.toLowerCase();
 
   const reload = useCallback(async () => {
     if (!ownerRecordName) return;
     const { records } = await getAppDataClient().records.query('Note', { referenceField: ownerField, referenceValue: ownerRecordName, limit: 100000 });
+    setStoredCount(records.length);
     setNotes(records.map((record) => ({
       recordName: record.recordName,
       title: record.fields?.title?.value || '',
@@ -800,43 +821,41 @@ export function NotesEditor({ ownerRecordName, ownerRecordType, onChanged }) {
     <div>
       {notes.length === 0 ? (
         <Empty
-          title={t('related.noNotes', { defaultValue: 'No notes present' })}
-          hint={t('related.noNotesHint', { defaultValue: 'Add notes directly from this editor.' })}
+          title={t('related.noNotes')}
+          hint={t('related.noNotesHint')}
         />
       ) : (
-        <div className="space-y-2 mb-3">
+        <div className={ROWS_CLASS}>
           {notes.map((note, index) => (
-            <div key={note.recordName || index} className="rounded-md bg-secondary/30 border border-border/60 p-2.5">
+            <div key={note.recordName || index} className="py-3 first:pt-0">
               <input
                 value={note.title}
                 onChange={(e) => setNotes((items) => items.map((item, i) => i === index ? { ...item, title: e.target.value } : item))}
                 className={inputClass}
-                placeholder={t('common.title', { defaultValue: 'Title' })}
-                aria-label={t('related.noteTitle', { defaultValue: 'Note title' })}
+                placeholder={t('common.title')}
+                aria-label={t('related.noteTitle')}
               />
               <textarea
                 value={note.text}
                 onChange={(e) => setNotes((items) => items.map((item, i) => i === index ? { ...item, text: e.target.value } : item))}
-                className={`${inputClass} mt-2 resize-y`}
+                className={`${formClasses.textarea} mt-2`}
                 rows={3}
-                placeholder={t('related.noteText', { defaultValue: 'Note text' })}
-                aria-label={t('related.noteText', { defaultValue: 'Note text' })}
+                placeholder={t('related.noteText')}
+                aria-label={t('related.noteText')}
               />
-              <div className="mt-1.5 text-end">
+              <div className="mt-2 flex items-center justify-end gap-2">
                 <DictationButton value={note.text} onChange={(text) => setNotes((items) => items.map((item, i) => i === index ? { ...item, text } : item))} />
-              </div>
-              <div className="text-end mt-2">
-                <button onClick={() => setNotes((items) => items.filter((_, i) => i !== index))} className="text-xs text-destructive-text hover:underline">{t('related.stageRemoval', { defaultValue: 'Stage removal' })}</button>
+                <Button variant="ghost" className="text-destructive-text" onClick={() => setNotes((items) => items.filter((_, i) => i !== index))}>{t('common.remove')}</Button>
               </div>
             </div>
           ))}
         </div>
       )}
       <Composer className="flex gap-2">
-        <button onClick={() => setNotes((items) => [...items, { title: '', text: '' }])} className={primaryButtonClass}>{t('related.stageNote', { defaultValue: 'Stage note' })}</button>
-        <Button variant="primary" size="sm" onClick={saveNotes} disabled={saving}>
-          {saving ? t('common.saving', { defaultValue: 'Saving…' }) : t('related.saveNotes', { defaultValue: 'Save notes' })}
-        </Button>
+        <Button className="h-10 fine:h-8" onClick={() => setNotes((items) => [...items, { title: '', text: '' }])}>{t('related.addNote')}</Button>
+        {notes.length || storedCount ? <Button className="h-10 fine:h-8" onClick={saveNotes} disabled={saving}>
+          {saving ? t('common.saving') : t('related.saveNotes')}
+        </Button> : null}
       </Composer>
     </div>
   );

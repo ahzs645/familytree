@@ -6,6 +6,7 @@ import { originLabel, originColors } from './constants.js';
 import { cn } from '../../lib/utils.js';
 import { formatDecimal, formatInteger, formatList } from '../../lib/i18n.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { gregorianDateText } from '../../lib/genealogyDate.js';
 
 const SECTION = 'border-b border-border px-5 py-4 last:border-b-0';
 const SECTION_TITLE = 'mb-2 text-sm font-semibold';
@@ -43,7 +44,7 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
     const peopleWithLifespan = dataSource.map(p => {
       if (!p.birth) return null;
       // Extract 4 digit year from potentially messy GEDCOM date strings
-      const bMatch = p.birth.match(/\d{4}/);
+      const bMatch = gregorianDateText(p.birth).match(/\d{4}/);
       
       if (!bMatch) return null;
       const bYear = parseInt(bMatch[0], 10);
@@ -51,7 +52,7 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
       let dYear;
       let isLiving = false;
       if (p.death) {
-        const dMatch = p.death.match(/\d{4}/);
+        const dMatch = gregorianDateText(p.death).match(/\d{4}/);
         if (!dMatch) return null;
         dYear = parseInt(dMatch[0], 10);
       } else {
@@ -121,8 +122,8 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
       if (p.place || p.deathPlace) withPlace++;
 
       if (p.birth && p.death) {
-        const bMatch = p.birth.match(/\d{4}/);
-        const dMatch = p.death.match(/\d{4}/);
+        const bMatch = gregorianDateText(p.birth).match(/\d{4}/);
+        const dMatch = gregorianDateText(p.death).match(/\d{4}/);
         if (bMatch && dMatch) {
           const age = parseInt(dMatch[0], 10) - parseInt(bMatch[0], 10);
           if (age >= 0 && age <= 120) {
@@ -212,7 +213,7 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
         }
 
         const getYear = (dateStr) => {
-          const m = dateStr ? dateStr.match(/\d{4}/) : null;
+          const m = dateStr ? gregorianDateText(dateStr).match(/\d{4}/) : null;
           return m ? parseInt(m[0], 10) : null;
         };
 

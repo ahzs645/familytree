@@ -6,15 +6,19 @@ import { getAppDataClient } from './data/AppDataClient.js';
 import { refToRecordName } from './recordRef.js';
 import { compareIssues, makeValidationIssue } from './validationIssues.js';
 import { personSummary } from '../models/index.js';
+import { gregorianDateText } from './genealogyDate.js';
+import { getCurrentLocalization } from './i18n.js';
+import { localizeNoName } from './personDisplayName.js';
+import { translate } from './translate.js';
 
 function parseDate(s) {
   if (!s) return null;
-  const m = String(s).match(/(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/);
+  const m = gregorianDateText(s).match(/(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/);
   if (!m) return null;
   return new Date(parseInt(m[1], 10), parseInt(m[2] || '1', 10) - 1, parseInt(m[3] || '1', 10));
 }
 function yearOf(s) {
-  const m = String(s || '').match(/(\d{4})/);
+  const m = gregorianDateText(s).match(/(\d{4})/);
   return m ? parseInt(m[1], 10) : null;
 }
 
@@ -81,26 +85,25 @@ export async function runPlausibilityChecks(config) {
 
   for (const p of persons) {
     const f = p.fields || {};
-    const sum = personSummary(p);
     const by = yearOf(f.cached_birthDate?.value);
     const dy = yearOf(f.cached_deathDate?.value);
     if (enabled['death-before-birth'] && by && dy && dy < by) {
-      warnings.push(rule('death-before-birth', 'high', p, `${sum.fullName}: died (${dy}) before born (${by})`));
+      warnings.push(rule('death-before-birth', 'high', p, 'deathBeforeBirth', { birth: by, death: dy }));
     }
     if (enabled['lifespan-over-120'] && by && dy && dy - by > thresholds.maxLifespan) {
-      warnings.push(rule('lifespan-over-120', 'medium', p, `${sum.fullName}: lifespan ${dy - by} years`));
+      warnings.push(rule('lifespan-over-120', 'medium', p, 'lifespan', { age: dy - by }));
     }
     if (enabled['birth-year-suspicious'] && by && by < 1000) {
-      warnings.push(rule('birth-year-suspicious', 'low', p, `${sum.fullName}: birth year ${by} is suspiciously early`));
+      warnings.push(rule('birth-year-suspicious', 'low', p, 'birthYear', { birth: by }));
     }
     if (needEvents && (by || dy)) {
       for (const ev of eventsByPerson.get(p.recordName) || []) {
         const ey = yearOf(ev.fields?.date?.value);
         if (!ey) continue;
         if (by && ey < by - 1) {
-          warnings.push(rule('event-outside-lifespan', 'medium', p, `${sum.fullName}: an event dated ${ey} is before birth (${by})`));
+          warnings.push(rule('event-outside-lifespan', 'medium', p, 'eventBeforeBirth', { year: ey, birth: by }));
         } else if (dy && ey > dy + 1) {
-          warnings.push(rule('event-outside-lifespan', 'medium', p, `${sum.fullName}: an event dated ${ey} is after death (${dy})`));
+          warnings.push(rule('event-outside-lifespan', 'medium', p, 'eventAfterDeath', { year: ey, death: dy }));
         }
       }
     }
@@ -118,7 +121,7 @@ export async function runPlausibilityChecks(config) {
         if (!p) continue;
         const by = yearOf(p.fields?.cached_birthDate?.value);
         if (by && my - by < thresholds.minMarriageAge) {
-          warnings.push(rule('marriage-too-young', 'high', p, `${personSummary(p).fullName}: married at age ${my - by}`));
+          warnings.push(rule('marriage-too-young', 'high', p, my < by ? 'marriedBeforeBirth' : 'marriedYoung', { age: my - by, year: my, birth: by }));
         }
       }
     }
@@ -134,7 +137,7 @@ export async function runPlausibilityChecks(config) {
         const prevY = yearOf(ordered[i - 1].child.fields?.cached_birthDate?.value);
         const curY = yearOf(ordered[i].child.fields?.cached_birthDate?.value);
         if (prevY && curY && curY < prevY) {
-          warnings.push(rule('birth-order-mismatch', 'low', ordered[i].child, `${personSummary(ordered[i].child).fullName}: listed after a sibling born later (${prevY} → ${curY})`));
+          warnings.push(rule('birth-order-mismatch', 'low', ordered[i].child, 'birthOrder', { birth: curY, sibling: prevY }));
         }
       }
     }
@@ -150,13 +153,13 @@ export async function runPlausibilityChecks(config) {
         const pby = yearOf(parent.fields?.cached_birthDate?.value);
         const pdy = yearOf(parent.fields?.cached_deathDate?.value);
         if (enabled['parent-too-young'] && pby && cby - pby < thresholds.minParentAge) {
-          warnings.push(rule('parent-too-young', 'high', parent, `${personSummary(parent).fullName}: had child at age ${cby - pby}`));
+          warnings.push(rule('parent-too-young', 'high', parent, cby < pby ? 'childBeforeParent' : 'parentAge', { age: cby - pby, child: nameOf(child) }));
         }
         if (enabled['parent-too-old'] && pby && cby - pby > thresholds.maxParentAge) {
-          warnings.push(rule('parent-too-old', 'medium', parent, `${personSummary(parent).fullName}: had child at age ${cby - pby}`));
+          warnings.push(rule('parent-too-old', 'medium', parent, 'parentAge', { age: cby - pby, child: nameOf(child) }));
         }
         if (enabled['child-after-parent-death'] && pdy && cby > pdy + 1) {
-          warnings.push(rule('child-after-parent-death', 'high', parent, `${personSummary(parent).fullName}: child born ${cby - pdy} years after death`));
+          warnings.push(rule('child-after-parent-death', 'high', parent, 'childAfterDeath', { years: cby - pdy, child: nameOf(child) }));
         }
       }
     }
@@ -165,13 +168,25 @@ export async function runPlausibilityChecks(config) {
   return warnings.sort(compareIssues);
 }
 
-function rule(id, severity, record, message) {
+function nameOf(person) {
+  return localizeNoName(personSummary(person)?.fullName || '');
+}
+
+/** What an issue says without naming the person: "Died in 1890, before being born in 1901". */
+export function plausibilityText(issue, localization = getCurrentLocalization()) {
+  const { key, params } = issue.details;
+  return translate(`plausibility.message.${key}`, params, { localization });
+}
+
+function rule(id, severity, record, key, params) {
+  const details = { key, params, name: nameOf(record) };
   return makeValidationIssue({
     scope: 'plausibility',
     code: id,
     severity,
     recordName: record.recordName,
     recordType: record.recordType,
-    message,
+    message: `${details.name}: ${plausibilityText({ details })}`,
+    details,
   });
 }

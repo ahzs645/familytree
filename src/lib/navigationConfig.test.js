@@ -7,8 +7,10 @@ import {
   NAV_GROUP_META,
   NAV_PINNED,
   NAV_ROUTES,
-  findGroupForPath,
+  TAB_SETS,
   isLinkActive,
+  tabSetForPath,
+  visibleNavLinks,
 } from './navigationConfig.js';
 import { APP_FUNCTIONS, DEFAULT_FAVORITE_FUNCTIONS, functionByRoute } from './functionCatalog.js';
 import { ROUTE_MANIFEST } from '../routes/manifest.js';
@@ -46,24 +48,21 @@ describe('one navigation catalogue', () => {
     expect([...paletteRoutes].sort()).toEqual(APP_DESTINATIONS.map((d) => d.to).sort());
   });
 
-  it('keeps the two surfaces derived from the same array', () => {
-    // Sidebar = the entries that opted in; palette = all of them. Anything with
-    // `nav: null` is a deliberate palette-only call, listed here so promoting or
-    // demoting a route is a conscious edit rather than a silent drift.
-    const paletteOnly = APP_DESTINATIONS.filter((d) => d.nav == null).map((d) => d.to);
-    expect(paletteOnly.sort()).toEqual([
-      '/chart-split',
-      '/custom-types',
-      '/custom-validation',
-      '/globe',
-      '/lists',
-      '/maps-diagram',
-      '/person/new',
-      '/reference-numbering',
-      '/smart-filters',
-    ]);
+  it('makes everything without a sidebar link reachable from a tab row', () => {
+    const inTabs = new Set(TAB_SETS.flatMap((set) => set.routes));
+    const stranded = APP_DESTINATIONS.filter((d) => d.nav == null && !inTabs.has(d.to)).map((d) => d.to);
+    // Opened by the New person buttons on Home and Persons.
+    expect(stranded).toEqual(['/person/new']);
     expect(NAV_ROUTES).toEqual(navRoutes);
-    expect(navRoutes.length + paletteOnly.length).toBe(APP_DESTINATIONS.length);
+  });
+
+  it('gives every tab set exactly one sidebar link, its first tab', () => {
+    for (const set of TAB_SETS) {
+      expect(set.routes.filter((route) => navRoutes.includes(route)), set.id).toEqual([set.routes[0]]);
+      expect(set.routes.filter((route) => !paletteRoutes.includes(route)), set.id).toEqual([]);
+    }
+    const all = TAB_SETS.flatMap((set) => set.routes);
+    expect(new Set(all).size).toBe(all.length);
   });
 
   it('lists every destination exactly once', () => {
@@ -76,11 +75,6 @@ describe('catalogue integrity', () => {
   it('points every destination at a route the app renders', () => {
     const unresolved = APP_DESTINATIONS.map((d) => d.to).filter((to) => !routeResolves(to));
     expect(unresolved).toEqual([]);
-  });
-
-  it('resolves every alias used for active-link highlighting', () => {
-    const aliases = APP_DESTINATIONS.flatMap((d) => d.aliases || []);
-    expect(aliases.filter((to) => !routeResolves(to))).toEqual([]);
   });
 
   it('gives every entry an icon, a label and a known category', () => {
@@ -115,7 +109,6 @@ describe('catalogue integrity', () => {
 describe('retired /views shell', () => {
   it('advertises no /views/* route on either surface', () => {
     expect(APP_DESTINATIONS.filter((d) => d.to.startsWith('/views'))).toEqual([]);
-    expect(APP_DESTINATIONS.flatMap((d) => d.aliases || []).filter((a) => a.startsWith('/views'))).toEqual([]);
   });
 
   it('redirects every old /views URL to the canonical route', () => {
@@ -215,11 +208,14 @@ describe('retired duplicate route spellings', () => {
 
   it('still answers every retired URL', () => {
     expect([...RETIRED_PATHS].sort()).toEqual([
+      '/actions',
       '/anniversary-list',
       '/author-information',
       '/facts-list',
       '/family-search',
+      '/lists',
       '/marriage-list',
+      '/publish',
       '/statistic-maps',
     ]);
     // The redirect map and the manifest keep their own copies of the list;
@@ -234,6 +230,9 @@ describe('retired duplicate route spellings', () => {
     expect(retiredPathTarget('/author-information')).toBe('/author');
     expect(retiredPathTarget('/family-search')).toBe('/familysearch');
     expect(retiredPathTarget('/statistic-maps')).toBe('/maps-diagram');
+    expect(retiredPathTarget('/lists')).toBe('/persons');
+    expect(retiredPathTarget('/publish')).toBe('/export');
+    expect(retiredPathTarget('/actions', '?focus=contacts-import')).toBe('/export?focus=contacts-import');
     // A trailing slash is the same URL.
     expect(retiredPathTarget('/marriage-list/')).toBe('/marriages');
     // Unmapped input cannot loop back on itself.
@@ -283,15 +282,22 @@ describe('active-link matching', () => {
     const home = NAV_PINNED.find((l) => l.to === '/');
     expect(isLinkActive(home, '/')).toBe(true);
     expect(isLinkActive(home, '/persons')).toBe(false);
-    const persons = NAV_GROUPS[0].links.find((l) => l.to === '/persons');
+    const persons = NAV_PINNED.find((l) => l.to === '/persons');
     expect(isLinkActive(persons, '/persons')).toBe(true);
-    expect(isLinkActive(persons, '/persons/p1')).toBe(true);
+    expect(isLinkActive(persons, '/person/p1')).toBe(true);
   });
 
-  it('highlights Maps for the sibling views its own switcher reaches', () => {
-    expect(findGroupForPath('/globe')).toBe('viewsReports');
-    expect(findGroupForPath('/maps-diagram')).toBe('viewsReports');
-    expect(findGroupForPath('/persons')).toBe('people');
-    expect(findGroupForPath('/nowhere')).toBe(null);
+  it('highlights the shared link on every tab of its set', () => {
+    const maps = NAV_GROUPS.flatMap((g) => g.links).find((l) => l.to === '/map');
+    expect(['/map', '/globe', '/maps-diagram'].every((path) => isLinkActive(maps, path))).toBe(true);
+    expect(isLinkActive(maps, '/media')).toBe(false);
+    expect(tabSetForPath('/globe/')?.id).toBe('maps');
+    expect(tabSetForPath('/persons')).toBe(null);
+  });
+
+  it('opens the first tab still shown, and drops a link only when all are hidden', () => {
+    const maps = NAV_GROUPS.flatMap((g) => g.links).filter((l) => l.to === '/map');
+    expect(visibleNavLinks(maps, new Set(['/map']))[0].target).toBe('/globe');
+    expect(visibleNavLinks(maps, new Set(['/map', '/globe', '/maps-diagram']))).toEqual([]);
   });
 });

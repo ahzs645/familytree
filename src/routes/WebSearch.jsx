@@ -13,6 +13,7 @@ import { refValue } from '../lib/recordRef.js';
 import { readField, readRef } from '../lib/schema.js';
 import { listAllPersons } from '../lib/treeQuery.js';
 import { PageTitle } from '../components/ui/PageTitle.jsx';
+import { gregorianDateText } from '../lib/genealogyDate.js';
 
 const PROVIDERS = [
   { id: 'familysearch', label: 'FamilySearch' },
@@ -307,7 +308,7 @@ function enc(value) {
 }
 
 function year(value) {
-  const match = String(value || '').match(/\d{4}/);
+  const match = gregorianDateText(value).match(/\d{4}/);
   return match ? match[0] : '';
 }
 

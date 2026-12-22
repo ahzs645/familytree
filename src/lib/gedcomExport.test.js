@@ -60,7 +60,9 @@ describe('buildGedcom source citations', () => {
     ]));
 
     const gedcom = await buildGedcom();
-    expect(gedcom).toContain('1 SOUR @S1@\n2 PAGE 12\n2 TEXT household');
+    // Quoted text goes under DATA: a citation has no TEXT of its own when it
+    // points at a source record.
+    expect(gedcom).toContain('1 SOUR @S1@\n2 PAGE 12\n2 DATA\n3 TEXT household');
     expect(gedcom).toContain('2 SOUR @S1@\n3 PAGE 13');
   });
 });

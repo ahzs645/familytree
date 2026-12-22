@@ -54,6 +54,7 @@ import {
   sourcePage,
   storyPage,
 } from './website/render.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 export { DEFAULT_SITE_OPTIONS, validateSiteExport };
 
@@ -263,7 +264,7 @@ export async function buildSite(options = {}) {
 }
 
 function yearFromValue(value) {
-  const match = String(value || '').match(/-?\d{4}/);
+  const match = gregorianDateText(value).match(/-?\d{4}/);
   return match ? parseInt(match[0], 10) : null;
 }
 

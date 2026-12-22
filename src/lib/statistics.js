@@ -1,6 +1,7 @@
 import { computeRichStatistics, loadGenealogyMetricRecords, parseMetricYear } from './genealogyMetrics.js';
 import { Gender, familySummary, personSummary, placeSummary } from '../models/index.js';
 import { readField, readRef } from './schema.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 export async function computeStatistics(inputRecords = null) {
   const records = inputRecords || await loadGenealogyMetricRecords();
@@ -124,7 +125,7 @@ function recordsForMarriageMonth(records, month) {
 }
 
 function dateMonthName(value) {
-  const raw = String(value || '');
+  const raw = gregorianDateText(value);
   const match = raw.match(/\d{4}[-/](\d{1,2})[-/]\d{1,2}|\d{1,2}[-/]([A-Za-z]{3,}|\d{1,2})[-/]\d{4}/);
   if (!match) return '';
   const rawMonth = match[1] || match[2];

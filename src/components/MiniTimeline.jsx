@@ -5,9 +5,10 @@
  */
 import React, { useMemo } from 'react';
 import { eventTypeLabel } from '../lib/catalogs.js';
+import { gregorianDateText } from '../lib/genealogyDate.js';
 
 function yearOf(s) {
-  const m = String(s || '').match(/(\d{4})/);
+  const m = gregorianDateText(s).match(/(\d{4})/);
   return m ? parseInt(m[1], 10) : null;
 }
 

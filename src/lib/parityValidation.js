@@ -1,4 +1,5 @@
 import { readConclusionType, readField, readRef } from './schema.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 const PARITY_CHART_TYPES = [
   'ancestor',
@@ -155,7 +156,7 @@ function scopeSnapshot(scope, ctx) {
   const candidateRecords = ctx.byType[entityType] || [];
   return {
     recordName: scope.recordName,
-    name: readField(scope, ['scopeName', 'name'], scope.recordName),
+    name: fingerprint(readField(scope, ['scopeName', 'name'], scope.recordName)),
     entityType,
     identifier,
     decodedStatus: decoded?.status || 'missing',
@@ -195,7 +196,7 @@ function savedViewSnapshot(byType) {
       out.push({
         recordName: record.recordName,
         recordType: record.recordType,
-        title: readField(record, ['title', 'name'], ''),
+        title: fingerprint(readField(record, ['title', 'name'], '')),
         author: readField(record, ['author'], ''),
         hasBookData: Boolean(readField(record, ['bookData'])),
         bookStatus: decodedStatus(record.fields?.bookDataDecoded?.value),
@@ -259,7 +260,7 @@ function chartInputSignatures(byType, ctx, startPerson) {
     startPerson: startPerson ? {
       recordName: startPerson.recordName,
       uniqueID: readField(startPerson, ['uniqueID'], ''),
-      name: readField(startPerson, ['cached_fullName', 'firstName', 'lastName'], ''),
+      name: fingerprint(readField(startPerson, ['cached_fullName', 'firstName', 'lastName'], '')),
     } : null,
     ancestorNodes5: startPerson ? collectAncestorIds(startPerson.recordName, ctx, 5).size : 0,
     descendantNodes4: startPerson ? collectDescendantIds(startPerson.recordName, ctx, 4).size : 0,
@@ -376,7 +377,7 @@ function hasToken(record, fields, token) {
 }
 
 function parseYear(s) {
-  const m = String(s || '').match(/(\d{4})/);
+  const m = gregorianDateText(s).match(/(\d{4})/);
   return m ? Number.parseInt(m[1], 10) : null;
 }
 
@@ -385,7 +386,7 @@ function anniversaryRows(persons, monthDay) {
 }
 
 function dateMonthDay(value) {
-  const match = String(value || '').match(/(?:(\d{4})[-./])?(\d{1,2})[-./](\d{1,2})/);
+  const match = gregorianDateText(value).match(/(?:(\d{4})[-./])?(\d{1,2})[-./](\d{1,2})/);
   return match ? `${String(match[2]).padStart(2, '0')}-${String(match[3]).padStart(2, '0')}` : '';
 }
 
@@ -440,4 +441,14 @@ function compareValues(actual, expected, path, diffs) {
   for (const key of [...keys].sort()) {
     compareValues(actual[key], expected[key], `${path}/${key}`, diffs);
   }
+}
+
+/**
+ * Snapshots are committed, and the trees they describe are private: keep
+ * enough of a text to notice that it changed, and nothing of what it says.
+ */
+function fingerprint(value) {
+  let hash = 0x811c9dc5;
+  for (const char of String(value)) hash = Math.imul(hash ^ char.codePointAt(0), 0x01000193) >>> 0;
+  return value ? `#${hash.toString(16).padStart(8, '0')}` : '';
 }

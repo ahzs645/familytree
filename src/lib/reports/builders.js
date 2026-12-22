@@ -53,4 +53,6 @@ export {
 
 export { buildDNAReport } from './builders/dnaReports.js';
 
+export { buildRelatedCouplesReport } from './builders/relatedCouplesReport.js';
+
 export { REPORT_BUILDERS, getReportBuilder } from './builders/registry.js';

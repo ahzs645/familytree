@@ -13,6 +13,7 @@ import { humanizeType } from '../../../utils/humanizeType.js';
 import { getActivePrivacyPolicy } from '../../appPreferences.js';
 import { isVisibleRecord, maskLivingDetails } from '../../privacy.js';
 import { block } from '../ast.js';
+import { gregorianDateText } from '../../genealogyDate.js';
 
 /**
  * Privacy plumbing for the global list/analysis report builders. MFT excludes
@@ -49,6 +50,12 @@ export function nameOf(summaryOrPerson) {
 
 export function nameOrFallback(summaryOrPerson, fallback) {
   return summaryOrPerson?.fullName || fallback || 'No name recorded';
+}
+
+/** Kinship and inbreeding coefficients read as percentages: 6.25%, 0.098%. */
+export function formatCoefficient(value) {
+  if (!Number.isFinite(value)) return '';
+  return `${(value * 100).toFixed(value < 0.01 ? 3 : 2)}%`;
 }
 
 export function spanAnnotated(summary) {
@@ -221,14 +228,14 @@ export function pathEdgeLabel(edge) {
 }
 
 export function addAnniversary(rows, person, type, rawDate) {
-  const match = String(rawDate || '').match(/(?:(\d{4})[-./])?(\d{1,2})[-./](\d{1,2})/);
+  const match = gregorianDateText(rawDate).match(/(?:(\d{4})[-./])?(\d{1,2})[-./](\d{1,2})/);
   if (!person || !match) return;
   const monthDay = `${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
   rows.push([monthDay, type, person.fullName, match[1] || '']);
 }
 
 export function addTodayRow(rows, todayKey, person, type, rawDate) {
-  const match = String(rawDate || '').match(/(?:(\d{4})[-./])?(\d{1,2})[-./](\d{1,2})/);
+  const match = gregorianDateText(rawDate).match(/(?:(\d{4})[-./])?(\d{1,2})[-./](\d{1,2})/);
   if (!person || !match) return;
   const key = `${String(match[2]).padStart(2, '0')}-${String(match[3]).padStart(2, '0')}`;
   if (key === todayKey) rows.push([type, person.fullName, rawDate]);

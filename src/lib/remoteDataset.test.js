@@ -3,7 +3,7 @@ import {
   MAX_REMOTE_IMPORT_BYTES,
   formatBytes,
   getDatasetUrlFromQuery,
-  importRemoteDataset,
+  readRemoteDataset,
 } from './remoteDataset.js';
 
 const ORIGIN = 'https://example.test';
@@ -62,14 +62,16 @@ describe('formatBytes', () => {
   });
 });
 
-describe('importRemoteDataset', () => {
+describe('readRemoteDataset', () => {
+  const importer = { importFromJSON: async () => ({ total: 0, treeName: 'T' }) };
+
   it('reports network and HTTP failures as messages the caller can show', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    await expect(importRemoteDataset('https://cdn.test/tree.zip'))
+    await expect(readRemoteDataset('https://cdn.test/tree.zip', importer))
       .rejects.toThrow(/Could not reach https:\/\/cdn\.test\/tree\.zip/);
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404, headers: { get: () => null } }));
-    await expect(importRemoteDataset('https://cdn.test/tree.zip'))
+    await expect(readRemoteDataset('https://cdn.test/tree.zip', importer))
       .rejects.toThrow(/HTTP 404/);
   });
 
@@ -81,7 +83,7 @@ describe('importRemoteDataset', () => {
       body: { getReader: () => { throw new Error('must not read the body'); } },
     });
     vi.stubGlobal('fetch', fetchMock);
-    await expect(importRemoteDataset('https://cdn.test/big.zip')).rejects.toThrow(/too large/);
+    await expect(readRemoteDataset('https://cdn.test/big.zip', importer)).rejects.toThrow(/too large/);
   });
 
   it('still enforces the size cap when the response is chunked with no content-length', async () => {
@@ -90,10 +92,10 @@ describe('importRemoteDataset', () => {
     const oversized = new Uint8Array(1024 * 1024);
     const chunks = Array.from({ length: Math.ceil(MAX_REMOTE_IMPORT_BYTES / oversized.byteLength) + 2 }, () => oversized);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(streamOf(chunks)));
-    await expect(importRemoteDataset('https://cdn.test/chunked.zip')).rejects.toThrow(/too large/);
+    await expect(readRemoteDataset('https://cdn.test/chunked.zip', importer)).rejects.toThrow(/too large/);
   });
 
-  it('emits downloading progress against content-length, then an importing stage', async () => {
+  it('emits downloading progress against content-length, then hands the data to the importer', async () => {
     const payload = new TextEncoder().encode(JSON.stringify({ records: [] }));
     const half = Math.ceil(payload.byteLength / 2);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
@@ -102,17 +104,14 @@ describe('importRemoteDataset', () => {
         'content-type': 'application/json',
       }),
     ));
-    vi.doMock('./MFTPKGImporter.js', () => ({
-      MFTPKGImporter: class { async importFromJSON() { return { total: 0, treeName: 'T' }; } },
-    }));
-
     const stages = [];
-    await importRemoteDataset('https://cdn.test/tree.json', { onStage: (s) => stages.push(s) });
+    const result = await readRemoteDataset('https://cdn.test/tree.json', importer, { onStage: (s) => stages.push(s) });
 
     const names = stages.map((s) => s.stage);
     expect(names[0]).toBe('downloading');
     expect(names).toContain('importing');
-    expect(names[names.length - 1]).toBe('done');
+    expect(names[names.length - 1]).toBe('importing');
+    expect(result).toEqual({ total: 0, treeName: 'T' });
     // Progress is determinate: total is known and loaded climbs to it.
     const downloads = stages.filter((s) => s.stage === 'downloading' && s.total > 0);
     expect(downloads.length).toBeGreaterThan(0);

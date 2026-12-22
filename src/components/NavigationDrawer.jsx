@@ -1,49 +1,20 @@
 /**
- * Desktop left-nav drawer.
+ * Desktop sidebar: the tree switcher, search, then every section with its links
+ * in view. Collapses to a 56px strip of icons.
  *
- * Layout: pinned shortcuts (Home / Search / Favorites) on top, then six
- * collapsible groups defined in lib/navigationConfig.js. Drawer can be
- * rail-collapsed to a 56px icon strip; clicking a group icon in rail
- * mode auto-expands the drawer and opens that group.
- *
- * Density: every control in here sits on the 32px compact rung (`h-8`, the
- * same rung as Button `sm` / `icon` — see ui/Button.jsx). This was the one
- * surface on every screen that was on no rung at all: nav rows derived their
- * height from `py-1.5` and landed on 30px, the icon buttons on 28px. Height is
- * declared rather than derived from padding so a row cannot drift off the rung
- * again. It costs 2px per row and nothing else — the list area is still
- * `flex-1 overflow-y-auto`, so the drawer is as tall as its content and no
- * taller, and a 32px row inside `mx-1` is 48px wide, which the 56px rail
- * holds with room to spare. */
-import React, { useEffect, useMemo, useState } from 'react';
+ * Rows declare the 32px compact height (Button `sm`) instead of deriving it
+ * from padding, so nothing drifts off that rung.
+ */
+import React, { useMemo } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { ChevronLeft, ChevronRight, Sun, Moon, Search } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext.jsx';
 import { cn } from '../lib/utils.js';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { routeLabelKey } from '../lib/navigationLabels.js';
-import { NAV_PINNED, NAV_GROUPS, findGroupForPath, isLinkActive } from '../lib/navigationConfig.js';
+import { NAV_PINNED, NAV_GROUPS, isLinkActive, visibleNavLinks } from '../lib/navigationConfig.js';
 import { LanguageSelect } from './LanguageSelect.jsx';
 import { TreeSwitcher } from './TreeSwitcher.jsx';
-
-const OPEN_GROUPS_KEY = 'app.drawer.openGroups.v2';
-// On the home/empty route findGroupForPath() returns null, which used to leave
-// every group collapsed and the lower drawer blank. Fall back to opening the
-// most-used group so the drawer always shows navigable links.
-const DEFAULT_OPEN_GROUP = 'people';
-
-function readOpenGroups() {
-  try {
-    const raw = localStorage.getItem(OPEN_GROUPS_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch { return null; }
-}
-
-function writeOpenGroups(state) {
-  try { localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(state)); } catch {}
-}
 
 export function NavigationDrawer({
   collapsed,
@@ -58,43 +29,12 @@ export function NavigationDrawer({
   const { theme, toggle } = useTheme();
   const location = useLocation();
 
-  const [openGroups, setOpenGroups] = useState(() => {
-    const stored = readOpenGroups();
-    if (stored) return stored;
-    const current = findGroupForPath(location.pathname);
-    return { [current || DEFAULT_OPEN_GROUP]: true };
-  });
-
-  // When the route changes, auto-open the group that contains it (without
-  // closing other manually-opened groups).
-  useEffect(() => {
-    const groupId = findGroupForPath(location.pathname);
-    if (!groupId) return;
-    setOpenGroups((prev) => (prev[groupId] ? prev : { ...prev, [groupId]: true }));
-  }, [location.pathname]);
-
-  useEffect(() => { writeOpenGroups(openGroups); }, [openGroups]);
-
-  const visibleGroups = useMemo(() => NAV_GROUPS.map((group) => ({
-    ...group,
-    links: group.links.filter((l) => !hiddenRoutes.has(l.to)),
-  })).filter((group) => group.links.length > 0), [hiddenRoutes]);
-
-  const visiblePinned = useMemo(
-    () => NAV_PINNED.filter((l) => l.to === '/' || !hiddenRoutes.has(l.to)),
-    [hiddenRoutes]
-  );
+  const sections = useMemo(() => [
+    { id: 'pinned', links: visibleNavLinks(NAV_PINNED, hiddenRoutes) },
+    ...NAV_GROUPS.map((group) => ({ ...group, links: visibleNavLinks(group.links, hiddenRoutes) })),
+  ].filter((section) => section.links.length > 0), [hiddenRoutes]);
 
   const width = collapsed ? 56 : 240;
-
-  function handleGroupActivate(groupId) {
-    if (collapsed) {
-      onToggleCollapsed?.();
-      setOpenGroups({ [groupId]: true });
-    } else {
-      setOpenGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
-    }
-  }
 
   return (
     <aside
@@ -163,47 +103,24 @@ export function NavigationDrawer({
 
       {/* Scrollable nav */}
       <div className="flex-1 overflow-y-auto overflow-x-hidden py-2">
-        <div className="pb-2">
-          {visiblePinned.map((link) => (
-            <NavItem
-              key={link.to}
-              link={link}
-              collapsed={collapsed}
-              emphasized={emphasizedRoutes.has(link.to)}
-              pathname={location.pathname}
-            />
-          ))}
-        </div>
-
-        {visibleGroups.map((group) => {
-          const isOpen = !collapsed && Boolean(openGroups[group.id]);
-          const containsActive = group.links.some((l) => isLinkActive(l, location.pathname));
-          return (
-            <div key={group.id} className="py-0.5">
-              <GroupHeader
-                group={group}
+        {sections.map((section) => (
+          <div key={section.id} className={cn(section.labelKey && 'pt-3')}>
+            {section.labelKey && !collapsed ? (
+              <h2 className="px-3 pb-1 text-xs font-medium text-muted-foreground">
+                {t(section.labelKey, { defaultValue: section.fallbackLabel })}
+              </h2>
+            ) : null}
+            {section.links.map((link) => (
+              <NavItem
+                key={link.to}
+                link={link}
                 collapsed={collapsed}
-                open={isOpen}
-                active={containsActive}
-                onActivate={() => handleGroupActivate(group.id)}
+                emphasized={emphasizedRoutes.has(link.to)}
+                pathname={location.pathname}
               />
-              {isOpen && (
-                <div className="pb-1">
-                  {group.links.map((link) => (
-                    <NavItem
-                      key={link.to}
-                      link={link}
-                      collapsed={false}
-                      indented
-                      emphasized={emphasizedRoutes.has(link.to)}
-                      pathname={location.pathname}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
+            ))}
+          </div>
+        ))}
       </div>
 
       {/* Footer: status + theme + locale. The top shadow signals the nav list
@@ -263,67 +180,29 @@ export function NavigationDrawer({
   );
 }
 
-function GroupHeader({ group, collapsed, open, active, onActivate }) {
-  const { t } = useTranslation();
-  const Icon = group.icon;
-  const label = t(group.labelKey, { defaultValue: group.fallbackLabel });
-  return (
-    <button
-      type="button"
-      onClick={onActivate}
-      className={cn(
-        'flex items-center w-full mx-1 h-8 px-2 rounded-md text-[13px] font-semibold transition-colors',
-        // Carve enough horizontal space inside the rail
-        collapsed ? 'justify-center w-[calc(100%-8px)]' : 'gap-2',
-        active
-          ? 'text-foreground'
-          : 'text-muted-foreground hover:text-foreground hover:bg-accent/50'
-      )}
-      title={collapsed ? label : undefined}
-      aria-expanded={collapsed ? undefined : open}
-    >
-      {Icon && <Icon size={15} className="flex-shrink-0" />}
-      {!collapsed && (
-        <>
-          <span className="truncate flex-1 text-start">{label}</span>
-          <ChevronRight
-            size={12}
-            className="flex-shrink-0 opacity-70"
-            style={{
-              transform: open ? 'rotate(90deg)' : 'none',
-              transition: 'transform 150ms',
-            }}
-          />
-        </>
-      )}
-    </button>
-  );
-}
-
-function NavItem({ link, collapsed, indented, emphasized, pathname }) {
+function NavItem({ link, collapsed, emphasized, pathname }) {
   const { t } = useTranslation();
   const Icon = link.icon;
-  const label = t(routeLabelKey(link.to) || link.label, { defaultValue: link.label });
+  const label = t(link.labelKey || routeLabelKey(link.to), { defaultValue: link.label });
+  const active = isLinkActive(link, pathname);
   return (
     <NavLink
-      to={link.to}
+      to={link.target}
       end={link.end}
-      className={({ isActive }) => {
-        const active = isActive || isLinkActive(link, pathname);
-        return cn(
-          'relative flex items-center gap-2 mx-1 h-8 px-2 rounded-md text-[13px] transition-colors',
-          collapsed && 'justify-center',
-          indented && !collapsed && 'ms-3 me-1',
-          active
-            ? 'bg-selected text-interactive font-medium'
-            : emphasized
-              ? 'text-foreground hover:bg-accent'
-              : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-        );
-      }}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'mx-1 flex h-8 items-center gap-2.5 rounded-lg px-2 text-sm transition-colors',
+        collapsed && 'justify-center',
+        active
+          ? 'bg-selected font-medium text-interactive'
+          : emphasized
+            ? 'text-foreground hover:bg-accent'
+            : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+      )}
       title={collapsed ? label : undefined}
+      aria-label={collapsed ? label : undefined}
     >
-      {Icon && <Icon size={15} className="flex-shrink-0" />}
+      {Icon && <Icon size={16} className="shrink-0" aria-hidden="true" />}
       {!collapsed && <span className="truncate">{label}</span>}
     </NavLink>
   );

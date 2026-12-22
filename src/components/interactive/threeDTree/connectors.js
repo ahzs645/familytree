@@ -34,7 +34,7 @@ export function makeFamilyConnectors(links, nodes, palette, options = {}) {
   }
 
   const thicknessScale = Number.isFinite(options.connectionThickness) ? options.connectionThickness : 1;
-  const colorMode = options.connectionColorMode || 'byGenerationLight';
+  const colorMode = options.connectionColorMode || 'calm';
 
   for (const [parentId, parentLinks] of descendantByParent) {
     const parent = nodeById.get(parentId);
@@ -144,7 +144,7 @@ export function makeConnector(link, nodes, palette, options = {}) {
   if (link.familyId) group.userData.connectionKey = link.familyId;
   const type = link.type;
   const thicknessScale = Number.isFinite(options.connectionThickness) ? options.connectionThickness : 1;
-  const colorMode = options.connectionColorMode || 'byGenerationLight';
+  const colorMode = options.connectionColorMode || 'calm';
   // Native rule (decompiled): a line highlights when its OWN connection or the
   // person endpoint it belongs to is hovered/selected — the lines TOUCHING that
   // family, not a traced lineage path. `hoveredKeys` is the set of family ids to
@@ -158,7 +158,7 @@ export function makeConnector(link, nodes, palette, options = {}) {
   // Native highlight = additive emissive GLOW (intensity 0.75) + thickness ×2 on
   // top of the line's normal colour. We lift the hue toward white and add a
   // matching emissive so the touched lines read as glowing, not just brighter.
-  const color = highlighted ? lightenHex(baseColor, 0.5) : baseColor;
+  const color = !highlighted ? baseColor : colorMode === 'calm' ? palette.accent : lightenHex(baseColor, 0.5);
   // Connectors span two generations (parent → child). Sit them at the midpoint
   // depth between the two staggered slabs so they read as connecting both
   // without floating in front of/behind either by a full generation step.
@@ -190,7 +190,7 @@ export function makeConnector(link, nodes, palette, options = {}) {
     hit.userData.connectionKey = link.familyId;
     group.add(hit);
   }
-  if (link.coupleMark) group.add(makeUnionMarker(link.coupleMark, link.emphasis));
+  if (link.coupleMark) group.add(makeUnionMarker(link.coupleMark, link.emphasis, palette));
   return group;
 }
 
@@ -222,8 +222,8 @@ function lightenHex(hex, amount) {
 // a canvas as a stand-in for the platform icon asset.
 const unionMarkerTextureCache = new Map();
 
-function unionMarkerTexture(emphasis) {
-  const key = emphasis ? 'emphasis' : 'regular';
+function unionMarkerTexture(color) {
+  const key = color;
   if (unionMarkerTextureCache.has(key)) return unionMarkerTextureCache.get(key);
   const size = 128;
   const canvas = document.createElement('canvas');
@@ -231,7 +231,7 @@ function unionMarkerTexture(emphasis) {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, size, size);
-  ctx.strokeStyle = 'rgba(74, 79, 88, 0.9)';
+  ctx.strokeStyle = color;
   ctx.lineWidth = 7;
   const r = size * 0.26;
   for (const dx of [-r * 0.55, r * 0.55]) {
@@ -245,12 +245,12 @@ function unionMarkerTexture(emphasis) {
   return texture;
 }
 
-function makeUnionMarker(point, emphasis) {
+function makeUnionMarker(point, emphasis, palette) {
   const side = emphasis ? 20 : 18;
   const plane = new THREE.Mesh(
     new THREE.PlaneGeometry(side, side),
     new THREE.MeshBasicMaterial({
-      map: unionMarkerTexture(emphasis),
+      map: unionMarkerTexture(palette.muted),
       transparent: true,
       depthWrite: false,
     })
@@ -289,6 +289,7 @@ function nativeConnectionColor(webGeneration) {
 }
 
 function colorForConnector(link, type, palette, mode, customColor) {
+  if (mode === 'calm') return palette.connector;
   if (mode === 'gray') return palette.background && isDarkBackground(palette.background) ? '#999999' : '#737373';
   if (mode === 'blackOrWhite') return palette.background && isDarkBackground(palette.background) ? '#ffffff' : '#000000';
   if (mode === 'customColor') return customColor || '#7b5af6';

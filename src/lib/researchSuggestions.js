@@ -5,6 +5,7 @@
 import { getAppDataClient } from './data/AppDataClient.js';
 import { refToRecordName } from './recordRef.js';
 import { personSummary } from '../models/index.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 export async function generateResearchSuggestions() {
   const db = getAppDataClient().records;
@@ -52,7 +53,7 @@ export async function generateResearchSuggestions() {
     const push = (key) => suggestions.push({ key, i18nKey: `researchSuggestions.${key}` });
     if (!f.cached_birthDate?.value) push('findBirthRecord');
     if (!f.cached_deathDate?.value && f.cached_birthDate?.value) {
-      const y = parseInt(String(f.cached_birthDate.value).match(/(\d{4})/)?.[1] || '0', 10);
+      const y = parseInt(gregorianDateText(f.cached_birthDate.value).match(/(\d{4})/)?.[1] || '0', 10);
       if (y && new Date().getFullYear() - y > 110) push('findDeathRecord');
     }
     if (!hasParents.has(p.recordName)) push('identifyParents');

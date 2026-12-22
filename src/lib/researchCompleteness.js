@@ -2,6 +2,7 @@ import { getAppDataClient } from './data/AppDataClient.js';
 import { readConclusionType, readField, readRef } from './schema.js';
 import { personSummary } from '../models/index.js';
 import { normalizeSearchText } from './i18n.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 export const COMPLETENESS_COLOR_MODES = [
   { id: 'gender', label: 'Gender' },
@@ -284,7 +285,7 @@ function normalizeName(value) {
 }
 
 function yearOf(raw) {
-  const match = String(raw || '').match(/(\d{4})/);
+  const match = gregorianDateText(raw).match(/(\d{4})/);
   return match ? parseInt(match[1], 10) : null;
 }
 

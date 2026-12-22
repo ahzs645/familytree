@@ -176,12 +176,8 @@ export function Home() {
     if (await modal.confirm(t('home.clearConfirm'), { title: t('home.clearTitle'), okLabel: t('home.clearOk'), destructive: true })) await clear();
   };
 
-  const onImported = useCallback(async (result) => {
-    // Register the import in the tree library so the switcher and the
-    // "My family trees" list reflect it (Welcome.jsx does the same).
-    try { await upsertActiveTreeSnapshot({ name: result?.treeName }); } catch { /* non-fatal */ }
-    navigate('/tree');
-  }, [navigate]);
+  // ImportDropZone asked where the file goes and stored it there already.
+  const onImported = useCallback(() => navigate('/tree'), [navigate]);
 
   const localeForFormat = localization?.locale || 'en';
 

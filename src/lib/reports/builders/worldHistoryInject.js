@@ -7,10 +7,11 @@
  * report's covered year span. Pure data shaping — no IO.
  */
 import { WORLD_EVENTS } from '../../worldHistory.js';
+import { gregorianDateText } from '../../genealogyDate.js';
 
 /** Extract the first 4-digit year from a free-form date string. */
 export function yearFromDate(raw) {
-  const match = String(raw || '').match(/\b(\d{3,4})\b/);
+  const match = gregorianDateText(raw).match(/\b(\d{3,4})\b/);
   return match ? parseInt(match[1], 10) : null;
 }
 

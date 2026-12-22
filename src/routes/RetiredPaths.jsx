@@ -15,7 +15,10 @@
  * mechanism is used for all six so a bookmarked URL keeps whatever it carries,
  * exactly as the `/views/*` redirect in Views.jsx does.
  *
- * Unlike Views.jsx there is no per-entry `params` here: none of these six
+ * Later three hub pages (`/lists`, `/publish`, `/actions`) were removed; they
+ * redirect the same way.
+ *
+ * Unlike Views.jsx there is no per-entry `params` here: none of the renamed six
  * behaved differently depending on which spelling reached it, so the redirect
  * is a pure rename. (`/search-and-replace` is *not* in this list — it looks
  * like a seventh duplicate of `/search` but SearchApp.jsx reads the pathname to
@@ -33,6 +36,10 @@ const RETIRED_PATH_ROUTES = {
   '/author-information': '/author',
   '/family-search': '/familysearch',
   '/statistic-maps': '/maps-diagram',
+  // Hub pages that only listed links to other pages.
+  '/lists': '/persons',
+  '/publish': '/export',
+  '/actions': '/export',
 };
 
 /**

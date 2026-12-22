@@ -5,13 +5,15 @@ const SUPPORTED_IMPORT_EXTENSIONS = [
   '.ged',
   '.uged',
   '.uged16',
+  '.gedcom',
+  '.gdz',
   '.gw',
   '.zip',
   '.json',
 ];
 
 export const IMPORT_ACCEPT = SUPPORTED_IMPORT_EXTENSIONS.join(',');
-export const GEDCOM_ACCEPT = '.ged,.uged,.uged16,.gedcom,.zip,text/plain';
+export const GEDCOM_ACCEPT = '.ged,.uged,.uged16,.gedcom,.gdz,.zip,text/plain';
 
 export const LEGACY_MFT_BINARY_MESSAGE =
   'Legacy .mft binary files are recognized, but this browser importer cannot safely parse that proprietary binary format yet. Export the file from MacFamilyTree as .mftpkg, .mftsql, GEDCOM, UTF GEDCOM, or GedZip and import that file here.';

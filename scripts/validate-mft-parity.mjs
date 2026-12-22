@@ -6,14 +6,12 @@ import { basename, join, resolve } from 'node:path';
 import { extractMFTPKGDataset } from '../src/lib/mftpkgExtractor.js';
 import { createParitySnapshot, validateParitySnapshot } from '../src/lib/parityValidation.js';
 
-const DEFAULT_SAMPLE = "/Users/ahmadjalil/Downloads/family tree/Ahmad's Family (Arabic).mftpkg";
 const args = process.argv.slice(2);
 const update = args.includes('--update');
 const snapshotDirArg = args.find((arg) => arg.startsWith('--snapshot-dir='));
 const snapshotDir = resolve(snapshotDirArg ? snapshotDirArg.split('=').slice(1).join('=') : 'fixtures/mft-parity');
 const paths = args.filter((arg) => !arg.startsWith('--'));
 
-if (paths.length === 0 && existsSync(DEFAULT_SAMPLE)) paths.push(DEFAULT_SAMPLE);
 if (paths.length === 0) {
   console.error('Usage: node scripts/validate-mft-parity.mjs [--update] [--snapshot-dir=fixtures/mft-parity] <file-or-package>...');
   process.exit(1);

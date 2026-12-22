@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decadeDescriptor, initialDescriptor, sectionRows, todoScheduleBucket, yearFromListDate } from './listGrouping.js';
+import { compareListValues, dateSortValue, decadeDescriptor, initialDescriptor, sectionRows, todoScheduleBucket, yearFromListDate } from './listGrouping.js';
 
 describe('list grouping', () => {
   it('preserves the active row order inside first-seen sections', () => {
@@ -31,5 +31,18 @@ describe('list grouping', () => {
   it('builds an uppercase initial and handles missing values', () => {
     expect(initialDescriptor(' smith')).toBe('S');
     expect(initialDescriptor('')).toBeNull();
+  });
+
+  it('keeps blank cells last in both directions', () => {
+    const cells = ['b', '', 'a', null, 'c'];
+    expect([...cells].sort((a, b) => compareListValues(a, b, 'asc'))).toEqual(['a', 'b', 'c', '', null]);
+    expect([...cells].sort((a, b) => compareListValues(a, b, 'desc'))).toEqual(['c', 'b', 'a', '', null]);
+    expect(compareListValues(0, null)).toBeLessThan(0);
+  });
+
+  it('orders recorded dates by time, however they were typed', () => {
+    const dates = ['12 March 1931', 'ABT 1900', '1931-02-01', '', 'BET 1912 AND 1914'];
+    const sorted = [...dates].sort((a, b) => compareListValues(dateSortValue(a), dateSortValue(b)));
+    expect(sorted).toEqual(['ABT 1900', 'BET 1912 AND 1914', '1931-02-01', '12 March 1931', '']);
   });
 });

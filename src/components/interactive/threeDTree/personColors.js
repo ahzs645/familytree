@@ -1,4 +1,5 @@
 import { Gender } from '../../../models/index.js';
+import { gregorianDateText } from '../../../lib/genealogyDate.js';
 
 export function colorsForGender(gender, palette) {
   if (gender === Gender.Male) return { base: palette.male, deep: palette.maleDeep };
@@ -106,7 +107,7 @@ function isHex(value) {
 }
 
 function yearFromDate(value) {
-  const match = String(value || '').match(/-?\d{3,4}/);
+  const match = gregorianDateText(value).match(/-?\d{3,4}/);
   return match ? parseInt(match[0], 10) : null;
 }
 

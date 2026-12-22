@@ -11,12 +11,12 @@ import { act, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { getAppDataClient } from '../../lib/data/AppDataClient.js';
 import { invalidateRecords } from '../../lib/data/useRecords.js';
+import { LocalizationProvider } from '../../contexts/LocalizationContext.jsx';
 import { ModalProvider } from '../../contexts/ModalContext.jsx';
 import { useRecordEditor } from './useRecordEditor.js';
 
 const OPTS = {
   recordType: 'Label',
-  noun: 'label',
   idPrefix: 'label',
   fields: ['title', 'note'],
   labelOf: (record) => record?.fields?.title?.value || record?.recordName || '',
@@ -32,9 +32,9 @@ function renderEditor() {
   const ref = { current: null };
   render(
     <MemoryRouter>
-      <ModalProvider>
+      <LocalizationProvider><ModalProvider>
         <Harness onEditor={(editor) => { ref.current = editor; }} />
-      </ModalProvider>
+      </ModalProvider></LocalizationProvider>
     </MemoryRouter>,
   );
   return ref;
@@ -103,7 +103,7 @@ describe('useRecordEditor', () => {
     const editor = renderEditor();
     await waitFor(() => expect(editor.current.activeId).toBe('label-a'));
     await act(() => editor.current.onSave());
-    expect(editor.current.status).toMatch(/Unlock this label/);
+    expect(editor.current.status).toMatch(/Unlock it before saving/);
   });
 
   it('deletes after confirm and reselects the next row', async () => {
@@ -115,7 +115,7 @@ describe('useRecordEditor', () => {
     // so start the delete without awaiting it, then click through the dialog.
     let deletePromise;
     act(() => { deletePromise = editor.current.onDelete(); });
-    await waitFor(() => expect(document.body.textContent).toContain('Delete label'));
+    await waitFor(() => expect(document.body.textContent).toContain('Delete “Alpha”?'));
     const okButton = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Delete');
     expect(okButton).toBeTruthy();
     act(() => okButton.click());

@@ -3,28 +3,31 @@
  * Caller supplies recordType, displayLabel, and a list of editable fields.
  * Save runs through saveWithChangeLog so edits land in the change log.
  */
+import { confirmDelete } from '../../lib/confirmDelete.js';
+import { Plus } from 'lucide-react';
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useRecords } from '../../lib/data/useRecords.js';
 import { saveWithChangeLog } from '../../lib/changeLog.js';
 import { createWithChangeLog, deleteWithChangeLog } from '../../lib/recordWrite.js';
 import { MasterDetailList } from './MasterDetailList.jsx';
 import { useModal } from '../../contexts/ModalContext.jsx';
+import { compareStrings } from '../../lib/i18n.js';
 import { readRef, refValue } from '../../lib/schema.js';
 import { generateId } from '../../lib/ids.js';
-import { formClasses } from '../ui/formClasses.js';
-import { Button } from '../ui/Button.jsx';
+import { Input, Textarea } from '../ui/Input.jsx';
+import { Select } from '../ui/Select.jsx';
+import { ListRowText } from '../lists/ListHeader.jsx';
+import { PaneCard, PaneField, RecordPane } from './RecordPane.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 
 function uuid(prefix) {
   return generateId(prefix);
 }
 
-const inputClass = formClasses.input;
-
 export function SimpleCrudList({
   recordType,
   uuidPrefix = 'rec',
-  title = recordType,
+  title = null,
   fields,
   displayLabel = (r) => r.fields?.[fields[0].id]?.value || r.recordName,
   searchPlaceholder = null,
@@ -44,7 +47,7 @@ export function SimpleCrudList({
 
   const records = useMemo(() => {
     const list = [...rawRecords];
-    list.sort((a, b) => String(displayLabel(a)).localeCompare(String(displayLabel(b))));
+    list.sort((a, b) => compareStrings(String(displayLabel(a)), String(displayLabel(b))));
     return list;
   }, [rawRecords, displayLabel]);
 
@@ -57,9 +60,7 @@ export function SimpleCrudList({
     const r = records.find((x) => x.recordName === activeId);
     if (!r) return;
     const v = {};
-    for (const f of fields) {
-      v[f.id] = f.referenceType ? readRef(r.fields?.[f.id]) || '' : r.fields?.[f.id]?.value ?? '';
-    }
+    for (const f of fields) v[f.id] = fieldValue(r, f);
     setValues(v);
   }, [activeId, records, fields]);
 
@@ -82,7 +83,7 @@ export function SimpleCrudList({
       if (deleted !== false) setActiveId(null);
       return;
     }
-    if (!(await modal.confirm(t('simpleCrud.deleteConfirm'), { title: t('simpleCrud.deleteTitle'), okLabel: t('simpleCrud.delete'), destructive: true }))) return;
+    if (!(await confirmDelete(modal, t('simpleCrud.deleteConfirm'), { title: t('simpleCrud.deleteTitle'), okLabel: t('simpleCrud.delete'), destructive: true }))) return;
     await deleteWithChangeLog(activeId, recordType);
     setActiveId(null);
   }, [activeId, recordType, modal, onDeleteRecord, records, t]);
@@ -110,76 +111,49 @@ export function SimpleCrudList({
     }
   }, [activeId, records, fields, values, onSaveRecord, t]);
 
-  const renderRow = (r) => (
-    <div className="text-sm text-foreground truncate">{displayLabel(r)}</div>
-  );
-
   const active = records.find((r) => r.recordName === activeId);
+  const setValue = (id, value) => setValues((current) => ({ ...current, [id]: value }));
+  // Unsaved when a field differs from what the record holds, however it got there.
+  const dirty = Boolean(active) && fields.some((f) => String(values[f.id] ?? '') !== String(fieldValue(active, f)));
+
   const detail = active ? (
-    <div className="p-5 max-w-2xl">
-      <div className="flex items-center mb-4">
-        <h2 className="text-base font-semibold truncate">{displayLabel(active)}</h2>
-        <div className="ms-auto flex items-center gap-2">
-          {status && <span className="text-success-text text-xs">{status}</span>}
-          <button onClick={onDelete} className="text-destructive-text border border-border rounded-md px-3 py-1.5 text-xs hover:bg-destructive/10">{t('simpleCrud.delete')}</button>
-          <Button variant="primary" size="md" onClick={onSave} disabled={saving}>
-            {saving ? t('simpleCrud.saving') : t('simpleCrud.save')}
-          </Button>
-        </div>
-      </div>
-      <div className="space-y-3">
-        {renderDetailExtra?.({ record: active, values })}
+    <RecordPane title={displayLabel(active)} status={status} dirty={dirty} saving={saving} onSave={onSave} onDelete={onDelete}>
+      {renderDetailExtra?.({ record: active, values })}
+      <PaneCard>
         {fields.map((f) => (
-          <label key={f.id} className="block">
-            <span className="block text-xs font-medium text-muted-foreground mb-1">{f.label}</span>
+          <PaneField key={f.id} label={f.label} hint={f.hint}>
             {f.kind === 'textarea' ? (
-              <textarea value={values[f.id] ?? ''} rows={f.rows || 4}
-                onChange={(e) => setValues((s) => ({ ...s, [f.id]: e.target.value }))}
-                className={inputClass + ' resize-y'} />
+              <Textarea rows={f.rows || 4} dir="auto" value={values[f.id] ?? ''} onChange={(e) => setValue(f.id, e.target.value)} />
             ) : f.kind === 'select' ? (
-              <select value={values[f.id] ?? ''}
-                onChange={(e) => setValues((s) => ({ ...s, [f.id]: e.target.value }))}
-                className={inputClass}>
-                {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
+              <Select value={values[f.id] ?? ''} onChange={(value) => setValue(f.id, value)} options={f.options} ariaLabel={f.label} />
             ) : (
-              <input type={f.type === 'number' ? 'number' : 'text'} value={values[f.id] ?? ''}
-                onChange={(e) => setValues((s) => ({ ...s, [f.id]: e.target.value }))}
-                className={inputClass} />
+              <Input type={f.type === 'number' ? 'number' : 'text'} dir="auto" value={values[f.id] ?? ''} onChange={(e) => setValue(f.id, e.target.value)} />
             )}
-            {f.hint && <span className="block text-2xs text-muted-foreground mt-1">{f.hint}</span>}
-          </label>
+          </PaneField>
         ))}
-      </div>
-    </div>
-  ) : (
-    <div className="p-10 text-muted-foreground">{t('simpleCrud.noSelection', { type: title })}</div>
-  );
+      </PaneCard>
+    </RecordPane>
+  ) : null;
 
   return (
-    <div className="flex flex-col h-full">
-      <header className="flex items-center gap-3 px-5 py-3 border-b border-border bg-card">
-        {/* h2, not h1: this list is a panel inside a page that already titles itself. */}
-        <h2 className="text-base font-semibold">{title}</h2>
-        <span className="text-xs text-muted-foreground">{records.length}</span>
-        <Button variant="primary" size="sm" onClick={onCreate} className="ms-auto">{t('simpleCrud.new')}</Button>
-      </header>
-      <div className="flex-1 min-h-0">
-        {records.length === 0 ? (
-          <div className="text-center text-muted-foreground p-10">{emptyText || t('simpleCrud.empty', { type: title })}</div>
-        ) : (
-          <MasterDetailList
-            items={records}
-            activeId={activeId}
-            onPick={setActiveId}
-            renderRow={renderRow}
-            placeholder={searchPlaceholder || t('simpleCrud.search')}
-            detail={detail}
-          />
-        )}
-      </div>
-    </div>
+    <MasterDetailList
+      title={title}
+      items={records}
+      activeId={activeId}
+      onPick={setActiveId}
+      renderRow={(r) => <ListRowText title={displayLabel(r)} />}
+      searchText={(r) => fields.map((f) => fieldValue(r, f)).concat(displayLabel(r)).join(' ')}
+      placeholder={searchPlaceholder || t('simpleCrud.search')}
+      primaryAction={{ label: t('simpleCrud.new'), icon: Plus, onClick: onCreate }}
+      emptyTitle={emptyText || t('simpleCrud.empty')}
+      detail={detail}
+    />
   );
+}
+
+function fieldValue(record, field) {
+  const stored = record?.fields?.[field.id];
+  return (field.referenceType ? readRef(stored) : stored?.value) ?? '';
 }
 
 export default SimpleCrudList;

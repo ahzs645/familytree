@@ -1,5 +1,5 @@
 /**
- * GEDCOM 5.5 / 5.5.1 importer (subset). Parses INDI / FAM / SOUR / NOTE
+ * GEDCOM 5.5 / 5.5.1 / 7.0 importer (subset). Parses INDI / FAM / SOUR / NOTE
  * records and the most common event tags into our IndexedDB record shape.
  *
  * Pipeline (each stage is its own module under lib/gedcom/):
@@ -21,6 +21,18 @@ import {
   createLineageEventRecord,
 } from './sourceLineage.js';
 import { Gender } from '../models/index.js';
+import { coordinateRecordFor, coordinateRefField } from '../components/places/placeCoordinates.js';
+import { parseQualifiedDate, PREFIX } from './dateQualifiers.js';
+import { fromGedcomDate } from './gedcom/dates.js';
+import {
+  MILK_FATHER,
+  PEDIGREE_RELATIONS,
+  REFERENCE_NUMBERS,
+  associateTypeId,
+  nameTypeId,
+  typeIdFromLabel,
+  typeToIdentifier,
+} from './gedcom/exportTypes.js';
 import {
   child,
   children,
@@ -86,16 +98,27 @@ function parseGedcomParts(text, { mediaFiles = [], resourceFiles = [] } = {}) {
     return created.record.recordName;
   };
 
-  const ensurePlace = (value) => {
-    const placeText = String(value || '').trim();
+  const ensurePlace = (node) => {
+    const placeText = String(node?.value || '').trim();
     if (!placeText) return null;
     const key = placeText.toLowerCase();
-    if (placeByKey.has(key)) return placeByKey.get(key);
-    const id = uuid('place-imp');
-    const record = placeRecordFromGedcomPlace(id, placeText, placeForm);
-    records.push(record);
-    placeByKey.set(key, id);
-    return id;
+    let place = placeByKey.get(key);
+    if (!place) {
+      place = placeRecordFromGedcomPlace(uuid('place-imp'), placeText, placeForm);
+      records.push(place);
+      placeByKey.set(key, place);
+    }
+    const map = child(node, 'MAP');
+    const coordinate = map && !place.fields.coordinate && coordinateRecordFor({
+      placeId: place.recordName,
+      latitude: coordinateValue(child(map, 'LATI')?.value),
+      longitude: coordinateValue(child(map, 'LONG')?.value),
+    });
+    if (coordinate) {
+      records.push(coordinate);
+      place.fields.coordinate = coordinateRefField(coordinate.recordName);
+    }
+    return place.recordName;
   };
 
   const ensureInlineSource = (value) => {
@@ -118,6 +141,11 @@ function parseGedcomParts(text, { mediaFiles = [], resourceFiles = [] } = {}) {
     return id;
   };
 
+  // Shared notes may be declared after the records that point at them.
+  for (const top of tree) {
+    if ((top.tag === 'NOTE' || top.tag === 'SNOTE') && top.xref) noteByXref.set(top.xref, nodeText(top));
+  }
+
   // First pass: stub records for every top-level entity
   for (const top of tree) {
     if (top.tag === 'INDI' && top.xref) {
@@ -131,32 +159,34 @@ function parseGedcomParts(text, { mediaFiles = [], resourceFiles = [] } = {}) {
     } else if (top.tag === 'SOUR' && top.xref) {
       const id = uuid('source-imp');
       sourceByXref.set(top.xref, id);
-      records.push(stubSource(id, top));
+      records.push(stubSource(id, top, noteByXref));
     } else if (top.tag === 'REPO' && top.xref) {
       const id = uuid('repo-imp');
       repositoryByXref.set(top.xref, id);
-      records.push(stubRepository(id, top));
+      records.push(stubRepository(id, top, noteByXref));
     } else if (top.tag === 'OBJE' && top.xref) {
       addMedia(top, top.xref);
-    } else if (top.tag === 'NOTE' && top.xref) {
-      noteByXref.set(top.xref, nodeText(top));
     }
   }
 
   // Second pass: events + relationships
+  const people = new Map(records.filter((r) => r.recordType === 'Person').map((r) => [r.recordName, r]));
+  const pedigrees = pedigreesFrom(tree);
   const families = new Map(records.filter((r) => r.recordType === 'Family').map((r) => [r.recordName, r]));
   const sources = new Map(records.filter((r) => r.recordType === 'Source').map((r) => [r.recordName, r]));
   for (const top of tree) {
     if (top.tag === 'INDI') {
       const personId = personByXref.get(top.xref);
       if (!personId) continue;
-      const person = records.find((r) => r.recordName === personId);
+      const person = people.get(personId);
+      const context = { noteByXref, sourceByXref, ensureInlineSource };
       addMediaRelations(records, resolveObjeMediaIds(children(top, 'OBJE'), { addMedia, mediaByXref }), personId, 'Person', mediaById);
       addContactFacts(records, top, personId);
       addAddressFact(records, top, personId);
-      addAttributeFacts(records, top, personId);
+      addAttributeFacts(records, top, personId, context);
       addAliasNames(records, top, personId);
-      addAssociateRelations(records, top, personId, personByXref);
+      addNames(records, top, personId, context);
+      addAssociateRelations(records, top, personId, 'Person', personByXref, context);
       addSourceRelations(records, children(top, 'SOUR'), personId, 'Person', { sourceByXref, ensureInlineSource });
       // Events
       for (const ev of top.children) {
@@ -170,53 +200,30 @@ function parseGedcomParts(text, { mediaFiles = [], resourceFiles = [] } = {}) {
             conclusionType: { value: name, type: 'STRING' },
           },
         };
-        const date = child(ev, 'DATE')?.value;
-        const time = child(child(ev, 'DATE') || { children: [] }, 'TIME')?.value;
-        const place = child(ev, 'PLAC')?.value;
-        const placeId = ensurePlace(place);
-        const address = addressFromNode(ev);
-        const agency = nodeText(child(ev, 'AGNC'));
-        const cause = nodeText(child(ev, 'CAUS'));
-        const note = nodeText(child(ev, 'NOTE'), noteByXref);
-        const type = nodeText(child(ev, 'TYPE'));
+        const date = dateFromNode(ev);
         if (date) eventRec.fields.date = { value: date, type: 'STRING' };
-        if (time) eventRec.fields.time = { value: time, type: 'STRING' };
-        if (address) eventRec.fields.address = { value: address, type: 'STRING' };
-        if (agency) eventRec.fields.agency = { value: agency, type: 'STRING' };
-        if (cause) eventRec.fields.cause = { value: cause, type: 'STRING' };
-        if (place) eventRec.fields.placeName = { value: place, type: 'STRING' };
-        if (placeId) eventRec.fields.place = { value: refValue(placeId, 'Place'), type: 'REFERENCE' };
-        if (type && name === 'GenericEvent') eventRec.fields.conclusionType = { value: typeToIdentifier(type), type: 'STRING' };
-        if (note || ev.value) eventRec.fields.description = { value: [ev.value, note].filter(Boolean).join('\n'), type: 'STRING' };
+        addEventDetails(eventRec, ev, { ensurePlace, noteByXref });
         preserveExtensions(eventRec, ev, EVENT_HANDLED_TAGS);
         records.push(eventRec);
         addMediaRelations(records, resolveObjeMediaIds(children(ev, 'OBJE'), { addMedia, mediaByXref }), eventRec.recordName, 'PersonEvent', mediaById);
         addSourceRelations(records, children(ev, 'SOUR'), eventRec.recordName, 'PersonEvent', { sourceByXref, ensureInlineSource });
         // Cache shortcuts on the person record
-        if (name === 'Birth' && date) person.fields.cached_birthDate = { value: date, type: 'STRING' };
-        if (name === 'Death' && date) person.fields.cached_deathDate = { value: date, type: 'STRING' };
-        // Bare "1 DEAT Y" — deceased, no further information.
-        if (name === 'Death' && !date && String(ev.value || '').trim().toUpperCase() === 'Y') {
-          person.fields.isDeceased = { value: true, type: 'BOOLEAN' };
-        }
+        if (name === 'Birth' && date && !person.fields.cached_birthDate) person.fields.cached_birthDate = { value: date, type: 'STRING' };
+        if (name === 'Death' && date && !person.fields.cached_deathDate) person.fields.cached_deathDate = { value: date, type: 'STRING' };
+        // "1 DEAT Y", or a death with a place or cause but no date.
+        if (name === 'Death' && !date) person.fields.isDeceased = { value: true, type: 'BOOLEAN' };
       }
       // Notes
-      for (const n of children(top, 'NOTE')) {
-        const text = nodeText(n, noteByXref);
-        if (text) records.push({
-          recordName: uuid('note-imp'),
-          recordType: 'Note',
-          fields: {
-            person: { value: refValue(personId, 'Person'), type: 'REFERENCE' },
-            text: { value: text, type: 'STRING' },
-          },
-        });
-      }
+      addNotes(records, top, personId, 'Person', noteByXref);
     } else if (top.tag === 'FAM') {
       const familyId = familyByXref.get(top.xref);
       if (!familyId) continue;
       const fam = families.get(familyId);
+      const context = { noteByXref, sourceByXref, ensureInlineSource };
       addMediaRelations(records, resolveObjeMediaIds(children(top, 'OBJE'), { addMedia, mediaByXref }), familyId, 'Family', mediaById);
+      addNotes(records, top, familyId, 'Family', noteByXref);
+      addSourceRelations(records, children(top, 'SOUR'), familyId, 'Family', context);
+      addAssociateRelations(records, top, familyId, 'Family', personByXref, context);
       const husb = child(top, 'HUSB')?.value;
       const wife = child(top, 'WIFE')?.value;
       const husbRecord = husb && personByXref.get(husb);
@@ -225,13 +232,12 @@ function parseGedcomParts(text, { mediaFiles = [], resourceFiles = [] } = {}) {
       if (wifeRecord) fam.fields.woman = { value: refValue(wifeRecord, 'Person'), type: 'REFERENCE' };
 
       for (const marr of familyEventNodes(top)) {
-        const date = child(marr, 'DATE')?.value;
+        const date = dateFromNode(marr);
         const eventName = eventNameForNode(marr, 'FamilyEvent');
-        if (date && eventName === 'Marriage') fam.fields.cached_marriageDate = { value: date, type: 'STRING' };
-        // Bare "1 MARR Y" — married, no further information.
-        if (!date && eventName === 'Marriage' && String(marr.value || '').trim().toUpperCase() === 'Y') {
-          fam.fields.isMarried = { value: true, type: 'BOOLEAN' };
-        }
+        const isMarriage = /^Marriage(Civil|Religion)?$/.test(eventName);
+        if (date && isMarriage && !fam.fields.cached_marriageDate) fam.fields.cached_marriageDate = { value: date, type: 'STRING' };
+        // "1 MARR Y", or a marriage with a place but no date.
+        if (!date && isMarriage) fam.fields.isMarried = { value: true, type: 'BOOLEAN' };
         const eventRec = {
           recordName: uuid('fe-imp'),
           recordType: 'FamilyEvent',
@@ -241,22 +247,9 @@ function parseGedcomParts(text, { mediaFiles = [], resourceFiles = [] } = {}) {
             ...(date ? { date: { value: date, type: 'STRING' } } : {}),
           },
         };
-        const place = child(marr, 'PLAC')?.value;
-        const placeId = ensurePlace(place);
-        const time = child(child(marr, 'DATE') || { children: [] }, 'TIME')?.value;
-        const address = addressFromNode(marr);
-        const agency = nodeText(child(marr, 'AGNC'));
-        const cause = nodeText(child(marr, 'CAUS'));
-        const note = nodeText(child(marr, 'NOTE'), noteByXref);
+        addEventDetails(eventRec, marr, { ensurePlace, noteByXref });
         const type = nodeText(child(marr, 'TYPE'));
-        if (place) eventRec.fields.placeName = { value: place, type: 'STRING' };
-        if (placeId) eventRec.fields.place = { value: refValue(placeId, 'Place'), type: 'REFERENCE' };
-        if (time) eventRec.fields.time = { value: time, type: 'STRING' };
-        if (address) eventRec.fields.address = { value: address, type: 'STRING' };
-        if (agency) eventRec.fields.agency = { value: agency, type: 'STRING' };
-        if (cause) eventRec.fields.cause = { value: cause, type: 'STRING' };
-        if (note) eventRec.fields.description = { value: note, type: 'STRING' };
-        if (type) eventRec.fields.type = { value: type, type: 'STRING' };
+        if (type && marr.tag !== 'EVEN' && !MARRIAGE_TYPES[type.toLowerCase()]) eventRec.fields.type = { value: type, type: 'STRING' };
         preserveExtensions(eventRec, marr, EVENT_HANDLED_TAGS);
         records.push(eventRec);
         addMediaRelations(records, resolveObjeMediaIds(children(marr, 'OBJE'), { addMedia, mediaByXref }), eventRec.recordName, 'FamilyEvent', mediaById);
@@ -264,7 +257,14 @@ function parseGedcomParts(text, { mediaFiles = [], resourceFiles = [] } = {}) {
       }
 
       let order = 0;
-      for (const c of children(top, 'CHIL')) {
+      const listed = children(top, 'CHIL');
+      // A child that names the family without being listed by it still belongs.
+      const claimed = [...pedigrees.keys()]
+        .filter((key) => key.startsWith(`${top.xref}|`))
+        .map((key) => key.slice(top.xref.length + 1))
+        .filter((xref) => !listed.some((node) => node.value === xref))
+        .map((xref) => ({ value: xref, children: [] }));
+      for (const c of [...listed, ...claimed]) {
         const childId = personByXref.get(c.value);
         if (!childId) continue;
         records.push({
@@ -274,7 +274,7 @@ function parseGedcomParts(text, { mediaFiles = [], resourceFiles = [] } = {}) {
             family: { value: refValue(familyId, 'Family'), type: 'REFERENCE' },
             child: { value: refValue(childId, 'Person'), type: 'REFERENCE' },
             order: { value: order++, type: 'NUMBER' },
-            ...childRelationFields(c),
+            ...childRelationFields(c, pedigrees.get(`${top.xref}|${c.value}`)),
           },
         });
       }
@@ -308,31 +308,181 @@ function addAliasNames(records, personNode, personId) {
   }
 }
 
-function addAssociateRelations(records, personNode, personId, personByXref) {
-  for (const node of children(personNode, 'ASSO')) {
+/** Every NAME after the first, and a nickname given inside the first. */
+function addNames(records, personNode, personId, context) {
+  const [primary, ...others] = children(personNode, 'NAME');
+  const add = (name, conclusionType, extra = {}) => {
+    const record = {
+      recordName: uuid('an-imp'),
+      recordType: 'AdditionalName',
+      fields: {
+        person: { value: refValue(personId, 'Person'), type: 'REFERENCE' },
+        conclusionType: { value: conclusionType, type: 'STRING' },
+        name: { value: name, type: 'STRING' },
+        ...extra,
+      },
+    };
+    records.push(record);
+    return record;
+  };
+  if (primary) {
+    const nick = nodeText(child(primary, 'NICK'));
+    if (nick) add(nick, 'Nickname');
+    addSourceRelations(records, children(primary, 'SOUR'), personId, 'Person', context);
+    addNotes(records, primary, personId, 'Person', context.noteByXref);
+  }
+  for (const node of others) {
+    const nick = nodeText(child(node, 'NICK'));
+    const typeNode = child(node, 'TYPE');
+    const surname = nodeText(child(node, 'SURN'));
+    const given = nodeText(child(node, 'GIVN'));
+    const whole = nodeText(node).replace(/\//g, ' ').replace(/\s+/g, ' ').trim() || nick || [given, surname].filter(Boolean).join(' ');
+    if (!whole) continue;
+    const record = add(whole, nameTypeId({ type: nodeText(typeNode), phrase: nodeText(typeNode && child(typeNode, 'PHRASE')), nick: !!nick }), {
+      ...(given ? { firstName: { value: given, type: 'STRING' } } : {}),
+      ...(surname ? { lastName: { value: surname, type: 'STRING' } } : {}),
+    });
+    addSourceRelations(records, children(node, 'SOUR'), record.recordName, 'AdditionalName', context);
+    addNotes(records, node, record.recordName, 'AdditionalName', context.noteByXref);
+  }
+}
+
+function addAssociateRelations(records, ownerNode, ownerId, ownerType, personByXref, context) {
+  for (const node of [...children(ownerNode, 'ASSO'), ...children(ownerNode, '_ASSO')]) {
     const targetId = personByXref.get(node.value);
     if (!targetId) continue;
-    const relation = nodeText(child(node, 'RELA')) || 'Associate';
-    records.push({
+    const role = child(node, 'ROLE');
+    const relation = nodeText(child(node, 'RELA')) || nodeText(child(node, 'TYPE'));
+    const phrase = nodeText(role && child(role, 'PHRASE'));
+    const milk = ownerType === 'Person' && child(node, '_MILK');
+    if (milk) {
+      const record = milkKinshipFromNode({ node, milk, childId: ownerId, targetId, relation: relation || phrase, personByXref, noteByXref: context.noteByXref });
+      if (record) records.push(record);
+      continue;
+    }
+    const date = dateFromNode(node, '_DATE');
+    const note = notesFromNode(node, context.noteByXref).map((item) => item.text).join('\n');
+    const record = {
       recordName: uuid('assoc-imp'),
       recordType: 'AssociateRelation',
       fields: {
-        sourcePerson: { value: refValue(personId, 'Person'), type: 'REFERENCE' },
+        [ownerType === 'Family' ? 'sourceFamily' : 'sourcePerson']: { value: refValue(ownerId, ownerType), type: 'REFERENCE' },
         targetPerson: { value: refValue(targetId, 'Person'), type: 'REFERENCE' },
-        relationType: { value: typeToIdentifier(relation), type: 'STRING' },
+        relationType: { value: associateTypeId({ relation, role: nodeText(role), phrase }), type: 'STRING' },
+        ...(date ? { date: { value: date, type: 'STRING' } } : {}),
+        ...(note ? { notes: { value: note, type: 'STRING' } } : {}),
+      },
+    };
+    records.push(record);
+    addSourceRelations(records, children(node, 'SOUR'), record.recordName, 'AssociateRelation', context);
+  }
+}
+
+/** See gedcom/extensions.js for how milk kinship is written. */
+function milkKinshipFromNode({ node, milk, childId, targetId, relation, personByXref, noteByXref }) {
+  const isFather = relation === MILK_FATHER;
+  // The nursing mother's own ASSO already carries both of them.
+  if (isFather && personByXref.has(child(milk, '_MOTH')?.value)) return null;
+  const fatherId = isFather ? targetId : personByXref.get(child(milk, '_FATH')?.value);
+  const { prefix, date1, date2 } = parseQualifiedDate(dateFromNode(milk));
+  const [start, end] = prefix === PREFIX.FROM ? [date1, date2] : ['', ''];
+  const note = notesFromNode(node, noteByXref).map((item) => item.text).join('\n');
+  const fields = {
+    child: { value: refValue(childId, 'Person'), type: 'REFERENCE' },
+    isActive: { value: child(milk, '_ACTV')?.value !== 'N', type: 'BOOLEAN' },
+  };
+  if (!isFather) fields.nursingMother = { value: refValue(targetId, 'Person'), type: 'REFERENCE' };
+  if (fatherId) fields.milkFather = { value: refValue(fatherId, 'Person'), type: 'REFERENCE' };
+  const startDate = start || nodeText(child(milk, '_STRT'));
+  const endDate = end || nodeText(child(milk, '_END'));
+  if (startDate) fields.startDate = { value: startDate, type: 'STRING' };
+  if (endDate) fields.endDate = { value: endDate, type: 'STRING' };
+  if (note) fields.notes = { value: note, type: 'STRING' };
+  return { recordName: uuid('milk-imp'), recordType: 'MilkKinship', fields };
+}
+
+function addAttributeFacts(records, personNode, personId, context) {
+  for (const node of personNode.children || []) {
+    const factType = ATTRIBUTE_TAG_TO_FACT[node.tag];
+    if (!factType || eventNameForNode(node)) continue;
+    const type = nodeText(child(node, 'TYPE'));
+    const record = makePersonFact(personId, type ? typeIdFromLabel('PersonFact', type) : factType, nodeText(node), dateFromNode(node));
+    const note = notesFromNode(node, context.noteByXref).map((item) => item.text).join('\n');
+    if (note) record.fields.notes = { value: note, type: 'STRING' };
+    records.push(record);
+    addSourceRelations(records, children(node, 'SOUR'), record.recordName, 'PersonFact', context);
+  }
+}
+
+/** The date text to store for a structure, from its DATE and what stands beside it. */
+function dateFromNode(node, tag = 'DATE') {
+  const date = child(node, tag);
+  if (!date) return '';
+  return fromGedcomDate(nodeText(date), {
+    phrase: nodeText(child(date, 'PHRASE')),
+    hijri: nodeText(child(date, '_HIJRI')),
+  });
+}
+
+/** Everything a person event and a family event have in common, except the date. */
+function addEventDetails(record, node, { ensurePlace, noteByXref }) {
+  const set = (name, value) => { if (value) record.fields[name] = { value, type: 'STRING' }; };
+  const place = child(node, 'PLAC');
+  const placeId = place && ensurePlace(place);
+  set('time', child(child(node, 'DATE') || { children: [] }, 'TIME')?.value || nodeText(child(node, '_TIME')));
+  set('address', addressFromNode(node));
+  set('agency', nodeText(child(node, 'AGNC')));
+  set('cause', nodeText(child(node, 'CAUS')));
+  set('placeName', place?.value);
+  if (placeId) record.fields.place = { value: refValue(placeId, 'Place'), type: 'REFERENCE' };
+  // "BIRT Y" says that it happened; the Y is not a description.
+  const value = nodeText(node);
+  const notes = notesFromNode(node, noteByXref).map((item) => item.text);
+  set('description', [value.toUpperCase() === 'Y' ? '' : value, ...notes].filter(Boolean).join('\n'));
+}
+
+function notesFromNode(node, noteByXref) {
+  return (node?.children || [])
+    .filter((item) => item.tag === 'NOTE' || item.tag === 'SNOTE')
+    .map((item) => ({ text: nodeText(item, noteByXref), title: nodeText(child(item, '_TITL')) }))
+    .filter((item) => item.text);
+}
+
+function addNotes(records, node, targetId, targetType, noteByXref) {
+  const reference = { value: refValue(targetId, targetType), type: 'REFERENCE' };
+  for (const { text, title } of notesFromNode(node, noteByXref)) {
+    records.push({
+      recordName: uuid('note-imp'),
+      recordType: 'Note',
+      fields: {
+        [targetType === 'AdditionalName' ? 'additionalName' : targetType.toLowerCase()]: reference,
+        target: reference,
+        targetType: { value: targetType, type: 'STRING' },
+        text: { value: text, type: 'STRING' },
+        ...(title ? { title: { value: title, type: 'STRING' } } : {}),
       },
     });
   }
 }
 
-function addAttributeFacts(records, personNode, personId) {
-  for (const node of personNode.children || []) {
-    const factType = ATTRIBUTE_TAG_TO_FACT[node.tag];
-    if (!factType) continue;
-    const description = nodeText(node);
-    const type = nodeText(child(node, 'TYPE'));
-    records.push(makePersonFact(personId, type ? typeToIdentifier(type) : factType, description, child(node, 'DATE')?.value));
+/** `@family@|@child@` → the PEDI recorded on the child's side, or ''. */
+function pedigreesFrom(tree) {
+  const pedigrees = new Map();
+  for (const person of tree) {
+    if (person.tag !== 'INDI' || !person.xref) continue;
+    for (const link of children(person, 'FAMC')) {
+      const pedi = child(link, 'PEDI');
+      pedigrees.set(`${link.value}|${person.xref}`, nodeText(pedi && child(pedi, 'PHRASE')) || nodeText(pedi));
+    }
   }
+  return pedigrees;
+}
+
+/** "N33.5" or "33.5" as a number, south and west negative. */
+function coordinateValue(value) {
+  const match = String(value || '').trim().match(/^([NSEW]?)\s*(-?\d+(?:\.\d+)?)$/i);
+  if (!match) return null;
+  return /[SW]/i.test(match[1]) ? -Number(match[2]) : Number(match[2]);
 }
 
 function addContactFacts(records, node, personId) {
@@ -349,14 +499,20 @@ function addAddressFact(records, node, personId) {
   if (address) records.push(makePersonFact(personId, 'Address', address));
 }
 
+const MARRIAGE_TYPES = { civil: 'MarriageCivil', religious: 'MarriageReligion' };
+
 function eventNameForNode(node, scope = 'PersonEvent') {
   if (!node?.tag) return null;
+  const type = nodeText(child(node, 'TYPE'));
+  if (node.tag === 'EVEN' && type) return typeIdFromLabel(scope, type);
+  if (node.tag === 'MARR' && MARRIAGE_TYPES[type.toLowerCase()]) return MARRIAGE_TYPES[type.toLowerCase()];
+  // Citizenship is an event here; a people or a tribe is a fact.
+  if (node.tag === 'NATI') return type === 'Nationality' ? 'Nationality' : null;
   const known = EVENT_TAG_TO_NAME[node.tag];
   if (known) return known;
   if (!node.tag.startsWith('_')) return null;
   if (!eventLikeNode(node)) return null;
-  const typed = nodeText(child(node, 'TYPE'));
-  if (typed) return typeToIdentifier(typed);
+  if (type) return typeIdFromLabel(scope, type);
   const customKnown = CUSTOM_EVENT_TAG_TO_NAME[node.tag];
   if (customKnown) return customKnown;
   return typeToIdentifier(node.tag.replace(/^_+/, ''));
@@ -371,16 +527,23 @@ function familyEventNodes(familyNode) {
   return (familyNode.children || []).filter((node) => eventNameForNode(node, 'FamilyEvent'));
 }
 
-function childRelationFields(node) {
+function childRelationFields(node, pedigree = '') {
+  const kind = pedigree.toLowerCase();
+  const fallback = PEDIGREE_RELATIONS[kind] || (kind && kind !== 'sealing' && kind !== 'other' ? typeToIdentifier(pedigree) : '');
+  const relation = (tag) => {
+    const text = nodeText(child(node, tag));
+    return text ? typeToIdentifier(text) : '';
+  };
+  const father = relation('_FREL');
+  const mother = relation('_MREL');
+  const stated = father || mother;
   const out = {};
-  const fatherRel = nodeText(child(node, '_FREL'));
-  const motherRel = nodeText(child(node, '_MREL'));
-  if (fatherRel) out.fatherRelationType = { value: typeToIdentifier(fatherRel), type: 'STRING' };
-  if (motherRel) out.motherRelationType = { value: typeToIdentifier(motherRel), type: 'STRING' };
+  if (father || (!stated && fallback)) out.fatherRelationType = { value: father || fallback, type: 'STRING' };
+  if (mother || (!stated && fallback)) out.motherRelationType = { value: mother || fallback, type: 'STRING' };
   return out;
 }
 
-function addSourceRelations(records, sourceNodes, targetId, targetType, { sourceByXref, ensureInlineSource }) {
+function addSourceRelations(records, sourceNodes, targetId, targetType, { sourceByXref, ensureInlineSource, noteByXref = null }) {
   for (const node of sourceNodes || []) {
     const sourceId = sourceByXref.get(node.value) || ensureInlineSource?.(node.value);
     if (!sourceId) continue;
@@ -390,8 +553,9 @@ function addSourceRelations(records, sourceNodes, targetId, targetType, { source
       targetType: { value: targetType, type: 'STRING' },
     };
     const page = nodeText(child(node, 'PAGE'));
-    const text = nodeText(child(node, 'TEXT'));
-    const note = nodeText(child(node, 'NOTE'));
+    // The quoted text belongs under DATA; many programs write it directly.
+    const text = nodeText(child(node, 'TEXT')) || nodeText(child(child(node, 'DATA') || { children: [] }, 'TEXT'));
+    const note = notesFromNode(node, noteByXref).map((item) => item.text).join('\n');
     if (page) fields.page = { value: page, type: 'STRING' };
     if (text) fields.text = { value: text, type: 'STRING' };
     if (note) fields.note = { value: note, type: 'STRING' };
@@ -599,15 +763,6 @@ function defaultPlaceSlots(count) {
   return ['place', 'county', 'state', 'country'];
 }
 
-function typeToIdentifier(value) {
-  const text = String(value || '').trim();
-  if (!text) return 'Other';
-  return text
-    .replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '')
-    .replace(/[^A-Za-z0-9]+(.)/g, (_, ch) => ch.toUpperCase())
-    .replace(/^./, (ch) => ch.toUpperCase()) || 'Other';
-}
-
 function preserveExtensions(record, node, handledTags) {
   const extensions = (node?.children || [])
     .filter((childNode) => shouldPreserveNode(childNode, handledTags))
@@ -624,17 +779,18 @@ function preserveExtensions(record, node, handledTags) {
 function shouldPreserveNode(node, handledTags = new Set()) {
   if (!node?.tag) return false;
   if (node.tag === 'CONC' || node.tag === 'CONT') return false;
-  if (node.tag.startsWith('_')) return true;
-  return !handledTags.has(node.tag);
+  if (handledTags.has(node.tag)) return false;
+  // Imported as an event of its own: keeping the subtree too would double it.
+  return !(node.tag.startsWith('_') && handledTags !== EVENT_HANDLED_TAGS && eventNameForNode(node));
 }
 
 function nodeToExtension(node) {
   return {
     tag: node.tag,
-    value: node.value || '',
+    value: nodeText(node),
     xref: node.xref || null,
     line: node.line || 0,
-    children: (node.children || []).map(nodeToExtension),
+    children: (node.children || []).filter((item) => item.tag !== 'CONC' && item.tag !== 'CONT').map(nodeToExtension),
   };
 }
 
@@ -723,19 +879,35 @@ export function buildGedcomDataset(text, { sourceName = 'GEDCOM import', mediaFi
 function stubPerson(id, indi) {
   const fields = {};
   if (indi.xref) fields.gedcomXref = { value: indi.xref, type: 'STRING' };
-  const name = child(indi, 'NAME')?.value || '';
-  // GEDCOM name format: "Given /Surname/"
-  const m = name.match(/^([^/]*?)\s*\/([^/]*)\//);
-  const given = m ? m[1].trim() : name.trim();
-  const surname = m ? m[2].trim() : '';
-  if (given) fields.firstName = { value: given.split(' ')[0], type: 'STRING' };
-  const middle = given.split(' ').slice(1).join(' ');
+  const nameNode = child(indi, 'NAME') || { children: [] };
+  const piece = (tag) => nodeText(child(nameNode, tag));
+  const name = nodeText(nameNode);
+  // GEDCOM name format: "Given /Surname/ Suffix"
+  const m = name.match(/^([^/]*?)\s*\/([^/]*)\/\s*(.*)$/);
+  const given = m ? m[1].trim() : name.trim() || piece('GIVN');
+  const surname = m ? m[2].trim() : name.trim() ? '' : piece('SURN');
+  const suffix = piece('NSFX') || (m ? m[3].trim() : '');
+  // `_FNAM` says where the first name ends when that is not the first space.
+  const first = child(nameNode, '_FNAM') && given.startsWith(piece('_FNAM')) ? piece('_FNAM') : given.split(' ')[0];
+  const middle = given.slice(first.length).trim();
+  if (first) fields.firstName = { value: first, type: 'STRING' };
   if (middle) fields.nameMiddle = { value: middle, type: 'STRING' };
   if (surname) fields.lastName = { value: surname, type: 'STRING' };
+  if (piece('NPFX')) fields.namePrefix = { value: piece('NPFX'), type: 'STRING' };
+  if (suffix) fields.nameSuffix = { value: suffix, type: 'STRING' };
   if (given || surname) fields.cached_fullName = { value: `${given} ${surname}`.trim(), type: 'STRING' };
-  const sex = child(indi, 'SEX')?.value;
-  if (sex === 'M') fields.gender = { value: Gender.Male, type: 'NUMBER' };
-  else if (sex === 'F') fields.gender = { value: Gender.Female, type: 'NUMBER' };
+  const sex = child(indi, '_SEX')?.value || child(indi, 'SEX')?.value;
+  const gender = { M: Gender.Male, F: Gender.Female, X: Gender.Intersex, U: Gender.UnknownGender }[sex];
+  if (gender != null) fields.gender = { value: gender, type: 'NUMBER' };
+  const references = new Set();
+  for (const refn of children(indi, 'REFN')) {
+    const type = nodeText(child(refn, 'TYPE'));
+    const field = Object.keys(REFERENCE_NUMBERS).find((key) => REFERENCE_NUMBERS[key] === type);
+    if (!field || fields[field] || !refn.value) continue;
+    fields[field] = { value: refn.value, type: 'STRING' };
+    references.add(refn);
+  }
+  if (references.size) indi = { ...indi, children: indi.children.filter((item) => !references.has(item)) };
   return preserveExtensions({ recordName: id, recordType: 'Person', fields }, indi, PERSON_HANDLED_TAGS);
 }
 function stubFamily(id, fam = null) {
@@ -743,7 +915,7 @@ function stubFamily(id, fam = null) {
   if (fam?.xref) fields.gedcomXref = { value: fam.xref, type: 'STRING' };
   return preserveExtensions({ recordName: id, recordType: 'Family', fields }, fam || { children: [] }, FAMILY_HANDLED_TAGS);
 }
-function stubSource(id, sour) {
+function stubSource(id, sour, noteByXref) {
   const fields = {};
   if (sour.xref) fields.gedcomXref = { value: sour.xref, type: 'STRING' };
   const title = nodeText(child(sour, 'TITL'));
@@ -751,7 +923,7 @@ function stubSource(id, sour) {
   const text = nodeText(child(sour, 'TEXT'));
   const publication = nodeText(child(sour, 'PUBL'));
   const abbreviation = nodeText(child(sour, 'ABBR'));
-  const note = nodeText(child(sour, 'NOTE'));
+  const note = notesFromNode(sour, noteByXref).map((item) => item.text).join('\n');
   if (title) {
     fields.title = { value: title, type: 'STRING' };
     fields.cached_title = { value: title, type: 'STRING' };
@@ -764,12 +936,12 @@ function stubSource(id, sour) {
   return preserveExtensions({ recordName: id, recordType: 'Source', fields }, sour, SOURCE_HANDLED_TAGS);
 }
 
-function stubRepository(id, repo) {
+function stubRepository(id, repo, noteByXref) {
   const fields = {};
   if (repo.xref) fields.gedcomXref = { value: repo.xref, type: 'STRING' };
   const name = nodeText(child(repo, 'NAME'));
   const address = addressFromNode(repo);
-  const note = nodeText(child(repo, 'NOTE'));
+  const note = notesFromNode(repo, noteByXref).map((item) => item.text).join('\n');
   if (name) fields.name = { value: name, type: 'STRING' };
   if (address) fields.address = { value: address, type: 'STRING' };
   if (note) fields.note = { value: note, type: 'STRING' };

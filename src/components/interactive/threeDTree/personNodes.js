@@ -1,53 +1,11 @@
 import * as THREE from 'three';
-import { yearLabel } from '../../../lib/vitalFormat.js';
 import { Gender } from '../../../models/index.js';
 import { ROOT_CARD, SKIN } from './constants.js';
-import { MAC_FAMILY_GRAPH_LAYOUT } from './macTreeStyle.js';
+import { personLabel } from './canvasLabels.js';
+import { MAC_FAMILY_GRAPH_LAYOUT, PERSON_LABEL, personLabelScale } from './macTreeStyle.js';
 import { makeReferencePersonModel } from './referenceModels.js';
-import { colorsForGender, colorsForNode, isLivingPerson, lightenHex } from './personColors.js';
-import { makeCanvasTexture, makePlaneFromTexture, roundedRect } from './threeUtils.js';
-
-// The native texts plane prints the recorded dates verbatim as separate
-// "☆ <birth>" / "† <death>" lines (never a "1966 –" range) — see both MFT11
-// reference screenshots and PersonObject(PersonInformationTextImage).
-function buildLifeLines(person, options = {}) {
-  const lines = [];
-  if (options.displayBirthDate !== false && person?.birthDate) {
-    lines.push(`☆ ${String(person.birthDate)}`);
-  }
-  if (options.displayDeathDate !== false && person?.deathDate) {
-    lines.push(`† ${String(person.deathDate)}`);
-  }
-  return lines;
-}
-
-function kinshipLabelForNode(node) {
-  const role = String(node?.role || '').toLowerCase();
-  if (!role || role === 'root') return '';
-  if (role.includes('partner')) return 'Partner';
-  if (role.includes('ancestor')) {
-    const gen = Math.abs(Number(node?.generation) || 0);
-    if (gen === 1) return 'Parent';
-    if (gen === 2) return 'Grandparent';
-    return `${gen}× Great-grandparent`;
-  }
-  if (role.includes('descendant') || role.includes('child')) {
-    const gen = Math.abs(Number(node?.generation) || 0);
-    if (gen === 1) return 'Child';
-    if (gen === 2) return 'Grandchild';
-    return `${gen}× Great-grandchild`;
-  }
-  if (role.includes('matern')) return 'Maternal';
-  if (role.includes('patern')) return 'Paternal';
-  return role.replace(/^\w/, (ch) => ch.toUpperCase());
-}
-
-function buildIconRow(person, options = {}) {
-  const icons = [];
-  if (options.displayNotesIcon && hasNotes(person)) icons.push('📝');
-  if (options.displayMediaIcon && hasMedia(person)) icons.push('🖼');
-  return icons.join(' ');
-}
+import { colorsForGender, colorsForNode, isLivingPerson } from './personColors.js';
+import { CANVAS_FONT, makeCanvasTexture, makePlaneFromTexture, makeSprite } from './threeUtils.js';
 
 function hasNotes(person) {
   if (!person) return false;
@@ -63,12 +21,6 @@ function hasMedia(person) {
   if (person.thumbnail) return true;
   if (Array.isArray(person.media)) return person.media.length > 0;
   return false;
-}
-
-function personGroupLabel(person, options = {}) {
-  if (!options.displayPersonGroups) return '';
-  const group = person?.personGroup || person?.personGroupName || '';
-  return typeof group === 'string' ? group : (group?.name || '');
 }
 
 function shouldDrawAvatar(viewerOptions) {
@@ -170,7 +122,7 @@ export function makePersonNode(node, palette, personStyle, hovered = false, view
   if (viewerOptions?.displayFurtherPersonsIndicators !== false && hasMoreRelatives(node)) {
     group.add(makeFurtherRelativesMarker(node, palette, false));
   }
-  if (hasStatusBadges(node, viewerOptions)) group.add(makeStatusBadges(node, false, viewerOptions));
+  if (hasStatusBadges(node, viewerOptions)) group.add(makeStatusBadges(node, false, viewerOptions, palette));
   if (viewerOptions?.highlightLivingPersons && isLivingPerson(node?.person)) {
     group.add(makeLivingHalo(palette, false));
   }
@@ -189,22 +141,17 @@ export function makePersonNode(node, palette, personStyle, hovered = false, view
   group.add(hitProxy);
 
   if (viewerOptions?.displayLabels !== false) {
-    const fontScale = fontScaleFor(viewerOptions);
-    const labelScale = (hovered && viewerOptions?.enlargeNameBadgesOnMouseOver !== false ? 1.32 : 1) * fontScale * minScale;
-    const label = makePlaneFromTexture(
-      makePersonLabelTexture(node.person, palette, viewerOptions, node),
-      MAC_FAMILY_GRAPH_LAYOUT.regularLabelWidth * labelScale,
-      MAC_FAMILY_GRAPH_LAYOUT.regularLabelHeight * labelScale
-    );
-    label.position.set(0, -59 - (labelScale - 1) * 14, 16);
-    label.renderOrder = hovered ? 24 : 14;
-    group.add(label);
+    group.add(makePersonLabel(node, palette, viewerOptions, {
+      scale: personLabelScale(minScale),
+      y: -PERSON_LABEL.top * minScale,
+      hovered,
+    }));
   }
 
   return group;
 }
 
-export function makeFeaturedNode(node, palette, personStyle, hovered = false, viewerOptions = {}) {
+export function makeFeaturedNode(node, palette, personStyle, hovered = false, viewerOptions = {}, selected = false) {
   const group = new THREE.Group();
   const liftZ = hovered && viewerOptions?.liftPersonsOnMouseOver !== false ? 28 : 0;
   group.position.set(node.x, node.y, node.z + liftZ);
@@ -222,7 +169,7 @@ export function makeFeaturedNode(node, palette, personStyle, hovered = false, vi
   shadow.renderOrder = 2;
   group.add(shadow);
 
-  const card = makePlaneFromTexture(makeFeaturedTexture(node.person, palette, viewerOptions, node), ROOT_CARD.w, ROOT_CARD.h);
+  const card = makePlaneFromTexture(makeFeaturedTexture(palette), ROOT_CARD.w, ROOT_CARD.h);
   card.position.set(0, 0, 0);
   card.renderOrder = 3;
   group.add(card);
@@ -231,7 +178,7 @@ export function makeFeaturedNode(node, palette, personStyle, hovered = false, vi
     group.add(makeLivingHalo(palette, true));
   }
   if (node?.ordinance && viewerOptions?.ordinancesMode === 'color') group.add(makeOrdinanceRing(true));
-  if (hovered) group.add(makeSelectionMark(true, palette, 'hover'));
+  if (hovered || selected) group.add(makeSelectionMark(true, palette, hovered ? 'hover' : 'selection'));
 
   if (shouldDrawAvatar(viewerOptions)) {
     // The bust stands at the medallion's top edge, like the native root.
@@ -240,12 +187,14 @@ export function makeFeaturedNode(node, palette, personStyle, hovered = false, vi
     model.scale.x *= personWidthScale(viewerOptions);
     group.add(model);
   }
-  // Name + ☆ birth date are drawn inside the medallion texture; no extra label.
+  if (viewerOptions?.displayLabels !== false) {
+    group.add(makePersonLabel(node, palette, viewerOptions, { scale: 1.12, y: 34, z: 30, hovered }));
+  }
 
   if (viewerOptions?.displayFurtherPersonsIndicators !== false && hasMoreRelatives(node)) {
     group.add(makeFurtherRelativesMarker(node, palette, true));
   }
-  if (hasStatusBadges(node, viewerOptions)) group.add(makeStatusBadges(node, true, viewerOptions));
+  if (hasStatusBadges(node, viewerOptions)) group.add(makeStatusBadges(node, true, viewerOptions, palette));
 
   // Cheap raycast proxy covering the medallion (see makePersonNode).
   const hitProxy = new THREE.Mesh(
@@ -435,10 +384,10 @@ function hasStatusBadges(node, viewerOptions = {}) {
   return Boolean(fs || influential || ordinance || duplicate);
 }
 
-function makeStatusBadges(node, featured, viewerOptions = {}) {
+function makeStatusBadges(node, featured, viewerOptions, palette) {
   const badges = [];
   if (node.status?.familySearch && viewerOptions.displayFamilySearchIcons !== false) {
-    badges.push({ label: 'FS', fill: '#2563eb', stroke: '#174ea6' });
+    badges.push({ label: 'FS', fill: palette.male, stroke: palette.maleDeep });
   }
   if (node.status?.influential && viewerOptions.displayInfluentialIcon) {
     badges.push({ label: 'I', fill: '#7c3aed', stroke: '#5b239e' });
@@ -454,21 +403,15 @@ function makeStatusBadges(node, featured, viewerOptions = {}) {
   badges.forEach((badge, index) => {
     const texture = makeCanvasTexture(96, 96, (ctx, w, h) => {
       ctx.clearRect(0, 0, w, h);
-      ctx.shadowColor = 'rgba(0,0,0,0.18)';
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetY = 6;
       ctx.beginPath();
       ctx.arc(w / 2, h / 2, 36, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = palette.card;
       ctx.fill();
-      ctx.shadowColor = 'transparent';
       ctx.lineWidth = 7;
       ctx.strokeStyle = badge.stroke;
       ctx.stroke();
       ctx.fillStyle = badge.fill;
-      ctx.font = badge.label.length > 1
-        ? '900 26px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif'
-        : '900 34px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.font = `600 ${badge.label.length > 1 ? 30 : 38}px ${CANVAS_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(badge.label, w / 2, h / 2 + 1);
@@ -517,9 +460,9 @@ function colorToRgb(color) {
 function makeSelectionMark(featured, palette, mode = 'selection') {
   const radius = featured ? ROOT_CARD.w * 0.46 : 68;
   const material = new THREE.MeshBasicMaterial({
-    color: mode === 'hover' ? palette.descendantLine : palette.male,
+    color: palette.accent,
     transparent: true,
-    opacity: mode === 'hover' ? 0.72 : 0.9,
+    opacity: mode === 'hover' ? 0.5 : 0.95,
     depthWrite: false,
   });
   const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, featured ? 5 : 3.6, 8, 88), material);
@@ -528,160 +471,101 @@ function makeSelectionMark(featured, palette, mode = 'selection') {
   return ring;
 }
 
-function cloneAndRetintMaterial(material, colors, options = {}) {
-  if (Array.isArray(material)) return material.map((item) => cloneAndRetintMaterial(item, colors, options));
-  const clone = material.clone();
-  const name = String(clone.name || '').toLowerCase();
-  clone.flatShading = false;
-  clone.side = THREE.DoubleSide;
-  if (options.preserveReferenceMaterial) {
-    clone.roughness = 0.38;
-    clone.metalness = 0.02;
-    clone.needsUpdate = true;
-    return clone;
-  }
-  if (name.includes('skin')) {
-    clone.color = new THREE.Color(SKIN);
-    clone.emissive = new THREE.Color('#ffe0b6');
-    clone.emissiveIntensity = 0.08;
-    clone.roughness = 0.42;
-    clone.metalness = 0;
-  } else {
-    clone.color = new THREE.Color(colors.base);
-    clone.emissive = new THREE.Color(colors.base);
-    clone.emissiveIntensity = 0.06;
-    clone.roughness = 0.36;
-    clone.metalness = 0.02;
-  }
-  clone.needsUpdate = true;
-  return clone;
+// lucide "sticky-note" and "image", on a 24 unit grid.
+const DETAIL_ICONS = {
+  notes: 'M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8ZM15 3v4a2 2 0 0 0 2 2h4',
+  media: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM21 15l-3-3a2 2 0 0 0-3 0l-9 9M11 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+};
+
+const TEXTURE_SCALE = 5;
+let measuringContext = null;
+
+function measuring() {
+  measuringContext ||= document.createElement('canvas').getContext('2d');
+  return measuringContext;
 }
 
-function makePersonLabelTexture(person, palette, viewerOptions = {}, node = null) {
-  return makeCanvasTexture(420, 230, (ctx, w, h) => {
-    ctx.fillStyle = 'rgba(255,255,255,0)';
-    ctx.fillRect(0, 0, w, h);
+/**
+ * Name and details under a figure. A sprite, so the text always faces the
+ * reader at its real size instead of lying foreshortened on the floor.
+ */
+function makePersonLabel(node, palette, viewerOptions, { scale, y, z = 8, hovered }) {
+  const label = personLabel(node, viewerOptions);
+  const icons = [
+    viewerOptions.displayNotesIcon && hasNotes(node.person) ? 'notes' : null,
+    viewerOptions.displayMediaIcon && hasMedia(node.person) ? 'media' : null,
+  ].filter(Boolean);
+  const { width, nameSize, nameLine, maxNameLines, detailSize, detailLine } = PERSON_LABEL;
+  const nameFont = `600 ${nameSize}px ${CANVAS_FONT}`;
+  const ruler = measuring();
+  ruler.font = nameFont;
+  const lines = wrapMeasuredText(ruler, label.name, width - 4, maxNameLines);
+  const height = lines.length * nameLine + (label.details.length + (icons.length ? 1 : 0)) * detailLine + 4;
+
+  const texture = makeCanvasTexture(width, height, (ctx) => {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Native text plane (decompiled PersonObject(PersonInformationTextImage)):
-    // name at full opacity, every other row in the SAME color at 0.4 alpha;
-    // fonts are the platform default at 14pt name / 12pt dates / 10pt rest
-    // (ratios 1 : 0.857 : 0.714), not the heavy weights we used before.
-    const name = person?.fullName || 'Unknown';
-    const rtl = isRtlText(name);
-    ctx.direction = rtl ? 'rtl' : 'ltr';
-    ctx.fillStyle = '#0d0f12';
-    ctx.font = `${rtl ? 700 : 650} ${rtl ? 28 : 25}px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`;
-    let cursorY = 48;
-    for (const line of wrapMeasuredText(ctx, name, 366, 2)) {
-      ctx.fillText(line, w / 2, cursorY);
-      cursorY += 29;
+    ctx.lineJoin = 'round';
+    // A thin edge in the page colour keeps the name readable over a line.
+    ctx.strokeStyle = palette.background;
+    ctx.lineWidth = 2.5;
+    let cursor = nameLine / 2 + 1;
+    const write = (text, font, color) => {
+      ctx.direction = isRtlText(text) ? 'rtl' : 'ltr';
+      ctx.font = font;
+      const fitted = fitText(ctx, text, width - 4);
+      ctx.globalAlpha = 0.55;
+      ctx.strokeText(fitted, width / 2, cursor);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = color;
+      ctx.fillText(fitted, width / 2, cursor);
+    };
+    for (const line of lines) {
+      write(line, nameFont, palette.text);
+      cursor += nameLine;
     }
-    cursorY = Math.max(cursorY, 96);
-    const lifeLines = buildLifeLines(person, viewerOptions);
-    if (lifeLines.length) {
-      ctx.direction = 'ltr';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-      ctx.font = '500 21px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
-      for (const line of lifeLines) {
-        ctx.fillText(line, w / 2, cursorY + 8);
-        cursorY += 24;
-      }
+    cursor += (detailLine - nameLine) / 2;
+    for (const detail of label.details) {
+      write(detail, `400 ${detailSize}px ${CANVAS_FONT}`, palette.muted);
+      cursor += detailLine;
     }
-    const kinship = viewerOptions.displayKinships ? kinshipLabelForNode(node) : '';
-    if (kinship) {
-      ctx.direction = 'ltr';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-      ctx.font = '500 17px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
-      ctx.fillText(kinship, w / 2, cursorY + 4);
-      cursorY += 22;
-    }
-    const numbering = viewerOptions.displayNumberingSystem && node?.refNumber ? String(node.refNumber) : '';
-    if (numbering) {
-      ctx.direction = 'ltr';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-      ctx.font = '500 17px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
-      ctx.fillText(numbering, w / 2, cursorY + 4);
-      cursorY += 22;
-    }
-    const eventDescription = viewerOptions.displayEventDescription && node?.eventDescription ? String(node.eventDescription) : '';
-    if (eventDescription) {
-      ctx.direction = isRtlText(eventDescription) ? 'rtl' : 'ltr';
-      ctx.fillStyle = '#6a6f78';
-      ctx.font = '600 16px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
-      ctx.fillText(fitText(ctx, eventDescription, 360), w / 2, cursorY + 4);
-      cursorY += 22;
-    }
-    const group = personGroupLabel(person, viewerOptions);
-    if (group) {
-      ctx.direction = 'ltr';
-      ctx.fillStyle = '#8a5cab';
-      ctx.font = '700 16px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
-      ctx.fillText(`• ${group} •`, w / 2, cursorY + 4);
-      cursorY += 22;
-    }
-    const icons = buildIconRow(person, viewerOptions);
-    if (icons) {
-      ctx.direction = 'ltr';
-      ctx.font = '700 22px -apple-system-emoji, "Apple Color Emoji", sans-serif';
-      ctx.fillText(icons, w / 2, cursorY + 6);
-    }
-  }, { scale: 3 });
+    icons.forEach((icon, index) => {
+      ctx.save();
+      ctx.translate(width / 2 + (index - icons.length / 2) * 15, cursor - 6);
+      ctx.scale(0.5, 0.5);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = palette.muted;
+      ctx.stroke(new Path2D(DETAIL_ICONS[icon]));
+      ctx.restore();
+    });
+  }, { scale: TEXTURE_SCALE });
+
+  const enlarge = hovered && viewerOptions?.enlargeNameBadgesOnMouseOver !== false ? 1.15 : 1;
+  const size = scale * fontScaleFor(viewerOptions) * enlarge;
+  const sprite = makeSprite(texture, width * size, height * size);
+  sprite.center.set(0.5, 1);
+  sprite.position.set(0, y, z);
+  sprite.renderOrder = hovered ? 24 : 14;
+  // Pressing the name is pressing the person.
+  sprite.userData.hitProxy = true;
+  return sprite;
 }
 
-function makeFeaturedTexture(person, palette, viewerOptions = {}, node = null) {
-  // Native root medallion (sampled from the MFT11 reference): a WHITE disc
-  // ringed by small pearl dots, with the person's name and ☆ birth date drawn
-  // INSIDE the disc (the bust stands at the disc's top edge — see
-  // makeFeaturedNode). No blue fill, no avatar glyph.
-  return makeCanvasTexture(560, 560, (ctx, w, h) => {
-    const cx = w / 2;
-    const cy = h / 2;
+function makeFeaturedTexture(palette) {
+  return makeCanvasTexture(460, 460, (ctx, w, h) => {
     const radius = w * 0.38;
-
-    ctx.clearRect(0, 0, w, h);
-    ctx.shadowColor = 'rgba(60, 64, 88, 0.20)';
-    ctx.shadowBlur = 34;
-    ctx.shadowOffsetY = 14;
+    ctx.shadowColor = palette.shadow;
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
     ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(252, 252, 255, 0.97)';
+    ctx.arc(w / 2, h / 2, radius, 0, Math.PI * 2);
+    ctx.fillStyle = palette.card;
     ctx.fill();
     ctx.shadowColor = 'transparent';
-
-    // Pearl dot rim.
-    const dots = 36;
-    const rimRadius = radius - 16;
-    ctx.fillStyle = 'rgba(148, 158, 176, 0.85)';
-    for (let i = 0; i < dots; i += 1) {
-      const angle = (i / dots) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.arc(cx + Math.cos(angle) * rimRadius, cy + Math.sin(angle) * rimRadius, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Name + ☆ birth date inside the disc, under the bust.
-    const name = String(person?.fullName || 'Unknown');
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.direction = isRtlText(name) ? 'rtl' : 'ltr';
-    ctx.fillStyle = '#23262b';
-    ctx.font = '600 40px -apple-system, "SF Pro Text", "Segoe UI", sans-serif';
-    const lines = wrapMeasuredText(ctx, name, radius * 1.5, 2);
-    const lineHeight = 48;
-    let textY = cy + 26 - ((lines.length - 1) * lineHeight) / 2;
-    for (const line of lines) {
-      ctx.fillText(line, cx, textY);
-      textY += lineHeight;
-    }
-    const birth = person?.birthDate ? String(person.birthDate) : yearLabel(person?.birthDate);
-    if (birth) {
-      ctx.direction = 'ltr';
-      ctx.fillStyle = 'rgba(96, 102, 112, 0.92)';
-      ctx.font = '500 33px -apple-system, "SF Pro Text", "Segoe UI", sans-serif';
-      ctx.fillText(`☆ ${birth}`, cx, textY + 8);
-    }
-  }, { scale: 3 });
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = palette.cardRing;
+    ctx.stroke();
+  });
 }
 
 function isRtlText(value) {
@@ -689,9 +573,8 @@ function isRtlText(value) {
 }
 
 function wrapMeasuredText(ctx, text, maxWidth, maxLines) {
-  const value = String(text || 'Unknown').trim();
-  const words = value.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return ['Unknown'];
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
   const lines = [];
   let current = '';
   for (const word of words) {
@@ -707,7 +590,7 @@ function wrapMeasuredText(ctx, text, maxWidth, maxLines) {
   if (current) lines.push(current);
   const limited = lines.slice(0, maxLines);
   if (words.join(' ') !== limited.join(' ')) {
-    limited[limited.length - 1] = fitText(ctx, `${limited[limited.length - 1]}...`, maxWidth);
+    limited[limited.length - 1] = fitText(ctx, `${limited[limited.length - 1]}…`, maxWidth);
   } else {
     limited[limited.length - 1] = fitText(ctx, limited[limited.length - 1], maxWidth);
   }
@@ -717,8 +600,8 @@ function wrapMeasuredText(ctx, text, maxWidth, maxLines) {
 function fitText(ctx, text, maxWidth) {
   if (ctx.measureText(text).width <= maxWidth) return text;
   let fitted = String(text || '');
-  while (fitted.length > 1 && ctx.measureText(`${fitted}...`).width > maxWidth) {
+  while (fitted.length > 1 && ctx.measureText(`${fitted}…`).width > maxWidth) {
     fitted = fitted.slice(0, -1);
   }
-  return `${fitted.replace(/\.*$/, '')}...`;
+  return `${fitted.trimEnd().replace(/…$/, '')}…`;
 }

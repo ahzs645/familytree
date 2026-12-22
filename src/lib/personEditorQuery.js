@@ -33,7 +33,7 @@ export async function loadPersonEditorModel(personRecordName) {
   const db = getAppDataClient().records;
   const record = await db.get(id);
   if (!record) return null;
-  const context = await buildPersonContext(id);
+  const context = await buildPersonContext(id, { onScreen: true });
 
   const values = {};
   for (const f of NAME_FIELDS) values[f.id] = record.fields?.[f.id]?.value ?? '';

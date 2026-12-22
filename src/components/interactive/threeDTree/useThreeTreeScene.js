@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { cameraFitSignature, computeFitState, fitCamera, persistCameraState, restoreCameraState } from './camera.js';
+import { applyCameraState, cameraFitSignature, computeOpeningState, computeRevealState, persistCameraState, restoreCameraState } from './camera.js';
 import { animateCameraTo, createTweenManager, easeOutBack } from './animation.js';
 import {
   makeBottomPlane,
@@ -12,18 +12,29 @@ import {
   makePersonNode,
   preloadReferenceModels,
 } from './sceneObjects.js';
-import { clearGroup, disposeObject } from './threeUtils.js';
+import { canvasFontsReady, clearGroup, disposeObject } from './threeUtils.js';
 import { createCameraActions } from './treeSceneActions.js';
 import { generationDepthZ } from './constants.js';
 
+/**
+ * The three.js stage of the 3D tree.
+ *
+ *   selectedId / onSelect  one press; `null` when empty floor is pressed
+ *   onPick                 double press: make that person the focus
+ *   covered                share of the canvas (0 to 1) under a sheet, so that
+ *                          revealing a person does not put them behind it
+ */
 export function useThreeTreeScene({
   activeId,
   dark,
   layout,
   onPick,
+  onSelect,
   onToggleExpand,
-  expandedIds,
   palette,
+  rtl = false,
+  selectedId = null,
+  covered = 0,
   viewerOptions,
 }) {
   const containerRef = useRef(null);
@@ -60,6 +71,9 @@ export function useThreeTreeScene({
   layoutRef.current = layout;
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+  const lastPressRef = useRef(null);
   const onToggleExpandRef = useRef(onToggleExpand);
   onToggleExpandRef.current = onToggleExpand;
   const activeIdRef = useRef(activeId);
@@ -73,12 +87,12 @@ export function useThreeTreeScene({
   const [connHighlightSig, setConnHighlightSig] = useState('');
   const [hoverCard, setHoverCard] = useState(null);
   const [contextMenu, setContextMenu] = useState(null);
-  const [selectedId, setSelectedId] = useState(null);
   // Hover/selection swap individual node objects instead of rebuilding the
   // whole stage (which clones models + re-renders every canvas texture and made
   // pointer-move feel sluggish). The heavy build effect reads these refs; the
   // light effects below patch the live scene.
-  const selectedIdRef = useRef(null);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
   const nodeObjectsRef = useRef(new Map());
   const stageCtxRef = useRef(null);
   const renderedHoverRef = useRef({ hoveredId: null, selectedId: null });
@@ -95,7 +109,7 @@ export function useThreeTreeScene({
     const targets = [];
     for (const object of nodeObjectsRef.current.values()) {
       object.traverse((child) => {
-        if (child.isMesh && (child.userData.hitProxy || child.userData.expandFor)) targets.push(child);
+        if ((child.isMesh || child.isSprite) && (child.userData.hitProxy || child.userData.expandFor)) targets.push(child);
       });
     }
     hitTargetsRef.current = targets;
@@ -111,34 +125,27 @@ export function useThreeTreeScene({
   // (the Fit button, the resize observer) always frames the CURRENT tree.
   const fitBoundsForOptions = () => {
     const current = layoutRef.current || layout;
-    const options = viewerOptionsRef.current || viewerOptions;
-    if (options.appearanceMode === 'macLight' && options.cameraMode === 'top') {
-      return current.bounds;
-    }
     return current.viewBounds || current.bounds;
   };
+  const openingState = (camera, container) => computeOpeningState(
+    fitBoundsForOptions(),
+    (layoutRef.current?.nodes || []).find((node) => node.featured),
+    container,
+    viewerOptionsRef.current.cameraMode
+  );
+
+  // Labels are painted once; paint them again when the app's font is in.
+  useEffect(() => {
+    let cancelled = false;
+    canvasFontsReady().then((loaded) => { if (loaded && !cancelled) setModelRevision((revision) => revision + 1); });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     preloadReferenceModels(viewerOptions.personStyle).then((loaded) => {
       if (loaded) setModelRevision((revision) => revision + 1);
     });
   }, [viewerOptions.personStyle]);
-
-  useEffect(() => {
-    if (!contextMenu) return undefined;
-    const close = () => setContextMenu(null);
-    const closeOnEscape = (event) => {
-      if (event.key === 'Escape') close();
-    };
-    window.addEventListener('pointerdown', close);
-    window.addEventListener('resize', close);
-    window.addEventListener('keydown', closeOnEscape);
-    return () => {
-      window.removeEventListener('pointerdown', close);
-      window.removeEventListener('resize', close);
-      window.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [contextMenu]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -265,7 +272,7 @@ export function useThreeTreeScene({
       measuredSize = { w: width, h: height };
       if (wasUnmeasured && width > 1 && height > 1 && !firstFitRef.current
         && (layoutRef.current?.nodes?.length || 0) > 0) {
-        fitCamera(camera, controls, fitBoundsForOptions(), container, viewerOptions.cameraMode);
+        applyCameraState(camera, controls, openingState(camera, container));
         setZoomPercent(Math.round(camera.zoom * 100));
       }
     };
@@ -383,14 +390,19 @@ export function useThreeTreeScene({
         onToggleExpandRef.current(person.expandFor);
         return;
       }
-      // Native model: single-click SELECTS (highlight ring); double-click focuses
-      // (re-roots, see onDblClick). Clicking empty space clears the selection.
-      selectedIdRef.current = person?.person ? person.person.recordName : null;
-      setSelectedId(selectedIdRef.current);
-    };
-    const onDblClick = (event) => {
-      const person = intersectPerson(event);
-      if (person?.person) onPickRef.current?.(person.person.recordName);
+      // One press selects, two make the person the focus. The second press is
+      // matched by time and place, not by what is under it: selecting opens the
+      // details beside the canvas, which moves the tree.
+      const now = performance.now();
+      const last = lastPressRef.current;
+      if (last?.id && now - last.time < 380 && Math.hypot(event.clientX - last.x, event.clientY - last.y) < 10) {
+        lastPressRef.current = null;
+        onPickRef.current?.(last.id);
+        return;
+      }
+      const id = person?.person?.recordName || null;
+      lastPressRef.current = { id, time: now, x: event.clientX, y: event.clientY };
+      onSelectRef.current?.(id);
     };
     // Process at most one hover hit-test per animation frame — pointer-move can
     // fire far faster than the frame rate and each test does two raycasts.
@@ -441,18 +453,22 @@ export function useThreeTreeScene({
       openContextMenuAt(event);
     };
 
-    // Arrow-key navigation: move focus to the nearest person in that direction
-    // from the current root (the native viewer's findObjectNextToObject:).
+    // Arrow keys move the selection to the nearest person that way; Enter makes
+    // the selected person the focus.
     const DIRECTIONS = {
       ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
     };
     const onKeyDown = (event) => {
       const dir = DIRECTIONS[event.key];
-      if (!dir) return;
-      const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
+      if ((!dir && event.key !== 'Enter') || event.altKey || event.ctrlKey || event.metaKey) return;
+      const focused = document.activeElement;
+      if (focused && focused !== document.body && !container.contains(focused)) return;
+      if (!dir) {
+        if (selectedIdRef.current && selectedIdRef.current !== activeIdRef.current) onPickRef.current?.(selectedIdRef.current);
+        return;
+      }
       const nodes = layoutRef.current?.nodes || [];
-      const current = nodes.find((n) => n.id === activeIdRef.current) || nodes.find((n) => n.featured);
+      const current = nodes.find((n) => n.id === (selectedIdRef.current || activeIdRef.current)) || nodes.find((n) => n.featured);
       if (!current) return;
       let best = null;
       let bestScore = Infinity;
@@ -466,7 +482,7 @@ export function useThreeTreeScene({
         const score = along + perp * 2.5; // prefer aligned + nearby
         if (score < bestScore) { bestScore = score; best = node; }
       }
-      if (best) { event.preventDefault(); onPickRef.current?.(best.id); }
+      if (best) { event.preventDefault(); onSelectRef.current?.(best.id); }
     };
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
@@ -475,28 +491,18 @@ export function useThreeTreeScene({
     renderer.domElement.addEventListener('pointermove', onPointerMove);
     renderer.domElement.addEventListener('pointerleave', onPointerLeave);
     renderer.domElement.addEventListener('contextmenu', onContextMenu);
-    renderer.domElement.addEventListener('dblclick', onDblClick);
     window.addEventListener('keydown', onKeyDown);
 
-    // "Keep Labels Visible While Scrolling": slide each generation label right so
-    // it stays at the left viewport edge once its band has scrolled off, clamped
-    // so it never crosses the band's right edge. No-op (and resets) when off.
+    // "Keep labels visible": slide each generation's label along its band so it
+    // stays inside the edge of the view that reading starts from.
     const updateStickyLabels = (cam, ctrls) => {
-      const labels = genLabelsRef.current;
-      if (!labels?.length) return;
-      if (!viewerOptionsRef.current?.keepLabelsVisible) {
-        for (const lg of labels) { if (lg.position.x !== 0) lg.position.x = 0; }
-        return;
-      }
-      const halfW = (cam.right - cam.left) / (2 * Math.max(0.0001, cam.zoom));
-      const viewLeft = ctrls.target.x - halfW;
-      const margin = 40;
-      for (const lg of labels) {
-        const natural = lg.userData.naturalX ?? 0;
-        const maxRight = lg.userData.bandMaxX ?? (natural + 600);
-        const maxShift = Math.max(0, maxRight - 220 - natural);
-        const desiredShift = (viewLeft + margin) - natural;
-        lg.position.x = Math.min(Math.max(0, desiredShift), maxShift);
+      const keep = viewerOptionsRef.current?.keepLabelsVisible;
+      const reach = (cam.right - cam.left) / (2 * Math.max(0.0001, cam.zoom)) - 14 / cam.zoom;
+      for (const label of genLabelsRef.current || []) {
+        const { naturalX, maxShift, rtl: fromRight } = label.userData;
+        const edge = ctrls.target.x + (fromRight ? reach : -reach);
+        const shift = fromRight ? Math.max(-maxShift, Math.min(0, edge - naturalX)) : Math.min(maxShift, Math.max(0, edge - naturalX));
+        label.position.x = keep ? shift : 0;
       }
     };
 
@@ -536,7 +542,6 @@ export function useThreeTreeScene({
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('dblclick', onDblClick);
       window.removeEventListener('keydown', onKeyDown);
       controls.removeEventListener('change', updateZoomReadout);
       controls.dispose();
@@ -589,7 +594,7 @@ export function useThreeTreeScene({
       bandObject.position.z += generationDepthZ(band.generation);
       stage.add(bandObject);
       if (viewerOptions.generationBandStyle !== 'none') {
-        const labelGroup = makeGenerationLabel(band, viewerOptions);
+        const labelGroup = makeGenerationLabel(band, palette, viewerOptions, { rtl });
         labelGroup.position.z += generationDepthZ(band.generation);
         stage.add(labelGroup);
         if (labelGroup.userData?.isGenerationLabel) genLabels.push(labelGroup);
@@ -605,9 +610,9 @@ export function useThreeTreeScene({
     const nodeObjects = [];
     nodeObjectsRef.current = new Map();
     for (const node of layout.nodes) {
-      const selected = selectedIdRef.current === node.id && !node.featured;
+      const selected = selectedIdRef.current === node.id;
       const object = node.featured
-        ? makeFeaturedNode(node, palette, viewerOptions.personStyle, hoveredIdRef.current === node.id, viewerOptions)
+        ? makeFeaturedNode(node, palette, viewerOptions.personStyle, hoveredIdRef.current === node.id, viewerOptions, selected)
         : makePersonNode(node, palette, viewerOptions.personStyle, hoveredIdRef.current === node.id, viewerOptions, selected);
       object.position.z += generationDepthZ(node.generation);
       stage.add(object);
@@ -627,23 +632,22 @@ export function useThreeTreeScene({
     // 0-node initial render and snap the camera to the empty fallback bounds,
     // leaving the real tree off-screen when it arrives.
     if (layout.nodes.length > 0 && fitSignatureRef.current !== fitSignature) {
-      const shouldRestoreCamera = !(viewerOptions.appearanceMode === 'macLight' && viewerOptions.cameraMode === 'top');
       if (firstFitRef.current) {
         // First framing of a freshly built scene → snap into place.
-        const restored = shouldRestoreCamera && restoreCameraState(camera, controls, viewerOptions.cameraMode, activeId);
-        if (!restored) fitCamera(camera, controls, fitBounds, container, viewerOptions.cameraMode);
+        const restored = restoreCameraState(camera, controls, viewerOptions.cameraMode, activeId);
+        if (!restored) applyCameraState(camera, controls, openingState(camera, container));
         firstFitRef.current = false;
       } else if (tweens && animationsEnabled) {
         // Focus changed (e.g. a new person was selected) → fly the camera.
         if (cameraTweenRef.current) tweens.cancel(cameraTweenRef.current);
-        const target = computeFitState(fitBounds, container, viewerOptions.cameraMode);
+        const target = openingState(camera, container);
         cameraTweenRef.current = animateCameraTo(tweens, camera, controls, target, {
           duration: 0.72 * (animationScale || 1),
           onUpdate: () => setZoomPercent(Math.round(camera.zoom * 100)),
           onComplete: () => persistCameraState(camera, controls, viewerOptions.cameraMode, activeId),
         });
       } else {
-        fitCamera(camera, controls, fitBounds, container, viewerOptions.cameraMode);
+        applyCameraState(camera, controls, openingState(camera, container));
       }
       fitSignatureRef.current = fitSignature;
       setZoomPercent(Math.round(camera.zoom * 100));
@@ -713,7 +717,7 @@ export function useThreeTreeScene({
         link.click();
       },
     };
-  }, [layout, palette, modelRevision, viewerOptions, activeId]);
+  }, [layout, palette, modelRevision, viewerOptions, activeId, rtl]);
 
   // Hover/selection: swap only the affected person objects — the full stage
   // build above is far too heavy to run per pointer-move.
@@ -730,9 +734,9 @@ export function useThreeTreeScene({
       const old = nodeObjectsRef.current.get(id);
       const node = nodes.find((candidate) => candidate.id === id);
       if (!old || !node) continue;
-      const selected = selectedId === id && !node.featured;
+      const selected = selectedId === id;
       const next = node.featured
-        ? makeFeaturedNode(node, ctx.palette, ctx.viewerOptions.personStyle, hoveredId === id, ctx.viewerOptions)
+        ? makeFeaturedNode(node, ctx.palette, ctx.viewerOptions.personStyle, hoveredId === id, ctx.viewerOptions, selected)
         : makePersonNode(node, ctx.palette, ctx.viewerOptions.personStyle, hoveredId === id, ctx.viewerOptions, selected);
       stage.remove(old);
       disposeObject(old);
@@ -770,11 +774,26 @@ export function useThreeTreeScene({
     needsRenderRef.current = true;
   }, [connHighlightSig]);
 
-  // A focus change (re-root) clears the click-selection.
+  // Bring a person selected elsewhere (a relative in the details, an arrow key)
+  // into view, once the details beside the canvas have taken their place.
   useEffect(() => {
-    selectedIdRef.current = null;
-    setSelectedId(null);
-  }, [activeId]);
+    if (!selectedId || !viewerOptionsRef.current?.scrollSelectedToVisible) return undefined;
+    const timer = window.setTimeout(() => {
+      const [camera, controls, container, tweens] = [cameraRef.current, controlsRef.current, containerRef.current, tweensRef.current];
+      const node = (layoutRef.current?.nodes || []).find((candidate) => candidate.id === selectedId);
+      if (!camera || !controls || !container || !node) return;
+      const target = computeRevealState(node, camera, controls, container, covered * container.clientHeight);
+      if (!target) return;
+      if (!tweens || !animationsEnabled) {
+        applyCameraState(camera, controls, target);
+        return;
+      }
+      if (cameraTweenRef.current) tweens.cancel(cameraTweenRef.current);
+      cameraTweenRef.current = animateCameraTo(tweens, camera, controls, target, { duration: 0.35 * (animationScale || 1) });
+    }, 80);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, covered]);
 
   return {
     actionsRef,

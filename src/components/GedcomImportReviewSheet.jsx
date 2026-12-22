@@ -1,144 +1,86 @@
 /**
- * Post-import review sheet for GEDCOM imports.
- * Mirrors MacFamilyTree's `GedcomImporterIssuesAnalyzerSheet`: shows unparsed
- * tags and unreadable dates collected during `analyzeGedcomText`.
+ * What a GEDCOM import could not read: lines, tags and dates that were skipped
+ * or guessed. Counterpart of MacFamilyTree's import issues sheet.
  */
 import React, { useMemo, useState } from 'react';
-import { Panel } from './ui/Panel.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { formatInteger, formatList } from '../lib/i18n.js';
+import { Button } from './ui/Button.jsx';
+import { SegmentedButtons } from './ui/SegmentedButtons.jsx';
+import { Sheet } from './ui/Sheet.jsx';
 
-const TABS = [
-  { id: 'summary', label: 'Summary' },
-  { id: 'warnings', label: 'Warnings' },
-  { id: 'errors', label: 'Errors' },
-];
+const COUNT_KEYS = ['INDI', 'FAM', 'SOUR', 'NOTE', 'OBJE', 'unsupportedEvents', 'customTags'];
+const LIST_LIMIT = 500;
 
 export function GedcomImportReviewSheet({ result, onClose }) {
-  const [tab, setTab] = useState('summary');
-  const groups = useMemo(() => {
+  const { t, localization } = useTranslation();
+  const { errors, warnings } = useMemo(() => {
     const all = Array.isArray(result?.issues) ? result.issues : [];
     return {
-      warnings: all.filter((item) => item.severity === 'warning'),
       errors: all.filter((item) => item.severity === 'error'),
-      info: all.filter((item) => !['warning', 'error'].includes(item.severity)),
+      warnings: all.filter((item) => item.severity !== 'error'),
     };
   }, [result]);
+  const [tab, setTab] = useState(errors.length ? 'errors' : 'warnings');
   if (!result) return null;
+
+  const num = (value) => formatInteger(value, localization);
   const counts = result.counts || {};
-  const sourceLabel = result.format || result.source || 'gedcom';
+  const items = tab === 'errors' ? errors : warnings;
+  const title = t('import.review.title');
 
   return (
-    <Panel
-      title="GEDCOM Import Issues"
-      meta={result.total ? `${result.total.toLocaleString()} records imported` : 'Import complete'}
-      onClose={onClose}
+    <Sheet
+      title={title}
+      ariaLabel={title}
+      subtitle={t('import.review.subtitle', { count: result.total || 0, formatted: num(result.total || 0) })}
+      align="center"
       maxWidth="max-w-2xl"
-      maxHeight="max-h-[80vh]"
+      scroll="body"
+      footer={<Button variant="primary" size="md" onClick={onClose}>{t('import.review.continue')}</Button>}
     >
-        <nav className="px-5 pt-3 border-b border-border flex gap-1">
-          {TABS.map((t) => {
-            const count = t.id === 'summary' ? null : groups[t.id].length;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={`text-xs px-3 py-1.5 rounded-t-md border border-b-0 transition-colors ${
-                  tab === t.id ? 'bg-background border-border' : 'bg-secondary border-transparent text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {t.label}{count !== null ? ` · ${count}` : ''}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="flex-1 overflow-auto p-5">
-          {tab === 'summary' && (
-            <div className="space-y-3 text-sm">
-              <div className="grid grid-cols-2 gap-2">
-                <SummaryStat label="Source" value={sourceLabel} />
-                <SummaryStat label="Import mode" value={modeLabel(result.mode)} />
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {['INDI', 'FAM', 'SOUR', 'NOTE', 'OBJE', 'unsupportedEvents', 'customTags', 'continuations'].map((k) => (
-                  <SummaryStat key={k} label={label(k)} value={Number(counts[k] || 0).toLocaleString()} />
-                ))}
-              </div>
-              {groups.errors.length === 0 && groups.warnings.length === 0 && (
-                <div className="text-xs text-muted-foreground pt-2">
-                  All GEDCOM tags and dates were interpreted successfully.
-                </div>
-              )}
-              {(groups.errors.length > 0 || groups.warnings.length > 0) && (
-                <div className="text-xs text-muted-foreground pt-2">
-                  {groups.errors.length} error{s(groups.errors.length)}, {groups.warnings.length} warning{s(groups.warnings.length)} collected. Switch tabs to review details.
-                </div>
-              )}
-            </div>
-          )}
-          {tab === 'warnings' && <IssueList items={groups.warnings} empty="All GEDCOM tags and dates were interpreted." />}
-          {tab === 'errors' && <IssueList items={groups.errors} empty="No blocking errors — every line was parsed." />}
-        </div>
-        <footer className="px-5 py-3 border-t border-border text-xs text-muted-foreground">
-          Source: {sourceLabel}
-        </footer>
-    </Panel>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm wide:grid-cols-3">
+        {COUNT_KEYS.filter((key) => counts[key]).map((key) => (
+          <div key={key} className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">{t(`import.review.counts.${key}`)}</dt>
+            <dd className="tabular-nums">{num(counts[key])}</dd>
+          </div>
+        ))}
+      </dl>
+      {errors.length && warnings.length ? (
+        <SegmentedButtons
+          value={tab}
+          onChange={setTab}
+          ariaLabel={title}
+          options={[
+            { value: 'errors', label: t('import.review.errors', { formatted: num(errors.length) }) },
+            { value: 'warnings', label: t('import.review.warnings', { formatted: num(warnings.length) }) },
+          ]}
+        />
+      ) : null}
+      {items.length ? (
+        <ul className="divide-y divide-border text-sm">
+          {items.slice(0, LIST_LIMIT).map((issue, index) => (
+            <li key={index} className="py-2">
+              <span className="block">{issueText(issue, t, localization)}</span>
+              {issue.line ? (
+                <span className="text-xs text-muted-foreground">{t('import.review.line', { line: num(issue.line) })}</span>
+              ) : null}
+            </li>
+          ))}
+          {items.length > LIST_LIMIT ? (
+            <li className="py-2 text-muted-foreground">{t('import.review.more', { formatted: num(items.length - LIST_LIMIT) })}</li>
+          ) : null}
+        </ul>
+      ) : <p className="text-sm text-muted-foreground">{t('import.review.clean')}</p>}
+    </Sheet>
   );
 }
 
-function SummaryStat({ label, value }) {
-  return (
-    <div className="bg-secondary rounded-md p-3 min-w-0">
-      <div className="text-xs text-muted-foreground truncate">{label}</div>
-      <div className="text-lg font-semibold truncate">{value}</div>
-    </div>
-  );
+/** The analyzer writes English; its `code` is what gets translated. */
+export function issueText(issue, t, localization) {
+  const refs = formatList((issue.refs || []).slice(0, 8), localization, 'unit');
+  return t(`import.issue.${issue.code}`, { refs, defaultValue: issue.message });
 }
-
-function IssueList({ items, empty }) {
-  if (!items.length) return <div className="text-sm text-muted-foreground">{empty}</div>;
-  return (
-    <ul className="space-y-1 text-xs">
-      {items.slice(0, 500).map((issue, index) => (
-        <li key={index} className="flex gap-3 py-1 border-b border-border/60">
-          <span className="tabular-nums text-muted-foreground w-16">{issue.line ? `line ${issue.line}` : '—'}</span>
-          <span className="w-14 shrink-0 capitalize text-muted-foreground">{issue.severity || 'info'}</span>
-          <span className="flex-1 min-w-0">
-            <span>{issue.message}</span>
-            {Array.isArray(issue.refs) && issue.refs.length > 0 && (
-              <span className="block text-muted-foreground truncate">Refs: {issue.refs.slice(0, 12).join(', ')}</span>
-            )}
-          </span>
-        </li>
-      ))}
-      {items.length > 500 && (
-        <li className="text-muted-foreground text-center pt-2">… +{items.length - 500} more</li>
-      )}
-    </ul>
-  );
-}
-
-function label(key) {
-  switch (key) {
-    case 'INDI': return 'Individuals';
-    case 'FAM': return 'Families';
-    case 'SOUR': return 'Sources';
-    case 'NOTE': return 'Notes';
-    case 'OBJE': return 'Media refs';
-    case 'unsupportedEvents': return 'Unmapped events';
-    case 'customTags': return 'Custom tags';
-    case 'continuations': return 'CONT/CONC';
-    default: return key;
-  }
-}
-
-function modeLabel(mode) {
-  switch (mode) {
-    case 'strict': return 'Strict';
-    case 'lenient': return 'Lenient';
-    case 'review': return 'Review warnings';
-    default: return mode || 'Review warnings';
-  }
-}
-
-function s(n) { return n === 1 ? '' : 's'; }
 
 export default GedcomImportReviewSheet;

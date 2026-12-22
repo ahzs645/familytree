@@ -2,6 +2,7 @@
  * Saved Charts gallery — every chart template the user has saved.
  * Click a card to open /charts pre-configured with that template.
  */
+import { confirmDelete } from '../lib/confirmDelete.js';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/Button.jsx';
@@ -65,13 +66,13 @@ export default function SavedCharts() {
   useEffect(() => { reloadAll(); }, [reloadAll]);
 
   const onDelete = async (id) => {
-    if (!(await modal.confirm(t('savedCharts.deleteTemplateConfirm'), { title: t('savedCharts.deleteChartTitle'), okLabel: t('savedCharts.delete'), destructive: true }))) return;
+    if (!(await confirmDelete(modal, t('savedCharts.deleteTemplateConfirm'), { title: t('savedCharts.deleteChartTitle'), okLabel: t('savedCharts.delete'), destructive: true }))) return;
     await deleteChartTemplate(id);
     reloadAll();
   };
 
   const onDeleteDocument = async (id) => {
-    if (!(await modal.confirm(t('savedCharts.deleteDocumentConfirm'), { title: t('savedCharts.deleteDocumentTitle'), okLabel: t('savedCharts.delete'), destructive: true }))) return;
+    if (!(await confirmDelete(modal, t('savedCharts.deleteDocumentConfirm'), { title: t('savedCharts.deleteDocumentTitle'), okLabel: t('savedCharts.delete'), destructive: true }))) return;
     await deleteChartDocument(id);
     reloadAll();
   };

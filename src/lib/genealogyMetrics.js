@@ -5,6 +5,7 @@ import { yearFromListDate } from './listGrouping.js';
 import { refToRecordName } from './recordRef.js';
 import { readField } from './schema.js';
 import { sosaGeneration, sosaRelation } from './sosa.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 const DEFAULT_LIMIT = 100000;
 
@@ -502,7 +503,7 @@ function splitLast(value) {
 }
 
 function incrementDateParts(monthCounts, weekdayCounts, value) {
-  const raw = String(value || '');
+  const raw = gregorianDateText(value);
   const match = raw.match(/(\d{1,2})[-/ .]([A-Za-z]{3,}|\d{1,2})[-/ .](\d{4})|(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (!match) return;
   const month = match[5] ? Number(match[5]) : monthNumber(match[2]);

@@ -1,4 +1,7 @@
 // @ts-check
+import { parseEventDate } from '../utils/formatDate.js';
+import { parseQualifiedDate } from './dateQualifiers.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 /**
  * Build stable sections from rows that have already been sorted. Keeping the
@@ -27,7 +30,7 @@ export function sectionRows(rows, getGroup, fallbackLabel) {
 
 /** @param {unknown} value */
 export function yearFromListDate(value) {
-  const match = String(value ?? '').match(/(?:^|\D)(\d{3,4})(?:\D|$)/);
+  const match = gregorianDateText(value).match(/(?:^|\D)(\d{3,4})(?:\D|$)/);
   return match ? Number(match[1]) : null;
 }
 
@@ -46,7 +49,7 @@ export function decadeDescriptor(value) {
  */
 export function todoScheduleBucket(dueDate, status, today = new Date()) {
   if (/^(done|completed|complete|closed)$/i.test(String(status || ''))) return 'completed';
-  const raw = String(dueDate || '').trim();
+  const raw = gregorianDateText(dueDate || '').trim();
   if (!raw) return 'noDueDate';
   const match = raw.match(/(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/);
   if (!match) return 'noDueDate';
@@ -61,3 +64,44 @@ export function initialDescriptor(value) {
   return text ? text[0].toLocaleUpperCase() : null;
 }
 
+
+/** A cell with nothing in it: these go to the end of a list, whichever way it is sorted. @param {unknown} value */
+export function isBlankListValue(value) {
+  return value == null || value === '' || (typeof value === 'number' && Number.isNaN(value));
+}
+
+/**
+ * Order two cells. Blanks are last in both directions, so sorting by a column
+ * that is mostly empty still opens on the rows that have something to show.
+ *
+ * @param {unknown} a
+ * @param {unknown} b
+ * @param {'asc' | 'desc'} [direction]
+ * @param {(a: unknown, b: unknown) => number} [compare] used for text
+ */
+export function compareListValues(a, b, direction = 'asc', compare = (x, y) => String(x).localeCompare(String(y))) {
+  const aBlank = isBlankListValue(a);
+  const bBlank = isBlankListValue(b);
+  if (aBlank || bBlank) return Number(aBlank) - Number(bBlank);
+  const result = (typeof a === 'number' && typeof b === 'number') || (typeof a === 'boolean' && typeof b === 'boolean')
+    ? Number(a) - Number(b)
+    : compare(a, b);
+  return direction === 'desc' ? -result : result;
+}
+
+/**
+ * A recorded date as a number that sorts by time, or null when it holds no
+ * year. Dates are stored as typed ("ABT 1900", "12 March 1931", "1931-03-12"),
+ * so comparing the text puts them in no useful order.
+ *
+ * @param {unknown} value
+ */
+export function dateSortValue(value) {
+  if (!value) return null;
+  const { date1, era } = parseQualifiedDate(value);
+  const parsed = parseEventDate(date1 || value);
+  const year = parsed?.year ?? yearFromListDate(value);
+  if (!year) return null;
+  if (era === 'BC') return -year * 10000;
+  return year * 10000 + (parsed?.month || 0) * 100 + (parsed?.day || 0);
+}

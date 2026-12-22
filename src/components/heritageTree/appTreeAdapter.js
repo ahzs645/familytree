@@ -7,6 +7,7 @@ import { readField } from '../../lib/schema.js';
 import { mediaAssetSrc } from '../../lib/mediaPresentation.js';
 import { Gender, personSummary } from '../../models/index.js';
 import { localizeNoName, noNameLabel } from '../../lib/personDisplayName.js';
+import { gregorianDateText } from '../../lib/genealogyDate.js';
 
 export const CW = 192;
 const PX = 80;
@@ -306,7 +307,7 @@ function dedup(arr) {
 }
 
 function year(value) {
-  return String(value || '').match(/\d{4}/)?.[0] || '';
+  return gregorianDateText(value).match(/\d{4}/)?.[0] || '';
 }
 
 function emptyResult(indis = {}, fams = {}) {

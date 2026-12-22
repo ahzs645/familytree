@@ -13,6 +13,7 @@ import { Gender } from '../models/index.js';
 import { FIELD_ALIASES, readConclusionType, readField } from './schema.js';
 import { equalsSearchText, matchesSearchText, normalizeSearchText, searchTokenVariants, startsWithSearchText } from './i18n.js';
 import { refToRecordName } from './recordRef.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 const searchIndexCache = new Map();
 
@@ -121,7 +122,7 @@ function matchesText(rawValue, op, target) {
 
 function parseYear(s) {
   if (s == null) return null;
-  const m = String(s).match(/(\d{4})/);
+  const m = gregorianDateText(s).match(/(\d{4})/);
   return m ? parseInt(m[1], 10) : null;
 }
 
@@ -446,7 +447,7 @@ function dateYearMatches(rawDate, rawTarget, op) {
 }
 
 function yearOf(value) {
-  const match = String(value || '').match(/-?\d{3,4}/);
+  const match = gregorianDateText(value).match(/-?\d{3,4}/);
   return match ? Number(match[0]) : null;
 }
 

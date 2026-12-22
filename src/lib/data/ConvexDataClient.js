@@ -40,6 +40,8 @@ export class ConvexDataClient {
   meta = {
     get: () => this.unavailable(),
     set: () => this.unavailable(),
+    all: () => this.unavailable(),
+    setMany: () => this.unavailable(),
   };
 }
 

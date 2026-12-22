@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { assignLabelToRecords, listLabels } from '../../lib/bulkActions.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { Button } from '../ui/Button.jsx';
 import { AnchoredPopover } from '../ui/AnchoredPopover.jsx';
 
 /**
@@ -56,27 +57,26 @@ export function BulkLabelMenu({ selectedIds, recordType, onAssigned }) {
 
   return (
     <div className="relative" ref={ref}>
-      <button
+      <Button
         ref={buttonRef}
-        type="button"
+        variant="ghost"
         onClick={() => setOpen((v) => !v)}
         disabled={busy}
-        className="border border-border rounded-md px-2.5 py-1 text-xs hover:bg-accent disabled:opacity-50"
         aria-haspopup="menu"
         aria-expanded={open}
       >
         {t('lists.assignLabel')}
-      </button>
+      </Button>
       {open ? (
         <AnchoredPopover
           anchorRef={buttonRef}
           align="end"
           maxHeight={256}
           role="menu"
-          className="w-48 rounded-md border border-border bg-popover text-popover-foreground shadow-lg py-1"
+          className="w-48 rounded-xl border border-border bg-popover text-popover-foreground shadow-xl p-1"
         >
           {labels == null ? (
-            <div className="px-3 py-2 text-xs text-muted-foreground">…</div>
+            <div className="px-3 py-2 text-xs text-muted-foreground">{t('common.loading')}</div>
           ) : labels.length === 0 ? (
             <div className="px-3 py-2 text-xs text-muted-foreground">{t('lists.noLabels')}</div>
           ) : (
@@ -86,10 +86,10 @@ export function BulkLabelMenu({ selectedIds, recordType, onAssigned }) {
                 type="button"
                 role="menuitem"
                 onClick={() => assign(label.id)}
-                className="flex w-full items-center gap-2 text-start px-3 py-2 text-sm hover:bg-accent"
+                className="flex w-full items-center gap-2 text-start rounded-md px-3 py-2 text-sm hover:bg-accent"
               >
                 <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full border border-border"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-muted-foreground"
                   style={label.color ? { background: label.color } : undefined}
                   aria-hidden="true"
                 />

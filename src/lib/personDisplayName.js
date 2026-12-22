@@ -11,19 +11,9 @@
  *
  * Fallback chain: real name → Arabic patrilineal name → "No name recorded (#id)".
  */
-import { NO_NAME } from '../models/index.js';
-import { translate } from './translate.js';
-import { getCurrentLocalization } from './i18n.js';
+import { NO_NAME, isNoName, noNameLabel } from './noName.js';
 
-/**
- * The placeholder as the reader should see it. NO_NAME stays an English
- * constant because half the codebase compares against it to detect "has no
- * real name"; only the rendered form is localized. Reads the live document
- * locale, so it works in canvas/chart code outside the React tree too.
- */
-export function noNameLabel() {
-  return translate('persons.unnamedGroup', {}, { localization: getCurrentLocalization() });
-}
+export { noNameLabel };
 
 /** Swap the NO_NAME sentinel for its localized form; pass anything else through. */
 export function localizeNoName(value) {
@@ -41,7 +31,7 @@ export function shortPersonId(recordName) {
 
 /** True when the summary carries an actual name (not the NO_NAME placeholder). */
 export function hasRealName(summary) {
-  return !!(summary && summary.fullName && summary.fullName !== NO_NAME);
+  return Boolean(summary) && !isNoName(summary.fullName);
 }
 
 /**
@@ -60,9 +50,9 @@ export function personDisplayName(summary, options = {}) {
     summary.arabicPatrilinealTail ||
     '';
   if (patrilineal) return patrilineal;
-  if (options.allowId === false) return NO_NAME;
+  if (options.allowId === false) return noNameLabel();
   const id = shortPersonId(summary.recordName || summary.id);
-  return id ? `${NO_NAME} (${id})` : NO_NAME;
+  return id ? `${noNameLabel()} (${id})` : noNameLabel();
 }
 
 export default personDisplayName;

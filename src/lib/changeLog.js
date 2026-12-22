@@ -250,20 +250,21 @@ function lineageFields(lineage) {
  * confirmation message.
  */
 export const PURGE_WINDOWS = [
-  { id: 'hour', label: 'Purge older than last hour', ms: 60 * 60 * 1000 },
-  { id: 'day', label: 'Purge older than last day', ms: 24 * 60 * 60 * 1000 },
-  { id: 'week', label: 'Purge older than last week', ms: 7 * 24 * 60 * 60 * 1000 },
-  { id: 'month', label: 'Purge older than last month', ms: 30 * 24 * 60 * 60 * 1000 },
-  { id: 'year', label: 'Purge older than last year', ms: 365 * 24 * 60 * 60 * 1000 },
+  { id: 'hour', ms: 60 * 60 * 1000 },
+  { id: 'day', ms: 24 * 60 * 60 * 1000 },
+  { id: 'week', ms: 7 * 24 * 60 * 60 * 1000 },
+  { id: 'month', ms: 30 * 24 * 60 * 60 * 1000 },
+  { id: 'year', ms: 365 * 24 * 60 * 60 * 1000 },
 ];
 
 export async function purgeChangeLogOlderThan(windowMs) {
   const db = getAppDataClient().records;
   const cutoff = Date.now() - Number(windowMs || 0);
   const { records: entries } = await db.query('ChangeLogEntry', { limit: 1000000 });
+  const { timestampMillis } = await import('./changeLogQuery.js');
   const doomed = entries.filter((record) => {
-    const ts = Date.parse(record?.fields?.timestamp?.value || '');
-    return Number.isFinite(ts) && ts < cutoff;
+    const ts = timestampMillis(record);
+    return ts > 0 && ts < cutoff;
   });
   return deleteChangeLogEntries(db, doomed);
 }
@@ -271,14 +272,12 @@ export async function purgeChangeLogOlderThan(windowMs) {
 export async function purgeChangeLogForDeletedRecords() {
   const db = getAppDataClient().records;
   const { records: entries } = await db.query('ChangeLogEntry', { limit: 1000000 });
-  const checks = await Promise.all(entries.map(async (entry) => {
-    const targetRef = entry?.fields?.target?.value;
-    if (!targetRef || typeof targetRef !== 'string') return null;
-    const targetName = targetRef.split('---')[0];
-    const target = targetName ? await db.get(targetName) : null;
-    return target ? null : entry;
-  }));
-  const doomed = checks.filter(Boolean);
+  const { loadChangeLogTargets, targetIdOf } = await import('./changeLogQuery.js');
+  const targets = await loadChangeLogTargets(entries);
+  const doomed = entries.filter((entry) => {
+    const id = targetIdOf(entry);
+    return id && !targets.has(id);
+  });
   return deleteChangeLogEntries(db, doomed);
 }
 
@@ -287,9 +286,9 @@ async function deleteChangeLogEntries(db, entries) {
   const entryNames = new Set(entries.map((entry) => entry.recordName));
   const { records: allSubs } = await db.query('ChangeLogSubEntry', { limit: 1000000 });
   const doomedSubs = allSubs.filter((sub) => {
-    const ref = sub?.fields?.changeLogEntry?.value;
-    if (!ref || typeof ref !== 'string') return false;
-    return entryNames.has(ref.split('---')[0]);
+    // Imported sub-entries point at their entry through `superEntry`.
+    const parent = refToRecordName(sub?.fields?.changeLogEntry?.value) || refToRecordName(sub?.fields?.superEntry?.value);
+    return entryNames.has(parent);
   });
   for (const sub of doomedSubs) await db.delete(sub.recordName);
   for (const entry of entries) await db.delete(entry.recordName);

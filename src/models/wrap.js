@@ -11,11 +11,12 @@ import { PlaceRecord } from './PlaceRecord.js';
 import { SourceRecord } from './SourceRecord.js';
 import { PersonEventRecord, FamilyEventRecord } from './EventRecord.js';
 import { Gender } from './constants.js';
-import { formatDisplayName, formatSortName, getActiveDisplayFormat, DEFAULT_DISPLAY_FORMAT } from '../lib/nameFormat.js';
+import { formatDisplayName, formatSortName, getActiveDisplayFormat, recaseSurname, DEFAULT_DISPLAY_FORMAT } from '../lib/nameFormat.js';
+import { NO_NAME, noNameLabel } from '../lib/noName.js';
 import { lifeSpanLabelFor } from '../lib/vitalFormat.js';
 
 /** Placeholder shown when a person record carries no usable name at all. */
-export const NO_NAME = 'No name recorded';
+export { NO_NAME };
 
 const TYPE_TO_CLASS = {
   Person: PersonRecord,
@@ -46,7 +47,7 @@ export function personSummary(input) {
     recordName: rec.recordName(),
     firstName: rec.firstName(),
     lastName: rec.lastName(),
-    fullName: formatted || rec.fullName() || NO_NAME,
+    fullName: formatted || recaseSurname(rec.fullName(), rec.lastName()) || noNameLabel(),
     fullNameForSorting: formatSortName(rec.record) || rec.fullNameForSorting(),
     gender: rec.gender, // 0=Male, 1=Female, 2=UnknownGender, 3=Intersex
     birthDate: rec.birthDate(),

@@ -10,13 +10,18 @@
  */
 import { makeValidationIssue } from '../validationIssues.js';
 
-function tokenizeLine(line) {
+const GEDCOM_7_RE = /^\s*1\s+GEDC\s*[\r\n]+\s*2\s+VERS\s+7\b/m;
+
+function tokenizeLine(line, version7) {
   // "level [@xref@] tag [value]"
   const m = line.match(/^\s*(\d+)\s+(?:(@[^@]+@)\s+)?(\S+)(?:\s+(.*))?$/);
   if (!m) return null;
   const tag = m[3];
   const xref = (tag === 'CONC' || tag === 'CONT') ? null : (m[2] || null);
-  return { level: +m[1], xref, tag, value: (m[4] || '').replace(/@@/g, '@') };
+  // One space ends the tag; what follows it on a CONT line is indentation.
+  const value = (tag === 'CONT' && line.match(/^\s*\d+\s+CONT\s(.*)$/)?.[1]) || m[4] || '';
+  // GEDCOM 7 escapes only a leading "@"; before that every one was doubled.
+  return { level: +m[1], xref, tag, value: version7 ? value.replace(/^@@/, '@') : value.replace(/@@/g, '@') };
 }
 
 export function issue(severity, line, code, message, extra = {}) {
@@ -32,6 +37,7 @@ export function issue(severity, line, code, message, extra = {}) {
 
 export function tokenizeGedcomText(text) {
   const lines = String(text || '').split(/\r\n|\r|\n/);
+  const version7 = GEDCOM_7_RE.test(String(text || '').slice(0, 4096));
   const tokens = [];
   const issues = [];
   let previousToken = null;
@@ -40,7 +46,7 @@ export function tokenizeGedcomText(text) {
     const line = index + 1;
     if (!raw.trim()) continue;
 
-    const token = tokenizeLine(raw);
+    const token = tokenizeLine(raw, version7);
     if (!token) {
       issues.push(issue('error', line, 'gedcom-syntax', 'Line does not match GEDCOM level/tag syntax.', { details: { raw } }));
       continue;

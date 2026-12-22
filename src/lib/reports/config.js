@@ -37,6 +37,7 @@ import {
   buildKinshipRosterReport,
   buildPersonAnalysisReport,
   buildDNAReport,
+  buildRelatedCouplesReport,
 } from './builders.js';
 import { newReportId } from './savedReports.js';
 import { PRESENTATION_THEMES } from '../presentationSettings.js';
@@ -127,6 +128,7 @@ export const REPORT_BUILDERS = [
   { id: 'marriage-list', category: 'Family Reports', label: 'Marriage List', needsSubject: false, includeHeader: true, defaultOptions: {}, optionsSchema: [
     { key: 'sortBy', label: 'Sort by', type: 'select', default: 'date', choices: [['date', 'Marriage date'], ['partner1', 'Partner 1'], ['partner2', 'Partner 2']] },
   ], helpText: 'Lists families and recorded marriage dates.', run: (rn, o) => buildMarriageListReport(o) },
+  { id: 'related-couples', category: 'Family Reports', label: 'Marriages Between Relatives', needsSubject: false, includeHeader: true, defaultOptions: {}, helpText: 'Lists couples who share a recorded ancestor, how they are related, and the inbreeding coefficient of their children.', run: (rn, o) => buildRelatedCouplesReport(o) },
   { id: 'anniversary-list', category: 'Lists', label: 'Anniversary List', needsSubject: false, includeHeader: true, defaultOptions: {}, optionsSchema: [
     { key: 'type', label: 'Anniversary type', type: 'select', default: 'all', choices: [['all', 'Birth & Death'], ['Birth', 'Birth'], ['Death', 'Death']] },
     { key: 'sortBy', label: 'Sort by', type: 'select', default: 'monthDay', choices: [['monthDay', 'Month / Day'], ['person', 'Person'], ['year', 'Year']] },

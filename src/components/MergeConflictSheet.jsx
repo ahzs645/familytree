@@ -1,19 +1,25 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CONFLICT_RESOLUTION } from '../lib/mergeImport.js';
-import { Sheet } from './ui/Sheet.jsx';
-import { Button } from './ui/Button.jsx';
+import { getAppDataClient } from '../lib/data/AppDataClient.js';
+import { formatDateTime, formatInteger } from '../lib/i18n.js';
+import { fieldName, fieldValueText, isInternalField, recordTitle, recordTypeName } from '../lib/recordText.js';
+import { readRef } from '../lib/schema.js';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { Button } from './ui/Button.jsx';
+import { Select } from './ui/Select.jsx';
+import { Sheet } from './ui/Sheet.jsx';
 
-const RESOLUTION_KEYS = {
-  [CONFLICT_RESOLUTION.KEEP_EXISTING]: ['merge.resolution.keepCurrent', 'Keep current'],
-  [CONFLICT_RESOLUTION.USE_INCOMING]: ['merge.resolution.useIncoming', 'Use incoming'],
-  [CONFLICT_RESOLUTION.RENAME_INCOMING]: ['merge.resolution.keepBoth', 'Keep both (rename)'],
-};
+const { KEEP_EXISTING, USE_INCOMING, RENAME_INCOMING } = CONFLICT_RESOLUTION;
+const RESOLUTIONS = [
+  [KEEP_EXISTING, 'merge.resolution.keepCurrent'],
+  [USE_INCOMING, 'merge.resolution.useIncoming'],
+  [RENAME_INCOMING, 'merge.resolution.keepBoth'],
+];
 
 /**
- * MergeConflictSheet — modal shown before applying a GEDCOM / mftpkg / backup
- * merge when the plan contains conflicting records. Each conflicting record
- * shows its field diffs and a selector mapping to `CONFLICT_RESOLUTION`.
+ * MergeConflictSheet — shown before a merge is applied when both copies have
+ * the same record with different details. Each record lists its differences
+ * and which copy to keep.
  *
  * Every row starts on "Keep current", which is the data-safe default but also
  * the one that throws away everything the other copy changed. That is stated
@@ -27,264 +33,238 @@ const RESOLUTION_KEYS = {
  *   onCancel():
  */
 export function MergeConflictSheet({ plan, onApply, onCancel, sourceLabel = '' }) {
-  const { t } = useTranslation();
+  const { t, localization } = useTranslation();
   const [resolutions, setResolutions] = useState(() => seedDefaults(plan));
-  const conflictCount = plan?.conflicts?.length || 0;
+  const records = usePlanRecords(plan);
+  const conflicts = plan?.conflicts || [];
   const newCount = plan?.newRecords?.length || 0;
   const deletions = plan?.deletions || [];
-
-  const resolutionLabels = useMemo(() => Object.fromEntries(
-    Object.entries(RESOLUTION_KEYS).map(([value, [key, fallback]]) => [value, t(key, { defaultValue: fallback })])
-  ), [t]);
-
-  const setAll = (value) => setResolutions((prev) => {
-    // Deletions have their own controls — a bulk conflict choice must not
-    // silently re-answer them.
-    const next = { ...prev };
-    for (const entry of plan?.conflicts || []) next[entry.recordName] = value;
-    for (const assetId of plan?.assetCollisions || []) next[`asset:${assetId}`] = value;
-    return next;
-  });
+  const collisions = plan?.assetCollisions || [];
+  const num = (value) => formatInteger(value, localization);
 
   const setOne = (key, value) => setResolutions((prev) => ({ ...prev, [key]: value }));
+  // Deletions have their own controls — a bulk conflict choice must not
+  // silently re-answer them.
+  const setAll = (value) => setResolutions((prev) => ({
+    ...prev,
+    ...Object.fromEntries(conflicts.map((entry) => [entry.recordName, value])),
+    ...Object.fromEntries(collisions.map((id) => [`asset:${id}`, value])),
+  }));
+  const setAllDeletions = (value) => setResolutions((prev) => ({
+    ...prev,
+    ...Object.fromEntries(deletions.map((deletion) => [`delete:${deletion.recordName}`, value])),
+  }));
 
-  const setAllDeletions = (value) => setResolutions((prev) => {
-    const next = { ...prev };
-    for (const deletion of deletions) next[`delete:${deletion.recordName}`] = value;
-    return next;
-  });
-
-  const summary = useMemo(() => {
-    const counts = { existing: 0, incoming: 0, rename: 0 };
-    for (const key of Object.keys(resolutions)) {
-      if (key.startsWith('delete:')) continue;
-      const v = resolutions[key];
-      if (counts[v] !== undefined) counts[v] += 1;
+  const counts = useMemo(() => {
+    const out = { existing: 0, incoming: 0, rename: 0, deleted: 0 };
+    for (const [key, value] of Object.entries(resolutions)) {
+      if (key.startsWith('delete:')) out.deleted += value === USE_INCOMING ? 1 : 0;
+      else if (out[value] !== undefined) out[value] += 1;
     }
-    return counts;
+    return out;
   }, [resolutions]);
 
-  const deletionsAccepted = useMemo(() => Object.entries(resolutions)
-    .filter(([key, value]) => key.startsWith('delete:') && value === CONFLICT_RESOLUTION.USE_INCOMING)
-    .length, [resolutions]);
-
-  const everythingKeepsCurrent = conflictCount > 0 && summary.incoming === 0 && summary.rename === 0;
-  const title = t('merge.title', { defaultValue: 'Resolve merge conflicts' });
+  const everythingKeepsCurrent = conflicts.length > 0 && counts.incoming === 0 && counts.rename === 0;
+  const options = RESOLUTIONS.map(([value, key]) => ({ value, label: t(key) }));
+  const title = t('merge.title');
+  const nameOf = (recordName, recordType, fallback = '') => (
+    recordTitle(records.get(recordName), { people: records, t })
+    || (fallback === recordName ? '' : fallback)
+    || recordTypeName(t, recordType)
+  );
 
   return (
     <Sheet
       ariaLabel={title}
-      offset="pt-[8vh]"
+      align="center"
       maxWidth="max-w-3xl"
-      scroll="card"
-      maxHeight="max-h-[80vh]"
-      bodyClassName="p-4 space-y-4"
+      scroll="body"
+      maxHeight="max-h-[90vh]"
+      bodyClassName="px-4 pb-4 space-y-5"
       title={title}
-      subtitle={(
-        <>
-          {t('merge.subtitle', {
-            count: conflictCount,
-            defaultValue: `${conflictCount} records already exist with different values.`,
-          })}
-          {newCount ? ` ${t('merge.newRecords', {
-            count: newCount,
-            defaultValue: `${newCount} new records will be added automatically.`,
-          })}` : ''}
-          {deletions.length ? ` ${t('merge.deletionsFound', {
-            count: deletions.length,
-            defaultValue: `${deletions.length} records were deleted in the other copy.`,
-          })}` : ''}
-        </>
-      )}
-      headerExtra={(
-        <>
-          {everythingKeepsCurrent && (
-            <p className="mt-2 rounded-md border border-warning/50 bg-warning/10 px-2.5 py-1.5 text-xs text-warning-text" dir="auto">
-              {t('merge.defaultWarning', {
-                count: conflictCount,
-                defaultValue: `Every row below is set to "Keep current", so applying now keeps your values and discards all ${conflictCount} incoming changes. Choose "Use incoming all" to take them instead.`,
-              })}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-2 mt-2 text-xs">
-            <span className="text-muted-foreground">{t('merge.bulk', { defaultValue: 'Bulk:' })}</span>
-            <button type="button" onClick={() => setAll(CONFLICT_RESOLUTION.KEEP_EXISTING)} className="border border-border rounded-md px-2.5 py-1 hover:bg-accent">
-              {t('merge.bulkKeepCurrent', { defaultValue: 'Keep current all' })}
-            </button>
-            <button type="button" onClick={() => setAll(CONFLICT_RESOLUTION.USE_INCOMING)} className="border border-border rounded-md px-2.5 py-1 hover:bg-accent">
-              {t('merge.bulkUseIncoming', { defaultValue: 'Use incoming all' })}
-            </button>
-            <button type="button" onClick={() => setAll(CONFLICT_RESOLUTION.RENAME_INCOMING)} className="border border-border rounded-md px-2.5 py-1 hover:bg-accent">
-              {t('merge.bulkKeepBoth', { defaultValue: 'Keep both all' })}
-            </button>
-          </div>
-        </>
-      )}
-      footerClassName="flex items-center gap-2"
+      subtitle={[
+        t('merge.subtitle', { count: conflicts.length, formatted: num(conflicts.length) }),
+        newCount ? t('merge.newRecords', { count: newCount, formatted: num(newCount) }) : '',
+        deletions.length ? t('merge.deletionsFound', { count: deletions.length, formatted: num(deletions.length) }) : '',
+      ].filter(Boolean).join(' ')}
+      footerClassName="flex flex-wrap items-center justify-end gap-2"
       footer={(
         <>
-          <div className="text-xs text-muted-foreground flex-1">
-            {t('merge.footerCounts', {
-              existing: summary.existing,
-              incoming: summary.incoming,
-              rename: summary.rename,
-              defaultValue: `Kept current: ${summary.existing} · Used incoming: ${summary.incoming} · Kept both: ${summary.rename}`,
-            })}
-            {deletions.length ? ` · ${t('merge.footerDeletions', {
-              count: deletionsAccepted,
-              defaultValue: `Deleting: ${deletionsAccepted}`,
-            })}` : ''}
-          </div>
-          <button type="button" onClick={onCancel} className="border border-border rounded-md px-3 py-1.5 text-xs hover:bg-accent">
-            {t('common.cancel', { defaultValue: 'Cancel' })}
-          </button>
-          <Button variant="primary" size="sm" onClick={() => onApply(resolutions)}>
-            {t('merge.apply', { defaultValue: 'Apply merge' })}
-          </Button>
+          <p className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">
+            {t('merge.footerCounts', { existing: num(counts.existing), incoming: num(counts.incoming), rename: num(counts.rename) })}
+            {deletions.length ? ` · ${t('merge.footerDeletions', { count: num(counts.deleted) })}` : ''}
+          </p>
+          <Button size="md" onClick={onCancel}>{t('common.cancel')}</Button>
+          <Button variant="primary" size="md" onClick={() => onApply(resolutions)}>{t('merge.apply')}</Button>
         </>
       )}
     >
-          {deletions.length ? (
-            <article className="border border-border rounded-md p-3">
-              <header className="mb-2 flex flex-wrap items-center gap-2">
-                <h3 className="text-xs font-semibold flex-1">
-                  {t('merge.deletionsHeading', { count: deletions.length, defaultValue: `Deleted in the other copy (${deletions.length})` })}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setAllDeletions(CONFLICT_RESOLUTION.USE_INCOMING)}
-                  className="border border-border rounded-md px-2.5 py-1 text-xs hover:bg-accent"
-                >
-                  {t('merge.deleteAll', { defaultValue: 'Delete all here too' })}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAllDeletions(CONFLICT_RESOLUTION.KEEP_EXISTING)}
-                  className="border border-border rounded-md px-2.5 py-1 text-xs hover:bg-accent"
-                >
-                  {t('merge.keepAll', { defaultValue: 'Keep all' })}
-                </button>
-              </header>
-              <p className="mb-2 text-2xs text-muted-foreground" dir="auto">
-                {t('merge.deletionsHint', { defaultValue: 'These records still exist here. Nothing is removed unless you tick it.' })}
-              </p>
-              <div className="space-y-1">
-                {deletions.map((deletion) => (
-                  <label key={deletion.recordName} className="flex items-center gap-2 text-xs">
-                    <input
-                      type="checkbox"
-                      checked={resolutions[`delete:${deletion.recordName}`] === CONFLICT_RESOLUTION.USE_INCOMING}
-                      onChange={(e) => setOne(
-                        `delete:${deletion.recordName}`,
-                        e.target.checked ? CONFLICT_RESOLUTION.USE_INCOMING : CONFLICT_RESOLUTION.KEEP_EXISTING,
-                      )}
-                      className="h-[18px] w-[18px] shrink-0"
-                    />
-                    <span className="truncate" dir="auto">{deletion.label || deletion.recordName}</span>
-                    {deletion.deletedBy || sourceLabel ? (
-                      <span className="shrink-0 text-muted-foreground" dir="auto">
-                        {t('merge.deletedBy', { author: deletion.deletedBy || sourceLabel, defaultValue: `deleted by ${deletion.deletedBy || sourceLabel}` })}
-                      </span>
-                    ) : null}
-                    <span className="ms-auto shrink-0 text-muted-foreground">{deletion.recordType}</span>
-                  </label>
-                ))}
-              </div>
-            </article>
+      {conflicts.length ? (
+        <div className="space-y-2">
+          {everythingKeepsCurrent ? (
+            <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning-text">
+              {t('merge.defaultWarning', { count: num(conflicts.length) })}
+            </p>
           ) : null}
-      {(plan?.conflicts || []).map((entry) => (
-            <article key={entry.recordName} className="border border-border rounded-md p-3">
-              <header className="flex items-center justify-between mb-2">
-                <div className="min-w-0 flex-1 truncate">
-                  <div className="text-xs font-semibold truncate" dir="auto">
-                    <span className="text-muted-foreground me-1">{entry.recordType}</span>
-                    {entry.recordName}
-                  </div>
-                  {entry.editedBy || entry.editedAt || sourceLabel ? (
-                    <div className="text-2xs text-muted-foreground truncate" dir="auto">
-                      {editedByLabel(t, entry.editedBy || sourceLabel, entry.editedAt)}
-                    </div>
-                  ) : null}
-                </div>
-                <select
-                  value={resolutions[entry.recordName] || CONFLICT_RESOLUTION.KEEP_EXISTING}
-                  onChange={(e) => setOne(entry.recordName, e.target.value)}
-                  aria-label={t('merge.resolutionFor', { record: entry.recordName, defaultValue: `Resolution for ${entry.recordName}` })}
-                  className="h-8 rounded-md bg-secondary text-xs px-2"
-                >
-                  {Object.entries(resolutionLabels).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
-                </select>
-              </header>
-              <div className="grid grid-cols-[140px_1fr_1fr] gap-2 text-xs">
-                <div className="text-muted-foreground">{t('merge.field', { defaultValue: 'Field' })}</div>
-                <div className="text-muted-foreground">{t('merge.current', { defaultValue: 'Current' })}</div>
-                <div className="text-muted-foreground truncate" dir="auto">
-                  {entry.editedBy || sourceLabel
-                    ? t('merge.incomingFrom', { author: entry.editedBy || sourceLabel, defaultValue: `Incoming (${entry.editedBy || sourceLabel})` })
-                    : t('merge.incoming', { defaultValue: 'Incoming' })}
-                </div>
-                {entry.fields.map((field) => (
-                  <React.Fragment key={field.name}>
-                    <div className="font-medium truncate">{field.name}</div>
-                    <div className="truncate" dir="auto">{formatValue(field.existing)}</div>
-                    <div className="truncate" dir="auto">{formatValue(field.incoming)}</div>
-                  </React.Fragment>
-                ))}
-              </div>
-            </article>
+          <div className="flex flex-wrap gap-2">
+            <Button size="md" onClick={() => setAll(KEEP_EXISTING)}>{t('merge.bulkKeepCurrent')}</Button>
+            <Button size="md" onClick={() => setAll(USE_INCOMING)}>{t('merge.bulkUseIncoming')}</Button>
+            <Button size="md" onClick={() => setAll(RENAME_INCOMING)}>{t('merge.bulkKeepBoth')}</Button>
+          </div>
+        </div>
+      ) : null}
+
+      {deletions.length ? (
+        <section>
+          <h3 className="text-sm font-semibold">{t('merge.deletionsHeading', { count: num(deletions.length) })}</h3>
+          <p className="mt-0.5 text-sm text-muted-foreground">{t('merge.deletionsHint')}</p>
+          <div className="my-2 flex flex-wrap gap-2">
+            <Button size="md" onClick={() => setAllDeletions(USE_INCOMING)}>{t('merge.deleteAll')}</Button>
+            <Button size="md" onClick={() => setAllDeletions(KEEP_EXISTING)}>{t('merge.keepAll')}</Button>
+          </div>
+          {deletions.map((deletion) => (
+            <label key={deletion.recordName} className="flex min-h-11 items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={resolutions[`delete:${deletion.recordName}`] === USE_INCOMING}
+                onChange={(e) => setOne(`delete:${deletion.recordName}`, e.target.checked ? USE_INCOMING : KEEP_EXISTING)}
+                className="h-[18px] w-[18px] shrink-0"
+              />
+              <span className="min-w-0">
+                <span className="block truncate"><bdi>{nameOf(deletion.recordName, deletion.recordType, deletion.label)}</bdi></span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {[
+                    recordTypeName(t, deletion.recordType),
+                    deletion.deletedBy || sourceLabel ? t('merge.deletedBy', { author: deletion.deletedBy || sourceLabel }) : '',
+                  ].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+            </label>
           ))}
-          {(plan?.assetCollisions || []).length ? (
-            <article className="border border-border rounded-md p-3">
-              <h3 className="text-xs font-semibold mb-2">
-                {t('merge.assetCollisions', { count: plan.assetCollisions.length, defaultValue: `Asset collisions (${plan.assetCollisions.length})` })}
-              </h3>
-              <div className="space-y-1">
-                {plan.assetCollisions.map((assetId) => (
-                  <div key={assetId} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate" dir="auto">{assetId}</span>
-                    <select
-                      value={resolutions[`asset:${assetId}`] || CONFLICT_RESOLUTION.KEEP_EXISTING}
-                      onChange={(e) => setOne(`asset:${assetId}`, e.target.value)}
-                      aria-label={t('merge.resolutionFor', { record: assetId, defaultValue: `Resolution for ${assetId}` })}
-                      className="h-7 rounded-md bg-secondary text-xs px-2"
-                    >
-                      {Object.entries(resolutionLabels).map(([value, label]) => (
-                        <option key={value} value={value}>{label}</option>
-                      ))}
-                    </select>
+        </section>
+      ) : null}
+
+      {conflicts.map((entry) => {
+        const name = nameOf(entry.recordName, entry.recordType);
+        const shown = entry.fields.filter((field) => !isInternalField(field.name));
+        return (
+          <section key={entry.recordName} className="border-t border-border pt-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="min-w-0 flex-1 basis-48">
+                <h3 className="truncate text-sm font-semibold"><bdi>{name}</bdi></h3>
+                <p className="truncate text-xs text-muted-foreground">
+                  {[recordTypeName(t, entry.recordType), editedByLabel(t, entry.editedBy || sourceLabel, entry.editedAt, localization)]
+                    .filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              <Select
+                value={resolutions[entry.recordName] || KEEP_EXISTING}
+                onChange={(value) => setOne(entry.recordName, value)}
+                ariaLabel={t('merge.resolutionFor', { record: name })}
+                options={options}
+                className="w-full wide:w-56"
+              />
+            </div>
+            {shown.length ? (
+              <dl className="mt-2 space-y-2 text-sm">
+                {shown.map((field) => (
+                  <div key={field.name} className="wide:grid wide:grid-cols-[9rem_1fr] wide:gap-3">
+                    <dt className="text-muted-foreground">{fieldName(t, field.name)}</dt>
+                    <dd className="grid grid-cols-2 gap-3">
+                      <Value
+                        label={t('merge.current')}
+                        text={fieldValueText(t, field.name, field.existing, records)}
+                        chosen={resolutions[entry.recordName] !== USE_INCOMING}
+                      />
+                      <Value
+                        label={t('merge.incoming')}
+                        text={fieldValueText(t, field.name, field.incoming, records)}
+                        chosen={resolutions[entry.recordName] !== KEEP_EXISTING}
+                      />
+                    </dd>
                   </div>
                 ))}
-              </div>
-            </article>
-          ) : null}
+              </dl>
+            ) : <p className="mt-2 text-sm text-muted-foreground">{t('merge.onlyInternal')}</p>}
+          </section>
+        );
+      })}
+
+      {collisions.length ? (
+        <section className="border-t border-border pt-4">
+          <h3 className="text-sm font-semibold">{t('merge.assetCollisions', { count: num(collisions.length) })}</h3>
+          {collisions.map((assetId) => (
+            <div key={assetId} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <span className="min-w-0 flex-1 basis-48 truncate"><bdi>{assetId}</bdi></span>
+              <Select
+                value={resolutions[`asset:${assetId}`] || KEEP_EXISTING}
+                onChange={(value) => setOne(`asset:${assetId}`, value)}
+                ariaLabel={t('merge.resolutionFor', { record: assetId })}
+                options={options}
+                className="w-full wide:w-56"
+              />
+            </div>
+          ))}
+        </section>
+      ) : null}
     </Sheet>
   );
 }
 
-/** "Changed by Raad · 2026-07-30", with whichever half we actually have. */
-function editedByLabel(t, author, timestamp) {
-  const when = timestamp ? String(timestamp).slice(0, 10) : '';
-  if (author && when) return t('merge.editedByOn', { author, date: when, defaultValue: `Changed by ${author} · ${when}` });
-  if (author) return t('merge.editedBy', { author, defaultValue: `Changed by ${author}` });
-  return t('merge.editedOn', { date: when, defaultValue: `Changed ${when}` });
+function Value({ label, text, chosen }) {
+  return (
+    <div className="min-w-0">
+      <span className="block text-xs text-muted-foreground">{label}</span>
+      <span className={`block break-words ${chosen ? 'font-medium' : 'text-muted-foreground'}`}>
+        {text ? <bdi>{text}</bdi> : '–'}
+      </span>
+    </div>
+  );
+}
+
+/** The records a plan talks about, and the ones their fields point at, so both can be named. */
+function usePlanRecords(plan) {
+  const [records, setRecords] = useState(() => new Map());
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const db = getAppDataClient().records;
+      const wanted = new Set();
+      for (const entry of [...(plan?.conflicts || []), ...(plan?.deletions || [])]) {
+        wanted.add(entry.recordName);
+        for (const field of entry.fields || []) {
+          for (const value of [field.existing, field.incoming]) {
+            if (typeof value === 'string' && value.includes('---')) wanted.add(readRef(value));
+          }
+        }
+      }
+      const found = await db.getMany([...wanted]);
+      const partners = found.filter((record) => record.recordType === 'Family')
+        .flatMap((family) => [readRef(family.fields?.man), readRef(family.fields?.woman)])
+        .filter((id) => id && !wanted.has(id));
+      const more = partners.length ? await db.getMany(partners) : [];
+      const map = new Map([...(plan?.newRecords || []), ...found, ...more].map((record) => [record.recordName, record]));
+      if (!cancelled) setRecords(map);
+    })();
+    return () => { cancelled = true; };
+  }, [plan]);
+  return records;
+}
+
+/** "Changed by Ada · 30 Jul 2026", with whichever half we actually have. */
+function editedByLabel(t, author, timestamp, localization) {
+  const date = timestamp ? formatDateTime(timestamp, localization, { dateStyle: 'medium' }) : '';
+  if (author && date) return t('merge.editedByOn', { author, date });
+  if (author) return t('merge.editedBy', { author });
+  return date ? t('merge.editedOn', { date }) : '';
 }
 
 function seedDefaults(plan) {
   const out = {};
-  for (const entry of plan?.conflicts || []) out[entry.recordName] = CONFLICT_RESOLUTION.KEEP_EXISTING;
-  for (const assetId of plan?.assetCollisions || []) out[`asset:${assetId}`] = CONFLICT_RESOLUTION.KEEP_EXISTING;
-  for (const deletion of plan?.deletions || []) out[`delete:${deletion.recordName}`] = CONFLICT_RESOLUTION.KEEP_EXISTING;
+  for (const entry of plan?.conflicts || []) out[entry.recordName] = KEEP_EXISTING;
+  for (const assetId of plan?.assetCollisions || []) out[`asset:${assetId}`] = KEEP_EXISTING;
+  for (const deletion of plan?.deletions || []) out[`delete:${deletion.recordName}`] = KEEP_EXISTING;
   return out;
-}
-
-function formatValue(value) {
-  if (value == null || value === '') return <span className="text-muted-foreground italic">—</span>;
-  if (typeof value === 'object') {
-    try { return JSON.stringify(value); } catch { return String(value); }
-  }
-  return String(value);
 }
 
 export default MergeConflictSheet;

@@ -32,7 +32,7 @@ export function GedcomEncodingSheet({ fileName, bytes, charTag, onConfirm, onCan
   }, [bytes, encoding, fileName]);
 
   return (
-    <Sheet title={t('import.encodingTitle')} onClose={onCancel} maxWidth="max-w-2xl">
+    <Sheet title={t('import.encodingTitle')} maxWidth="max-w-2xl">
       <div className="space-y-3 text-sm">
         <p className="text-muted-foreground">
           {t('import.encodingBody', { name: fileName })}
@@ -43,22 +43,18 @@ export function GedcomEncodingSheet({ fileName, bytes, charTag, onConfirm, onCan
           onChange={setEncoding}
           options={GEDCOM_ENCODINGS.filter((option) => option.id !== 'auto').map((option) => ({
             value: option.id,
-            label: option.label,
+            label: t(`constants.gedcomEncoding.${option.id}`, { defaultValue: option.label }),
           }))}
           ariaLabel={t('import.encodingTitle')}
         />
-        <pre dir="auto" className="max-h-56 overflow-auto rounded-md border border-border bg-muted/40 p-3 text-xs leading-relaxed whitespace-pre-wrap">
+        <pre dir="auto" className="max-h-56 overflow-auto rounded-md bg-muted p-3 text-xs leading-relaxed whitespace-pre-wrap">
           {preview || '…'}
         </pre>
         <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="border border-border rounded-md px-3 py-1.5 text-xs hover:bg-accent"
-          >
+          <Button size="md" onClick={onCancel}>
             {t('common.cancel')}
-          </button>
-          <Button variant="primary" size="sm" onClick={() => onConfirm(encoding)}>
+          </Button>
+          <Button variant="primary" size="md" onClick={() => onConfirm(encoding)}>
             {t('import.encodingConfirm')}
           </Button>
         </div>

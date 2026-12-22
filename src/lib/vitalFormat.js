@@ -1,4 +1,6 @@
 import { parseEventDate } from '../utils/formatDate.js';
+import { getCurrentLocalization } from './i18n.js';
+import { translate } from './translate.js';
 
 export const VITAL_MARKER_STYLE_OPTIONS = [
   { value: 'range', label: 'Year range' },
@@ -60,7 +62,11 @@ export function formatVitalDateParts({ birthDate, deathDate } = {}, display = ac
   if (normalized.markerStyle === 'arabic-labels') {
     return [birth ? `ميلاد ${birth}` : '', death ? `وفاة ${death}` : ''].filter(Boolean);
   }
-  return [birth ? `b. ${birth}` : '', death ? `d. ${death}` : ''].filter(Boolean);
+  const localization = getCurrentLocalization();
+  return [
+    birth ? translate('vital.bornShort', { date: birth }, { localization }) : '',
+    death ? translate('vital.diedShort', { date: death }, { localization }) : '',
+  ].filter(Boolean);
 }
 
 function formatVitalParts(parts) {

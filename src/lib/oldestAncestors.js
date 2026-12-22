@@ -5,6 +5,7 @@
  */
 import { getAppDataClient } from './data/AppDataClient.js';
 import { personSummary } from '../models/index.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 const MAX_GENERATIONS = 20;
 
@@ -72,7 +73,7 @@ export async function findOldestAncestors(recordName, { limit = 6 } = {}) {
 
 function extractYear(value) {
   if (!value) return null;
-  const match = String(value).match(/(-?\d{3,4})/);
+  const match = gregorianDateText(value).match(/(-?\d{3,4})/);
   if (!match) return null;
   const year = parseInt(match[1], 10);
   return Number.isFinite(year) ? year : null;

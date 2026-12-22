@@ -1,297 +1,299 @@
 /**
- * Backup / Restore — full IndexedDB export to a JSON file, and import back.
+ * Backup — a file to keep somewhere safe, the way back from one, and the
+ * copies this browser keeps by itself.
  */
-import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Button } from '../components/ui/Button.jsx';
+import { Download, History, RotateCcw, Trash2, Upload } from 'lucide-react';
 import {
-  downloadBackup,
-  restoreBackup,
   BACKUP_INTERVALS,
-  getBackupSettings,
-  saveBackupSettings,
-  listBackupHistory,
-  takeBackupSnapshot,
-  restoreBackupSnapshot,
-  deleteBackupSnapshot,
   clearBackupHistory,
+  deleteBackupSnapshot,
+  downloadBackup,
+  getBackupSettings,
+  listBackupHistory,
+  restoreBackupSnapshot,
+  saveBackupSettings,
+  takeBackupSnapshot,
 } from '../lib/backup.js';
+import {
+  TREES_CHANGED_EVENT,
+  getActiveTreeId,
+  listTreeSnapshots,
+  saveCurrentTreeSnapshot,
+  sendTreeSnapshotAsCopy,
+} from '../lib/treeLibrary.js';
+import { formatDateTime, formatInteger } from '../lib/i18n.js';
+import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { useModal } from '../contexts/ModalContext.jsx';
+import { importErrorMessage, useTreeImport } from '../components/useTreeImport.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { Select } from '../components/ui/Select.jsx';
+import { Switch } from '../components/ui/Switch.jsx';
 
 export default function Backup() {
+  const { t, localization } = useTranslation();
   const modal = useModal();
-  const { summary, refresh } = useDatabaseStatus();
+  const { hasData, summary, refresh } = useDatabaseStatus();
+  const { importTree, sheets } = useTreeImport();
   const [searchParams] = useSearchParams();
   const fileRef = useRef(null);
-  const [status, setStatus] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [pendingFile, setPendingFile] = useState(null);
-  const [typedConfirm, setTypedConfirm] = useState('');
+  const [busy, setBusy] = useState('');
   const [settings, setSettings] = useState(null);
   const [history, setHistory] = useState([]);
+  const [trees, setTrees] = useState([]);
+  const num = (value) => formatInteger(value, localization);
+  const recordCount = (count) => t('backupPage.records', { count, formatted: num(count) });
 
+  const refreshHistory = useCallback(async () => setHistory(await listBackupHistory()), []);
+  const refreshTrees = useCallback(async () => setTrees(await listTreeSnapshots()), []);
+
+  // Restoring or switching replaces the settings and history kept with the tree.
   useEffect(() => {
-    let cancel = false;
-    (async () => {
-      const [loadedSettings, loadedHistory] = await Promise.all([getBackupSettings(), listBackupHistory()]);
-      if (cancel) return;
-      setSettings(loadedSettings);
-      setHistory(loadedHistory);
-    })();
-    return () => { cancel = true; };
-  }, []);
+    getBackupSettings().then(setSettings);
+    refreshHistory();
+    refreshTrees();
+    window.addEventListener(TREES_CHANGED_EVENT, refreshTrees);
+    return () => window.removeEventListener(TREES_CHANGED_EVENT, refreshTrees);
+  }, [refreshHistory, refreshTrees, summary]);
 
-  React.useEffect(() => {
-    const focus = searchParams.get('focus');
-    if (!focus) return;
-    requestAnimationFrame(() => {
-      const section = document.getElementById(focus);
-      section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }, [searchParams]);
+  const focus = searchParams.get('focus');
+  useEffect(() => {
+    if (focus) document.getElementById(focus)?.scrollIntoView({ block: 'start' });
+  }, [focus, settings]);
 
-  const refreshHistory = useCallback(async () => {
-    setHistory(await listBackupHistory());
-  }, []);
+  /** Runs one action at a time; `work` returns the message for the toast, or null for none. */
+  const run = async (id, work) => {
+    setBusy(id);
+    try {
+      const message = await work();
+      if (message) modal.toast(message, { kind: 'success' });
+    } catch (error) {
+      modal.toast(importErrorMessage(error, t), { kind: 'error' });
+    } finally {
+      setBusy('');
+    }
+  };
 
-  const updateSetting = useCallback(async (partial) => {
-    const next = await saveBackupSettings(partial);
-    setSettings(next);
-    // Notify the root scheduler (in App.jsx) so it picks up the new interval
-    // without requiring a page reload.
+  const updateSetting = async (partial) => {
+    setSettings(await saveBackupSettings(partial));
+    // The scheduler in App.jsx restarts with the new interval.
     window.dispatchEvent(new CustomEvent('cloudtreeweb:backup-settings-changed'));
-  }, []);
+  };
 
-  const onTakeSnapshot = useCallback(async () => {
-    setBusy(true);
-    setStatus('Taking snapshot…');
-    try {
-      const entry = await takeBackupSnapshot({ reason: 'manual' });
-      await refreshHistory();
-      setStatus(`Snapshot saved (${entry.recordCount.toLocaleString()} records).`);
-    } catch (error) {
-      setStatus(`Snapshot failed: ${error?.message || error}`);
-    }
-    setBusy(false);
-  }, [refreshHistory]);
+  const onDownload = () => run('download', async () => {
+    await downloadBackup();
+    return t('backupPage.downloaded');
+  });
 
-  const onRestoreSnapshot = useCallback(async (id) => {
-    if (!(await modal.confirm('Restore this snapshot? Current data will be replaced.', { title: 'Restore snapshot', okLabel: 'Restore', destructive: true }))) return;
-    setBusy(true);
-    setStatus('Restoring snapshot…');
-    try {
-      const restored = await restoreBackupSnapshot(id);
-      await refresh();
-      setStatus(`Restored ${restored.records.toLocaleString()} records from snapshot.`);
-    } catch (error) {
-      setStatus(`Restore failed: ${error?.message || error}`);
-    }
-    setBusy(false);
-  }, [refresh, modal]);
+  const onFile = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    run('restore', async () => {
+      const outcome = await importTree({ fileName: file.name, run: (importer) => importer.importFromFile(file) });
+      return outcome ? t('backupPage.restored') : null;
+    });
+  };
 
-  const onDeleteSnapshot = useCallback(async (id) => {
-    if (!(await modal.confirm('Delete this snapshot?', { title: 'Delete snapshot', okLabel: 'Delete', destructive: true }))) return;
-    await deleteBackupSnapshot(id);
+  const onBackupNow = () => run('snapshot', async () => {
+    await takeBackupSnapshot({ reason: 'manual' });
     await refreshHistory();
-  }, [refreshHistory, modal]);
+    return t('backupPage.saved');
+  });
 
-  const onClearHistory = useCallback(async () => {
-    if (!(await modal.confirm('Clear all in-app snapshots?', { title: 'Clear history', okLabel: 'Clear', destructive: true }))) return;
+  const onRestore = async (entry) => {
+    const date = formatDateTime(entry.timestamp, localization);
+    if (!(await modal.confirm(t('backupPage.restoreConfirm', { date }), {
+      title: t('backupPage.restoreConfirmTitle'), okLabel: t('backupPage.restore'), destructive: true,
+    }))) return;
+    run(entry.id, async () => {
+      await restoreBackupSnapshot(entry.id);
+      await refresh();
+      await refreshHistory();
+      return t('backupPage.wentBack', { date });
+    });
+  };
+
+  const onDelete = async (entry) => {
+    const date = formatDateTime(entry.timestamp, localization);
+    if (!(await modal.confirm(t('backupPage.deleteConfirm', { date }), {
+      title: t('backupPage.deleteConfirmTitle'), okLabel: t('common.delete'), destructive: true,
+    }))) return;
+    await deleteBackupSnapshot(entry.id);
+    await refreshHistory();
+  };
+
+  const onClear = async () => {
+    if (!(await modal.confirm(t('backupPage.clearConfirm'), {
+      title: t('backupPage.clearConfirmTitle'), okLabel: t('backupPage.clear'), destructive: true,
+    }))) return;
     await clearBackupHistory();
     await refreshHistory();
-  }, [refreshHistory, modal]);
+  };
 
-  const onExport = useCallback(async () => {
-    setBusy(true);
-    setStatus('Preparing backup…');
-    try {
-      await downloadBackup();
-      setStatus('Backup downloaded.');
-    } catch (e) {
-      setStatus('Export failed: ' + e.message);
-    }
-    setBusy(false);
-  }, []);
+  const onSaveCopy = async () => {
+    const name = await modal.prompt(t('backupPage.trees.copyPrompt'), '', { title: t('backupPage.trees.saveCopy'), okLabel: t('common.save') });
+    if (!name?.trim()) return;
+    run('copy', async () => {
+      await saveCurrentTreeSnapshot(name.trim());
+      await refreshTrees();
+      return t('backupPage.trees.copySaved', { name: name.trim() });
+    });
+  };
 
-  const onRestoreConfirmed = useCallback(async () => {
-    const file = pendingFile;
-    setPendingFile(null);
-    setTypedConfirm('');
-    if (!file) return;
-    setBusy(true);
-    setStatus('Reading file…');
-    try {
-      const text = await file.text();
-      const json = JSON.parse(text);
-      const restored = await restoreBackup(json);
-      await refresh();
-      const assetPart = restored.assets ? ` and ${restored.assets.toLocaleString()} assets` : '';
-      setStatus(`Restored ${restored.records.toLocaleString()} records${assetPart}.`);
-    } catch (e) {
-      setStatus('Restore failed: ' + e.message);
-    }
-    setBusy(false);
-  }, [pendingFile, refresh]);
+  const onDownloadTree = (tree) => run(tree.id, async () => {
+    await sendTreeSnapshotAsCopy(tree.id);
+    return t('backupPage.downloaded');
+  });
 
-  const onCancel = useCallback(() => {
-    setPendingFile(null);
-    setTypedConfirm('');
-    if (fileRef.current) fileRef.current.value = '';
-  }, []);
-
-  const confirmReady = typedConfirm.trim().toUpperCase() === 'RESTORE';
+  const activeTreeId = getActiveTreeId();
 
   return (
-    <div className="h-full overflow-auto bg-background">
-      <div className="max-w-2xl mx-auto p-5">
-        <h2 className="text-xl font-bold mb-1">Backup &amp; Restore</h2>
-        <p className="text-sm text-muted-foreground mb-5">
-          Export your entire local database to a JSON file you can keep offsite, then restore it on the same or a different device.
-        </p>
-
-        <div id="create-backup" className="rounded-lg border border-border bg-card p-5 mb-4">
-          <h2 className="text-sm font-semibold mb-2">Export</h2>
-          <p className="text-xs text-muted-foreground mb-4">
-            {summary ? `${summary.total.toLocaleString()} records and any imported media assets will be packaged.` : 'No data loaded.'}
-          </p>
-          <Button variant="primary" size="md" onClick={onExport} disabled={busy || !summary}>
-            Download backup file
-          </Button>
-        </div>
-
-        <div id="restore-backup" className="rounded-lg border border-border bg-card p-5 mb-4">
-          <h2 className="text-sm font-semibold mb-2">Restore</h2>
-          <p className="text-xs text-muted-foreground mb-4">
-            Replaces every record currently in the browser with the contents of a backup file. This cannot be undone.
-          </p>
-          <input ref={fileRef} type="file" accept="application/json"
-            className="hidden"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) setPendingFile(f); }} />
-          <button onClick={() => fileRef.current?.click()} disabled={busy}
-            className="bg-secondary text-foreground rounded-md px-4 py-2 text-sm font-semibold hover:bg-accent disabled:opacity-60">
-            Choose backup file…
-          </button>
-        </div>
-
-        <div id="backup-settings" className="rounded-lg border border-border bg-card p-5 mb-4">
-          <h2 className="text-sm font-semibold mb-2">Scheduled snapshots</h2>
-          <p className="text-xs text-muted-foreground mb-4">
-            In-app snapshots live inside the browser database — handy for quick rollbacks, but don't replace the downloaded backup for offsite safety. Media assets are omitted from in-app snapshots to keep storage lean.
-          </p>
-          {settings && (
-            <div className="grid grid-cols-1 wide:grid-cols-3 gap-3">
-              <label className="block">
-                <div className="text-xs text-muted-foreground mb-1">Auto-snapshot interval</div>
-                <select
-                  value={settings.intervalId}
-                  onChange={(e) => updateSetting({ intervalId: e.target.value })}
-                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                >
-                  {BACKUP_INTERVALS.map((opt) => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
-                </select>
-              </label>
-              <label className="block">
-                <div className="text-xs text-muted-foreground mb-1">Retention ({settings.retention} kept)</div>
-                <input
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={settings.retention}
-                  onChange={(e) => updateSetting({ retention: Number(e.target.value) })}
-                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="flex items-center gap-2 pt-6">
-                <input
-                  type="checkbox"
-                  checked={settings.backupOnSave}
-                  onChange={(e) => updateSetting({ backupOnSave: e.target.checked })}
-                />
-                <span className="text-sm">Snapshot on save</span>
-              </label>
-            </div>
-          )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button onClick={onTakeSnapshot} disabled={busy}
-              className="bg-secondary text-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent disabled:opacity-60">
-              Take snapshot now
-            </button>
-            {history.length > 0 && (
-              <button onClick={onClearHistory} disabled={busy}
-                className="bg-secondary text-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent">
-                Clear all
-              </button>
-            )}
-          </div>
-
-          {history.length === 0 ? (
-            <div className="mt-3 text-xs text-muted-foreground">No snapshots yet.</div>
-          ) : (
-            <ul className="mt-3 space-y-2">
-              {history.map((entry) => (
-                <li key={entry.id} className="flex items-center gap-3 rounded-md border border-border bg-background p-2 text-sm">
-                  <span className="flex-1">
-                    <div className="font-medium">{new Date(entry.timestamp).toLocaleString()}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {entry.reason} · {entry.recordCount.toLocaleString()} records
-                      {entry.assetCount ? ` · ${entry.assetCount.toLocaleString()} assets` : ''}
-                    </div>
-                  </span>
-                  <button onClick={() => onRestoreSnapshot(entry.id)} disabled={busy}
-                    className="bg-secondary rounded-md px-2 py-1 text-xs font-medium hover:bg-accent">
-                    Restore
-                  </button>
-                  <button onClick={() => onDeleteSnapshot(entry.id)} disabled={busy}
-                    className="bg-secondary rounded-md px-2 py-1 text-xs font-medium hover:bg-accent">
-                    Delete
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {status && (
-          <div className="rounded-md border border-border bg-card p-3 text-sm">
-            {status}
-          </div>
-        )}
-      </div>
-
-      {pendingFile && (
-        <div className="fixed inset-0 z-30 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl">
-            <h3 className="text-base font-semibold mb-1">Replace your current tree?</h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              Restoring <span className="font-medium text-foreground">{pendingFile.name}</span> will{' '}
-              <span className="font-semibold text-destructive-text">permanently delete</span> every record currently
-              in this browser{summary ? ` (${summary.total.toLocaleString()} records)` : ''}.
-              This action cannot be undone.
+    <div className="flex h-full flex-col">
+      <PageHeader title={t('nav.backup')} />
+      <div className="min-h-0 flex-1 overflow-auto px-4 pb-8 pt-1 md:px-6">
+        <div className="mx-auto max-w-2xl space-y-4">
+          <section id="create-backup" className="rounded-xl bg-card p-4">
+            <h2 className="text-base font-semibold">{t('backupPage.fileTitle')}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {hasData ? t('backupPage.fileBody', { records: recordCount(summary?.total || 0) }) : t('backupPage.fileEmpty')}
             </p>
-            <label className="block text-xs text-muted-foreground mb-1">
-              Type <span className="font-mono font-semibold text-foreground">RESTORE</span> to confirm:
-            </label>
-            <input
-              autoFocus
-              value={typedConfirm}
-              onChange={(e) => setTypedConfirm(e.target.value)}
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm mb-4"
-              placeholder="RESTORE"
-            />
-            <div className="flex justify-end gap-2">
-              <button onClick={onCancel}
-                className="rounded-md bg-secondary text-foreground px-3 py-1.5 text-sm font-medium hover:bg-accent">
-                Cancel
-              </button>
-              <button onClick={onRestoreConfirmed} disabled={!confirmReady || busy}
-                className="rounded-md bg-destructive text-destructive-foreground px-3 py-1.5 text-sm font-semibold disabled:opacity-40">
-                Replace everything
-              </button>
+            <div id="restore-backup" className="mt-3 flex flex-wrap gap-2">
+              <Button variant="primary" size="md" onClick={onDownload} disabled={Boolean(busy) || !hasData}>
+                <Download size={16} aria-hidden="true" />
+                {t('backupPage.download')}
+              </Button>
+              <Button size="md" onClick={() => fileRef.current?.click()} disabled={Boolean(busy)}>
+                <Upload size={16} aria-hidden="true" />
+                {t('backupPage.restoreFile')}
+              </Button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                aria-label={t('backupPage.restoreFile')}
+                onChange={onFile}
+              />
             </div>
-          </div>
+            <p className="mt-3 text-xs text-muted-foreground">{t('backupPage.restoreHint')}</p>
+          </section>
+
+          <section id="backup-settings" className="rounded-xl bg-card p-4">
+            <h2 className="text-base font-semibold">{t('backupPage.autoTitle')}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t('backupPage.autoBody')}</p>
+            {settings ? (
+              <div className="mt-3 grid gap-3 wide:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-sm">{t('backupPage.interval')}</span>
+                  <Select
+                    value={settings.intervalId}
+                    onChange={(intervalId) => updateSetting({ intervalId })}
+                    ariaLabel={t('backupPage.interval')}
+                    options={BACKUP_INTERVALS.map(({ id }) => ({ value: id, label: intervalLabel(id, t, num) }))}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-sm">{t('backupPage.keep')}</span>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={settings.retention}
+                    onChange={(event) => updateSetting({ retention: Number(event.target.value) })}
+                  />
+                </label>
+                <Switch
+                  className="border-0 bg-transparent px-0 wide:col-span-2"
+                  label={t('backupPage.onSave')}
+                  checked={settings.backupOnSave}
+                  onChange={(backupOnSave) => updateSetting({ backupOnSave })}
+                />
+              </div>
+            ) : null}
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button size="md" onClick={onBackupNow} disabled={Boolean(busy) || !hasData}>
+                <History size={16} aria-hidden="true" />
+                {t('backupPage.now')}
+              </Button>
+              {history.length ? (
+                <Button variant="destructiveOutline" size="md" onClick={onClear} disabled={Boolean(busy)}>
+                  {t('backupPage.clear')}
+                </Button>
+              ) : null}
+            </div>
+            {history.length === 0 ? (
+              <p className="mt-3 text-sm text-muted-foreground">{t('backupPage.none')}</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-border">
+                {history.map((entry) => (
+                  <li key={entry.id} className="flex items-center gap-2 py-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium">{formatDateTime(entry.timestamp, localization)}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {t(`backupPage.reason.${entry.reason}`, { defaultValue: t('backupPage.reason.scheduled') })} · {recordCount(entry.recordCount)}
+                      </div>
+                    </div>
+                    <Button size="md" onClick={() => onRestore(entry)} disabled={Boolean(busy)}>
+                      <RotateCcw size={16} aria-hidden="true" />
+                      {t('backupPage.restore')}
+                    </Button>
+                    <Button variant="ghost" size="icon" aria-label={t('common.delete')} onClick={() => onDelete(entry)} disabled={Boolean(busy)}>
+                      <Trash2 size={16} aria-hidden="true" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section id="saved-trees" className="rounded-xl bg-card p-4">
+            <h2 className="text-base font-semibold">{t('backupPage.trees.title')}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t('backupPage.trees.body')}</p>
+            {trees.length ? (
+              <ul className="mt-2 divide-y divide-border">
+                {trees.map((tree) => (
+                  <li key={tree.id} className="flex items-center gap-2 py-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium"><bdi>{tree.name || t('home.untitledTree')}</bdi></div>
+                      <div className="text-xs text-muted-foreground">
+                        {[
+                          tree.id === activeTreeId ? t('backupPage.trees.open') : '',
+                          recordCount(tree.recordCount || 0),
+                          formatDateTime(tree.updatedAt, localization, { dateStyle: 'medium' }),
+                        ].filter(Boolean).join(' · ')}
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t('backupPage.trees.download', { name: tree.name || t('home.untitledTree') })}
+                      onClick={() => onDownloadTree(tree)}
+                      disabled={Boolean(busy)}
+                    >
+                      <Download size={16} aria-hidden="true" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <Button size="md" className="mt-2" onClick={onSaveCopy} disabled={Boolean(busy) || !hasData}>
+              {t('backupPage.trees.saveCopy')}
+            </Button>
+          </section>
         </div>
-      )}
+      </div>
+      {sheets}
     </div>
   );
+}
+
+function intervalLabel(id, t, num) {
+  if (id === 'off') return t('backupPage.intervalOff');
+  const count = Number.parseInt(id, 10);
+  return t(id.endsWith('h') ? 'backupPage.everyHours' : 'backupPage.everyMinutes', { count, formatted: num(count) });
 }

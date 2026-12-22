@@ -24,7 +24,7 @@ export function FieldRow({ label, children, hint, value }) {
   const showDash = readMode && value !== undefined && isBlankFieldValue(value);
   return (
     <label className="block mb-3.5">
-      <span className="block text-muted-foreground text-xs font-semibold mb-1">
+      <span className="block text-muted-foreground text-xs mb-1">
         {label}
       </span>
       {showDash ? <EmptyFieldValue /> : children}

@@ -21,6 +21,7 @@ import {
   reportPrivacyPolicy,
   visibleReportRecords,
 } from './_helpers.js';
+import { gregorianDateText } from '../../genealogyDate.js';
 
 export async function buildPlausibilityReport() {
   const warnings = await runPlausibilityChecks();
@@ -157,7 +158,7 @@ function reportTargetDate(value) {
 }
 
 function anniversaryDateParts(value) {
-  const match = String(value || '').match(/(?:(-?\d{4})[-./])?(\d{1,2})[-./](\d{1,2})/);
+  const match = gregorianDateText(value).match(/(?:(-?\d{4})[-./])?(\d{1,2})[-./](\d{1,2})/);
   if (!match) return null;
   return {
     year: match[1] ? Number.parseInt(match[1], 10) : null,

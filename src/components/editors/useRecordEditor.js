@@ -11,7 +11,6 @@
  * Contract:
  *   const editor = useRecordEditor({
  *     recordType: 'DNATestResult',
- *     noun: 'DNA result',            // used in status + confirm messages
  *     idPrefix: 'dna',               // new-record id prefix
  *     fields: ['testName', …],       // STRING fields mirrored into values
  *     refFields: { person: 'Person' }, // REFERENCE fields (name → recordType)
@@ -26,6 +25,7 @@
  * saving, status, setStatus, loadSeq, reload, onCreate, onSave, onDelete,
  * onToggleLock }.
  */
+import { confirmDelete } from '../../lib/confirmDelete.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readRef } from '../../lib/schema.js';
 import { saveWithChangeLog } from '../../lib/changeLog.js';
@@ -35,11 +35,12 @@ import { isRecordLocked } from '../../lib/recordLock.js';
 import { useDirtyBaseline } from '../../lib/editorState.js';
 import { useSaveShortcut } from '../../lib/useSaveShortcut.js';
 import { useRecordLock } from '../../lib/useRecordLock.js';
+import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { compareStrings } from '../../lib/i18n.js';
 import { useModal } from '../../contexts/ModalContext.jsx';
 
 export function useRecordEditor({
   recordType,
-  noun = 'record',
   idPrefix = 'rec',
   fields = [],
   refFields = {},
@@ -49,9 +50,10 @@ export function useRecordEditor({
   toValues,
   applyValues,
   selectFirst = true,
-  savedMessage = 'Saved',
+  savedMessage,
 }) {
   const modal = useModal();
+  const { t } = useTranslation();
   const { records, loading, reload: invalidate } = useRecords(recordType);
   const [rows, setRows] = useState([]);
   const [activeId, setActiveId] = useState(null);
@@ -62,7 +64,7 @@ export function useRecordEditor({
   const statusTimer = useRef(null);
 
   const compare = useMemo(
-    () => sortRows || ((a, b) => labelOf(a).localeCompare(labelOf(b))),
+    () => sortRows || ((a, b) => compareStrings(labelOf(a), labelOf(b))),
     [sortRows, labelOf],
   );
 
@@ -109,7 +111,7 @@ export function useRecordEditor({
   const onSave = useCallback(async () => {
     if (!active) return;
     if (isRecordLocked(active)) {
-      setStatus(`Unlock this ${noun} before saving.`);
+      setStatus(t('editor.unlockBeforeSaving'));
       return;
     }
     setSaving(true);
@@ -118,29 +120,29 @@ export function useRecordEditor({
         ? applyValues(active, values)
         : applyValuesToRecord(active, values, { fields, refFields });
       await saveWithChangeLog(next);
-      flashStatus(savedMessage);
+      flashStatus(savedMessage || t('common.saved'));
     } finally {
       setSaving(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, values, noun, applyValues, flashStatus, savedMessage]);
+  }, [active, values, applyValues, flashStatus, savedMessage, t]);
 
   const onDelete = useCallback(async () => {
     if (!active) return;
     if (isRecordLocked(active)) {
-      setStatus(`Unlock this ${noun} before deleting.`);
+      setStatus(t('editor.unlockBeforeDeleting'));
       return;
     }
-    const ok = await modal.confirm(`Delete this ${noun}?`, {
-      title: `Delete ${noun}`,
-      okLabel: 'Delete',
+    const ok = await confirmDelete(modal, t('editor.deleteNamedConfirm', { name: labelOf(active) }), {
+      title: t('simpleCrud.deleteTitle'),
+      okLabel: t('common.delete'),
       destructive: true,
     });
     if (!ok) return;
     // No setActiveId here: the rows-sync effect drops the deleted id and
     // reselects the first remaining row once the cache refreshes.
     await deleteWithChangeLog(active.recordName, recordType);
-  }, [active, noun, recordType, modal]);
+  }, [active, labelOf, recordType, modal, t]);
 
   const onToggleLock = useRecordLock({
     record: active,

@@ -12,14 +12,18 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
-import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
+import { formatInteger } from '../lib/i18n.js';
+import { importErrorMessage, useTreeImport } from './useTreeImport.jsx';
+import { Button } from './ui/Button.jsx';
 import {
   REMOTE_IMPORT_ENABLED,
   formatBytes,
   getDatasetUrlFromQuery,
-  importRemoteDataset,
   isAlreadyLoaded,
   isSharePreviewRoute,
+  readRemoteDataset,
+  rememberLoadedUrl,
+  remoteDatasetName,
 } from '../lib/remoteDataset.js';
 
 const RemoteDatasetContext = createContext({ pending: false, status: 'idle' });
@@ -31,8 +35,8 @@ export function useRemoteDataset() {
 const IDLE = { status: 'idle', url: null, loaded: 0, total: 0, error: null };
 
 export function RemoteDatasetProvider({ children }) {
-  const { t } = useTranslation();
-  const { refresh, hasData } = useDatabaseStatus();
+  const { t, localization } = useTranslation();
+  const { importTree, sheets } = useTreeImport();
   const [state, setState] = useState(IDLE);
   const startedRef = useRef(false);
 
@@ -57,22 +61,31 @@ export function RemoteDatasetProvider({ children }) {
   const run = useCallback(async (url) => {
     setState({ status: 'loading', url, loaded: 0, total: 0, error: null });
     try {
-      await importRemoteDataset(url, {
-        onStage: ({ stage, loaded, total }) => {
-          setState((s) => (s.status === 'loading' ? { ...s, stage, loaded, total } : s));
-        },
+      const outcome = await importTree({
+        fileName: remoteDatasetName(url),
+        run: (importer) => readRemoteDataset(url, importer, {
+          onStage: ({ stage, loaded, total }) => {
+            setState((s) => (s.status === 'loading' ? { ...s, stage, loaded, total } : s));
+          },
+        }),
+        onAsk: () => setState((s) => ({ ...s, status: 'choosing' })),
+        onStoring: () => setState((s) => ({ ...s, status: 'loading', stage: 'importing' })),
       });
-      await refresh();
+      if (!outcome) {
+        setState({ ...IDLE, status: 'cancelled', url });
+        return;
+      }
+      rememberLoadedUrl(url);
       setState({ ...IDLE, status: 'done', url });
     } catch (err) {
       console.error('[CloudTreeWeb] failed to load dataset from ?url=', err);
-      setState({ status: 'error', url, loaded: 0, total: 0, error: err?.message || String(err) });
+      setState({ status: 'error', url, loaded: 0, total: 0, error: importErrorMessage(err, t) });
     }
-  }, [refresh]);
+  }, [importTree, t]);
 
   const value = useMemo(() => ({
     ...state,
-    pending: state.status === 'confirming' || state.status === 'loading' || state.status === 'error' || state.status === 'cancelled',
+    pending: state.status === 'confirming' || state.status === 'choosing' || state.status === 'loading' || state.status === 'error' || state.status === 'cancelled',
     retry: () => run(state.url),
     dismiss: () => setState(IDLE),
   }), [state, run]);
@@ -80,9 +93,10 @@ export function RemoteDatasetProvider({ children }) {
   return (
     <RemoteDatasetContext.Provider value={value}>
       {children}
+      {sheets}
       <RemoteDatasetUI
         state={state}
-        hasData={hasData}
+        localization={localization}
         t={t}
         onConfirm={() => run(state.url)}
         onCancel={() => setState((s) => ({ ...s, status: 'cancelled' }))}
@@ -98,7 +112,7 @@ function Backdrop({ children }) {
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-md rounded-lg border border-border bg-background p-5 shadow-xl"
+        className="w-full max-w-md rounded-xl bg-popover p-5 text-popover-foreground shadow-xl"
       >
         {children}
       </div>
@@ -114,37 +128,34 @@ function UrlLine({ url }) {
   );
 }
 
-function RemoteDatasetUI({ state, hasData, t, onConfirm, onCancel, onDismiss }) {
+function RemoteDatasetUI({ state, localization, t, onConfirm, onCancel, onDismiss }) {
   const { status, url, loaded, total, stage, error } = state;
-  if (status === 'idle' || status === 'done' || !url) return null;
+  if (['idle', 'done', 'choosing'].includes(status) || !url) return null;
 
   if (status === 'confirming') {
     return (
       <Backdrop>
         <h2 className="mb-2 text-lg font-semibold">
-          {t('app.remoteImport.title', { defaultValue: 'Import this family tree?' })}
+          {t('app.remoteImport.title')}
         </h2>
         <p className="mb-3 text-sm text-muted-foreground">
-          {hasData
-            ? t('app.remoteImport.replaceBody', { defaultValue: 'This will replace the family tree currently stored in this browser.' })
-            : t('app.remoteImport.importBody', { defaultValue: 'The data is imported into this browser only — it is never uploaded anywhere.' })}
+          {t('app.remoteImport.importBody')}
         </p>
         <UrlLine url={url} />
         <div className="flex justify-end gap-2">
-          <button
-            type="button"
+          <Button
+            size="md"
             onClick={onCancel}
-            className="rounded-md border border-border px-3 py-2 text-sm hover:bg-accent"
           >
-            {t('common.cancel', { defaultValue: 'Cancel' })}
-          </button>
-          <button
-            type="button"
+            {t('common.cancel')}
+          </Button>
+          <Button
+            size="md"
+            variant="primary"
             onClick={onConfirm}
-            className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
           >
-            {t('app.remoteImport.importAction', { defaultValue: 'Import' })}
-          </button>
+            {t('app.remoteImport.importAction')}
+          </Button>
         </div>
       </Backdrop>
     );
@@ -156,8 +167,8 @@ function RemoteDatasetUI({ state, hasData, t, onConfirm, onCancel, onDismiss }) 
     // the post-refresh state flip — keep showing "Importing" rather than
     // snapping the label back to "Downloading".
     const label = stage === 'importing' || stage === 'done'
-      ? t('app.remoteImport.importing', { defaultValue: 'Importing records…' })
-      : t('app.remoteImport.downloading', { defaultValue: 'Downloading family tree…' });
+      ? t('app.remoteImport.importing')
+      : t('app.remoteImport.downloading');
     return (
       <Backdrop>
         <h2 className="mb-2 text-lg font-semibold">{label}</h2>
@@ -178,7 +189,7 @@ function RemoteDatasetUI({ state, hasData, t, onConfirm, onCancel, onDismiss }) 
         <p className="mt-2 text-xs text-muted-foreground">
           {pct === null
             ? formatBytes(loaded)
-            : `${pct}% · ${formatBytes(loaded)} / ${formatBytes(total)}`}
+            : `${formatInteger(pct, localization)}% · ${formatBytes(loaded)} / ${formatBytes(total)}`}
         </p>
       </Backdrop>
     );
@@ -188,25 +199,24 @@ function RemoteDatasetUI({ state, hasData, t, onConfirm, onCancel, onDismiss }) 
     return (
       <Backdrop>
         <h2 className="mb-2 text-lg font-semibold text-destructive-text">
-          {t('app.remoteImport.failedTitle', { defaultValue: 'Could not import that family tree' })}
+          {t('app.remoteImport.failedTitle')}
         </h2>
         <p className="mb-3 text-sm text-muted-foreground">{error}</p>
         <UrlLine url={url} />
         <div className="flex justify-end gap-2">
-          <button
-            type="button"
+          <Button
+            size="md"
             onClick={onDismiss}
-            className="rounded-md border border-border px-3 py-2 text-sm hover:bg-accent"
           >
-            {t('common.dismiss', { defaultValue: 'Dismiss' })}
-          </button>
-          <button
-            type="button"
+            {t('common.dismiss')}
+          </Button>
+          <Button
+            size="md"
+            variant="primary"
             onClick={onConfirm}
-            className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
           >
-            {t('app.remoteImport.retry', { defaultValue: 'Try again' })}
-          </button>
+            {t('app.remoteImport.retry')}
+          </Button>
         </div>
       </Backdrop>
     );
@@ -217,23 +227,22 @@ function RemoteDatasetUI({ state, hasData, t, onConfirm, onCancel, onDismiss }) 
     <div className="fixed inset-x-0 bottom-0 z-[90] border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
       <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-3">
         <span className="flex-1 text-sm text-muted-foreground">
-          {t('app.remoteImport.cancelledBody', { defaultValue: 'This link points at a family tree that has not been imported.' })}
+          {t('app.remoteImport.cancelledBody')}
         </span>
-        <button
-          type="button"
+        <Button
+          size="md"
+          variant="primary"
           onClick={onConfirm}
-          className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
         >
-          {t('app.remoteImport.importAction', { defaultValue: 'Import' })}
-        </button>
-        <button
-          type="button"
+          {t('app.remoteImport.importAction')}
+        </Button>
+        <Button
+          size="md"
           onClick={onDismiss}
-          className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-accent"
-          aria-label={t('common.dismiss', { defaultValue: 'Dismiss' })}
+          aria-label={t('common.dismiss')}
         >
-          {t('common.dismiss', { defaultValue: 'Dismiss' })}
-        </button>
+          {t('common.dismiss')}
+        </Button>
       </div>
     </div>
   );

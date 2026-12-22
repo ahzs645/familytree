@@ -1,128 +1,112 @@
+/** The plausibility findings as a table to sort, group and export. */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { ListPageHeader } from '../components/lists/SortableListTable.jsx';
 import { ConfigurableListTable } from '../components/lists/ConfigurableListTable.jsx';
-import { FilterChip } from '../components/ui/FilterChip.jsx';
-import { StatusBadge } from '../components/ui/StatusBadge.jsx';
 import { SORT_PROFILES, useSortProfile } from '../components/lists/useSortProfile.js';
-import { runPlausibilityChecks } from '../lib/plausibility.js';
+import { Select } from '../components/ui/Select.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { getAppPreferences } from '../lib/appPreferences.js';
+import { plausibilityText, runPlausibilityChecks } from '../lib/plausibility.js';
+import { recordTypeName } from '../lib/recordText.js';
 
-function recordHref(row) {
-  if (row.recordType === 'Family') return `/family/${row.recordName}`;
-  return `/person/${row.recordName}`;
-}
+const SEVERITY_RANK = { high: 3, medium: 2, low: 1 };
+
+const recordHref = (row) => `/${row.recordType === 'Family' ? 'family' : 'person'}/${encodeURIComponent(row.recordName)}`;
 
 export default function PlausibilityList() {
-  const { t } = useTranslation();
-  const [warnings, setWarnings] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { t, localization } = useTranslation();
+  const [warnings, setWarnings] = useState(null);
   const [severity, setSeverity] = useState('');
   const sortProfile = useSortProfile('plausibility', SORT_PROFILES.Plausibility, 'severity');
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const next = await runPlausibilityChecks();
-      if (!cancelled) {
-        setWarnings(next.map((warning, index) => ({ ...warning, id: `${warning.recordName}-${warning.rule}-${index}` })));
-        setLoading(false);
-      }
+      const prefs = await getAppPreferences();
+      const found = await runPlausibilityChecks(prefs.plausibility);
+      if (!cancelled) setWarnings(found.map((warning, index) => ({ ...warning, id: `${warning.id}-${index}` })));
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
 
-  const filteredWarnings = useMemo(
-    () => severity ? warnings.filter((warning) => warning.severity === severity) : warnings,
-    [warnings, severity]
+  const rows = useMemo(
+    () => (warnings || []).filter((warning) => !severity || warning.severity === severity),
+    [warnings, severity],
   );
-
-  const counts = useMemo(() => warnings.reduce((acc, warning) => {
-    acc[warning.severity] = (acc[warning.severity] || 0) + 1;
-    return acc;
-  }, {}), [warnings]);
-
-  const severityLabel = (level) => t(`plausibilityList.severity${level.charAt(0).toUpperCase()}${level.slice(1)}`);
+  const severityLabel = (row) => t(`plausibility.severity.${row.severity}`);
+  const ruleLabel = (row) => t(`plausibility.rule.${row.rule}`);
 
   const columns = useMemo(() => [
-    {
-      key: 'severity',
-      label: t('plausibilityList.severity'),
-      sortValue: (row) => ({ high: 3, medium: 2, low: 1 }[row.severity] || 0),
-      render: (row) => (
-        <StatusBadge tone={row.severity}>
-          {severityLabel(row.severity)}
-        </StatusBadge>
-      ),
-    },
-    { key: 'rule', label: t('plausibilityList.rule') },
-    { key: 'recordType', label: t('plausibilityList.recordType'), defaultVisible: false },
     {
       key: 'recordName',
       label: t('plausibilityList.record'),
       alwaysVisible: true,
-      render: (row) => <Link to={recordHref(row)} className="text-interactive hover:underline">{row.recordName}</Link>,
+      value: (row) => row.details.name,
+      sortValue: (row) => row.details.name,
+      render: (row) => <bdi>{row.details.name}</bdi>,
     },
-    { key: 'message', label: t('plausibilityList.message') },
     {
-      key: 'action',
-      label: t('plausibilityList.action'),
-      sortable: false,
-      export: false,
-      render: (row) => <Link to={recordHref(row)} className="text-xs text-interactive hover:underline">{t('plausibilityList.open')}</Link>,
+      key: 'message',
+      label: t('plausibilityList.message'),
+      value: (row) => plausibilityText(row, localization),
+      render: (row) => plausibilityText(row, localization),
     },
-  ], [t]);
+    {
+      key: 'severity',
+      label: t('plausibilityList.severity'),
+      value: severityLabel,
+      sortValue: (row) => SEVERITY_RANK[row.severity] || 0,
+      render: severityLabel,
+    },
+    { key: 'rule', label: t('plausibilityList.rule'), value: ruleLabel, sortValue: ruleLabel, render: ruleLabel, defaultVisible: false },
+    {
+      key: 'recordType',
+      label: t('plausibilityList.recordType'),
+      value: (row) => recordTypeName(t, row.recordType),
+      render: (row) => recordTypeName(t, row.recordType),
+      defaultVisible: false,
+    },
+  ], [t, localization]); // eslint-disable-line react-hooks/exhaustive-deps
   const groupOptions = useMemo(() => [
     { key: 'none', label: t('lists.groups.none') },
-    { key: 'severity', label: t('plausibilityList.severity'), getGroup: (row) => severityLabel(row.severity) },
-    { key: 'rule', label: t('plausibilityList.rule'), getGroup: (row) => row.rule },
-    { key: 'recordType', label: t('plausibilityList.recordType'), getGroup: (row) => row.recordType },
-  ], [t]);
+    { key: 'severity', label: t('plausibilityList.severity'), getGroup: severityLabel },
+    { key: 'rule', label: t('plausibilityList.rule'), getGroup: ruleLabel },
+  ], [t]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (loading) return <div className="p-10 text-muted-foreground">{t('plausibilityList.loading')}</div>;
-
-  const filters = (
-    <div className="ms-auto flex flex-wrap gap-2">
-      {[
-        ['', t('plausibilityList.filterAll', { count: warnings.length })],
-        ['high', t('plausibilityList.filterHigh', { count: counts.high || 0 })],
-        ['medium', t('plausibilityList.filterMedium', { count: counts.medium || 0 })],
-        ['low', t('plausibilityList.filterLow', { count: counts.low || 0 })],
-      ].map(([id, label]) => (
-        <FilterChip
-          key={id}
-          active={severity === id}
-          onClick={() => setSeverity(id)}
-        >
-          {label}
-        </FilterChip>
-      ))}
-    </div>
-  );
+  if (!warnings) return <p className="p-6 text-sm text-muted-foreground">{t('plausibility.checking')}</p>;
 
   return (
-    <div className="flex flex-col h-full">
-      <ListPageHeader
-        title={t('plausibilityList.title')}
-        subtitle={t('plausibilityList.subtitle')}
-        count={filteredWarnings.length}
-        total={warnings.length}
-      />
-      <ConfigurableListTable
-        listId="plausibility"
-        rows={filteredWarnings}
-        columns={columns}
-        initialSortKey="severity"
-        initialSortDirection="desc"
-        sortProfile={sortProfile}
-        groupOptions={groupOptions}
-        searchPlaceholder={t('plausibilityList.searchPlaceholder')}
-        toolbar={filters}
-        emptyTitle={warnings.length === 0 ? t('plausibilityList.emptyAllTitle') : t('plausibilityList.emptyFilteredTitle')}
-        emptyHint={warnings.length === 0 ? t('plausibilityList.emptyAllHint') : t('plausibilityList.emptyFilteredHint')}
-      />
-    </div>
+    <ConfigurableListTable
+      listId="plausibility"
+      title={t('nav.plausibilityList')}
+      total={warnings.length}
+      rows={rows}
+      columns={columns}
+      initialSortKey="severity"
+      initialSortDirection="desc"
+      sortProfile={sortProfile}
+      groupOptions={groupOptions}
+      searchPlaceholder={t('lists.searchRows')}
+      rowHref={recordHref}
+      rowTitle={(row) => row.details.name}
+      rowSummary={(row) => plausibilityText(row, localization)}
+      filters={(
+        <label>
+          <span className="text-xs text-muted-foreground">{t('plausibility.severityLabel')}</span>
+          <Select
+            value={severity}
+            onChange={setSeverity}
+            ariaLabel={t('plausibility.severityLabel')}
+            options={[
+              { value: '', label: t('common.all') },
+              ...Object.keys(SEVERITY_RANK).map((id) => ({ value: id, label: t(`plausibility.severity.${id}`) })),
+            ]}
+          />
+        </label>
+      )}
+      filterCount={severity ? 1 : 0}
+      onResetFilters={() => setSeverity('')}
+      emptyTitle={warnings.length ? t('plausibility.empty.filtered') : t('plausibility.empty.title')}
+      emptyHint={warnings.length ? '' : t('plausibility.empty.body')}
+    />
   );
 }

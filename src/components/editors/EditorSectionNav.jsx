@@ -83,19 +83,21 @@ export function EditorSectionNavBar({ className }) {
 
   useEffect(() => {
     if (ordered.length < 2) return undefined;
+    const visible = new Set();
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (!visible.length) return;
-        const match = ordered.find((s) => s.el === visible[0].target);
+        // Only the sections that changed are reported, so keep the full set.
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target);
+          else visible.delete(entry.target);
+        }
+        const match = ordered.find((section) => visible.has(section.el));
         if (match) {
           setActiveId(match.id);
           scrollChipIntoView(match.id);
         }
       },
-      { rootMargin: '-96px 0px -65% 0px', threshold: 0 }
+      { rootMargin: '-130px 0px -65% 0px', threshold: 0 }
     );
     ordered.forEach((s) => observer.observe(s.el));
     return () => observer.disconnect();
@@ -107,7 +109,7 @@ export function EditorSectionNavBar({ className }) {
     <nav
       aria-label={t('editor.sectionsNav', { defaultValue: 'Editor sections' })}
       className={cn(
-        'no-scrollbar flex items-center gap-1 snap-x scroll-px-4 overflow-x-auto border-b border-border bg-card/90 px-4 py-1.5 backdrop-blur',
+        'no-scrollbar flex items-center gap-1 snap-x scroll-px-4 overflow-x-auto px-4 py-1.5',
         '[mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)]',
         className
       )}

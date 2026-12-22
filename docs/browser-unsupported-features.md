@@ -27,6 +27,4 @@ Contact Picker. Users scan with their OS's scanner utility and import the result
 
 ---
 
-These are the only two audited parity gaps classified as browser-impossible. Everything
-else from the 2026-06-21 parity audit has been implemented; see the project memory notes
-for the full history.
+These are the only two audited parity gaps classified as browser-impossible.

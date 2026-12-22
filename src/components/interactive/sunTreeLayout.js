@@ -183,8 +183,7 @@ function defaultBounds() {
   return { minX: -240, minY: -180, width: 480, height: 360 };
 }
 
-export function sunNodeClass(person, kind) {
-  if (kind === 'root') return 'root';
+export function sunNodeClass(person) {
   if (person?.gender === Gender.Male) return 'male';
   if (person?.gender === Gender.Female) return 'female';
   return 'unknown';

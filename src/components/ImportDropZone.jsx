@@ -1,156 +1,130 @@
 /**
- * ImportDropZone — drag-and-drop or click to import .mftpkg / database / JSON.
- * Uses Tailwind theme tokens.
+ * ImportDropZone — drop a file or folder anywhere on the page, or pick one.
+ *
+ * Where the file goes is not decided here: useTreeImport asks when a tree is
+ * open. `onImported(result, { target })` runs once the data is stored.
  */
-import React, { useRef, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { FileUp, FolderOpen } from 'lucide-react';
 import { IMPORT_ACCEPT, analyzeGedcomEncoding, isGedcomFileName } from '../lib/genealogyFileFormats.js';
 import { cn } from '../lib/utils.js';
+import { formatInteger } from '../lib/i18n.js';
+import { IMPORT_TARGET } from '../lib/treeImport.js';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { useModal } from '../contexts/ModalContext.jsx';
 import { GedcomImportReviewSheet } from './GedcomImportReviewSheet.jsx';
 import { GedcomEncodingSheet } from './GedcomEncodingSheet.jsx';
+import { importErrorMessage, useTreeImport } from './useTreeImport.jsx';
+import { Button } from './ui/Button.jsx';
 
-export function ImportDropZone({ onImported }) {
-  const { t } = useTranslation();
+const GEDCOM_FILE = /\.(ged|uged|uged16|gedcom)$/i;
+
+export function ImportDropZone({ onImported, className }) {
+  const { t, localization } = useTranslation();
+  const modal = useModal();
+  const { importTree, sheets } = useTreeImport();
   const fileInputRef = useRef(null);
+  const folderInputRef = useRef(null);
   const [dragOver, setDragOver] = useState(false);
   const [progress, setProgress] = useState(null);
-  const [error, setError] = useState(false);
-  const [reviewResult, setReviewResult] = useState(null);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  // Pending GEDCOM whose encoding could not be auto-detected — holds the bytes
-  // while the encoding prompt is open.
+  // { text, retry? } — `retry` reads a GEDCOM that the strict setting refused.
+  const [error, setError] = useState(null);
+  const [review, setReview] = useState(null);
   const [encodingPrompt, setEncodingPrompt] = useState(null);
+  const busy = Boolean(progress);
 
-  const captureReview = (result) => {
-    if (result?.source === 'gedcom' && Array.isArray(result.issues) && result.issues.length > 0) {
-      setReviewResult(result);
-      setReviewOpen(true);
-    }
-  };
-
-  const updateProgress = (pct, text) => {
+  const updateProgress = useCallback((pct, text) => {
+    setError(null);
     setProgress({ pct, text });
-    setError(false);
-  };
+  }, []);
 
-  const configureImporterProgress = (importer) => {
-    importer.onProgress = (stage, current, total) => {
-      const pctMap = {
-        loading: 15,
-        parsing: 25,
-        extracting: 30 + (current / Math.max(total, 1)) * 45,
-        importing: 80,
-        done: 100,
-      };
-      const labelMap = {
-        loading: t('import.reading'),
-        parsing: t('import.parsing'),
-        extracting: t('import.extracting', { current: current + 1, total }),
-        importing: t('import.savingDb'),
-        done: t('import.done'),
-      };
-      setProgress({ pct: pctMap[stage] ?? 50, text: labelMap[stage] || stage });
-    };
-  };
+  const onImporterProgress = useCallback((stage, current, total) => {
+    if (stage === 'loading') updateProgress(15, t('import.reading'));
+    else if (stage === 'parsing') updateProgress(25, t('import.parsing'));
+    else if (stage === 'extracting') {
+      updateProgress(30 + (current / Math.max(total, 1)) * 45, t('import.extracting', { current: current + 1, total }));
+    }
+  }, [t, updateProgress]);
 
-  const runImport = useCallback(
-    async (file, { encoding } = {}) => {
+  const finish = useCallback((outcome) => {
+    const { result, target, merged } = outcome;
+    modal.toast(
+      target === IMPORT_TARGET.MERGE
+        ? t('import.merged', { count: merged.records, formatted: formatInteger(merged.records, localization) })
+        : t('import.imported', { count: formatInteger(result.total || 0, localization) }),
+      { kind: 'success' },
+    );
+    onImported?.(result, { target });
+  }, [localization, modal, onImported, t]);
+
+  const runImport = useCallback(async (fileName, run) => {
+    try {
+      updateProgress(10, t('import.reading'));
+      const outcome = await importTree({
+        fileName,
+        run,
+        onProgress: onImporterProgress,
+        onStoring: () => updateProgress(85, t('import.savingDb')),
+      });
+      setProgress(null);
+      if (!outcome) return;
+      const issues = (outcome.result?.issues || []).filter((issue) => ['warning', 'error'].includes(issue.severity));
+      // What could not be read has to be seen before the page moves on.
+      if (issues.length > 0) setReview(outcome);
+      else finish(outcome);
+    } catch (err) {
+      console.error(err);
+      setProgress(null);
+      setError({
+        text: importErrorMessage(err, t),
+        retry: err?.name === 'GedcomBlockedError'
+          ? () => runImport(fileName, (importer) => run(importer, { gedcomMode: 'lenient' }))
+          : null,
+      });
+    }
+  }, [finish, importTree, onImporterProgress, t, updateProgress]);
+
+  const importFile = useCallback((file, options = {}) => (
+    runImport(file.name, (importer, extra) => importer.importFromFile(file, { ...options, ...extra }))
+  ), [runImport]);
+
+  const handleFile = useCallback(async (file) => {
+    // GEDCOMs with non-ASCII content but no BOM / usable CHAR tag get a
+    // per-import encoding prompt before anything else happens.
+    if (isGedcomFileName(file.name)) {
       try {
-        updateProgress(10, t('import.loadingSqlite'));
-        const { MFTPKGImporter } = await import('../lib/MFTPKGImporter.js');
-        const importer = new MFTPKGImporter();
-        let result;
-        if (file.name.endsWith('.json')) {
-          updateProgress(30, t('import.parsingJson'));
-          const text = await file.text();
-          const data = JSON.parse(text);
-          updateProgress(60, t('import.savingDb'));
-          result = await importer.importFromJSON(data);
-        } else {
-          configureImporterProgress(importer);
-          result = await importer.importFromFile(file, { encoding });
-        }
-        updateProgress(100, t('import.imported', { count: result.total || 0 }));
-        captureReview(result);
-        onImported?.(result);
-      } catch (err) {
-        console.error(err);
-        setProgress({ pct: 100, text: t('import.failed', { message: err.message }) });
-        setError(true);
-      }
-    },
-    [onImported, t]
-  );
-
-  const handleFile = useCallback(
-    async (file) => {
-      updateProgress(5, t('import.reading'));
-      // GEDCOMs with non-ASCII content but no BOM / usable CHAR tag get a
-      // per-import encoding prompt before anything is committed.
-      if (isGedcomFileName(file.name)) {
-        try {
-          const [bytes, { getPreferredGedcomEncoding }] = await Promise.all([
-            file.arrayBuffer().then((buffer) => new Uint8Array(buffer)),
-            import('../lib/import/importPreferences.js'),
-          ]);
-          const preferred = await getPreferredGedcomEncoding();
-          if (!preferred || preferred === 'auto') {
-            const analysis = analyzeGedcomEncoding(bytes, file.name);
-            if (analysis.ambiguous) {
-              setEncodingPrompt({ file, bytes, charTag: analysis.charTag });
-              return;
-            }
+        const [bytes, { getPreferredGedcomEncoding }] = await Promise.all([
+          file.arrayBuffer().then((buffer) => new Uint8Array(buffer)),
+          import('../lib/import/importPreferences.js'),
+        ]);
+        const preferred = await getPreferredGedcomEncoding();
+        if (!preferred || preferred === 'auto') {
+          const analysis = analyzeGedcomEncoding(bytes, file.name);
+          if (analysis.ambiguous) {
+            setEncodingPrompt({ file, bytes, charTag: analysis.charTag });
+            return;
           }
-        } catch {
-          // Analysis is best-effort; fall through to the normal import.
         }
+      } catch {
+        // Analysis is best-effort; fall through to the normal import.
       }
-      await runImport(file);
-    },
-    [runImport, t]
-  );
+    }
+    await importFile(file);
+  }, [importFile]);
 
-  const handleDirectory = useCallback(async (entry) => {
-    updateProgress(5, t('import.scanning'));
-    const files = await readAllDirectoryFiles(entry);
-    const databaseItem = files.find((item) => item.file.name === 'database' || item.path.endsWith('/database'));
-    const gedcomItem = files.find((item) => /\.(ged|uged|uged16|gedcom)$/i.test(item.file.name));
-
-    if (!databaseItem && !gedcomItem) {
-      setProgress({ pct: 100, text: t('import.noDbOrGedcom') });
-      setError(true);
+  /** `files` is a folder's content as `{ path, file }`. */
+  const handleFolder = useCallback(async (folderName, files) => {
+    const database = files.find((item) => item.file.name === 'database' || item.path.endsWith('/database'));
+    const gedcom = files.find((item) => GEDCOM_FILE.test(item.file.name));
+    if (!database && !gedcom) {
+      setError({ text: t('import.noDbOrGedcom') });
       return;
     }
-
-    updateProgress(10, t('import.loadingImporter'));
-    const { MFTPKGImporter } = await import('../lib/MFTPKGImporter.js');
-    const importer = new MFTPKGImporter();
-    configureImporterProgress(importer);
-    try {
-      if (databaseItem) {
-        const resourceItems = files.filter((item) => item.path.includes('/resources/') || item.path.includes('/mediathumbs/'));
-        const resourceFiles = [];
-        for (const item of resourceItems) {
-          resourceFiles.push({
-            path: item.path,
-            name: item.file.name,
-            bytes: new Uint8Array(await item.file.arrayBuffer()),
-          });
-        }
-        const result = await importer.importFromPackageDirectory({
-          databaseFile: databaseItem.file,
-          sourceName: entry.name || 'MacFamilyTree package',
-          resourceFiles,
-        });
-        updateProgress(100, t('import.imported', { count: result.total || 0 }));
-        captureReview(result);
-        onImported?.(result);
-        return;
-      }
-
-      // GEDCOM + sibling media folder drop: bundle every non-GEDCOM file as resourceFiles.
-      const mediaItems = files.filter((item) => item !== gedcomItem);
-      updateProgress(20, t('import.readingMedia', { count: mediaItems.length }));
+    const mediaItems = database
+      ? files.filter((item) => item.path.includes('/resources/') || item.path.includes('/mediathumbs/'))
+      : files.filter((item) => item !== gedcom);
+    updateProgress(5, t('import.readingMedia', { count: mediaItems.length }));
+    await runImport(database ? folderName : gedcom.file.name, async (importer, extra) => {
       const resourceFiles = [];
       for (const item of mediaItems) {
         resourceFiles.push({
@@ -159,137 +133,150 @@ export function ImportDropZone({ onImported }) {
           bytes: new Uint8Array(await item.file.arrayBuffer()),
         });
       }
-      const gedBytes = new Uint8Array(await gedcomItem.file.arrayBuffer());
-      const result = await importer.importFromBytes(gedBytes, gedcomItem.file.name);
-      // importFromBytes routes through _importGedcomBytes but does not currently
-      // thread external resourceFiles for the folder case — fall back to the
-      // dedicated helper when available.
-      if (importer._importGedcomBytes && resourceFiles.length > 0) {
-        try {
-          const gedResult = await importer._importGedcomBytes(gedBytes, gedcomItem.file.name, { resourceFiles });
-          updateProgress(100, t('import.imported', { count: gedResult.total || 0 }));
-          captureReview(gedResult);
-          onImported?.(gedResult);
-          return;
-        } catch (err) {
-          console.warn('[ImportDropZone] GEDCOM folder import with resources failed, falling back to bare import', err);
-        }
+      if (database) {
+        return importer.importFromPackageDirectory({
+          databaseFile: database.file,
+          sourceName: folderName || 'MacFamilyTree package',
+          resourceFiles,
+        });
       }
-      updateProgress(100, t('import.imported', { count: result.total || 0 }));
-      captureReview(result);
-      onImported?.(result);
-    } catch (err) {
-      console.error(err);
-      setProgress({ pct: 100, text: t('import.failed', { message: err.message }) });
-      setError(true);
+      const bytes = new Uint8Array(await gedcom.file.arrayBuffer());
+      return importer.importFromBytes(bytes, gedcom.file.name, { resourceFiles, ...extra });
+    });
+  }, [runImport, t, updateProgress]);
+
+  const onDrop = useCallback(async (event) => {
+    const entry = event.dataTransfer.items?.[0]?.webkitGetAsEntry?.() || null;
+    const file = event.dataTransfer.files?.[0];
+    if (entry?.isDirectory) {
+      updateProgress(5, t('import.scanning'));
+      await handleFolder(entry.name, await readAllDirectoryFiles(entry));
+    } else if (file) {
+      await handleFile(file);
     }
-  }, [onImported, t]);
+  }, [handleFile, handleFolder, t, updateProgress]);
 
-  const onDrop = useCallback(
-    async (e) => {
-      e.preventDefault();
+  // The whole page accepts the drop. Missing the box used to make the browser
+  // leave the app and open the file instead.
+  useEffect(() => {
+    const carriesFiles = (event) => [...(event.dataTransfer?.types || [])].includes('Files');
+    const over = (event) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      if (!busy) setDragOver(true);
+    };
+    const leave = (event) => { if (!event.relatedTarget) setDragOver(false); };
+    const drop = (event) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
       setDragOver(false);
-      const items = e.dataTransfer.items;
-      if (items && items.length > 0) {
-        const entry = items[0].webkitGetAsEntry ? items[0].webkitGetAsEntry() : null;
-        if (entry && entry.isDirectory) {
-          await handleDirectory(entry);
-          return;
-        }
-      }
-      const file = e.dataTransfer.files[0];
-      if (file) handleFile(file);
-    },
-    [handleDirectory, handleFile]
-  );
-
-  const isDone = progress?.pct === 100 && !error;
-  const openFilePicker = () => fileInputRef.current?.click();
+      if (!busy) onDrop(event);
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('drop', drop);
+    };
+  }, [busy, onDrop]);
 
   return (
-    <>
-    {reviewOpen && reviewResult && (
-      <GedcomImportReviewSheet result={reviewResult} onClose={() => setReviewOpen(false)} />
-    )}
-    {encodingPrompt && (
-      <GedcomEncodingSheet
-        fileName={encodingPrompt.file.name}
-        bytes={encodingPrompt.bytes}
-        charTag={encodingPrompt.charTag}
-        onConfirm={async (encoding) => {
-          const pending = encodingPrompt;
-          setEncodingPrompt(null);
-          await runImport(pending.file, { encoding });
-        }}
-        onCancel={() => {
-          setEncodingPrompt(null);
-          setProgress(null);
-        }}
-      />
-    )}
-    <div
-      className={cn(
-        'rounded-xl border-2 border-dashed p-8 cursor-pointer transition-colors',
-        dragOver ? 'border-primary bg-accent' : 'border-border bg-card hover:border-muted-foreground/40'
-      )}
-      role="button"
-      tabIndex={0}
-      onClick={openFilePicker}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          openFilePicker();
-        }
-      }}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragOver(true);
-      }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={onDrop}
-    >
+    <div className={cn('rounded-xl p-4 transition-colors', dragOver ? 'bg-selected' : 'bg-card', className)}>
+      {sheets}
+      {review ? (
+        <GedcomImportReviewSheet
+          result={review.result}
+          onClose={() => {
+            const outcome = review;
+            setReview(null);
+            finish(outcome);
+          }}
+        />
+      ) : null}
+      {encodingPrompt ? (
+        <GedcomEncodingSheet
+          fileName={encodingPrompt.file.name}
+          bytes={encodingPrompt.bytes}
+          charTag={encodingPrompt.charTag}
+          onConfirm={async (encoding) => {
+            const pending = encodingPrompt;
+            setEncodingPrompt(null);
+            await importFile(pending.file, { encoding });
+          }}
+          onCancel={() => setEncodingPrompt(null)}
+        />
+      ) : null}
       <input
         ref={fileInputRef}
         type="file"
         accept={IMPORT_ACCEPT}
+        aria-label={t('import.chooseFile')}
         className="hidden"
-        onChange={(e) => e.target.files[0] && handleFile(e.target.files[0])}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) handleFile(file);
+        }}
       />
-      <p className="sr-only">{t('import.srHint')}</p>
-      <h2 className="text-lg font-semibold mb-2">{t('import.title')}</h2>
-      <p className="text-sm text-muted-foreground leading-relaxed">{t('import.body')}</p>
-      {progress && (
-        <div className="mt-5">
-          <div className="h-2 rounded-md bg-secondary overflow-hidden">
+      <input
+        ref={folderInputRef}
+        type="file"
+        multiple
+        webkitdirectory=""
+        aria-label={t('import.chooseFolder')}
+        className="hidden"
+        onChange={(event) => {
+          const files = [...(event.target.files || [])].map((file) => ({ file, path: file.webkitRelativePath || file.name }));
+          event.target.value = '';
+          if (files.length) handleFolder(files[0].path.split('/')[0], files);
+        }}
+      />
+      <p className="text-sm">{dragOver ? t('import.dropNow') : t('import.body')}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{t('import.formats')}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="md" className="max-sm:flex-1" disabled={busy} onClick={() => fileInputRef.current?.click()}>
+          <FileUp size={16} aria-hidden="true" />
+          {t('import.chooseFile')}
+        </Button>
+        {/* Phones have no folder picker; the button would do nothing there. */}
+        <Button
+          size="md"
+          variant="ghost"
+          className="max-md:hidden"
+          disabled={busy}
+          title={t('import.srHint')}
+          onClick={() => folderInputRef.current?.click()}
+        >
+          <FolderOpen size={16} aria-hidden="true" />
+          {t('import.chooseFolder')}
+        </Button>
+      </div>
+      <div aria-live="polite">
+        {progress ? (
+          <div className="mt-4">
             <div
-              className={cn(
-                'h-full transition-[width] duration-300',
-                error ? 'bg-destructive' : isDone ? 'bg-success' : 'bg-primary'
-              )}
-              style={{ width: `${progress.pct}%` }}
-            />
-          </div>
-          <div
-            className={cn(
-              'mt-2 text-xs',
-              error ? 'text-destructive-text' : isDone ? 'text-success-text' : 'text-muted-foreground'
-            )}
-          >
-            {progress.text}
-          </div>
-          {reviewResult?.issues?.length > 0 && !error && (
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); setReviewOpen(true); }}
-              className="mt-2 text-xs text-interactive hover:underline"
+              className="h-1.5 overflow-hidden rounded-full bg-secondary"
+              role="progressbar"
+              aria-valuenow={Math.round(progress.pct)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={progress.text}
             >
-              {t('import.reviewIssues', { count: reviewResult.issues.length })}
-            </button>
-          )}
-        </div>
-      )}
+              <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${progress.pct}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">{progress.text}</p>
+          </div>
+        ) : null}
+        {error ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <p className="text-sm text-destructive-text" dir="auto">{error.text}</p>
+            {error.retry ? <Button onClick={error.retry}>{t('import.importAnyway')}</Button> : null}
+          </div>
+        ) : null}
+      </div>
     </div>
-    </>
   );
 }
 

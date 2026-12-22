@@ -3,16 +3,20 @@ import { useNavigate } from 'react-router';
 import { APP_FUNCTIONS } from '../lib/functionCatalog.js';
 import { cn } from '../lib/utils.js';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
-import { categoryLabelKey, functionLabelKey } from '../lib/navigationLabels.js';
+import { matchesSearchText, startsWithSearchText } from '../lib/i18n.js';
+import { categoryLabelKey, functionLabelKey, routeLabelKey } from '../lib/navigationLabels.js';
+import { listAllPersons } from '../lib/treeQuery.js';
+import { lifeSpanLabel } from '../models/index.js';
+
+const MAX_PEOPLE = 8;
 
 /**
- * CommandPalette — ⌘K/Ctrl+K globally. Fuzzy-search across every route in
- * APP_FUNCTIONS and jump with Enter. Also registers a handful of verb-mode
- * shortcuts (`/bookmark`, `/toggle theme`, etc) registered by the host.
+ * CommandPalette — ⌘K / Ctrl+K. Finds people and pages; Enter opens the
+ * highlighted one. The people are read when it opens, so a name typed right
+ * after an import or an edit is found.
  *
- * Host the component near the app root; it manages its own open state via
- * a keyboard listener, but callers can still pass `open`/`onOpenChange` to
- * force-open it for a menu item.
+ * Manages its own open state from the keyboard, but callers can pass
+ * `open`/`onOpenChange`, and `commands` adds entries of their own.
  */
 export function CommandPalette({ commands = [], open: controlledOpen, onOpenChange }) {
   const { t } = useTranslation();
@@ -24,6 +28,7 @@ export function CommandPalette({ commands = [], open: controlledOpen, onOpenChan
     else setInternalOpen(next);
   };
   const [query, setQuery] = useState('');
+  const [people, setPeople] = useState([]);
   const [cursor, setCursor] = useState(0);
   const inputRef = useRef(null);
   const listRef = useRef(null);
@@ -53,7 +58,15 @@ export function CommandPalette({ commands = [], open: controlledOpen, onOpenChan
     }
   }, [open]);
 
-  const allEntries = useMemo(() => {
+  useEffect(() => {
+    if (!open) return undefined;
+    let cancelled = false;
+    // Pages stay searchable if the tree cannot be read.
+    listAllPersons().then((next) => { if (!cancelled) setPeople(next); }, () => {});
+    return () => { cancelled = true; };
+  }, [open]);
+
+  const pageEntries = useMemo(() => {
     const routeEntries = APP_FUNCTIONS.map((fn) => ({
       id: `route:${fn.to}`,
       // defaultValue matters: translate() returns the raw key when a message is
@@ -80,14 +93,27 @@ export function CommandPalette({ commands = [], open: controlledOpen, onOpenChan
   }, [cursor, open]);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return allEntries;
-    return allEntries.filter((entry) => (
-      entry.label.toLowerCase().includes(q)
-      || entry.section?.toLowerCase().includes(q)
-      || entry.altText?.toLowerCase().includes(q)
+    const q = query.trim();
+    if (!q) return pageEntries;
+    const lower = q.toLowerCase();
+    const pages = pageEntries.filter((entry) => (
+      [entry.label, entry.section, entry.altText].some((text) => text?.toLowerCase().includes(lower))
     ));
-  }, [allEntries, query]);
+    const matches = people.filter((person) => matchesSearchText(person.fullName, q));
+    const first = matches.filter((person) => startsWithSearchText(person.fullName, q));
+    const ranked = [...new Set([...first, ...matches])].slice(0, MAX_PEOPLE);
+    const section = t(routeLabelKey('/persons'));
+    return [
+      ...ranked.map((person) => ({
+        id: `person:${person.recordName}`,
+        label: person.fullName,
+        detail: lifeSpanLabel(person),
+        section,
+        action: () => navigate(`/person/${encodeURIComponent(person.recordName)}`),
+      })),
+      ...pages,
+    ];
+  }, [navigate, pageEntries, people, query, t]);
 
   if (!open) return null;
 
@@ -117,7 +143,7 @@ export function CommandPalette({ commands = [], open: controlledOpen, onOpenChan
       aria-label={t('commandPalette.ariaLabel')}
     >
       <div
-        className="w-full max-w-xl rounded-lg border border-border bg-popover text-popover-foreground shadow-2xl overflow-hidden"
+        className="w-full max-w-xl rounded-xl bg-popover text-popover-foreground shadow-2xl overflow-hidden"
         onClick={(event) => event.stopPropagation()}
       >
         <input
@@ -148,18 +174,21 @@ export function CommandPalette({ commands = [], open: controlledOpen, onOpenChan
                 onMouseEnter={() => setCursor(index)}
                 onClick={() => { entry.action(); setOpen(false); }}
                 className={cn(
-                  'cursor-pointer px-4 py-2 flex items-center gap-3 text-sm',
+                  'cursor-pointer px-4 py-2 max-md:py-3 flex items-center gap-3 text-sm',
                   index === cursor ? 'bg-accent' : 'hover:bg-accent/50',
                 )}
               >
-                <span className="flex-1 truncate">{entry.label}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  <bdi>{entry.label}</bdi>
+                  {entry.detail ? <bdi className="ms-2 text-xs text-muted-foreground tabular-nums">{entry.detail}</bdi> : null}
+                </span>
                 {entry.section ? <span className="text-xs text-muted-foreground">{entry.section}</span> : null}
                 {entry.shortcut ? <kbd className="text-2xs font-semibold border border-border rounded px-1.5 py-0.5">{entry.shortcut}</kbd> : null}
               </li>
             ))
           )}
         </ul>
-        <div className="border-t border-border px-4 py-2 text-2xs text-muted-foreground flex items-center justify-between">
+        <div className="flex items-center justify-between border-t border-border px-4 py-2 text-xs text-muted-foreground max-md:hidden">
           <span>{t('commandPalette.footer')}</span>
           <kbd className="font-semibold border border-border rounded px-1.5 py-0.5">⌘K</kbd>
         </div>

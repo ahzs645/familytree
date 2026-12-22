@@ -22,7 +22,7 @@ export function preloadReferenceModels(personStyle = 'simplified') {
       loader.load(
         `${REFERENCE_MODEL_BASE}${fileName}`,
         (collada) => {
-          referenceModelCache.set(fileName, collada.scene);
+          referenceModelCache.set(fileName, prepareTemplate(collada.scene));
           resolve(true);
         },
         undefined,
@@ -33,6 +33,20 @@ export function preloadReferenceModels(personStyle = 'simplified') {
   const promise = Promise.all(requests).then((results) => results.some(Boolean));
   referenceModelPreloadPromises.set(personStyle, promise);
   return promise;
+}
+
+// Smoothing and measuring once per file instead of once per person: with a
+// hundred people on stage this was most of the time it took the tree to appear.
+function prepareTemplate(scene) {
+  scene.traverse((child) => {
+    if (!child.isMesh) return;
+    child.geometry = smoothReferenceGeometry(child.geometry);
+    if (child.geometry) child.geometry.userData.shared = true;
+  });
+  scene.rotation.x = REFERENCE_MODEL_GROUND_ROTATION_X;
+  scene.updateMatrixWorld(true);
+  scene.userData.box = new THREE.Box3().setFromObject(scene);
+  return scene;
 }
 
 function referenceModelFileNames(personStyle = 'simplified') {
@@ -63,35 +77,28 @@ export function makeReferencePersonModel(node, palette, featured, personStyle = 
     if (!child.isMesh) return;
     child.castShadow = true;
     child.receiveShadow = true;
-    child.geometry = smoothReferenceGeometry(child.geometry);
     if (child.material) {
       child.material = cloneAndRetintMaterial(child.material, colors, { preserveReferenceMaterial: suffix === 'FamilySearch' });
     }
   });
   wrapper.add(clone);
-  clone.rotation.x = REFERENCE_MODEL_GROUND_ROTATION_X;
-  clone.updateMatrixWorld(true);
-
-  const box = new THREE.Box3().setFromObject(clone);
-  const size = new THREE.Vector3();
-  box.getSize(size);
+  const { box } = template.userData;
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
   const largest = Math.max(size.x, size.y, size.z) || 1;
   const targetSize = featured
     ? MAC_FAMILY_GRAPH_LAYOUT.featuredModelSize
     : MAC_FAMILY_GRAPH_LAYOUT.regularModelSize;
   const scale = targetSize / largest;
-  clone.scale.setScalar(scale);
-  clone.updateMatrixWorld(true);
-
-  const scaledBox = new THREE.Box3().setFromObject(clone);
-  const scaledCenter = new THREE.Vector3();
-  scaledBox.getCenter(scaledCenter);
-  // Center the upright figure's footprint on the node and sit its feet on the
-  // band surface — the native viewer grounds bodyNode the same way and adds no
-  // extra offsets.
-  clone.position.x -= scaledCenter.x;
-  clone.position.y -= scaledCenter.y;
-  clone.position.z -= scaledBox.min.z;
+  // The template stands upright at the origin at its own size. Scale it, centre
+  // its footprint on the node and sit its feet on the band.
+  const upright = clone.scale.x;
+  clone.scale.setScalar(upright * scale);
+  clone.position.set(
+    clone.position.x * scale - center.x * scale,
+    clone.position.y * scale - center.y * scale,
+    clone.position.z * scale - box.min.z * scale,
+  );
   return wrapper;
 }
 

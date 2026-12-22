@@ -31,8 +31,20 @@ const PRESENTATION_LANGUAGES = [
   { id: 'es', label: 'Spanish' },
 ];
 
+let defaultPageStyle = DEFAULT_PAGE_STYLE;
+
+/** Mirrors Settings > Charts & reports: the page a new report starts from. */
+export function setDefaultPageStyle(pageStyle = {}) {
+  defaultPageStyle = DEFAULT_PAGE_STYLE;
+  defaultPageStyle = normalizePageStyle(pageStyle);
+}
+
+export function getDefaultPageStyle() {
+  return defaultPageStyle;
+}
+
 export function normalizePageStyle(pageStyle = {}) {
-  const merged = { ...DEFAULT_PAGE_STYLE, ...(pageStyle || {}) };
+  const merged = { ...defaultPageStyle, ...(pageStyle || {}) };
   const margin = Number(merged.margin);
   return {
     ...merged,

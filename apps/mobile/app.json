@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "Family Tree",
+    "slug": "family-tree-mobile",
+    "version": "1.0.0",
+    "scheme": "familytree",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#F6F8F7",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.familytree.mobile",
+      "infoPlist": {
+        "CFBundleLocalizations": ["en", "ar", "vi"],
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "app.familytree.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#1E6B52",
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-foreground.png"
+      }
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      ["expo-localization", { "supportedLocales": { "ios": ["en", "ar", "vi"], "android": ["en", "ar", "vi"] } }],
+      ["expo-splash-screen", {
+        "image": "./assets/splash.png",
+        "imageWidth": 120,
+        "backgroundColor": "#F6F8F7",
+        "dark": { "image": "./assets/splash.png", "backgroundColor": "#0E1412" }
+      }],
+      "expo-sqlite",
+      "expo-sharing",
+      "expo-image",
+      "expo-status-bar",
+      "@maplibre/maplibre-react-native"
+    ],
+    "experiments": {
+      "typedRoutes": false,
+      "reactCompiler": true
+    }
+  }
+}

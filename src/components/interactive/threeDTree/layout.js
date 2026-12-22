@@ -1,5 +1,13 @@
-import { BAND_LABEL_GUTTER, GEN_STEP, NODE_SPACING, PARTNER_OFFSET, ROOT_CARD } from './constants.js';
-import { MAC_FAMILY_GRAPH_LAYOUT, macBandSplitGap } from './macTreeStyle.js';
+import { gregorianDateText } from '../../../lib/genealogyDate.js';
+import { GEN_STEP, NODE_SPACING, PARTNER_OFFSET, ROOT_CARD } from './constants.js';
+import {
+  BAND_LABEL_STRIP,
+  COLLATERAL_SCALE,
+  MAC_FAMILY_GRAPH_LAYOUT,
+  PERSON_LABEL,
+  macBandSplitGap,
+  personLabelHeight,
+} from './macTreeStyle.js';
 import { Gender } from '../../../models/index.js';
 
 export function buildInteractiveLayout(ancestorTree, descendantTree, activeId, familyGraph = null, options = {}) {
@@ -250,6 +258,13 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
   const partnerFactor = Number.isFinite(options.partnerSpacing) ? options.partnerSpacing : 1;
   const branchFactor = Number.isFinite(options.branchSpacing) ? options.branchSpacing : 1;
   const siblingGenerations = Number.isFinite(options.siblingGenerations) ? options.siblingGenerations : 4;
+  const maxAncestors = Number.isFinite(options.ancestorGenerations) ? Math.max(0, options.ancestorGenerations) : 4;
+  const maxDescendants = Number.isFinite(options.descendantGenerations) ? Math.max(0, options.descendantGenerations) : 6;
+  // Rows the options add under each name (kinship, numbering…).
+  const detailRows = Number.isFinite(options.labelDetailRows) ? options.labelDetailRows : 1;
+  // The flat view draws every person as the same card, so its rows cannot
+  // pack siblings tighter than couples.
+  const uniform = options.uniformPeople === true;
   const sourceNodes = new Map();
   for (const node of familyGraph.nodes || []) {
     if (!node?.person?.recordName) continue;
@@ -279,8 +294,6 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
     familyPadding: FAMILY_PADDING,
     blockGap: BLOCK_GAP,
     rootParentGap: ROOT_PARENT_GAP,
-    maxDepth: MAX_DEPTH,
-    visibleXRadius: VISIBLE_X_RADIUS,
     childBusGap: CHILD_BUS_GAP,
     coupleBarDrop: COUPLE_BAR_DROP,
   } = MAC_FAMILY_GRAPH_LAYOUT;
@@ -293,32 +306,18 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
   const lineageChildId = new Map();
   const rootFamily = familyById.get(familyGraph.rootFamilyId) || familyByChild.get(rootId);
 
-  const orderFamilyChildren = (family, preferredChildId, generation, compactRoot = false) => {
+  const orderFamilyChildren = (family, preferredChildId, generation) => {
     const people = (family.children || [])
       .map((id) => sourceNodes.get(id))
       .filter(Boolean);
     const ordered = orderGeneration(people, preferredChildId || rootId);
-    if (compactRoot && preferredChildId) {
-      const required = ordered.filter((node) => node.person.recordName === preferredChildId);
-      const companion = ordered.find((node) => node.person.recordName !== preferredChildId);
-      return [...required, companion].filter(Boolean);
-    }
     // Beyond the configured Brother/Sister Generations depth, drop collateral
     // siblings and keep only the direct lineage person at this level.
     if (preferredChildId && Math.abs(generation) > siblingGenerations) {
       return ordered.filter((node) => node.person.recordName === preferredChildId);
     }
-    // Fewer collateral siblings the deeper we go (the MFT viewer minifies and
-    // limits distant brothers/sisters so the tree stays compact).
-    const maxByGeneration = new Map([
-      [-1, 7],
-      [-2, 5],
-      [-3, 4],
-      [-4, 3],
-    ]);
-    const max = maxByGeneration.get(generation) || 4;
     const required = preferredChildId ? ordered.filter((node) => node.person.recordName === preferredChildId) : [];
-    const rest = ordered.filter((node) => node.person.recordName !== preferredChildId).slice(0, Math.max(0, max - required.length));
+    const rest = ordered.filter((node) => node.person.recordName !== preferredChildId);
     // Centre the in-line ancestor among the kept siblings so the direct lineage
     // forms a straight column and siblings spread symmetrically (rather than the
     // preferred child sitting at the far-left edge of a one-sided block).
@@ -458,7 +457,7 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
     const siblingPriority = 40 - Math.abs(generation);
     // Collateral siblings render minified, so they pack tighter than full-size
     // figures (matches the native viewer's dense sibling rows).
-    const siblingGap = SIBLING_GAP * 0.8;
+    const siblingGap = uniform ? SIBLING_GAP : SIBLING_GAP * 0.84;
     const rowExtent = extents.get(generation);
     // --- Other unions FIRST, directly beside the apex (native order) ---
     // Native shows every union of a direct-line ancestor in-band: the
@@ -513,7 +512,7 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
         else { leftX -= siblingGap; placeSibling(id, leftX); }
       });
     }
-    if (depth > MAX_DEPTH) return { nodes, extents };
+    if (depth > maxAncestors) return { nodes, extents };
     const parents = (family.parents || []).filter((id) => sourceNodes.has(id)).slice(0, 2);
     if (parents.length === 1) {
       // A single parent sits directly above the apex.
@@ -534,26 +533,30 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
   };
 
   if (rootFamily) {
-    // Root + a companion sibling (compact root), then the contour-packed
-    // ancestor fan above. The branch is built with the root as apex but the
-    // root + companion themselves are pinned to the classic compact positions.
+    // Root and siblings, then the contour-packed ancestor fan above. The branch
+    // is built with the root as apex but the root row itself is pinned.
     const rootX = 78;
     lineageChildId.set(rootFamily.id, rootId);
-    const rootChildren = orderFamilyChildren(rootFamily, rootId, 0, true).map((node) => node.person.recordName);
-    const companion = rootChildren.find((id) => id !== rootId);
-    if (companion) addNode(companion, 0, -132, rootFamily.id, 80, { lineage: false, scale: 0.5 });
+    const siblingGap = uniform ? SIBLING_GAP : SIBLING_GAP * 0.84;
+    const siblingIds = orderFamilyChildren(rootFamily, rootId, 0)
+      .map((node) => node.person.recordName)
+      .filter((id) => id !== rootId);
+    // All of them, on the side the root's own partners do not use.
+    siblingIds.forEach((id, index) => {
+      addNode(id, 0, -132 - (siblingIds.length - 1 - index) * siblingGap, rootFamily.id, 80, { lineage: false, scale: COLLATERAL_SCALE });
+    });
     addNode(rootId, 0, rootX, rootFamily.id, 900);
-    // The root + companion are pinned above; the branch skips apex siblings so
+    // The root and siblings are pinned above; the branch skips apex siblings so
     // only the ancestor fan is emitted from it. Native scales (decompiled
     // TreeBuilder): direct-line persons stay at 1.0 — there is NO featured
-    // enlargement — and auxiliary siblings are 0.5 × their lineage scale,
+    // enlargement — and siblings are smaller than their lineage,
     // which is what produces the big-couple/small-sibling hierarchy.
     const branch = buildBranch(rootId, 0, 1, 0, false);
     for (const node of branch.nodes) {
       if (node.gen === 0) continue;
       addNode(node.id, node.gen, rootX + node.dx, node.holderId, node.priority, {
         lineage: node.lineage,
-        scale: node.scaleOverride ?? (node.lineage ? 1 : 0.5),
+        scale: node.scaleOverride ?? (node.lineage ? 1 : COLLATERAL_SCALE),
       });
     }
   } else {
@@ -570,34 +573,57 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
   // children. Place them beside/below the root; the connector routing pass
   // below then draws the couple bar and the child drops for free.
   const rootAnchor = placedById.get(rootId);
-  if (rootAnchor) {
-    const rootAnchorX = rootAnchor.x;
-    const ownUnions = (familiesByParent.get(rootId) || []).filter((family) => family.id !== rootFamily?.id);
-    ownUnions.forEach((family, index) => {
-      const partnerId = (family.parents || []).find((id) => id !== rootId && sourceNodes.has(id));
-      const childIds = (family.children || []).filter((id) => sourceNodes.has(id) && id !== rootId);
-      if (!partnerId && childIds.length === 0) return;
-      // Alternate partners either side of the root, stepping outward for a
-      // third and further union.
-      const side = index % 2 === 0 ? 1 : -1;
-      const lane = Math.floor(index / 2);
-      let coupleCenterX = rootAnchorX;
-      if (partnerId) {
-        const placedPartner = placedById.get(partnerId);
-        const partnerX = placedPartner
-          ? placedPartner.x
-          : rootAnchorX + side * (PARTNER_GAP + lane * SIBLING_GAP);
-        if (!placedPartner) {
-          addNode(partnerId, 0, partnerX, family.id, 85, { lineage: false, scale: 1 });
+  if (rootAnchor && maxDescendants > 0) {
+    // One descendant branch: a person at dx 0, partners to the right, and every
+    // union's children centred under that couple, packed by the same per-row
+    // contour rule as the ancestor branches.
+    const visited = new Set([rootId]);
+    const ROOT_PARTNER_GAP = Math.max(PARTNER_GAP, ROOT_CARD.w / 2 + 75);
+    const buildDescent = (personId, generation, holderId) => {
+      const isRoot = personId === rootId;
+      const nodes = [{ id: personId, gen: generation, dx: 0, holderId, lineage: true }];
+      const extents = new Map([[generation, { min: isRoot ? -70 : 0, max: isRoot ? 70 : 0 }]]);
+      let previousX = 0;
+      for (const family of familiesByParent.get(personId) || []) {
+        if (family.id === rootFamily?.id) continue;
+        const partnerId = (family.parents || []).find((id) => id !== personId && sourceNodes.has(id));
+        const childIds = generation < maxDescendants
+          ? (family.children || []).filter((id) => sourceNodes.has(id) && !visited.has(id) && !placedById.has(id))
+          : [];
+        if (!partnerId && childIds.length === 0) continue;
+        let centerX = previousX;
+        if (partnerId && !visited.has(partnerId)) {
+          visited.add(partnerId);
+          if (!placedById.has(partnerId)) {
+            const x = previousX + (isRoot && previousX === 0 ? ROOT_PARTNER_GAP : PARTNER_GAP);
+            nodes.push({ id: partnerId, gen: generation, dx: x, holderId, lineage: false });
+            extents.get(generation).max = Math.max(extents.get(generation).max, x);
+            centerX = (previousX + x) / 2;
+            previousX = x;
+          }
         }
-        coupleCenterX = (rootAnchorX + partnerX) / 2;
+        childIds.forEach((id) => visited.add(id));
+        const row = { nodes: [], extents: new Map() };
+        for (const childId of childIds) {
+          const branch = buildDescent(childId, generation + 1, family.id);
+          const offset = row.nodes.length ? Math.max(0, requiredSeparation(row, branch)) : 0;
+          mergeBranch(row.nodes, row.extents, branch, offset);
+        }
+        if (!row.nodes.length) continue;
+        const heads = row.nodes.filter((node) => childIds.includes(node.id));
+        const rowCenter = (heads[0].dx + heads[heads.length - 1].dx) / 2;
+        // Below this row only: the couple above it is already where it belongs.
+        const placed = { extents: new Map([...extents].filter(([gen]) => gen > generation)) };
+        const shift = Math.max(centerX - rowCenter, placed.extents.size ? requiredSeparation(placed, row) : -Infinity);
+        mergeBranch(nodes, extents, row, shift);
       }
-      const unplaced = childIds.filter((id) => !placedById.has(id));
-      unplaced.forEach((childId, childIndex) => {
-        const offset = (childIndex - (unplaced.length - 1) / 2) * SIBLING_GAP;
-        addNode(childId, 1, coupleCenterX + offset, family.id, 60, { lineage: true, scale: 1 });
-      });
-    });
+      return { nodes, extents };
+    };
+    const descent = buildDescent(rootId, 0, rootAnchor.familyBlockId);
+    for (const node of descent.nodes) {
+      if (node.id === rootId || placedById.has(node.id)) continue;
+      addNode(node.id, node.gen, rootAnchor.x + node.dx, node.holderId, 85 - node.gen, { lineage: node.lineage, scale: 1 });
+    }
   }
 
   // Safety net: resolve any residual same-row overlap (e.g. pedigree-collapse
@@ -633,7 +659,7 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
   // node ("line going nowhere").
   const root = nodeById.get(rootId) || uniquePlaced.find((node) => node.featured);
   const rootX = root?.x || 0;
-  const nodeList = uniquePlaced.filter((node) => Math.abs(node.x - rootX) <= VISIBLE_X_RADIUS && node.generation >= -4 && node.generation <= 1);
+  const nodeList = uniquePlaced.filter((node) => node.generation >= -maxAncestors && node.generation <= maxDescendants);
   // --- Native contour row pitch (decompiled builder geometry pass) ----------
   // Row separation is MEASURED from content, not a fixed step:
   //   pitch = max(H/2 + B) of the upper row + max(H/2 + T) of the lower row,
@@ -661,9 +687,12 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
         // adds B = m·(0.1 + 0.4·pc) below and T = 0.25 above, unscaled shape.
         const scale = effScale(node);
         // Figure: seated +12 above the anchor, bust ~62·s tall on top of that.
-        // Labels: name + ☆/† rows hang ~104·s below. Measured from the render.
-        const top = node.featured ? 150 : 12 + 84 * scale;
-        const bottom = node.featured ? 150 : 92 * scale;
+        // The label stands facing the camera; seen from the default tilt it
+        // covers 1 / sin(49.5°) of its height on the floor.
+        const top = (node.featured ? 150 : 12 + 84 * scale) + BAND_LABEL_STRIP;
+        const bottom = node.featured
+          ? 128
+          : PERSON_LABEL.top * scale + personLabelHeight({ scale, detailRows }) * 1.32;
         node.contentTop = top;
         node.contentBottom = bottom;
         down = Math.max(down, bottom + U * scale * (0.1 + 0.4 * pcFactor));
@@ -768,7 +797,7 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
     const emphasis = family.id === rootFamily?.id || family.parents.some((id) => id === familyGraph.rootId);
 
     // ONE connector assembly per family — the native FamilyConnectionObject
-    // model, decompiled (docs/mft-decompile-reports + routing pass):
+    // model, decompiled (docs/archive/mft-decompile-reports + routing pass):
     //  · couple bar runs between the spouses' FACING slot edges at their
     //    center line (through the bodies), rings icon at the gap center Gx;
     //  · one straight trunk at Gx from the bar down to the sibling crossbar
@@ -783,7 +812,7 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
     const sortedChildren = [...children].sort((a, b) => a.x - b.x);
     const edgeOf = (child) => child.y + direction * (child.featured ? nodeVerticalRadius(child) : slotHalf(child));
     const parentFarEdge = direction > 0
-      ? Math.min(...parents.map((parent) => parent.y - slotHalf(parent)))
+      ? Math.min(...parents.map((parent) => parent.y - (parent.contentBottom ?? slotHalf(parent))))
       : Math.max(...parents.map((parent) => parent.y + slotHalf(parent)));
     const childNearEdge = direction > 0
       ? Math.max(...sortedChildren.map(edgeOf))
@@ -821,7 +850,9 @@ function buildFamilyGraphLayout(familyGraph, activeId, options = {}) {
       }
     } else {
       // Single parent: the trunk starts at the figure's child-facing edge.
-      trunkTop = { x: parents[0].x, y: parents[0].y - direction * slotHalf(parents[0]) };
+      // Below the name, which hangs under the figure.
+      const labelled = direction > 0 && Number.isFinite(parents[0].contentBottom);
+      trunkTop = { x: parents[0].x, y: parents[0].y - direction * (labelled ? parents[0].contentBottom : slotHalf(parents[0])) };
     }
     // Native child-lane offset δc: each additional union's crossbar shifts one
     // lane TOWARD the children (0.1 native units × order) so two families'
@@ -939,27 +970,17 @@ function buildBands(nodes, rootX = 0, segmentByPedigree = true, rowScale = () =>
     // hangs off the slab.
     const maxTop = Math.max(...group.map((node) => node.contentTop ?? 40));
     const maxBottom = Math.max(...group.map((node) => node.contentBottom ?? 93));
-    const height = generation === 0 ? 286 : Math.max(64, maxTop + maxBottom + 18);
-    const title =
-      generation === 0
-        ? 'Root Generation'
-        : generation < 0
-          ? `Generation ${Math.abs(generation)}`
-          : `Descendant Generation ${generation}`;
+    const height = Math.max(64, maxTop + maxBottom + 12);
     // Content hangs BELOW the anchors (labels) more than above (figure tops),
     // so the tray centre sits below the row's anchor line by half the
     // difference — keeps figures and labels inside the slab.
-    const bandY = generation === 0
-      ? centerY
-      : centerY - ((Math.max(...group.map((node) => node.contentBottom ?? 93))
-        - Math.max(...group.map((node) => node.contentTop ?? 40))) / 2);
+    const bandY = centerY - (maxBottom - maxTop) / 2;
     return {
       generation,
       x: (minX + maxX) / 2,
       y: bandY,
       width: maxX - minX,
       height,
-      title,
       subtitle: years,
       count: group.length,
       segments,
@@ -984,8 +1005,8 @@ function clusterByGap(sorted, splitGap) {
 
 function buildBandSegments(group, generation, rootX = 0, segmentByPedigree = true) {
   const sorted = [...group].sort((a, b) => a.x - b.x);
-  const minWidth = generation === 0 ? 460 : 150;
-  const padding = generation === 0 ? 340 : 48;
+  const minWidth = generation === 0 ? 280 : 170;
+  const padding = generation === 0 ? 250 : 124;
   // Root (0) and the focused person's parents (-1) are ONE continuous band.
   // From the grandparents up (gen <= -2) each couple's children-group gets its
   // own holder box (keyed by familyBlockId) — the native viewer's nested
@@ -1007,12 +1028,10 @@ function buildBandSegments(group, generation, rootX = 0, segmentByPedigree = tru
   }
 
   const segments = [];
-  let isFirst = true;
   for (const holder of groups) {
     const lo = Math.min(...holder.map((node) => node.x));
     const hi = Math.max(...holder.map((node) => node.x));
-    const leftGutter = isFirst ? BAND_LABEL_GUTTER : 0;
-    let left = lo - padding / 2 - leftGutter;
+    let left = lo - padding / 2;
     let right = hi + padding / 2;
     if (right - left < minWidth) {
       const center = (left + right) / 2;
@@ -1024,7 +1043,6 @@ function buildBandSegments(group, generation, rootX = 0, segmentByPedigree = tru
     // raise blood groups higher and desaturation applies to the others.
     const blood = holder.some((node) => node.featured || node.lineage !== false);
     segments.push({ x: (left + right) / 2, width: right - left, blood });
-    isFirst = false;
   }
   // Native slabs carry ±0.2S margins around their people, so ADJACENT groups'
   // margined extents overlap and fuse into one continuous surface (the
@@ -1064,11 +1082,11 @@ function yearRange(persons) {
   if (years.length === 0) return '';
   const min = Math.min(...years);
   const max = Math.max(...years);
-  return min === max ? String(min) : `${min} - ${max}`;
+  return min === max ? String(min) : `${min} – ${max}`;
 }
 
 function extractYear(value) {
-  const match = String(value || '').match(/\b([12]\d{3}|20\d{2})\b/);
+  const match = gregorianDateText(value).match(/\b([12]\d{3}|20\d{2})\b/);
   if (!match) return null;
   const year = Number(match[1]);
   return year >= 1000 && year <= 2099 ? year : null;
@@ -1076,7 +1094,7 @@ function extractYear(value) {
 
 function boundsFor(nodes, bands, links = []) {
   if (nodes.length === 0) return { minX: -400, maxX: 400, minY: -260, maxY: 260 };
-  const xs = nodes.flatMap((node) => [node.x - 170, node.x + 170]);
+  const xs = nodes.flatMap((node) => [node.x - 80, node.x + 80]);
   const ys = nodes.flatMap((node) => [node.y - 120, node.y + 120]);
   for (const band of bands) {
     xs.push(band.x - band.width / 2, band.x + band.width / 2);
@@ -1099,36 +1117,9 @@ function boundsFor(nodes, bands, links = []) {
   };
 }
 
+// What "fit" frames: everybody, plus room for their bands.
 function focusBoundsFor(nodes, bands, fallback) {
-  const root = nodes.find((node) => node.featured) || nodes.find((node) => node.generation === 0);
-  const rootX = root?.x || 0;
-  const rootY = root?.y || 0;
-  const focusedNodes = nodes.filter((node) => (
-    node.generation >= -4 &&
-    node.generation <= 1 &&
-    Math.abs(node.x - rootX) <= MAC_FAMILY_GRAPH_LAYOUT.visibleXRadius
-  ));
-  if (focusedNodes.length === 0) return fallback;
-  const focusedGenerations = new Set(focusedNodes.map((node) => node.generation));
-  const focusedBands = bands
-    .filter((band) => focusedGenerations.has(band.generation))
-    .map((band) => ({
-      ...band,
-      width: Math.min(band.width, 3600),
-    }));
-  const bounds = boundsFor(focusedNodes, focusedBands);
-  const maxWidth = MAC_FAMILY_GRAPH_LAYOUT.maxFocusWidth;
-  const maxHeight = MAC_FAMILY_GRAPH_LAYOUT.maxFocusHeight;
-  const centerX = (bounds.minX + bounds.maxX) / 2;
-  const centerY = (bounds.minY + bounds.maxY) / 2 - 18;
-  const width = Math.min(Math.max(bounds.maxX - bounds.minX, 900), maxWidth);
-  const height = Math.min(Math.max(bounds.maxY - bounds.minY + 120, 900), maxHeight);
-  return {
-    minX: centerX - width / 2,
-    maxX: centerX + width / 2,
-    minY: centerY - height / 2,
-    maxY: centerY + height / 2,
-  };
+  return nodes.length ? boundsFor(nodes, bands) : fallback;
 }
 
 function nodeVerticalRadius(node) {

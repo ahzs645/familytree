@@ -1,14 +1,8 @@
 // @vitest-environment jsdom
 /**
- * Section identity — the icon shown in the header and the localStorage key the
- * collapse state is filed under.
- *
- * Both used to be derived from `title`, which is translated display text, so
- * both silently stopped working outside English: no Arabic title matched the
- * English icon regexes (every header degraded to the accent dot), and the
- * storage slug `title.replace(/[^a-z0-9]+/g, '-')` came out empty for a title
- * with no Latin characters, so every section in an editor shared the single
- * 'untitled' key and collapsing one collapsed them all on the next visit.
+ * The key a section's collapsed state is filed under must not depend on the
+ * translated title: slugging Arabic titles once gave every section the same
+ * key, so folding one folded them all.
  */
 // LocalizationProvider reads persisted preferences through the Dexie-backed
 // client on mount; without this it rejects with "IndexedDB API missing".
@@ -85,21 +79,5 @@ describe('Section', () => {
     expect(window.localStorage.getItem('editor.section.person.notes')).toBe('0');
     expect(headers[0].getAttribute('aria-expanded')).toBe('false');
     expect(headers[1].getAttribute('aria-expanded')).toBe('true');
-  });
-
-  it('shows the icon for a translated title, because the key selects it', () => {
-    const view = renderSections(
-      <Section sectionKey="labels" title={AR_LABELS}>body</Section>,
-    );
-    const header = view.getByText(AR_LABELS).parentElement;
-    expect(header.querySelector('svg')).toBeTruthy();
-  });
-
-  it('falls back to the accent dot only when the section has no known identity', () => {
-    const view = renderSections(
-      <Section sectionKey="notARealSection" title={AR_LABELS}>body</Section>,
-    );
-    const header = view.getByText(AR_LABELS).parentElement;
-    expect(header.querySelector('svg')).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import { saveWithChangeLog } from './changeLog.js';
 import { generateId } from './ids.js';
 import { personSummary, placeSummary } from '../models/index.js';
 import { getAppDataClient } from './data/AppDataClient.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 export const RESEARCH_CATEGORIES = ['birth', 'death', 'marriage', 'sources', 'parents', 'spouses', 'places'];
 
@@ -45,7 +46,7 @@ function eventOfType(events, type) {
 }
 
 function yearFrom(value) {
-  const match = String(value || '').match(/(?:^|\D)(\d{4})(?:\D|$)/);
+  const match = gregorianDateText(value).match(/(?:^|\D)(\d{4})(?:\D|$)/);
   return match ? Number(match[1]) : 0;
 }
 

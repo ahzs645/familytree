@@ -23,7 +23,7 @@ import {
 } from '../../lib/reports/config.js';
 import { applyPageStyle, listSavedReports, saveReport, deleteSavedReport, renameSavedReport } from '../../lib/reports/savedReports.js';
 import { EXPORT_FORMATS, downloadReport } from '../../lib/reports/export.js';
-import { DEFAULT_PAGE_STYLE, PRESENTATION_THEMES } from '../../lib/presentationSettings.js';
+import { PRESENTATION_THEMES } from '../../lib/presentationSettings.js';
 import { getAuthorInfo } from '../../lib/authorInfo.js';
 import { listBooks, saveBook, newBookId, normalizeBookPresentationSettings } from '../../lib/books.js';
 import { Button } from '../ui/Button.jsx';
@@ -79,7 +79,7 @@ export function ReportsApp() {
   const requestedBuilderId = getReportBuilder(searchParams.get('type'))?.id || 'person-summary';
   const [builderId, setBuilderId] = useState(requestedBuilderId);
   const [options, setOptions] = useState(() => defaultOptionsForBuilder(requestedBuilderId));
-  const [pageStyle, setPageStyle] = useState(() => normalizeReportPageStyle(DEFAULT_PAGE_STYLE));
+  const [pageStyle, setPageStyle] = useState(() => normalizeReportPageStyle());
   const [themeId, setThemeId] = useState('plain');
   const [reportLanguage, setReportLanguage] = useState(REPORT_LANGUAGE_APP);
   const [previewZoom, setPreviewZoom] = useState('fit');
@@ -252,7 +252,7 @@ export function ReportsApp() {
 
     (async () => {
       try {
-        const ast = await builder.run(targetId, normalizedOptions, secondTargetId);
+        const ast = await builder.run(targetId, { ...normalizedOptions, localization: reportLocalization }, secondTargetId);
         const optioned = applyReportContentOptions(ast, normalizedOptions);
         const localized = localizeReportAst(optioned, reportT);
         const styled = applyPageStyle({ ...localized, localization: reportLocalization }, pageStyle);

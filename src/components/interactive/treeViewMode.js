@@ -1,7 +1,13 @@
 export const TREE_VIEW_MODE_STORAGE_KEY = 'cloudtreeweb:interactive-tree-view-mode';
 export const TREE_VIEW_MODE_STORAGE_VERSION = 2;
 
-export const TREE_VIEW_MODES = ['three', 'flat', 'sun', 'family', 'canvas', 'details'];
+/** The views offered first; the others are under "More views". */
+export const PRIMARY_VIEW_MODES = ['three', 'family', 'flat'];
+export const MORE_VIEW_MODES = ['sun', 'canvas', 'details'];
+export const TREE_VIEW_MODES = [...PRIMARY_VIEW_MODES, ...MORE_VIEW_MODES];
+
+/** Views drawn from the family graph, which have a number of generations. */
+export const GRAPH_VIEW_MODES = ['three', 'flat', 'canvas'];
 
 export function normalizeTreeViewMode(value, fallback = 'three') {
   return TREE_VIEW_MODES.includes(value) ? value : fallback;

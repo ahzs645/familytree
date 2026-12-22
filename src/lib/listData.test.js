@@ -4,6 +4,7 @@ import {
   loadDistinctivePersonRows,
   loadFactRows,
   loadLdsOrdinanceRows,
+  loadMarriageRows,
   loadPersonAnalysisRows,
   loadPersonRows,
   patrilinealNameShare,
@@ -139,47 +140,70 @@ describe('list data helpers', () => {
     }));
   });
 
-  it('labels conclusion-type rows in LDS ordinance lists', async () => {
+  it('does not list event-type definitions, or records that merely mention the words', async () => {
     mockState.db = createMockDb([
+      person('p1', 'Jane Doe', { note: field('Received confirmation of the temple visit') }),
       {
         recordName: 'UniqueID_PersonEvent_LDSBaptism',
         recordType: 'ConclusionPersonEventType',
-        fields: {
-          ordinance: field('_PersonEvent_LDSBaptism'),
-        },
+        fields: { ordinance: field('_PersonEvent_LDSBaptism') },
       },
       {
         recordName: 'UniqueID_FamilyEvent_Divorce_Filing',
         recordType: 'ConclusionFamilyEventType',
+        fields: { identifier: field('_FamilyEvent_Divorce_Filing_Confirmation') },
+      },
+      { recordName: 'tpl1', recordType: 'SourceTemplate', fields: { name: field('Sealed records') } },
+    ]);
+
+    const result = await loadLdsOrdinanceRows();
+
+    expect(result.rows).toEqual([]);
+    expect(result.schemaPresent).toBe(false);
+  });
+
+  it('lists an event recorded with an LDS type', async () => {
+    mockState.db = createMockDb([
+      person('p1', 'Jane Doe'),
+      {
+        recordName: 'pe1',
+        recordType: 'PersonEvent',
         fields: {
-          ordinance: field('_FamilyEvent_Divorce_Filing'),
+          person: ref('p1', 'Person'),
+          conclusionType: ref('UniqueID_PersonEvent_LDSBaptism', 'ConclusionPersonEventType'),
+          date: field('1901-02-03'),
         },
       },
       {
-        recordName: 'UniqueID_PersonFact_Phone',
-        recordType: 'ConclusionPersonFactType',
-        fields: {
-          ordinance: field('_PersonFact_Phone'),
-        },
+        recordName: 'pe2',
+        recordType: 'PersonEvent',
+        fields: { person: ref('p1', 'Person'), conclusionType: ref('UniqueID_PersonEvent_Illness', 'ConclusionPersonEventType') },
       },
     ]);
 
     const result = await loadLdsOrdinanceRows();
 
-    expect(result.rows).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        ownerName: 'LDS Baptism',
-        ordinance: 'LDS Baptism',
-      }),
-      expect.objectContaining({
-        ownerName: 'Divorce Filing',
-        ordinance: 'Divorce Filing',
-      }),
-      expect.objectContaining({
-        ownerName: 'Phone Number',
-        ordinance: 'Phone Number',
-      }),
-    ]));
+    expect(result.rows).toEqual([expect.objectContaining({ id: 'pe1', ownerName: 'Jane Doe', ordinance: 'LDS Baptism' })]);
+  });
+
+  it('counts children per family and puts undated marriages last', async () => {
+    const dated = (id, date) => {
+      const record = family(id, 'p1', 'x');
+      return { ...record, fields: { ...record.fields, cached_marriageDate: field(date) } };
+    };
+    mockState.db = createMockDb([
+      person('p1', 'Sam Reed'),
+      family('undated', 'p1', 'x'),
+      dated('late', '3 March 1950'),
+      dated('early', 'ABT 1901'),
+      childRelation('cr1', 'late', 'c1'),
+      childRelation('cr2', 'late', 'c2'),
+    ]);
+
+    const rows = await loadMarriageRows();
+
+    expect(rows.map((row) => row.id)).toEqual(['early', 'late', 'undated']);
+    expect(rows.map((row) => row.childrenCount)).toEqual([0, 2, 0]);
   });
 });
 

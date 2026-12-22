@@ -124,14 +124,24 @@ async function exportBaseName() {
   return exportFileBaseName({ treeName, authorName });
 }
 
-export async function downloadBackup() {
+/** A backup that knows which tree it is, so importing it can name the tree. */
+async function namedBackup() {
   const data = await exportBackup();
+  try {
+    const { getActiveTreeName } = await import('./treeLibrary.js');
+    data.treeName = await getActiveTreeName();
+  } catch { /* library is optional */ }
+  return data;
+}
+
+export async function downloadBackup() {
+  const data = await namedBackup();
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   downloadBlob(blob, `${await exportBaseName()}-backup.json`);
 }
 
 export async function downloadMFTPackage() {
-  const data = await exportBackup();
+  const data = await namedBackup();
   const JSZip = (await import('jszip')).default;
   const zip = new JSZip();
   const exportedAt = new Date().toISOString();
@@ -277,11 +287,24 @@ export async function takeBackupSnapshot({ reason = 'manual' } = {}) {
   return entry;
 }
 
+/**
+ * Go back to an in-app snapshot.
+ *
+ * Restoring empties the asset and meta stores along with the records, but a
+ * snapshot holds records only. The pictures, and everything kept beside the
+ * tree (saved books, the other snapshots…), are put back from what is there
+ * now. The current state is snapshotted first, so going back can be undone.
+ */
 export async function restoreBackupSnapshot(id) {
-  const list = await listBackupHistory();
-  const entry = list.find((item) => item.id === id);
+  const client = getAppDataClient();
+  const entry = (await listBackupHistory()).find((item) => item.id === id);
   if (!entry) throw new Error(`Backup snapshot not found: ${id}`);
-  return restoreBackup(entry.snapshot);
+  await takeBackupSnapshot({ reason: 'before-restore' });
+  const assets = await client.assets.listAll();
+  const { datasetSchemaVersion: _version, importInfo: _info, zones, ...treeMeta } = await client.meta.all();
+  const restored = await restoreBackup({ ...entry.snapshot, assets });
+  await client.meta.setMany(zones ? { ...treeMeta, zones } : treeMeta);
+  return restored;
 }
 
 export async function deleteBackupSnapshot(id) {

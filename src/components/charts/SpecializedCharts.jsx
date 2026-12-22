@@ -6,13 +6,14 @@ import { ChartConnection } from './ChartConnection.jsx';
 import { DEFAULT_THEME } from './theme.js';
 import { layoutDescendants } from './layouts/descendantLayout.js';
 import { localizeNoName, noNameLabel } from '../../lib/personDisplayName.js';
+import { gregorianDateText } from '../../lib/genealogyDate.js';
 
 const NODE_PAD_X = 90;
 const ROW_HEIGHT = 86;
 const RADIAL_DESCENDANT_SIZE = 800;
 
 function parseYear(value) {
-  const match = String(value || '').match(/(\d{4})/);
+  const match = gregorianDateText(value).match(/(\d{4})/);
   return match ? Number.parseInt(match[1], 10) : null;
 }
 

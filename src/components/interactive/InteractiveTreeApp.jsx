@@ -1,631 +1,338 @@
 /**
- * Dual-pane interactive tree navigator: persons list on the left, focus view on the right.
- * Uses ActivePersonContext so the choice persists across routes.
+ * The interactive tree: one bar, one canvas in one of six views, and the
+ * details of the selected person beside it.
+ *
+ * Two people matter here. The *focus* person is the one the tree is drawn
+ * around; it is the app's active person and is kept across pages. The
+ * *selected* person is the one whose details are open. One press selects, two
+ * presses make that person the focus.
  */
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { Minimize } from 'lucide-react';
+import { useActivePerson } from '../../contexts/ActivePersonContext.jsx';
+import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { useModal } from '../../contexts/ModalContext.jsx';
+import { confirmDelete } from '../../lib/confirmDelete.js';
+import { localizeNoName } from '../../lib/personDisplayName.js';
+import { buildFamilyTreeViewModel, buildPersonContext } from '../../lib/personContext.js';
+import { deleteFamily, deletePerson } from '../../lib/subtree.js';
 import {
-  listAllPersons,
-  findStartPerson,
-  buildAncestorTree,
   buildDescendantTree,
   buildInteractiveFamilyGraph,
   findLargestDescendantRoot,
+  findStartPerson,
+  listAllPersons,
 } from '../../lib/treeQuery.js';
-import { buildFamilyTreeViewModel, buildPersonContext } from '../../lib/personContext.js';
-import { eventTypeLabel } from '../../lib/catalogs.js';
-import { deletePerson, deleteFamily } from '../../lib/subtree.js';
-import { useActivePerson } from '../../contexts/ActivePersonContext.jsx';
-import { PersonList } from './PersonList.jsx';
-import { PersonFocus } from './PersonFocus.jsx';
-import { ThreeDTreeView } from './ThreeDTreeView.jsx';
-import { FlatInteractiveTreeView } from './FlatInteractiveTreeView.jsx';
-import { SunTreeView } from './SunTreeView.jsx';
-import { TraumatreeCanvasView } from './TraumatreeCanvasView.jsx';
-import { FamilyTreeView } from './FamilyTreeView.jsx';
 import { useIsMobile } from '../../lib/useIsMobile.js';
 import { NoDataYet } from '../NoDataYet.jsx';
-import { Gender, lifeSpanLabel } from '../../models/index.js';
-import { resolveInitialTreePersonId } from './initialTreePerson.js';
-import { persistTreeViewMode, readInitialTreeViewMode } from './treeViewMode.js';
-import { BdiText, LtrText } from '../BdiText.jsx';
-import { useModal } from '../../contexts/ModalContext.jsx';
 import { Button } from '../ui/Button.jsx';
-import { UserPlus } from 'lucide-react';
-import { cn } from '../../lib/utils.js';
-import { useTranslation } from '../../contexts/LocalizationContext.jsx';
-import { usePersonContextMenu } from './usePersonContextMenu.js';
+import { FamilyTreeView } from './FamilyTreeView.jsx';
+import { FlatInteractiveTreeView } from './FlatInteractiveTreeView.jsx';
+import { resolveInitialTreePersonId } from './initialTreePerson.js';
+import { PersonFocus } from './PersonFocus.jsx';
+import { PersonInspector } from './PersonInspector.jsx';
+import { PersonList } from './PersonList.jsx';
+import { SunTreeView } from './SunTreeView.jsx';
+import { ThreeDTreeView } from './ThreeDTreeView.jsx';
+import { OptionsPanel } from './threeDTree/OptionsPanel.jsx';
 import { PersonContextMenu } from './threeDTree/overlays.jsx';
+import { defaultViewerOptions, persistViewerOptions, readInitialViewerOptions } from './threeDTree/viewerOptions.js';
+import { TraumatreeCanvasView } from './TraumatreeCanvasView.jsx';
+import { TreeHint, TreeToolbar } from './TreeToolbar.jsx';
+import { GRAPH_VIEW_MODES, normalizeTreeViewMode, persistTreeViewMode, readInitialTreeViewMode } from './treeViewMode.js';
+import { useKinshipTo } from './useKinshipTo.js';
+import { usePersonContextMenu } from './usePersonContextMenu.js';
+
+/** Share of the canvas the details cover when they open as a sheet. */
+const SHEET_COVERS = 0.5;
+const SUN_GENERATIONS = 9;
+
+const setShellHidden = (hidden) => {
+  window.dispatchEvent(new CustomEvent('cloudtreeweb:navigation-visibility', { detail: { hidden } }));
+};
 
 export function InteractiveTreeApp() {
   const { t } = useTranslation();
-  // One menu for every non-3D view: right-click on a pointer device, long
-  // press on a touch one. The 3D view raycasts its own canvas and keeps its
-  // own copy.
-  const personMenu = usePersonContextMenu();
   const modal = useModal();
-  const [persons, setPersons] = useState([]);
-  const [dataVersion, setDataVersion] = useState(0);
-  const [context, setContext] = useState(null);
-  const [trees, setTrees] = useState({ ancestor: null, descendant: null, graph: null, familyTree: null, loading: false });
-  const [searchParams] = useSearchParams();
-  const [viewMode, setViewMode] = useState(() => readInitialTreeViewMode(searchParams));
-  const [loading, setLoading] = useState(true);
-  const [empty, setEmpty] = useState(false);
-  const [mobilePane, setMobilePane] = useState('focus');
-  const [treeChrome, setTreeChrome] = useState({ navigation: false, people: false, inspector: false, header: false });
-  // Persons expanded-in-place via their "further persons" pin (reset on re-root).
-  const [expandedIds, setExpandedIds] = useState(() => new Set());
-  const isMobile = useIsMobile();
-  const { recordName: activeId, setActivePerson } = useActivePerson();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { recordName: activeId, setActivePerson } = useActivePerson();
+  // One menu for every view drawn in the DOM: right click, or a long press on a
+  // touch screen. The 3D view finds people on its own canvas.
+  const personMenu = usePersonContextMenu();
 
-  useEffect(() => {
-    persistTreeViewMode(viewMode);
-  }, [viewMode]);
+  const [persons, setPersons] = useState([]);
+  const [status, setStatus] = useState('loading');
+  const [dataVersion, setDataVersion] = useState(0);
+  const [viewMode, setViewMode] = useState(() => readInitialTreeViewMode(searchParams));
+  const [viewerOptions, setViewerOptions] = useState(readInitialViewerOptions);
+  const [selectedId, setSelectedId] = useState(null);
+  const [panel, setPanel] = useState(null); // 'options' | null; the details open with a selection
+  const [showPeople, setShowPeople] = useState(false);
+  const [fullScreen, setFullScreen] = useState(false);
+  // People whose further relatives were opened in place, by their pin.
+  const [expandedIds, setExpandedIds] = useState(() => new Set());
+  const [view, setView] = useState({ kind: null, data: null });
+  const stageRef = useRef(null);
 
+  useEffect(() => { persistTreeViewMode(viewMode); }, [viewMode]);
+  useEffect(() => { persistViewerOptions(viewerOptions); }, [viewerOptions]);
+
+  const focus = useCallback((id) => {
+    if (!id) return;
+    setActivePerson(id);
+    setExpandedIds((current) => (current.size ? new Set() : current));
+  }, [setActivePerson]);
+
+  // Who to open on: the person in the address, else the one last looked at.
   useEffect(() => {
+    let cancelled = false;
     (async () => {
-      const list = await listAllPersons();
+      const list = await listAllPersons({ onScreen: true });
+      if (cancelled) return;
       setPersons(list);
-      if (list.length === 0) {
-        setEmpty(true);
-        setLoading(false);
+      if (!list.length) {
+        setStatus('empty');
         return;
       }
-      const [startPerson, largestRoot] = await Promise.all([
-        findStartPerson(),
-        findLargestDescendantRoot(),
-      ]);
-      const requestedPersonId = searchParams.get('person');
+      const [startPerson, largestRoot] = await Promise.all([findStartPerson(), findLargestDescendantRoot()]);
+      if (cancelled) return;
       setActivePerson(resolveInitialTreePersonId({
         persons: list,
-        activeId: requestedPersonId || activeId,
+        activeId: searchParams.get('person') || activeId,
         startPerson,
         largestRoot,
       }));
-      setLoading(false);
+      setStatus('ready');
     })();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A link to /tree?person=… or ?view=… followed while the tree is open.
+  const requestedPerson = searchParams.get('person');
+  const requestedView = normalizeTreeViewMode(searchParams.get('view'), null);
   useEffect(() => {
-    if (!activeId) return;
-    let cancelled = false;
-    (async () => {
-      setTrees((current) => ({ ...current, loading: true }));
-      const [ctx, ancestor, descendant, graph, familyTree] = await Promise.all([
-        buildPersonContext(activeId),
-        buildAncestorTree(activeId, 4),
-        buildDescendantTree(activeId, viewMode === 'sun' ? 9 : 4),
-        buildInteractiveFamilyGraph(activeId, {
-          maxAncestorGenerations: 4,
-          maxDescendantGenerations: 1,
-          expandedIds: [...expandedIds],
-        }),
-        buildFamilyTreeViewModel(activeId),
-      ]);
-      if (!cancelled) {
-        setContext(ctx);
-        setTrees({ ancestor, descendant, graph, familyTree, loading: false });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeId, viewMode, dataVersion, expandedIds]);
-
-  useEffect(() => () => {
-    window.dispatchEvent(new CustomEvent('cloudtreeweb:navigation-visibility', { detail: { hidden: false } }));
-  }, []);
-
-  useEffect(() => {
-    window.dispatchEvent(new CustomEvent('cloudtreeweb:navigation-visibility', {
-      detail: { hidden: viewMode === 'three' && !treeChrome.navigation },
-    }));
-  }, [treeChrome.navigation, viewMode]);
-
-  const onPick = useCallback((recordName) => {
-    setActivePerson(recordName);
-    setMobilePane('focus');
-    // A fresh root is a fresh context — drop any in-place expansions.
-    setExpandedIds((current) => (current.size ? new Set() : current));
-  }, [setActivePerson]);
-  // Toggle a person's expand-in-place state (reveal/hide their further families).
-  const onToggleExpand = useCallback((recordName) => {
-    if (!recordName) return;
-    setExpandedIds((current) => {
-      const next = new Set(current);
-      if (next.has(recordName)) next.delete(recordName);
-      else next.add(recordName);
+    if (status !== 'ready' || (!requestedPerson && !requestedView)) return;
+    if (requestedPerson && persons.some((person) => person.recordName === requestedPerson)) focus(requestedPerson);
+    if (requestedView) setViewMode(requestedView);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('person');
+      next.delete('view');
       return next;
-    });
+    }, { replace: true });
+  }, [status, requestedPerson, requestedView, persons, focus, setSearchParams]);
+
+  // Only what the view on screen draws is loaded.
+  const kind = GRAPH_VIEW_MODES.includes(viewMode) ? 'graph' : viewMode;
+  const { ancestorGenerations, descendantGenerations } = viewerOptions;
+  useEffect(() => {
+    if (!activeId || status !== 'ready') return undefined;
+    let cancelled = false;
+    const options = { onScreen: true };
+    const load = {
+      graph: () => buildInteractiveFamilyGraph(activeId, {
+        ...options,
+        maxAncestorGenerations: ancestorGenerations,
+        maxDescendantGenerations: descendantGenerations,
+        expandedIds: [...expandedIds],
+      }),
+      sun: () => buildDescendantTree(activeId, SUN_GENERATIONS, options),
+      family: () => buildFamilyTreeViewModel(activeId, options),
+      details: () => buildPersonContext(activeId, options),
+    }[kind];
+    load().then((data) => { if (!cancelled) setView({ kind, data }); });
+    return () => { cancelled = true; };
+  }, [activeId, status, kind, dataVersion, expandedIds, ancestorGenerations, descendantGenerations]);
+  const data = view.kind === kind ? view.data : null;
+  const loading = view.kind !== kind;
+
+  useEffect(() => {
+    setShellHidden(fullScreen);
+    if (!fullScreen) return undefined;
+    const onKey = (event) => { if (event.key === 'Escape') setFullScreen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      setShellHidden(false);
+    };
+  }, [fullScreen]);
+
+  const select = useCallback((id) => {
+    setSelectedId(id || null);
+    if (id) setPanel(null);
   }, []);
-  const onDeletePerson = useCallback(async (recordName) => {
-    if (!recordName) return;
-    const target = persons.find((p) => p.recordName === recordName);
-    const name = target?.fullName || 'this person';
-    if (!(await modal.confirm(`Delete ${name}?\n\nThe person is removed and detached from their families. Their descendants are kept.`, {
-      title: 'Delete person',
-      okLabel: 'Delete',
-      destructive: true,
-    }))) {
+  const closeInspector = useCallback(() => setSelectedId(null), []);
+  const closeOptions = useCallback(() => setPanel(null), []);
+
+  const addRelative = useCallback(async ({ relation, anchorId, partnerId }) => {
+    if (!relation.startsWith('existing')) {
+      const params = new URLSearchParams({ relation, anchor: anchorId });
+      if (partnerId) params.set('partner', partnerId);
+      navigate(`/person/new?${params}`);
       return;
     }
-    await deletePerson(recordName);
-    const list = await listAllPersons();
+    // Someone already in the tree joins a family: the person's own for a
+    // child, the one they were born into for a parent.
+    const context = await buildPersonContext(anchorId, { onScreen: true, includeSelf: true });
+    const family = relation === 'existingChild'
+      ? context?.families?.[0]?.family
+      : relation === 'existingPartner' ? null : context?.parents?.[0]?.family;
+    const query = `addRelative=${encodeURIComponent(relation)}`;
+    navigate(family
+      ? `/family/${encodeURIComponent(family.recordName)}?${query}&intent=pickExisting`
+      : `/person/${encodeURIComponent(anchorId)}?${query}`);
+  }, [navigate]);
+
+  const removePerson = useCallback(async (id) => {
+    const person = persons.find((candidate) => candidate.recordName === id);
+    if (!person) return;
+    const confirmed = await confirmDelete(modal, t('interactiveTree.deletePersonMessage', { name: localizeNoName(person.fullName) }), {
+      title: t('interactiveTree.deletePersonTitle'),
+      okLabel: t('common.delete'),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    await deletePerson(id);
+    const list = await listAllPersons({ onScreen: true });
+    setSelectedId(null);
     setPersons(list);
-    if (list.length === 0) {
-      setEmpty(true);
+    if (!list.length) {
+      setStatus('empty');
       setActivePerson('');
       return;
     }
-    // If we deleted the focused person (or the active one no longer exists),
-    // re-root on a sensible survivor.
-    if (recordName === activeId || !list.some((p) => p.recordName === activeId)) {
-      const start = await findStartPerson().catch(() => null);
-      const fallback = start?.recordName && list.some((p) => p.recordName === start.recordName)
-        ? start.recordName
-        : list[0].recordName;
-      setActivePerson(fallback);
+    if (id === activeId) {
+      setActivePerson(resolveInitialTreePersonId({ persons: list, startPerson: await findStartPerson().catch(() => null) }));
     }
-    // Force the tree to rebuild even when a non-focused person was removed.
     setDataVersion((version) => version + 1);
-  }, [persons, activeId, modal, setActivePerson]);
-  const toggleTreeChrome = useCallback((key) => {
-    setTreeChrome((current) => {
-      const next = { ...current, [key]: !current[key] };
-      if (key === 'navigation') {
-        window.dispatchEvent(new CustomEvent('cloudtreeweb:navigation-visibility', { detail: { hidden: !next.navigation } }));
-      }
+  }, [persons, activeId, modal, setActivePerson, t]);
+
+  const removeFamily = useCallback(async (id) => {
+    const confirmed = await confirmDelete(modal, t('interactiveTree.deleteFamilyMessage'), {
+      title: t('interactiveTree.deleteFamilyTitle'),
+      okLabel: t('common.delete'),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    await deleteFamily(id);
+    setDataVersion((version) => version + 1);
+  }, [modal, t]);
+
+  /** Everything the views, the menu and the details can do with a person. */
+  const actions = useMemo(() => {
+    const goAs = (path) => (id) => {
+      setActivePerson(id);
+      navigate(path);
+    };
+    return {
+      select,
+      focus,
+      open: (id) => navigate(`/person/${encodeURIComponent(id)}`),
+      edit: (id) => navigate(`/person/${encodeURIComponent(id)}?edit=1`),
+      openFamily: (id) => navigate(`/family/${encodeURIComponent(id)}`),
+      editInfluential: (id) => navigate(`/person/${encodeURIComponent(id)}?section=influential`),
+      ancestorChart: goAs('/charts?type=ancestor'),
+      descendantChart: goAs('/charts?type=descendant'),
+      familySearch: goAs('/familysearch'),
+      addRelative,
+      deletePerson: removePerson,
+      deleteFamily: removeFamily,
+    };
+  }, [select, focus, navigate, setActivePerson, addRelative, removePerson, removeFamily]);
+
+  const toggleExpand = useCallback((id) => {
+    if (!id) return;
+    setExpandedIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
       return next;
     });
   }, []);
-  const returnToFamilyTreeChrome = useCallback(() => {
-    const next = { navigation: true, people: true, inspector: true, header: true };
-    setTreeChrome(next);
-    window.dispatchEvent(new CustomEvent('cloudtreeweb:navigation-visibility', { detail: { hidden: false } }));
-  }, []);
-  const showTreeInfo = useCallback((recordName) => {
-    setActivePerson(recordName);
-    setMobilePane('focus');
-    setTreeChrome((current) => ({ ...current, inspector: true }));
-  }, [setActivePerson]);
-  const openAncestor = useCallback(
-    (recordName) => {
-      setActivePerson(recordName);
-      navigate('/charts?type=ancestor');
-    },
-    [navigate, setActivePerson]
-  );
-  const openDescendant = useCallback(
-    (recordName) => {
-      setActivePerson(recordName);
-      navigate('/charts?type=descendant');
-    },
-    [navigate, setActivePerson]
-  );
-  const onAddRelative = useCallback(({ relation, anchorId, partnerId }) => {
-    if (!anchorId) {
-      // No anchor → empty-tree "Add First Person" or generic new flow.
-      navigate('/person/new', { state: { intent: 'create' } });
-      return;
-    }
-    const isExisting = relation?.startsWith?.('existing');
-    if (isExisting) {
-      // Route to the appropriate FamilyEditor / PersonEditor for picking.
-      const isChildRelation = relation === 'existingChild';
-      const anchorFamily = isChildRelation
-        ? (context?.families?.find((family) => !partnerId || family.partner?.recordName === partnerId)?.recordName || context?.families?.[0]?.recordName)
-        : (relation === 'existingFather' || relation === 'existingMother' ? context?.parents?.[0]?.recordName : null);
-      if (anchorFamily) {
-        navigate(`/family/${encodeURIComponent(anchorFamily)}?addRelative=${encodeURIComponent(relation)}&intent=pickExisting`);
-        return;
-      }
-      navigate(`/person/${encodeURIComponent(anchorId)}?addRelative=${encodeURIComponent(relation)}`);
-      return;
-    }
-    // Create new person with prefilled relation.
-    const params = new URLSearchParams({ relation, anchor: anchorId });
-    if (partnerId) params.set('partner', partnerId);
-    navigate(`/person/new?${params.toString()}`);
-  }, [context, navigate]);
-  const onDeleteFamily = useCallback(async (familyRecordName) => {
-    if (!familyRecordName) return;
-    if (!(await modal.confirm('Delete this family?\n\nThe relationship and its family events are removed. The people in it (parents and children) are kept.', {
-      title: 'Delete family',
-      okLabel: 'Delete',
-      destructive: true,
-    }))) {
-      return;
-    }
-    await deleteFamily(familyRecordName);
-    setDataVersion((version) => version + 1);
-  }, [modal]);
-  // Influential (associate) relations live in the Person editor; route there.
-  const onEditInfluential = useCallback((recordName) => {
-    if (recordName) navigate(`/person/${encodeURIComponent(recordName)}?section=influential`);
-  }, [navigate]);
-  const onOpenFamilySearch = useCallback((recordName) => {
-    if (recordName) setActivePerson(recordName);
-    navigate('/familysearch');
-  }, [navigate, setActivePerson]);
 
-  if (loading) return <EmptyMsg text={t('common.loading', { defaultValue: 'Loading…' })} />;
-  if (empty) return <NoDataYet />;
+  const inspecting = Boolean(selectedId) && !panel && viewMode !== 'details';
+  const relationTo = useKinshipTo(activeId, inspecting && selectedId !== activeId);
 
-  const showList = !isMobile || mobilePane === 'list';
-  const showFocus = !isMobile || mobilePane === 'focus';
-  const showPeople = showList && (isMobile || viewMode !== 'three' || treeChrome.people);
-  const showHeader = viewMode !== 'three' || treeChrome.header || isMobile;
-  const showInspector = !isMobile && treeChrome.inspector;
+  if (status === 'empty') return <NoDataYet />;
+  if (status === 'loading') return <Message text={t('common.loading')} />;
+
+  const sheetOpen = isMobile && inspecting && window.innerWidth < 768;
+  const shared = { activeId, selectedId, options: viewerOptions, actions, menu: personMenu, covered: sheetOpen ? SHEET_COVERS : 0 };
+  const listAsPage = isMobile && showPeople;
 
   return (
-    <div className="flex h-full overflow-hidden">
-      {showPeople && (
-        <div className="shrink-0" style={{ width: isMobile ? '100%' : 'min(280px, 46vw)' }}>
-          <PersonList persons={persons} activeId={activeId} onPick={onPick} />
-        </div>
+    <div className="flex h-full flex-col overflow-hidden">
+      {fullScreen ? null : (
+        <TreeToolbar
+          isMobile={isMobile}
+          viewMode={viewMode}
+          onViewMode={setViewMode}
+          persons={persons}
+          activeId={activeId}
+          onFocus={(id) => { focus(id); setSelectedId((current) => (current ? id : null)); }}
+          options={viewerOptions}
+          onOptions={setViewerOptions}
+          onShowOptions={() => setPanel('options')}
+          showPeople={showPeople}
+          onTogglePeople={() => setShowPeople((shown) => !shown)}
+          onFullScreen={() => setFullScreen(true)}
+          onSaveImage={() => stageRef.current?.snapshot()}
+          actions={actions}
+        />
       )}
-      {showFocus && (
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          {showHeader && (
-          <div className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3.5 border-b border-border bg-card px-4 py-2.5">
-            {isMobile && (
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-10 w-10 shrink-0 text-base font-semibold"
-                onClick={() => setMobilePane('list')}
-                aria-label={t('interactiveTree.backToList', { defaultValue: 'Back to person list' })}
-              >
-                ←
-              </Button>
-            )}
-            <div className="min-w-0 flex-1">
-              <div className="mb-0.5 text-xs font-bold text-muted-foreground">{t('interactiveTree.heading', { defaultValue: 'Interactive Tree' })}</div>
-              <div className="truncate text-[17px] font-bold text-foreground" title={context?.selfSummary?.fullName || ''}>
-                <BdiText>{context?.selfSummary?.fullName || t('interactiveTree.noPersonSelected', { defaultValue: 'No person selected' })}</BdiText>
-              </div>
-            </div>
-            {/* Right-click and long-press are invisible affordances, so the
-             * add action is also a button in the header — the same fix the
-             * Persons list needed. It opens the menu for the focused person,
-             * anchored under the button. */}
-            {context?.selfSummary?.recordName && (
-              <Button
-                variant="outline"
-                className="shrink-0 border-primary/60 text-interactive"
-                aria-label={t('interactiveTree.addRelatives')}
-                onClick={(event) => {
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  personMenu.open(
-                    { person: context.selfSummary, node: null },
-                    rect.left,
-                    rect.bottom + 4,
-                  );
-                }}
-              >
-                <UserPlus size={15} className="flex-shrink-0" />
-                <span className="hidden sm:inline">{t('interactiveTree.addRelatives')}</span>
-              </Button>
-            )}
-            {/* Six tree view modes — the segmented control fits on desktop but
-             * runs off the right edge on phones (3D Flat Sun Family Canvas
-             * Details is ~360px even at minimum widths). On narrow screens
-             * we collapse to a native select that takes one short line. */}
-            {isMobile ? (
-              <select
-                value={viewMode}
-                onChange={(event) => setViewMode(event.target.value)}
-                aria-label={t('interactiveTree.viewMode', { defaultValue: 'Tree view mode' })}
-                className="h-9 shrink-0 cursor-pointer rounded-md bg-secondary px-2.5 text-sm font-semibold text-secondary-foreground"
-              >
-                {TREE_VIEW_MODES.map(([id, key, label]) => (
-                  <option key={id} value={id}>{t(key, { defaultValue: label })}</option>
-                ))}
-              </select>
-            ) : (
-              <div className="flex max-w-full shrink-0 items-center gap-1 overflow-x-auto rounded-md bg-secondary p-1" role="tablist" aria-label={t('interactiveTree.viewMode', { defaultValue: 'Tree view mode' })}>
-                {TREE_VIEW_MODES.map(([id, key, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setViewMode(id)}
-                    className={cn(
-                      'min-w-14 shrink-0 cursor-pointer rounded-md border border-transparent px-2.5 py-1.5 text-xs font-bold',
-                      viewMode === id
-                        ? 'bg-background text-foreground shadow-[0_1px_6px_rgb(0_0_0/0.08)]'
-                        : 'bg-transparent text-muted-foreground'
-                    )}
-                    aria-selected={viewMode === id}
-                  >
-                    {t(key, { defaultValue: label })}
-                  </button>
-                ))}
-              </div>
-            )}
+      <div className="relative flex min-h-0 flex-1">
+        {showPeople && !fullScreen ? (
+          <div className="w-72 shrink-0 max-wide:w-full">
+            <PersonList persons={persons} activeId={activeId} onPick={(id) => { focus(id); if (isMobile) setShowPeople(false); }} />
           </div>
-          )}
-          <div className="min-h-0 flex-1 overflow-hidden">
-            {viewMode === 'three' ? (
-              <div className="flex h-full min-h-0 overflow-hidden">
-                <div className="min-h-0 min-w-0 flex-1">
-                  <ThreeDTreeView
-                    ancestorTree={trees.ancestor}
-                    descendantTree={trees.descendant}
-                    familyGraph={trees.graph}
-                    activeId={activeId}
-                    loading={trees.loading}
-                    onPick={onPick}
-                    onEditPerson={(recordName) => navigate(`/person/${recordName}`)}
-                    onOpenFamily={(recordName) => navigate(`/family/${recordName}`)}
-                    onShowInfo={showTreeInfo}
-                    onOpenAncestorChart={openAncestor}
-                    onOpenDescendantChart={openDescendant}
-                    onAddRelative={onAddRelative}
-                    onDeletePerson={onDeletePerson}
-                    onDeleteFamily={onDeleteFamily}
-                    onEditInfluential={onEditInfluential}
-                    onOpenFamilySearch={onOpenFamilySearch}
-                    onToggleExpand={onToggleExpand}
-                    expandedIds={expandedIds}
-                    context={context}
-                    chrome={treeChrome}
-                    onToggleChrome={toggleTreeChrome}
-                    onReturnToFamilyTree={returnToFamilyTreeChrome}
-                  />
-                </div>
-                {showInspector && (
-                  <TreeInspector
-                    context={context}
-                    onPick={onPick}
-                    onEditPerson={(recordName) => navigate(`/person/${recordName}`)}
-                    onOpenFamily={(recordName) => navigate(`/family/${recordName}`)}
-                    onOpenAncestorChart={openAncestor}
-                    onOpenDescendantChart={openDescendant}
-                  />
-                )}
-              </div>
-            ) : viewMode === 'flat' ? (
-              <FlatInteractiveTreeView
-                ancestorTree={trees.ancestor}
-                descendantTree={trees.descendant}
-                familyGraph={trees.graph}
-                activeId={activeId}
-                loading={trees.loading}
-                onPick={onPick}
-                onEditPerson={(recordName) => navigate(`/person/${recordName}`)}
-                onShowInfo={showTreeInfo}
-                onReturnToFamilyTree={returnToFamilyTreeChrome}
-                menu={personMenu}
-              />
-            ) : viewMode === 'sun' ? (
-              <SunTreeView
-                descendantTree={trees.descendant}
-                activeId={activeId}
-                loading={trees.loading}
-                onPick={onPick}
-                onEditPerson={(recordName) => navigate(`/person/${recordName}`)}
-                menu={personMenu}
-              />
-            ) : viewMode === 'family' ? (
-              <FamilyTreeView
-                model={trees.familyTree}
-                activeId={activeId}
-                loading={trees.loading}
-                onPick={onPick}
-                onEditPerson={(recordName) => navigate(`/person/${recordName}`)}
-                onOpenFamily={(recordName) => navigate(`/family/${recordName}`)}
-                menu={personMenu}
-              />
-            ) : viewMode === 'canvas' ? (
-              <TraumatreeCanvasView
-                graph={trees.graph}
-                activeId={activeId}
-                loading={trees.loading}
-                onPick={onPick}
-                onEditPerson={(recordName) => navigate(`/person/${recordName}`)}
-                onOpenFamily={(recordName) => navigate(`/family/${recordName}`)}
-                menu={personMenu}
-              />
-            ) : (
-              <PersonFocus
-                context={context}
-                onPick={onPick}
-                onEditPerson={(recordName) => navigate(`/person/${recordName}`)}
-                onAddRelative={onAddRelative}
-                onOpenAncestorChart={openAncestor}
-                onOpenDescendantChart={openDescendant}
-              />
-            )}
-            {personMenu.menu && (
-              <PersonContextMenu
-                node={personMenu.menu.node}
-                person={personMenu.menu.person}
-                x={personMenu.menu.x}
-                y={personMenu.menu.y}
-                onClose={personMenu.close}
-                onPick={onPick}
-                onEditPerson={(recordName) => navigate(`/person/${recordName}`)}
-                onOpenFamily={(recordName) => navigate(`/family/${recordName}`)}
-                onShowInfo={showTreeInfo}
-                onOpenAncestorChart={openAncestor}
-                onOpenDescendantChart={openDescendant}
-                onAddRelative={onAddRelative}
-                onDeletePerson={onDeletePerson}
-                onDeleteFamily={onDeleteFamily}
-                onEditInfluential={onEditInfluential}
-                context={context}
-              />
-            )}
+        ) : null}
+        {listAsPage ? null : (
+          <div className="relative min-w-0 flex-1 overflow-hidden">
+            {loading ? <Message text={t('interactiveTree.loadingTree')} />
+              : viewMode === 'three' ? <ThreeDTreeView ref={stageRef} {...shared} familyGraph={data} onToggleExpand={toggleExpand} expandedIds={expandedIds} />
+              : viewMode === 'flat' ? <FlatInteractiveTreeView {...shared} familyGraph={data} />
+              : viewMode === 'sun' ? <SunTreeView {...shared} descendantTree={data} />
+              : viewMode === 'family' ? <FamilyTreeView {...shared} model={data} />
+              : viewMode === 'canvas' ? <TraumatreeCanvasView {...shared} graph={data} />
+              : <PersonFocus context={data} actions={actions} />}
+            {fullScreen ? (
+              <Button className="absolute end-3 top-3 z-30 shadow-md max-md:h-11" onClick={() => setFullScreen(false)}>
+                <Minimize size={16} aria-hidden="true" />
+                {t('interactiveTree.exitFullScreen')}
+              </Button>
+            ) : loading || viewMode === 'details' ? null : <TreeHint hidden={Boolean(selectedId)} />}
           </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function TreeInspector({
-  context,
-  onPick,
-  onEditPerson,
-  onOpenFamily,
-  onOpenAncestorChart,
-  onOpenDescendantChart,
-}) {
-  const { t } = useTranslation();
-  if (!context?.selfSummary) {
-    return <aside className={inspectorClass} />;
-  }
-  const self = context.selfSummary;
-  const parents = context.parents.flatMap((fam) => [fam.man, fam.woman]).filter(Boolean);
-  const partners = context.families.map((fam) => fam.partner).filter(Boolean);
-  const children = context.families.flatMap((fam) => fam.children).filter(Boolean);
-
-  return (
-    <aside className={inspectorClass}>
-      <div className="flex items-center gap-3 px-1 pb-3.5 pt-2">
-        <div
-          className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full text-[17px] font-extrabold text-white shadow-[inset_0_0_0_2px_rgb(255_255_255/0.58),0_8px_18px_rgb(0_0_0/0.12)]"
-          style={{ background: avatarFill(self.gender) }}
-          aria-hidden="true"
-        >
-          {initials(self.fullName)}
-        </div>
-        <div className="min-w-0">
-          <div className="truncate text-base font-bold text-foreground" title={self.fullName}><BdiText>{self.fullName}</BdiText></div>
-          <div className="mt-0.5 text-xs text-muted-foreground"><LtrText>{lifeSpanLabel(self) || 'No life dates'}</LtrText></div>
-        </div>
+        )}
+        {listAsPage ? null : panel === 'options' && (viewMode === 'three' || viewMode === 'flat') ? (
+          <OptionsPanel
+            mode={viewMode}
+            options={viewerOptions}
+            onChange={setViewerOptions}
+            onReset={() => setViewerOptions(defaultViewerOptions({ compact: isMobile }))}
+            onClose={closeOptions}
+          />
+        ) : inspecting ? (
+          <PersonInspector
+            personId={selectedId}
+            isFocus={selectedId === activeId}
+            relation={relationTo?.(selectedId)}
+            version={dataVersion}
+            actions={actions}
+            onSelect={select}
+            onClose={closeInspector}
+          />
+        ) : null}
       </div>
-
-      <InspectorSection title="Actions">
-        <div className="grid grid-cols-2 gap-2">
-          <Button className={tileButtonClass} onClick={() => onEditPerson(self.recordName)}>Edit Person</Button>
-          <Button className={tileButtonClass} onClick={() => onOpenAncestorChart(self.recordName)}>Ancestors</Button>
-          <Button className={tileButtonClass} onClick={() => onOpenDescendantChart(self.recordName)}>Descendants</Button>
-          {context.families[0]?.family?.recordName ? (
-            <Button className={tileButtonClass} onClick={() => onOpenFamily(context.families[0].family.recordName)}>Select Family</Button>
-          ) : (
-            <Button className={tileButtonClass} disabled>Select Family</Button>
-          )}
-        </div>
-      </InspectorSection>
-
-      <InspectorSection title="Family">
-        <RelationGroup title="Parents" people={parents} onPick={onPick} />
-        <RelationGroup title="Partners" people={partners} onPick={onPick} />
-        <RelationGroup title="Children" people={children} onPick={onPick} />
-      </InspectorSection>
-
-      <InspectorSection title={`Events (${context.events.length})`}>
-        <div className="grid gap-2">
-          {context.events.slice(0, 4).map((event) => (
-            <div key={event.recordName} className="flex items-start gap-2">
-              <div className="mt-1 h-[9px] w-[9px] shrink-0 rounded-full bg-primary" />
-              <div className="min-w-0">
-                <div className="max-w-full truncate text-xs font-bold text-foreground">{eventLabel(event)}</div>
-                <div className="mt-0.5 text-xs text-muted-foreground">{[event.fields?.date?.value || 'No date entered', event.fields?.time?.value].filter(Boolean).join(' · ')}</div>
-                {(event.fields?.address?.value || event.fields?.agency?.value || event.fields?.authority?.value || event.fields?.cause?.value) && (
-                  <div className="mt-0.5 text-xs text-muted-foreground" dir="auto">
-                    {[
-                      event.fields?.address?.value ? `${t('eventEditor.address')}: ${event.fields.address.value}` : '',
-                      (event.fields?.agency?.value || event.fields?.authority?.value) ? `${t('eventEditor.agency')}: ${event.fields?.agency?.value || event.fields?.authority?.value}` : '',
-                      event.fields?.cause?.value ? `${t('eventEditor.cause')}: ${event.fields.cause.value}` : '',
-                    ].filter(Boolean).join(' · ')}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-          {context.events.length === 0 && <div className="text-xs text-muted-foreground">No events recorded.</div>}
-        </div>
-      </InspectorSection>
-    </aside>
-  );
-}
-
-const inspectorClass = 'w-[318px] shrink-0 overflow-auto border-s border-border bg-card p-3.5';
-const tileButtonClass = 'min-h-[58px] font-bold';
-
-function eventLabel(event) {
-  const description = event.fields?.description?.value;
-  if (description) return description;
-  return eventTypeLabel(event.fields?.conclusionType?.value || event.fields?.eventType?.value);
-}
-
-function InspectorSection({ title, children }) {
-  return (
-    <section className="mb-3 rounded-md border border-border bg-background p-2.5">
-      <div className="mb-2.5 text-xs font-extrabold text-foreground">{title}</div>
-      {children}
-    </section>
-  );
-}
-
-function RelationGroup({ title, people, onPick }) {
-  return (
-    <div className="mb-3">
-      <div className="mb-1.5 text-xs font-extrabold text-muted-foreground">{title}</div>
-      {people.length === 0 ? (
-        <div className="text-xs text-muted-foreground">None recorded.</div>
-      ) : (
-        <div className="grid gap-1.5">
-          {people.slice(0, 5).map((person) => (
-            <button
-              key={person.recordName}
-              type="button"
-              className="w-full cursor-pointer rounded-md border border-border bg-card px-2.5 py-2 text-start"
-              onClick={() => onPick(person.recordName)}
-            >
-              <span className="block truncate text-xs font-bold text-foreground"><BdiText>{person.fullName}</BdiText></span>
-              <span className="mt-0.5 block text-xs text-muted-foreground"><LtrText>{lifeSpanLabel(person)}</LtrText></span>
-            </button>
-          ))}
-        </div>
-      )}
+      {personMenu.menu ? <PersonContextMenu {...personMenu.menu} actions={actions} onClose={personMenu.close} /> : null}
     </div>
   );
 }
 
-function initials(name) {
-  return String(name || '?')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase() || '?';
+function Message({ text }) {
+  return <div className="flex h-full items-center justify-center p-10 text-sm text-muted-foreground">{text}</div>;
 }
-
-// The avatar fills are fixed light gradients (not theme tokens), so the white
-// initials text stays readable in both themes.
-function avatarFill(gender) {
-  return gender === Gender.Male
-    ? 'linear-gradient(145deg, #9dcfff, #4f90e8)'
-    : gender === Gender.Female
-      ? 'linear-gradient(145deg, #ffc0d2, #e46c91)'
-      : 'linear-gradient(145deg, #f2e4bd, #b9a36d)';
-}
-
-function EmptyMsg({ text, children }) {
-  return (
-    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-      {text}
-      {children}
-    </div>
-  );
-}
-
-// Ordered list of tree-view modes — kept here so both the desktop segmented
-// control and the mobile <select> render the same options in the same order.
-const TREE_VIEW_MODES = [
-  ['three', 'interactiveTree.view.three', '3D'],
-  ['flat', 'interactiveTree.view.flat', 'Flat'],
-  ['sun', 'interactiveTree.view.sun', 'Sun'],
-  ['family', 'interactiveTree.view.family', 'Family'],
-  ['canvas', 'interactiveTree.view.canvas', 'Canvas'],
-  ['details', 'interactiveTree.view.details', 'Details'],
-];
 
 export default InteractiveTreeApp;

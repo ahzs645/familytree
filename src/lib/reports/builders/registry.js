@@ -46,6 +46,7 @@ import {
   buildTodayReport,
 } from './analysisReports.js';
 import { buildDNAReport } from './dnaReports.js';
+import { buildRelatedCouplesReport } from './relatedCouplesReport.js';
 
 export const REPORT_BUILDERS = Object.freeze({
   'person-summary': buildPersonSummary,
@@ -72,6 +73,7 @@ export const REPORT_BUILDERS = Object.freeze({
   'changes-list': buildChangesListReport,
   'facts-list': buildFactsListReport,
   'marriage-list': buildMarriageListReport,
+  'related-couples': buildRelatedCouplesReport,
   'story': buildStoryReport,
   'media-gallery': buildMediaGalleryReport,
   'timeline': buildTimelineReport,

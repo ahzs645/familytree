@@ -1,32 +1,6 @@
 import * as THREE from 'three';
-import { BAND_LABEL_GUTTER } from './constants.js';
-import { makeCanvasTexture, makePlaneFromTexture, roundedRect } from './threeUtils.js';
-
-const STAIR_STYLES = {
-  smallStairs: 12,
-  smallStairsProminent: 12,
-  largeStairs: 28,
-  largeStairsProminent: 28,
-};
-
-function bandHeightOffset(style, generation) {
-  // "Stairs" styles offset each generation upward in z creating a stepped feel.
-  const step = STAIR_STYLES[style];
-  if (!step) return 0;
-  return Math.abs(generation) * step;
-}
-
-function isProminentBlood(style) {
-  return /Prominent$/.test(style);
-}
-
-function normalizeRenderStyle(style) {
-  if (style === 'raisedProminent') return 'raised';
-  if (style === 'pedestalProminent') return 'pedestal';
-  if (style === 'smallStairs' || style === 'smallStairsProminent') return 'raised';
-  if (style === 'largeStairs' || style === 'largeStairsProminent') return 'pedestal';
-  return style;
-}
+import { generationLabel } from './canvasLabels.js';
+import { CANVAS_FONT, makeCanvasTexture, makePlaneFromTexture, makeSprite } from './threeUtils.js';
 
 function roundedRectShape(width, height, radius) {
   const w = width / 2;
@@ -43,6 +17,18 @@ function roundedRectShape(width, height, radius) {
   shape.lineTo(-w, -h + r);
   shape.quadraticCurveTo(-w, -h, -w + r, -h);
   return shape;
+}
+
+/** Band colour for a mode, brought into the theme: pale on light, deep on dark. */
+export function bandColor(band, palette, options = {}, blood = true) {
+  const mode = options.generationBandColorMode || 'calm';
+  if (mode === 'calm') {
+    const step = Math.abs(Number(band.generation) || 0) + (blood ? 0 : 1);
+    return palette.bands[Math.min(palette.bands.length - 1, step)];
+  }
+  const color = rgbaToColor(bandFillForMode(band, mode, options));
+  if (mode !== 'customColor' && palette.dark) color.lerp(new THREE.Color(palette.background), 0.8);
+  return `#${color.getHexString()}`;
 }
 
 function rgbaToColor(rgba) {
@@ -88,8 +74,7 @@ function bandElevations(style, generation, band) {
 export function makeGenerationBand(band, palette, style = 'pedestalProminent', options = {}) {
   if (style === 'none') return new THREE.Group();
   const opacity = Number.isFinite(options.generationBandOpacity) ? options.generationBandOpacity : 0.62;
-  const colorMode = options.generationBandColorMode || 'byGeneration';
-  const baseColor = rgbaToColor(bandFillForMode(band, colorMode, options));
+  const calm = (options.generationBandColorMode || 'calm') === 'calm';
   const [bloodTop, otherTop] = bandElevations(style, band.generation, band);
   const u = NATIVE_UNIT;
   const capThickness = 0.06 * u;      // native pedestal cap
@@ -112,21 +97,19 @@ export function makeGenerationBand(band, palette, style = 'pedestalProminent', o
     // Native corner radius: min(width/6, length/6, 0.25 native units).
     const radius = Math.min(segW / 6, segH / 6, 0.25 * u);
     // Partner (non-blood) groups desaturate: S×0.4, V×0.9 in the light theme.
-    let color = baseColor;
-    if (!blood && desaturate) {
+    const color = new THREE.Color(bandColor(band, palette, options, blood));
+    if (!blood && desaturate && !calm) {
       const hsl = { h: 0, s: 0, l: 0 };
-      baseColor.getHSL(hsl);
-      color = new THREE.Color().setHSL(hsl.h, hsl.s * 0.4, Math.min(1, hsl.l * 0.96));
+      color.getHSL(hsl);
+      color.setHSL(hsl.h, hsl.s * 0.4, Math.min(1, hsl.l * 0.96));
     }
     // Lower body blends toward the scene background (native fraction ~0.45).
     const bodyColor = color.clone().lerp(new THREE.Color(palette.background || '#f4f2ee'), 0.45);
-    const material = (fill) => new THREE.MeshStandardMaterial({
-      color: fill,
-      roughness: 0.82,
-      metalness: 0,
-      transparent: opacity < 0.99,
-      opacity: Math.max(0.5, Math.min(1, opacity / 0.62)),
-    });
+    // The soft palette is unlit so it stays exactly the theme's own tint.
+    const alpha = Math.max(0.5, Math.min(1, opacity / 0.62));
+    const material = (fill) => (calm
+      ? new THREE.MeshBasicMaterial({ color: fill, transparent: alpha < 1, opacity: alpha })
+      : new THREE.MeshStandardMaterial({ color: fill, roughness: 0.82, metalness: 0, transparent: alpha < 1, opacity: alpha }));
     const shape = roundedRectShape(segW, segH, radius);
     // Two stacked rounded shapes (native pedestal): a thin cap over a body.
     const bodyDepth = Math.max(2, height - capThickness);
@@ -157,9 +140,9 @@ export function makeGenerationBand(band, palette, style = 'pedestalProminent', o
 
     // Native fake band shadow: +0.23 native units in both dimensions, centered
     // (no lateral offset), transparency 0.25, just above the floor.
-    const shadowTexture = makeBandShadowTexture();
+    const shadowTexture = makeBandShadowTexture(palette);
     const shadow = makePlaneFromTexture(shadowTexture, segW + 0.23 * u, segH + 0.23 * u);
-    shadow.material.opacity = 0.25;
+    shadow.material.opacity = palette.dark ? 0.5 : 0.25;
     shadow.position.set(segX, segY, floorZ - 1);
     shadow.renderOrder = 0.5;
     group.add(shadow);
@@ -167,202 +150,78 @@ export function makeGenerationBand(band, palette, style = 'pedestalProminent', o
   return group;
 }
 
-function makeBandTexture(band, palette, style = 'raised', colorMode = 'byGeneration') {
-  const fill = bandFillForMode(band, colorMode);
-  return makeCanvasTexture(1280, 320, (ctx, w, h) => {
-    const insetX = 26;
-    const insetY = style === 'flat' ? 58 : 36;
-    const height = style === 'pedestal' ? h - 96 : h - 74;
-    const radius = style === 'flat' ? 20 : 30;
-    ctx.shadowColor = style === 'flat' ? 'transparent' : 'rgba(120, 96, 116, 0.10)';
-    ctx.shadowBlur = style === 'pedestal' ? 30 : 22;
-    ctx.shadowOffsetX = 4;
-    ctx.shadowOffsetY = style === 'pedestal' ? 12 : 8;
-    roundedRect(ctx, insetX, insetY, w - insetX * 2, height, radius);
-    // Soft, near-flat pastel fill — the native flat viewer has only a gentle
-    // top-to-bottom shade, no glossy plastic sheen.
-    const body = ctx.createLinearGradient(0, insetY, 0, insetY + height);
-    body.addColorStop(0, tint(fill, 0.22));
-    body.addColorStop(0.35, tint(fill, 0.08));
-    body.addColorStop(0.75, fill);
-    body.addColorStop(1, shade(fill, 0.03));
-    ctx.fillStyle = body;
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.shadowOffsetX = 0;
-
-    // Whisper-thin highlight along the very top edge only (no broad shine band).
-    roundedRect(ctx, insetX + 7, insetY + 6, w - (insetX + 7) * 2, Math.max(14, height * 0.16), radius - 8);
-    const shine = ctx.createLinearGradient(0, insetY, 0, insetY + height * 0.22);
-    shine.addColorStop(0, 'rgba(255,255,255,0.30)');
-    shine.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = shine;
-    ctx.fill();
-
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = band.generation === 0 ? 'rgba(196, 55, 164, 0.16)' : 'rgba(126, 117, 79, 0.12)';
-    roundedRect(ctx, insetX, insetY, w - insetX * 2, height, radius);
-    ctx.stroke();
-  });
-}
-
-function makeBandShadowTexture() {
-  return makeCanvasTexture(768, 220, (ctx, w, h) => {
-    ctx.clearRect(0, 0, w, h);
+function makeBandShadowTexture(palette) {
+  const { r, g, b } = new THREE.Color(palette.shadow);
+  const shade = (alpha) => `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${alpha})`;
+  return makeCanvasTexture(384, 110, (ctx, w, h) => {
     const gradient = ctx.createRadialGradient(w * 0.5, h * 0.42, h * 0.08, w * 0.5, h * 0.5, w * 0.54);
-    gradient.addColorStop(0, 'rgba(74, 57, 72, 0.13)');
-    gradient.addColorStop(0.55, 'rgba(74, 57, 72, 0.065)');
-    gradient.addColorStop(1, 'rgba(74, 57, 72, 0)');
+    gradient.addColorStop(0, shade(0.26));
+    gradient.addColorStop(0.55, shade(0.13));
+    gradient.addColorStop(1, shade(0));
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
   });
 }
 
-export function makeGenerationLabel(band, options = {}) {
-  if (band.showLabel === false) return new THREE.Group();
-  const showGen = options.generationBandsShowGenerations !== false;
-  const showYears = options.generationBandsShowBirthDates !== false && Boolean(band.subtitle);
-  if (!showGen && !showYears) return new THREE.Group();
-  const label = generationLabel(band.generation);
-  const primary = showYears ? band.subtitle : label;
-  const secondary = showYears && showGen ? label : '';
-  const vertical = band.axis === 'vertical';
-  const texture = makeGenerationLabelTexture(band, primary, secondary, false);
-  const compactTexture = makeGenerationLabelTexture(band, primary, secondary, true);
+const LABEL_SIZE = 13;
+const LABEL_HEIGHT = 18;
+const LABEL_INSET = 14;
+
+/**
+ * The generation's name and years, on the strip kept free along the band's top
+ * edge, at the side reading starts from.
+ */
+export function makeGenerationLabel(band, palette, options = {}, { rtl = false } = {}) {
   const group = new THREE.Group();
+  const text = generationLabel(band, options);
+  if (!text) return group;
+  const font = `600 ${LABEL_SIZE}px ${CANVAS_FONT}`;
+  const ruler = document.createElement('canvas').getContext('2d');
+  ruler.font = font;
+  const width = Math.ceil(ruler.measureText(text).width) + 4;
+  const texture = () => makeCanvasTexture(width, LABEL_HEIGHT, (ctx) => {
+    ctx.font = font;
+    ctx.direction = rtl ? 'rtl' : 'ltr';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = labelColor(band, palette, options);
+    ctx.fillText(text, width / 2, LABEL_HEIGHT / 2);
+  }, { scale: 5 });
+  const place = (x, y, anchorX) => {
+    const sprite = makeSprite(texture(), width, LABEL_HEIGHT);
+    sprite.center.set(anchorX, 1);
+    sprite.position.set(x, y, 0);
+    sprite.renderOrder = 18;
+    group.add(sprite);
+  };
+
   const segments = band.segments?.length ? band.segments : [band];
-  let primaryLabelX = null;
-  let maxRight = -Infinity;
-  if (!vertical) {
-    // Native (decompiled GenerationBandObject): ONE text plane per band, sized
-    // from the generation depth L — width 1.6·L, line heights 0.25·L (years) +
-    // 0.15·L (generation) — anchored at the band's min-X with margin 0.1·L,
-    // toward the band's child-side edge, target opacity 0.8. This is what makes
-    // the big knockout year numbers of the reference.
-    const depth = Math.max(60, band.height || 0);
-    const planeW = 1.6 * depth;
-    const planeH = ((showYears ? 0.25 : 0) + (secondary || !showYears ? 0.15 : 0)) * depth * 1.15;
-    const margin = 0.1 * depth;
-    const bandLeft = (Number.isFinite(band.minX) ? band.minX : band.x - band.width / 2);
-    const plane = makePlaneFromTexture(texture, planeW, planeH);
-    const x = bandLeft + margin + planeW / 2;
-    const y = band.y - depth / 2 + planeH / 2 + margin;
-    plane.position.set(x, y, -18);
-    plane.material.depthTest = false;
-    plane.material.opacity = 0.8;
-    plane.renderOrder = 18;
-    group.add(plane);
-    primaryLabelX = x;
+  if (band.axis === 'vertical') {
     for (const segment of segments) {
-      maxRight = Math.max(maxRight, segment.x + segment.width / 2);
-    }
-  } else {
-    for (const segment of segments) {
-      const width = 176;
-      const height = 58;
       const along = segment.height ?? band.height;
-      if (along < height + 60) continue;
-      const segmentTop = (Number.isFinite(segment.y) ? segment.y : band.y) + along / 2;
-      const plane = makePlaneFromTexture(compactTexture, width, height);
-      plane.position.set(segment.x, segmentTop - height / 2 - 14, -18);
-      plane.material.depthTest = false;
-      plane.renderOrder = 18;
-      group.add(plane);
-      if (primaryLabelX === null) primaryLabelX = segment.x;
+      if (along < 120) continue;
+      place(segment.x, (Number.isFinite(segment.y) ? segment.y : band.y) + along / 2 - 6, 0.5);
     }
+    return group;
   }
-  // Metadata for the "keep labels visible while scrolling" per-frame slide
-  // (X-based, so vertical-column labels opt out).
+  const min = Math.min(...segments.map((segment) => segment.x - segment.width / 2));
+  const max = Math.max(...segments.map((segment) => segment.x + segment.width / 2));
+  const x = rtl ? max - LABEL_INSET : min + LABEL_INSET;
+  place(x, band.y + band.height / 2 - 6, rtl ? 1 : 0);
+  // For "keep labels visible": how far the label may slide along its band.
   group.userData = {
-    isGenerationLabel: group.children.length > 0 && !vertical,
-    naturalX: primaryLabelX ?? 0,
-    bandMaxX: Number.isFinite(maxRight) ? maxRight : 0,
+    isGenerationLabel: true,
+    rtl,
+    naturalX: x,
+    maxShift: Math.max(0, max - min - width - LABEL_INSET * 2),
   };
   return group;
 }
 
-function makeGenerationLabelTexture(band, primary, secondary, compact) {
-  if (compact) {
-    return makeCanvasTexture(380, 130, (ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = band.generation === 0 ? 'rgba(154, 69, 158, 0.64)' : 'rgba(103, 94, 82, 0.6)';
-      ctx.font = '800 30px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
-      ctx.fillText(primary, 18, 58);
-      if (secondary) {
-        ctx.fillStyle = band.generation === 0 ? 'rgba(139, 78, 156, 0.54)' : 'rgba(89, 96, 108, 0.58)';
-        ctx.font = '750 19px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
-        ctx.fillText(secondary, 19, 88);
-      }
-    }, { scale: 3 });
-  }
-  // Native ratio (decompiled band text plane): the years line is 0.55 of the
-  // texture height, the generation line 0.35 semibold, left-aligned, with a
-  // uniform downscale when the years line would overflow the plane width.
-  return makeCanvasTexture(720, 210, (ctx, w, h) => {
-    ctx.clearRect(0, 0, w, h);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    let primarySize = h * 0.55;
-    let secondarySize = h * 0.35;
-    ctx.font = `600 ${primarySize}px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`;
-    const measured = ctx.measureText(primary).width;
-    if (measured > w - 24) {
-      const fit = (w - 24) / measured;
-      primarySize *= fit;
-      secondarySize *= fit;
-    }
-    ctx.fillStyle = band.generation === 0 ? 'rgba(154, 69, 158, 0.66)' : 'rgba(122, 96, 102, 0.62)';
-    ctx.font = `600 ${primarySize}px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`;
-    ctx.fillText(primary, 12, primarySize * 1.02);
-    if (secondary) {
-      ctx.fillStyle = band.generation === 0 ? 'rgba(139, 78, 156, 0.56)' : 'rgba(110, 99, 106, 0.56)';
-      ctx.font = `650 ${secondarySize}px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`;
-      ctx.fillText(secondary, 14, primarySize * 1.02 + secondarySize * 1.08);
-    }
-  }, { scale: 2 });
-}
-
-function tint(color, amount) {
-  return mixRgba(color, '#ffffff', amount);
-}
-
-function shade(color, amount) {
-  return mixRgba(color, '#000000', amount);
-}
-
-function mixRgba(color, target, amount) {
-  const source = parseRgba(color);
-  const mix = parseHex(target);
-  const channel = (a, b) => Math.round(a + (b - a) * amount);
-  return `rgba(${channel(source.r, mix.r)}, ${channel(source.g, mix.g)}, ${channel(source.b, mix.b)}, ${source.a})`;
-}
-
-function parseRgba(color) {
-  const match = String(color).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([.\d]+))?\)/);
-  if (!match) return { r: 255, g: 255, b: 255, a: 1 };
-  return {
-    r: Number(match[1]),
-    g: Number(match[2]),
-    b: Number(match[3]),
-    a: Number(match[4] ?? 1),
-  };
-}
-
-function parseHex(color) {
-  const hex = color.replace('#', '');
-  return {
-    r: parseInt(hex.slice(0, 2), 16),
-    g: parseInt(hex.slice(2, 4), 16),
-    b: parseInt(hex.slice(4, 6), 16),
-  };
-}
-
-function generationLabel(generation) {
-  if (generation === 0) return 'Root Generation';
-  if (generation < 0) return `Generation ${Math.abs(generation)}`;
-  return `Descendant ${generation}`;
+function labelColor(band, palette, options) {
+  if (options.generationBandColorMode !== 'customColor') return palette.bandText;
+  const { l } = new THREE.Color(bandColor(band, palette, options)).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+  return l > 0.5 ? '#24302B' : '#E6ECE9';
 }
 
 function hexToRgbString(hex, fallback = 'rgb(239, 155, 201)') {

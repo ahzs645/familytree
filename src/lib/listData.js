@@ -1,7 +1,8 @@
 import { getAppDataClient } from './data/AppDataClient.js';
 import { runPlausibilityChecks } from './plausibility.js';
 import { readConclusionType, readField, readRef } from './schema.js';
-import { personSummary, familySummary, placeSummary, sourceSummary, genderLabel, NO_NAME } from '../models/index.js';
+import { personSummary, familySummary, placeSummary, sourceSummary, genderLabel } from '../models/index.js';
+import { isNoName } from './noName.js';
 import { parseEventDate, formatEventDate } from '../utils/formatDate.js';
 import { compareStrings, getCurrentLocalization, languageCode, localeWithExtensions } from './i18n.js';
 import { loadResearchCompleteness } from './researchCompleteness.js';
@@ -14,6 +15,8 @@ import {
   PERSON_FACT_TYPES,
 } from './catalogs.js';
 import { humanizeType } from '../utils/humanizeType.js';
+import { compareListValues, dateSortValue } from './listGrouping.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 export const MEDIA_RECORD_TYPES = ['MediaPicture', 'MediaPDF', 'MediaURL', 'MediaAudio', 'MediaVideo'];
 
@@ -21,7 +24,7 @@ export const MEDIA_RECORD_TYPES = ['MediaPicture', 'MediaPDF', 'MediaURL', 'Medi
 export { genderLabel };
 
 export function yearOf(raw) {
-  const match = String(raw || '').match(/(\d{4})/);
+  const match = gregorianDateText(raw).match(/(\d{4})/);
   return match ? parseInt(match[1], 10) : null;
 }
 
@@ -61,7 +64,7 @@ export async function loadPersonRows() {
       // patrilineal descriptor like "بنت حيدر بن رحمان". Surface that as the
       // display name instead of a bare "No name recorded", and flag it so the
       // list doesn't also repeat it on the secondary line.
-      const hasGivenName = summary.fullName && summary.fullName !== NO_NAME;
+      const hasGivenName = !isNoName(summary.fullName);
       const patrilineal = lineageInfo.arabicPatrilinealName || '';
       const nameIsPatrilineal = !hasGivenName && !!patrilineal;
       return {
@@ -127,11 +130,17 @@ export function isPatrilinealNameTree(rows = [], localization = getCurrentLocali
 
 export async function loadMarriageRows() {
   const db = getAppDataClient().records;
-  const [{ records: families }, { records: persons }] = await Promise.all([
+  const [{ records: families }, { records: persons }, { records: childRelations }] = await Promise.all([
     db.query('Family', { limit: 100000 }),
     db.query('Person', { limit: 100000 }),
+    db.query('ChildRelation', { limit: 100000 }),
   ]);
   const personById = new Map(persons.map((person) => [person.recordName, person]));
+  const childCounts = new Map();
+  for (const relation of childRelations) {
+    const familyId = readRef(relation.fields?.family);
+    if (familyId) childCounts.set(familyId, (childCounts.get(familyId) || 0) + 1);
+  }
   return families
     .map((family) => {
       const partner1Id = readRef(family.fields?.man);
@@ -148,9 +157,10 @@ export async function loadMarriageRows() {
         partner2Name: personSummary(partner2)?.fullName || partner2Id || '',
         marriageDate,
         formattedMarriageDate: formatEventDate(marriageDate),
+        childrenCount: childCounts.get(family.recordName) || 0,
       };
     })
-    .sort((a, b) => compareStrings(a.marriageDate, b.marriageDate));
+    .sort((a, b) => compareListValues(dateSortValue(a.marriageDate), dateSortValue(b.marriageDate)));
 }
 
 export async function loadFactRows() {
@@ -333,7 +343,14 @@ export async function loadPersonAnalysisRows() {
   return analysis.rows;
 }
 
-const LDS_SCHEMA_RE = /lds|ordinance|temple|endowment|sealing|sealed|confirmation/i;
+// Matched against record types and field names. Values are only looked at in
+// the fields that name a record's type: matching every value listed any note
+// that mentioned a temple, and every event-type definition whose text said
+// "confirmation".
+const LDS_SCHEMA_RE = /^lds|LDS|[Oo]rdinance|[Tt]emple|[Ee]ndowment|[Ss]ealing|[Ss]ealed|[Cc]onfirmationDate/;
+const LDS_TYPE_VALUE_RE = /(?:^|_)LDS[A-Z]/;
+const LDS_TYPE_FIELDS = ['conclusionType', 'eventType'];
+const TYPE_DEFINITION_RE = /^Conclusion\w*Type$/;
 const LDS_DATE_KEYS = ['date', 'ordinanceDate', 'completedDate', 'templeDate', 'confirmationDate', 'endowmentDate', 'sealingDate'];
 const LDS_STATUS_KEYS = ['status', 'ordinanceStatus', 'completed', 'isCompleted'];
 const LDS_TEMPLE_KEYS = ['temple', 'templeName', 'place'];
@@ -372,10 +389,12 @@ export async function loadLdsOrdinanceRows() {
   const rows = [];
 
   for (const record of records) {
-    const matchedFields = Object.entries(record.fields || {}).filter(([key, field]) => {
-      const value = field?.value ?? field;
-      return LDS_SCHEMA_RE.test(key) || (typeof value === 'string' && LDS_SCHEMA_RE.test(value));
-    });
+    // What an event *can be* is not something that happened to anyone.
+    if (TYPE_DEFINITION_RE.test(record.recordType)) continue;
+    const matchedFields = Object.entries(record.fields || {}).filter(([key, field]) => (
+      LDS_SCHEMA_RE.test(key)
+      || (LDS_TYPE_FIELDS.includes(key) && LDS_TYPE_VALUE_RE.test(String(field?.value ?? field ?? '')))
+    ));
     const matchedType = LDS_SCHEMA_RE.test(record.recordType);
     if (!matchedType && matchedFields.length === 0) continue;
     detectedSchema.add(record.recordType);
@@ -434,9 +453,6 @@ function ownerForLdsRow(record, personsById, familiesById) {
   const familyId = readRef(record.fields?.family) || readRef(record.fields?.targetFamily);
   if (familyId) {
     return { id: familyId, type: 'Family', name: familyLabel(familiesById.get(familyId), personsById) || familyId };
-  }
-  if (/^Conclusion(?:Person|Family)?(?:Event|Fact)Type$/.test(record.recordType)) {
-    return { id: '', type: record.recordType, name: labelForConclusionType(record.recordName) };
   }
   return { id: '', type: record.recordType, name: record.recordName };
 }

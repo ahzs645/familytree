@@ -1,4 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useTranslation } from '../../../contexts/LocalizationContext.jsx';
+import { formatInteger } from '../../../lib/i18n.js';
+import { cn } from '../../../lib/utils.js';
+import { Button } from '../../ui/Button.jsx';
+import { Select } from '../../ui/Select.jsx';
+import { SidePanel } from '../../ui/SidePanel.jsx';
 import {
   APPEARANCE_MODES,
   BOTTOM_PLANE_MODES,
@@ -6,10 +13,7 @@ import {
   CAMERA_MODES,
   CHILD_SORTING_MODES,
   CONNECTION_COLOR_MODES,
-  ORDINANCES_MODES,
-  DEFAULT_GENERATION_BAND_CUSTOM_COLOR,
-  DEFAULT_GROUND_CUSTOM_COLOR,
-  DEFAULT_PERSON_CUSTOM_COLOR,
+  FLAT_BACKGROUND_STYLES,
   GENERATION_BAND_COLOR_MODES,
   GENERATION_BAND_STYLES,
   GENERATION_DIRECTIONS,
@@ -22,462 +26,232 @@ import {
   MIN_GENERATIONS,
   NUMBERING_SYSTEMS,
   OPTIONS_PANEL_STATE_STORAGE_KEY,
-  OPTION_GROUPS,
+  ORDINANCES_MODES,
   PERSON_COLORING_MODES,
   PERSON_IMAGE_STYLES,
   PERSON_STYLES,
 } from './constants.js';
-import { Button } from '../../ui/Button.jsx';
-import { Select } from '../../ui/Select.jsx';
 
-const ROW_LABEL_CLASS = 'text-xs font-semibold text-card-foreground';
+const select = (key, list, choices, extra) => ({ type: 'select', key, list, choices, ...extra });
+const slider = (key, min, max, step, unit, extra) => ({ type: 'slider', key, min, max, step, unit, ...extra });
+const toggle = (key, extra) => ({ type: 'toggle', key, ...extra });
+const color = (key, when) => ({ type: 'color', key, when });
+/** Read by the flat view as well; everything unmarked is 3D only. */
+const FLAT = { flat: true };
 
-const DEFAULT_OPEN_GROUPS = {
-  general: true,
-  generations: true,
-  layout: false,
-  personStyle: false,
-  personInformation: false,
-  connections: false,
-  generationBands: false,
-  camera: false,
-  lighting: false,
-  ground: false,
-  animations: false,
-  selection: false,
-};
+// Every row's name is `treeOptions.<key>`, every choice's
+// `treeOptions.<list>.<id>`.
+const GROUPS = [
+  ['people', [
+    select('personStyle', 'personStyles', PERSON_STYLES),
+    select('personImageStyle', 'personImageStyles', PERSON_IMAGE_STYLES, FLAT),
+    select('personColoringMode', 'personColors', PERSON_COLORING_MODES, FLAT),
+    { ...color('personCustomColor', (o) => o.personColoringMode === 'customColor'), ...FLAT },
+    select('childSortingMode', 'childSorting', CHILD_SORTING_MODES, FLAT),
+    slider('personWidth', 0.6, 1.6, 0.05, 'percent'),
+    slider('personSaturation', 0, 1.5, 0.05, 'percent', FLAT),
+    toggle('highlightLivingPersons'),
+    toggle('desaturatePartnerAncestors'),
+  ]],
+  ['information', [
+    toggle('displayLabels'),
+    toggle('displayBirthDate', FLAT),
+    toggle('displayDeathDate', FLAT),
+    toggle('displayKinships', FLAT),
+    toggle('displayPersonGroups', FLAT),
+    toggle('displayEventDescription', FLAT),
+    toggle('displayNumberingSystem', FLAT),
+    { ...select('numberingSystem', 'numbering', NUMBERING_SYSTEMS, FLAT), when: (o) => o.displayNumberingSystem },
+    toggle('displayNotesIcon'),
+    toggle('displayMediaIcon'),
+    toggle('displayInfluentialIcon'),
+    toggle('displayFamilySearchIcons'),
+    toggle('displayFurtherPersonsIndicators'),
+    select('ordinancesMode', 'ordinances', ORDINANCES_MODES),
+    slider('fontSize', 0.7, 1.5, 0.05, 'percent'),
+  ]],
+  ['generations', [
+    slider('ancestorGenerations', MIN_GENERATIONS, MAX_ANCESTOR_GENERATIONS, 1, 'count', FLAT),
+    slider('descendantGenerations', 0, MAX_DESCENDANT_GENERATIONS, 1, 'count', FLAT),
+    slider('siblingGenerations', 0, MAX_SIBLING_GENERATIONS, 1, 'count', FLAT),
+    slider('ancestorScaleStartLevel', 0, MAX_MINIFICATION_START, 1, 'countOrOff'),
+    slider('descendantScaleStartLevel', 0, MAX_MINIFICATION_START, 1, 'countOrOff'),
+    slider('siblingMinification', 0, 0.8, 0.05, 'percentOrOff'),
+    slider('otherSiblingMinification', 0, 0.8, 0.05, 'percentOrOff'),
+  ]],
+  ['layout', [
+    select('generationDirection', 'directions', GENERATION_DIRECTIONS),
+    select('boxAlignment', 'alignments', BOX_ALIGNMENTS),
+    toggle('adjustParentPositions'),
+    slider('parentsChildrenSpacing', 0.6, 1.8, 0.05, 'percent', FLAT),
+    slider('partnerSpacing', 0.6, 1.8, 0.05, 'percent'),
+    slider('branchSpacing', 0.6, 1.8, 0.05, 'percent', FLAT),
+  ]],
+  ['bands', [
+    select('generationBandStyle', 'bandStyles', GENERATION_BAND_STYLES, FLAT),
+    select('generationBandColorMode', 'bandColors', GENERATION_BAND_COLOR_MODES, FLAT),
+    { ...color('generationBandCustomColor', (o) => o.generationBandColorMode === 'customColor'), ...FLAT },
+    slider('generationBandOpacity', 0, 1, 0.02, 'percent', FLAT),
+    toggle('generationBandsFullWidth', { flat: true, flatOnly: true }),
+    toggle('generationBandsShowGenerations', FLAT),
+    toggle('generationBandsShowBirthDates', FLAT),
+    toggle('generationBandsSegmentByPedigree'),
+    toggle('keepLabelsVisible'),
+  ]],
+  ['connections', [
+    select('connectionColorMode', 'lineColors', CONNECTION_COLOR_MODES),
+    color('connectionCustomColor', (o) => o.connectionColorMode === 'customColor'),
+    slider('connectionThickness', 0.4, 2.5, 0.05, 'percent', FLAT),
+  ]],
+  ['background', [
+    select('flatBackgroundStyle', 'flatBackgrounds', FLAT_BACKGROUND_STYLES, { flat: true, flatOnly: true }),
+    { ...color('flatBackgroundCustomColor', (o) => String(o.flatBackgroundStyle).startsWith('custom')), flat: true, flatOnly: true },
+    select('appearanceMode', 'appearances', APPEARANCE_MODES),
+    select('bottomPlaneMode', 'grounds', BOTTOM_PLANE_MODES),
+    select('groundColorMode', 'groundColors', GROUND_COLOR_MODES),
+    color('groundCustomColor', (o) => o.groundColorMode === 'customColor'),
+  ]],
+  ['camera', [
+    select('cameraMode', 'cameras', CAMERA_MODES),
+    select('lightingMode', 'lights', LIGHTING_MODES),
+    slider('illuminationStrength', 0.2, 2, 0.05, 'percent'),
+    slider('shadowStrength', 0, 2, 0.05, 'percent'),
+    slider('shadowRadius', 0, 4, 0.05, 'percent'),
+    slider('shadowDistance', 0, 40, 1, 'count'),
+    slider('shadowAngle', 0, 360, 5, 'degrees'),
+  ]],
+  ['movement', [
+    slider('animationDuration', 0, 2, 0.05, 'percentOrOff'),
+    toggle('liftPersonsOnMouseOver'),
+    toggle('enlargeNameBadgesOnMouseOver'),
+    toggle('scrollSelectedToVisible'),
+  ]],
+];
 
-function readOpenGroupState() {
-  if (typeof window === 'undefined') return DEFAULT_OPEN_GROUPS;
+function readOpenGroup() {
   try {
-    const raw = window.localStorage.getItem(OPTIONS_PANEL_STATE_STORAGE_KEY);
-    if (!raw) return DEFAULT_OPEN_GROUPS;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return DEFAULT_OPEN_GROUPS;
-    return { ...DEFAULT_OPEN_GROUPS, ...parsed };
+    const stored = JSON.parse(window.localStorage.getItem(OPTIONS_PANEL_STATE_STORAGE_KEY) || 'null');
+    if (typeof stored?.open === 'string') return stored.open;
   } catch {
-    return DEFAULT_OPEN_GROUPS;
+    // Fall through to the first group.
   }
+  return GROUPS[0][0];
 }
 
-export function OptionsPanel({ viewerOptions, onChange, onClose }) {
-  const [open, setOpen] = useState(readOpenGroupState);
+/** The look of the tree. `mode` leaves out what the flat view does not draw. */
+export function OptionsPanel({ options, onChange, onClose, onReset, mode = 'three' }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(readOpenGroup);
+  const set = (patch) => onChange((current) => ({ ...current, ...patch }));
+  const show = (row) => (mode === 'flat' ? row.flat : !row.flatOnly) && (!row.when || row.when(options));
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
+  const toggleGroup = (id) => {
+    const next = open === id ? '' : id;
+    setOpen(next);
     try {
-      window.localStorage.setItem(OPTIONS_PANEL_STATE_STORAGE_KEY, JSON.stringify(open));
+      window.localStorage.setItem(OPTIONS_PANEL_STATE_STORAGE_KEY, JSON.stringify({ open: next }));
     } catch {
       // Optional persistence.
     }
-  }, [open]);
-
-  const toggle = (id) => setOpen((current) => ({ ...current, [id]: !current[id] }));
-  const set = (patch) => onChange((current) => ({ ...current, ...patch }));
+  };
 
   return (
-    <div
-      // max-w keeps the panel inside a 320px phone: at a fixed 20rem it was
-      // wider than the canvas it floats over once both 12px insets are counted.
-      className="absolute top-3 end-3 bottom-3 z-[26] flex w-80 max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-lg border border-border bg-card/95 text-card-foreground shadow-xl backdrop-blur-lg"
-      role="dialog"
-      aria-label="Interactive Tree options"
+    <SidePanel
+      title={t('treeOptions.title')}
+      onClose={onClose}
+      footer={<Button size="md" className="w-full" onClick={onReset}>{t('treeOptions.reset')}</Button>}
     >
-      <div className="flex items-center justify-between border-b border-border bg-secondary/60 px-3.5 py-2.5">
-        <span className="text-sm font-semibold text-secondary-foreground">Options</span>
-        <Button
-          variant="outline"
-          size="icon"
-          className="text-base text-muted-foreground"
-          onClick={onClose}
-          aria-label="Close options"
-        >
-          ×
-        </Button>
-      </div>
-      <div className="flex-1 overflow-y-auto p-2">
-        {OPTION_GROUPS.map((group) => (
-          <section key={group.id} className="mb-1 border-b border-border/50 pb-1">
+      {GROUPS.map(([id, rows]) => {
+        const visible = rows.filter(show);
+        if (!visible.length) return null;
+        const expanded = open === id;
+        return (
+          <section key={id}>
             <button
               type="button"
-              className="flex w-full cursor-pointer items-center gap-2 px-1.5 py-2 text-start text-xs font-bold text-card-foreground"
-              onClick={() => toggle(group.id)}
-              aria-expanded={open[group.id]}
+              className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-md px-2 text-start text-sm font-medium hover:bg-accent"
+              onClick={() => toggleGroup(id)}
+              aria-expanded={expanded}
             >
-              <span className="inline-block w-3 text-2xs font-bold text-muted-foreground">{open[group.id] ? '▾' : '▸'}</span>
-              {group.label}
+              {t(`treeOptions.group.${id}`)}
+              <ChevronDown size={16} aria-hidden="true" className={cn('text-muted-foreground transition-transform', expanded && 'rotate-180')} />
             </button>
-            {open[group.id] && (
-              <div className="flex flex-col gap-2.5 px-1.5 pb-2 pt-1">{renderGroup(group.id, viewerOptions, set)}</div>
-            )}
+            {expanded ? (
+              <div className="flex flex-col gap-3 pb-4 pt-1">
+                {visible.map((row) => (
+                  <Row key={row.key} row={row} value={options[row.key]} onChange={(value) => set({ [row.key]: value })} />
+                ))}
+              </div>
+            ) : null}
           </section>
-        ))}
-      </div>
-    </div>
+        );
+      })}
+    </SidePanel>
   );
 }
 
-function renderGroup(groupId, options, set) {
-  switch (groupId) {
-    case 'general':
-      return (
-        <>
-          <SelectRow label="Canvas" value={options.appearanceMode} options={APPEARANCE_MODES} onChange={(v) => set({ appearanceMode: v })} />
-          <SelectRow label="Person Style" value={options.personStyle} options={PERSON_STYLES} onChange={(v) => set({ personStyle: v })} />
-          <SelectRow label="Person Pictures" value={options.personImageStyle} options={PERSON_IMAGE_STYLES} onChange={(v) => set({ personImageStyle: v })} />
-        </>
-      );
-    case 'generations':
-      return (
-        <>
-          <SliderRow
-            label="Ancestor Generations"
-            min={MIN_GENERATIONS}
-            max={MAX_ANCESTOR_GENERATIONS}
-            step={1}
-            value={options.ancestorGenerations}
-            onChange={(v) => set({ ancestorGenerations: v })}
-            valueFormatter={(v) => `${v}`}
-          />
-          <SliderRow
-            label="Descendant Generations"
-            min={MIN_GENERATIONS}
-            max={MAX_DESCENDANT_GENERATIONS}
-            step={1}
-            value={options.descendantGenerations}
-            onChange={(v) => set({ descendantGenerations: v })}
-            valueFormatter={(v) => `${v}`}
-          />
-        </>
-      );
-    case 'layout':
-      return (
-        <>
-          <SelectRow label="Generation Direction" value={options.generationDirection} options={GENERATION_DIRECTIONS} onChange={(v) => set({ generationDirection: v })} />
-          <SelectRow label="Box Alignment" value={options.boxAlignment} options={BOX_ALIGNMENTS} onChange={(v) => set({ boxAlignment: v })} />
-          <ToggleRow label="Adjust Parent Positions" value={options.adjustParentPositions} onChange={(v) => set({ adjustParentPositions: v })} />
-          <SliderRow
-            label="Brother/Sister Generations"
-            min={0}
-            max={MAX_SIBLING_GENERATIONS}
-            step={1}
-            value={options.siblingGenerations}
-            onChange={(v) => set({ siblingGenerations: v })}
-            valueFormatter={(v) => `${v}`}
-          />
-          <SliderRow
-            label="Scale Ancestors at Generation"
-            min={0}
-            max={MAX_MINIFICATION_START}
-            step={1}
-            value={options.ancestorScaleStartLevel}
-            onChange={(v) => set({ ancestorScaleStartLevel: v })}
-            valueFormatter={(v) => (v === 0 ? 'Off' : `${v}`)}
-          />
-          <SliderRow
-            label="Scale Descendants at Generation"
-            min={0}
-            max={MAX_MINIFICATION_START}
-            step={1}
-            value={options.descendantScaleStartLevel}
-            onChange={(v) => set({ descendantScaleStartLevel: v })}
-            valueFormatter={(v) => (v === 0 ? 'Off' : `${v}`)}
-          />
-          <SliderRow
-            label="Minify Focused Siblings"
-            min={0}
-            max={0.8}
-            step={0.05}
-            value={options.siblingMinification}
-            onChange={(v) => set({ siblingMinification: v })}
-            valueFormatter={(v) => (v === 0 ? 'Off' : `${Math.round(v * 100)}%`)}
-          />
-          <SliderRow
-            label="Minify Other Siblings"
-            min={0}
-            max={0.8}
-            step={0.05}
-            value={options.otherSiblingMinification}
-            onChange={(v) => set({ otherSiblingMinification: v })}
-            valueFormatter={(v) => (v === 0 ? 'Off' : `${Math.round(v * 100)}%`)}
-          />
-          <SliderRow
-            label="Parents/Children Spacing"
-            min={0.6}
-            max={1.8}
-            step={0.05}
-            value={options.parentsChildrenSpacing}
-            onChange={(v) => set({ parentsChildrenSpacing: v })}
-            valueFormatter={(v) => `${v.toFixed(2)}×`}
-          />
-          <SliderRow
-            label="Partner Spacing"
-            min={0.6}
-            max={1.8}
-            step={0.05}
-            value={options.partnerSpacing}
-            onChange={(v) => set({ partnerSpacing: v })}
-            valueFormatter={(v) => `${v.toFixed(2)}×`}
-          />
-          <SliderRow
-            label="Branch Spacing"
-            min={0.6}
-            max={1.8}
-            step={0.05}
-            value={options.branchSpacing}
-            onChange={(v) => set({ branchSpacing: v })}
-            valueFormatter={(v) => `${v.toFixed(2)}×`}
-          />
-        </>
-      );
-    case 'personStyle':
-      return (
-        <>
-          <SelectRow label="Person Coloring" value={options.personColoringMode} options={PERSON_COLORING_MODES} onChange={(v) => set({ personColoringMode: v })} />
-          {options.personColoringMode === 'customColor' && (
-            <ColorRow label="Custom Color" value={options.personCustomColor || DEFAULT_PERSON_CUSTOM_COLOR} onChange={(v) => set({ personCustomColor: v })} />
-          )}
-          <SelectRow label="Child Sorting" value={options.childSortingMode} options={CHILD_SORTING_MODES} onChange={(v) => set({ childSortingMode: v })} />
-          <SliderRow
-            label="Person Width"
-            min={0.6}
-            max={1.6}
-            step={0.05}
-            value={options.personWidth}
-            onChange={(v) => set({ personWidth: v })}
-            valueFormatter={(v) => `${v.toFixed(2)}×`}
-          />
-          <SliderRow
-            label="Background Saturation"
-            min={0}
-            max={1.5}
-            step={0.05}
-            value={options.personSaturation}
-            onChange={(v) => set({ personSaturation: v })}
-            valueFormatter={(v) => `${Math.round(v * 100)}%`}
-          />
-          <ToggleRow label="Highlight Living Persons" value={options.highlightLivingPersons} onChange={(v) => set({ highlightLivingPersons: v })} />
-          <ToggleRow label="Desaturate Ancestors of Partner" value={options.desaturatePartnerAncestors} onChange={(v) => set({ desaturatePartnerAncestors: v })} />
-        </>
-      );
-    case 'personInformation':
-      return (
-        <>
-          <ToggleRow label="Display Birth Date" value={options.displayBirthDate} onChange={(v) => set({ displayBirthDate: v })} />
-          <ToggleRow label="Display Death Date" value={options.displayDeathDate} onChange={(v) => set({ displayDeathDate: v })} />
-          <ToggleRow label="Display Kinships" value={options.displayKinships} onChange={(v) => set({ displayKinships: v })} />
-          <ToggleRow label="Display Labels" value={options.displayLabels} onChange={(v) => set({ displayLabels: v })} />
-          <ToggleRow label="Display Person Groups" value={options.displayPersonGroups} onChange={(v) => set({ displayPersonGroups: v })} />
-          <ToggleRow label="Display Notes Icon" value={options.displayNotesIcon} onChange={(v) => set({ displayNotesIcon: v })} />
-          <ToggleRow label="Display Media Icon" value={options.displayMediaIcon} onChange={(v) => set({ displayMediaIcon: v })} />
-          <ToggleRow label="Display Influential Relations Icon" value={options.displayInfluentialIcon} onChange={(v) => set({ displayInfluentialIcon: v })} />
-          <ToggleRow label="Display FamilySearch Icons" value={options.displayFamilySearchIcons} onChange={(v) => set({ displayFamilySearchIcons: v })} />
-          <ToggleRow label="Indicators for further persons" value={options.displayFurtherPersonsIndicators} onChange={(v) => set({ displayFurtherPersonsIndicators: v })} />
-          <ToggleRow label="Display Numbering System" value={options.displayNumberingSystem} onChange={(v) => set({ displayNumberingSystem: v })} />
-          {options.displayNumberingSystem && (
-            <SelectRow label="Numbering" value={options.numberingSystem} options={NUMBERING_SYSTEMS} onChange={(v) => set({ numberingSystem: v })} />
-          )}
-          <ToggleRow label="Display Event Description" value={options.displayEventDescription} onChange={(v) => set({ displayEventDescription: v })} />
-          <SelectRow label="Ordinances Display Mode" value={options.ordinancesMode} options={ORDINANCES_MODES} onChange={(v) => set({ ordinancesMode: v })} />
-          <SliderRow
-            label="Font Size"
-            min={0.7}
-            max={1.5}
-            step={0.05}
-            value={options.fontSize}
-            onChange={(v) => set({ fontSize: v })}
-            valueFormatter={(v) => `${Math.round(v * 100)}%`}
-          />
-        </>
-      );
-    case 'connections':
-      return (
-        <>
-          <SelectRow label="Connection Color" value={options.connectionColorMode} options={CONNECTION_COLOR_MODES} onChange={(v) => set({ connectionColorMode: v })} />
-          {options.connectionColorMode === 'customColor' && (
-            <ColorRow label="Custom Color" value={options.connectionCustomColor || '#7b5af6'} onChange={(v) => set({ connectionCustomColor: v })} />
-          )}
-          <SliderRow
-            label="Connection Width"
-            min={0.4}
-            max={2.5}
-            step={0.05}
-            value={options.connectionThickness}
-            onChange={(v) => set({ connectionThickness: v })}
-            valueFormatter={(v) => `${v.toFixed(2)}×`}
-          />
-        </>
-      );
-    case 'generationBands':
-      return (
-        <>
-          <SelectRow label="Style" value={options.generationBandStyle} options={GENERATION_BAND_STYLES} onChange={(v) => set({ generationBandStyle: v })} />
-          <SelectRow label="Colors" value={options.generationBandColorMode} options={GENERATION_BAND_COLOR_MODES} onChange={(v) => set({ generationBandColorMode: v })} />
-          {options.generationBandColorMode === 'customColor' && (
-            <ColorRow label="Custom Color" value={options.generationBandCustomColor || DEFAULT_GENERATION_BAND_CUSTOM_COLOR} onChange={(v) => set({ generationBandCustomColor: v })} />
-          )}
-          <SliderRow
-            label="Opacity"
-            min={0}
-            max={1}
-            step={0.02}
-            value={options.generationBandOpacity}
-            onChange={(v) => set({ generationBandOpacity: v })}
-            valueFormatter={(v) => `${Math.round(v * 100)}%`}
-          />
-          <ToggleRow label="Always use full width" value={options.generationBandsFullWidth} onChange={(v) => set({ generationBandsFullWidth: v })} />
-          <ToggleRow label="Show Range of Birth Dates" value={options.generationBandsShowBirthDates} onChange={(v) => set({ generationBandsShowBirthDates: v })} />
-          <ToggleRow label="Show Generations" value={options.generationBandsShowGenerations} onChange={(v) => set({ generationBandsShowGenerations: v })} />
-          <ToggleRow label="Segment Bands by Pedigree" value={options.generationBandsSegmentByPedigree} onChange={(v) => set({ generationBandsSegmentByPedigree: v })} />
-          <ToggleRow label="Keep Labels Visible While Scrolling" value={options.keepLabelsVisible} onChange={(v) => set({ keepLabelsVisible: v })} />
-        </>
-      );
-    case 'camera':
-      return <SelectRow label="Camera Perspective" value={options.cameraMode} options={CAMERA_MODES} onChange={(v) => set({ cameraMode: v })} />;
-    case 'lighting':
-      return (
-        <>
-          <SelectRow label="Lighting Mode" value={options.lightingMode} options={LIGHTING_MODES} onChange={(v) => set({ lightingMode: v })} />
-          <SliderRow
-            label="Illumination Strength"
-            min={0.2}
-            max={2.0}
-            step={0.05}
-            value={options.illuminationStrength}
-            onChange={(v) => set({ illuminationStrength: v })}
-            valueFormatter={(v) => `${v.toFixed(2)}×`}
-          />
-          <SliderRow
-            label="Shadow Strength"
-            min={0}
-            max={2.0}
-            step={0.05}
-            value={options.shadowStrength}
-            onChange={(v) => set({ shadowStrength: v })}
-            valueFormatter={(v) => `${v.toFixed(2)}×`}
-          />
-          <SliderRow
-            label="Shadow Radius"
-            min={0}
-            max={4.0}
-            step={0.05}
-            value={options.shadowRadius}
-            onChange={(v) => set({ shadowRadius: v })}
-            valueFormatter={(v) => `${v.toFixed(2)}×`}
-          />
-          <SliderRow
-            label="Shadow Distance"
-            min={0}
-            max={40}
-            step={1}
-            value={options.shadowDistance}
-            onChange={(v) => set({ shadowDistance: v })}
-            valueFormatter={(v) => `${Math.round(v)}`}
-          />
-          <SliderRow
-            label="Shadow Angle"
-            min={0}
-            max={360}
-            step={5}
-            value={options.shadowAngle}
-            onChange={(v) => set({ shadowAngle: v })}
-            valueFormatter={(v) => `${Math.round(v)}°`}
-          />
-        </>
-      );
-    case 'ground':
-      return (
-        <>
-          <SelectRow label="Ground Pattern" value={options.bottomPlaneMode} options={BOTTOM_PLANE_MODES} onChange={(v) => set({ bottomPlaneMode: v })} />
-          <SelectRow label="Ground Color" value={options.groundColorMode} options={GROUND_COLOR_MODES} onChange={(v) => set({ groundColorMode: v })} />
-          {options.groundColorMode === 'customColor' && (
-            <ColorRow label="Custom Color" value={options.groundCustomColor || DEFAULT_GROUND_CUSTOM_COLOR} onChange={(v) => set({ groundCustomColor: v })} />
-          )}
-        </>
-      );
-    case 'animations':
-      return (
-        <SliderRow
-          label="Animation Duration"
-          min={0}
-          max={2.0}
-          step={0.05}
-          value={options.animationDuration}
-          onChange={(v) => set({ animationDuration: v })}
-          valueFormatter={(v) => `${v.toFixed(2)}×`}
-        />
-      );
-    case 'selection':
-      return (
-        <>
-          <ToggleRow label="Lift persons on mouseover" value={options.liftPersonsOnMouseOver} onChange={(v) => set({ liftPersonsOnMouseOver: v })} />
-          <ToggleRow label="Enlarge name on mouseover" value={options.enlargeNameBadgesOnMouseOver} onChange={(v) => set({ enlargeNameBadgesOnMouseOver: v })} />
-          <ToggleRow label="Auto-select inserted persons" value={options.autoSelectInsertedObjects} onChange={(v) => set({ autoSelectInsertedObjects: v })} />
-          <ToggleRow label="Scroll to selected if near border" value={options.scrollSelectedToVisible} onChange={(v) => set({ scrollSelectedToVisible: v })} />
-        </>
-      );
-    default:
-      return null;
+function Row({ row, value, onChange }) {
+  const { t, localization } = useTranslation();
+  const label = t(`treeOptions.${row.key}`);
+
+  if (row.type === 'toggle') {
+    return (
+      <label className="flex min-h-7 cursor-pointer items-center gap-2.5 text-sm max-md:min-h-11">
+        <input type="checkbox" checked={!!value} onChange={(event) => onChange(event.target.checked)} />
+        <span>{label}</span>
+      </label>
+    );
   }
-}
-
-function SelectRow({ label, value, options, onChange }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className={ROW_LABEL_CLASS}>{label}</span>
-      <Select
-        value={value}
-        onChange={onChange}
-        options={options.map((option) => ({ value: option.id, label: option.label }))}
-        ariaLabel={label}
-        triggerClassName="h-8 text-xs"
-      />
-    </div>
-  );
-}
-
-function SliderRow({ label, min, max, step, value, onChange, valueFormatter }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between">
-        <span className={ROW_LABEL_CLASS}>{label}</span>
-        <span className="font-mono text-2xs font-semibold text-muted-foreground">{valueFormatter ? valueFormatter(value) : value}</span>
+  if (row.type === 'select') {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm">{label}</span>
+        <Select
+          value={value}
+          onChange={onChange}
+          options={row.choices.map((choice) => ({ value: choice.id, label: t(`treeOptions.${row.list}.${choice.id}`) }))}
+          ariaLabel={label}
+        />
       </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className="w-full"
-      />
-    </div>
-  );
-}
-
-function ColorRow({ label, value, onChange }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className={ROW_LABEL_CLASS}>{label}</span>
-      <div className="flex items-center gap-2">
+    );
+  }
+  if (row.type === 'color') {
+    return (
+      <label className="flex min-h-9 items-center justify-between gap-3 text-sm">
+        {label}
         <input
           type="color"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-8 w-10 cursor-pointer rounded-md border border-border bg-transparent p-0"
+          className="h-9 w-12 cursor-pointer rounded-md border border-input bg-transparent p-0.5"
         />
-        <code className="font-mono text-xs font-semibold text-muted-foreground">{value}</code>
-      </div>
-    </div>
-  );
-}
-
-function ToggleRow({ label, value, onChange }) {
+      </label>
+    );
+  }
   return (
-    <label className="flex cursor-pointer items-center gap-2">
-      <input type="checkbox" checked={!!value} onChange={(event) => onChange(event.target.checked)} className="m-0" />
-      <span className={ROW_LABEL_CLASS}>{label}</span>
+    <label className="flex flex-col gap-1 text-sm">
+      <span className="flex items-baseline justify-between gap-3">
+        {label}
+        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatValue(value, row.unit, t, localization)}</span>
+      </span>
+      <input
+        type="range"
+        min={row.min}
+        max={row.max}
+        step={row.step}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="h-6 w-full accent-primary"
+      />
     </label>
   );
 }
+
+function formatValue(value, unit, t, localization) {
+  if (unit.endsWith('OrOff') && !value) return t('treeOptions.off');
+  if (unit.startsWith('percent')) return t('canvas.percent', { value: formatInteger(Math.round(value * 100), localization) });
+  if (unit === 'degrees') return t('treeOptions.degrees', { value: formatInteger(value, localization) });
+  return formatInteger(value, localization);
+}
+
+export default OptionsPanel;

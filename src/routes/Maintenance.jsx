@@ -1,279 +1,398 @@
 /**
- * Database Maintenance — read-only audits + targeted batch fixes.
- * Each tool runs as a dry-run first, then offers an Apply button.
+ * Maintenance — look for a kind of problem, see what would change, then apply
+ * it. Nothing here writes before the person has seen the list.
  */
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router';
-import { buttonClasses } from '../components/ui/Button.jsx';
-import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { ExternalLink } from 'lucide-react';
 import {
-  auditUnreadableDates,
-  reformatAllDates,
   auditEmptyEntries,
-  removeEmptyEntries,
   auditFamilyGenderMismatch,
-  reformatNames,
+  auditUnreadableDates,
   mediaSizeReport,
   optimizeMedia,
+  reformatAllDates,
+  reformatNames,
+  removeEmptyEntries,
 } from '../lib/maintenance.js';
-import { useModal } from '../contexts/ModalContext.jsx';
 import { scanPlaceCoordinateCoverage } from '../lib/placeCoordinateCoverage.js';
+import { clearBackupHistory } from '../lib/backup.js';
+import { getAppDataClient } from '../lib/data/AppDataClient.js';
+import { clearTreeSnapshots } from '../lib/treeLibrary.js';
+import { formatDecimal, formatInteger } from '../lib/i18n.js';
+import { recordTitle, recordTypeName } from '../lib/recordText.js';
+import { readRef } from '../lib/schema.js';
+import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
+import { useModal } from '../contexts/ModalContext.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { BatchPlaceLookupSheet } from '../components/BatchPlaceLookupSheet.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { Select } from '../components/ui/Select.jsx';
 
-function Card({ title, description, children }) {
-  return (
-    <div className="rounded-lg border border-border bg-card p-5 mb-4">
-      <h2 className="text-sm font-semibold mb-1">{title}</h2>
-      <p className="text-xs text-muted-foreground mb-4">{description}</p>
-      {children}
-    </div>
-  );
-}
-
-function ResultList({ items, columns }) {
-  if (!items) return null;
-  if (items.length === 0) return <div className="text-sm text-muted-foreground italic">No issues found.</div>;
-  return (
-    <div className="mt-3">
-      <div className="text-xs text-muted-foreground mb-1">{items.length} matches</div>
-      <div className="border border-border rounded-md max-h-72 overflow-auto">
-        <table className="w-full text-xs">
-          <thead className="sticky top-0 bg-secondary/60 backdrop-blur">
-            <tr>{columns.map((c) => <th key={c.key} className="text-start px-2.5 py-1.5 font-semibold">{c.label}</th>)}</tr>
-          </thead>
-          <tbody>
-            {items.slice(0, 200).map((it, i) => (
-              <tr key={i} className="border-t border-border/40">
-                {columns.map((c) => <td key={c.key} className="px-2.5 py-1.5 break-words">{c.render ? c.render(it) : it[c.key]}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {items.length > 200 && <div className="text-2xs text-muted-foreground p-2 text-center">… +{items.length - 200} more</div>}
-      </div>
-    </div>
-  );
-}
-
-const btnPrimary = buttonClasses({ variant: 'primary', size: 'sm' });
-const btnSecondary = 'bg-secondary text-foreground rounded-md px-3 py-1.5 text-xs hover:bg-accent disabled:opacity-60';
-const inputClass = 'bg-background text-foreground border border-border rounded-md px-2 py-1 text-xs';
+const HELP_LINKS = {
+  manual: 'https://www.macfamilytree.com/manuals/',
+  tutorials: 'https://www.macfamilytree.com/videos/',
+  faq: 'https://www.macfamilytree.com/faq/',
+  feedback: 'https://www.macfamilytree.com/contact/',
+  website: 'https://www.macfamilytree.com/',
+};
+const OTHER_TOOLS = [
+  ['/search-and-replace', 'nav.searchAndReplace'],
+  ['/places?focus=missing-coordinates', 'nav.places'],
+  ['/labels', 'nav.labels'],
+  ['/custom-types', 'nav.customTypes'],
+  ['/smart-filters', 'nav.smartFilters'],
+];
+const LIST_LIMIT = 200;
 
 export default function Maintenance() {
-  const navigate = useNavigate();
+  const { t, localization } = useTranslation();
   const modal = useModal();
-  const { refresh } = useDatabaseStatus();
-  const [unreadable, setUnreadable] = useState(null);
-  const [dateChanges, setDateChanges] = useState(null);
+  const navigate = useNavigate();
+  const { hasData, refresh, clear } = useDatabaseStatus();
+  const [searchParams] = useSearchParams();
+  const [busy, setBusy] = useState('');
+  const [found, setFound] = useState({});
   const [dateFormat, setDateFormat] = useState('YYYY-MM-DD');
-  const [empty, setEmpty] = useState(null);
-  const [genderMismatch, setGenderMismatch] = useState(null);
-  const [nameChanges, setNameChanges] = useState(null);
   const [nameField, setNameField] = useState('lastName');
   const [nameMode, setNameMode] = useState('TITLE');
-  const [media, setMedia] = useState(null);
-  const [optimize, setOptimize] = useState(null);
-  const [coordinateCoverage, setCoordinateCoverage] = useState(null);
-  const [showBatchPlaceLookup, setShowBatchPlaceLookup] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [placeLookupOpen, setPlaceLookupOpen] = useState(false);
+  const num = (value) => formatInteger(value, localization);
+  const megabytes = (bytes) => t('maintenancePage.megabytes', { size: formatDecimal(bytes / 1024 / 1024, localization) });
 
-  const wrap = (fn) => async () => {
-    setBusy(true);
-    try { await fn(); } finally { setBusy(false); }
+  const focus = searchParams.get('focus');
+  useEffect(() => { if (focus) document.getElementById(focus)?.scrollIntoView({ block: 'start' }); }, [focus]);
+
+  const show = (tool, result) => setFound((current) => ({ ...current, [tool]: result }));
+  const run = async (tool, work) => {
+    setBusy(tool);
+    try {
+      await work();
+    } catch (error) {
+      modal.toast(t('maintenancePage.failed', { message: error?.message || String(error) }), { kind: 'error' });
+    } finally {
+      setBusy('');
+    }
+  };
+  const find = (tool, work) => () => run(tool, async () => show(tool, await work()));
+  /** Ask, change, then clear the list that was previewed. */
+  const apply = (tool, { message, title, okLabel, destructive = false, work }) => async () => {
+    if (!(await modal.confirm(message, { title, okLabel, destructive }))) return;
+    run(tool, async () => {
+      await work();
+      show(tool, null);
+      await refresh();
+      modal.toast(t('maintenancePage.applied'), { kind: 'success' });
+    });
   };
 
+  const scanPlaces = find('places', async () => {
+    const coverage = await scanPlaceCoordinateCoverage();
+    return {
+      ...coverage,
+      rows: coverage.missingPlaces.map((place) => ({
+        title: place.label || t('maintenancePage.places.unnamed'),
+        to: `/places?placeId=${encodeURIComponent(place.recordName)}`,
+      })),
+    };
+  });
+
+  const onEraseAll = async () => {
+    if (!(await modal.confirm(t('maintenancePage.erase.confirm'), {
+      title: t('maintenancePage.erase.title'), okLabel: t('maintenancePage.erase.action'), destructive: true,
+    }))) return;
+    run('erase', async () => {
+      await clear();
+      await Promise.all([clearTreeSnapshots(), clearBackupHistory()]);
+      await refresh();
+      navigate('/');
+      modal.toast(t('maintenancePage.erase.done'), { kind: 'success' });
+    });
+  };
+
+  const tool = (id, props) => ({ id, t, num, busy: Boolean(busy), working: busy === id, disabled: !hasData, ...props });
+
   return (
-    <div className="h-full overflow-auto bg-background">
-      <div className="max-w-3xl mx-auto p-5">
-        <h2 className="text-xl font-bold mb-1">Database Maintenance</h2>
-        <p className="text-sm text-muted-foreground mb-5">Audit and clean up your tree. Each tool previews changes first.</p>
+    <div className="flex h-full flex-col">
+      <PageHeader title={t('nav.maintenance')} />
+      <div className="min-h-0 flex-1 overflow-auto px-4 pb-8 pt-1 md:px-6">
+        <div className="mx-auto max-w-3xl">
+          <p className="mb-4 text-sm text-muted-foreground">{t('maintenancePage.intro')}</p>
 
-        <div className="rounded-lg border border-border bg-card p-4 mb-4">
-          <h2 className="text-sm font-semibold mb-2">Related tools</h2>
-          <p className="text-xs text-muted-foreground mb-3">Hub links to maintenance workflows that live elsewhere in the app.</p>
-          <div className="grid grid-cols-2 wide:grid-cols-4 gap-2 text-sm">
-            <Link to="/duplicates" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Duplicates</Link>
-            <Link to="/search-and-replace" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Search &amp; Replace</Link>
-            <Link to="/export" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Merge / Import</Link>
-            <Link to="/backup" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Backup / Restore</Link>
-            <Link to="/places" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Places &amp; Geocoding</Link>
-            <Link to="/change-log" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Change Log / Purge</Link>
-            <Link to="/plausibility" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Plausibility Checks</Link>
-            <Link to="/labels" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Labels</Link>
-            <Link to="/smart-filters" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Smart Filters</Link>
-            <Link to="/custom-types" className="rounded-md bg-secondary px-3 py-2 hover:bg-accent">Custom Types</Link>
-          </div>
-        </div>
-
-        <Card title="Find Unreadable Dates" description="Lists event dates that don't parse as a valid date.">
-          <button className={btnSecondary} disabled={busy} onClick={wrap(async () => setUnreadable(await auditUnreadableDates()))}>Scan</button>
-          <ResultList items={unreadable} columns={[
-            { key: 'recordType', label: 'Type' },
-            { key: 'value', label: 'Value' },
-            { key: 'open', label: '', render: (it) => <button onClick={() => navigate(`/events`)} className="text-interactive hover:underline">open</button> },
-          ]} />
-        </Card>
-
-        <Card title="Reformat All Dates" description="Converts every parseable event date to a single chosen format.">
-          <div className="flex items-center gap-2 mb-2">
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>Format</span>
-            <select value={dateFormat} onChange={(e) => setDateFormat(e.target.value)} className={inputClass}>
-              <option value="YYYY-MM-DD">YYYY-MM-DD</option>
-              <option value="DD MM YYYY">DD MM YYYY</option>
-              <option value="MM/DD/YYYY">MM/DD/YYYY</option>
-            </select>
-          </label>
-            <button className={btnSecondary} disabled={busy}
-              onClick={wrap(async () => setDateChanges(await reformatAllDates(dateFormat, { dryRun: true })))}>
-              Preview
-            </button>
-            <button className={btnPrimary} disabled={busy || !dateChanges?.length}
-              onClick={wrap(async () => {
-                if (!(await modal.confirm(`Apply to ${dateChanges.length} records?`, { title: 'Apply date reformat', okLabel: 'Apply' }))) return;
-                await reformatAllDates(dateFormat, { dryRun: false });
-                setDateChanges(null);
-                await refresh();
-              })}>Apply</button>
-          </div>
-          <ResultList items={dateChanges} columns={[
-            { key: 'recordType', label: 'Type' },
-            { key: 'before', label: 'Before' },
-            { key: 'after', label: 'After' },
-          ]} />
-        </Card>
-
-        <Card title="Reformat Names" description="Apply a casing rule to a name field across all persons.">
-          <div className="flex items-center gap-2 mb-2 flex-wrap">
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>Field</span>
-            <select value={nameField} onChange={(e) => setNameField(e.target.value)} className={inputClass}>
-              <option value="firstName">First name</option>
-              <option value="lastName">Last name</option>
-              <option value="nameMiddle">Middle name</option>
-            </select>
-          </label>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>Mode</span>
-            <select value={nameMode} onChange={(e) => setNameMode(e.target.value)} className={inputClass}>
-              <option value="TITLE">Title Case</option>
-              <option value="UPPER">UPPERCASE</option>
-              <option value="LOWER">lowercase</option>
-              <option value="TRIM">Trim whitespace</option>
-            </select>
-          </label>
-            <button className={btnSecondary} disabled={busy}
-              onClick={wrap(async () => setNameChanges(await reformatNames({ field: nameField, mode: nameMode, dryRun: true })))}>
-              Preview
-            </button>
-            <button className={btnPrimary} disabled={busy || !nameChanges?.length}
-              onClick={wrap(async () => {
-                if (!(await modal.confirm(`Rewrite ${nameChanges.length} names?`, { title: 'Rewrite names', okLabel: 'Apply' }))) return;
-                await reformatNames({ field: nameField, mode: nameMode, dryRun: false });
-                setNameChanges(null);
-                await refresh();
-              })}>Apply</button>
-          </div>
-          <ResultList items={nameChanges} columns={[
-            { key: 'recordName', label: 'Person' },
-            { key: 'before', label: 'Before' },
-            { key: 'after', label: 'After' },
-          ]} />
-        </Card>
-
-        <Card title="Remove Empty Entries" description="Persons / families with no name or partner data.">
-          <div className="flex items-center gap-2">
-            <button className={btnSecondary} disabled={busy} onClick={wrap(async () => setEmpty(await auditEmptyEntries()))}>Scan</button>
-            <button className={btnPrimary} disabled={busy || !empty?.length}
-              onClick={wrap(async () => {
-                if (!(await modal.confirm(`Delete ${empty.length} empty records?`, { title: 'Delete empty records', okLabel: 'Delete', destructive: true }))) return;
-                await removeEmptyEntries({ dryRun: false });
-                setEmpty(null);
-                await refresh();
-              })}>Delete all</button>
-          </div>
-          <ResultList items={empty} columns={[{ key: 'recordType', label: 'Type' }, { key: 'recordName', label: 'Record' }]} />
-        </Card>
-
-        <Card title="Family Gender Mismatch" description="Families where the man/woman slot holds a person of the opposite gender.">
-          <button className={btnSecondary} disabled={busy} onClick={wrap(async () => setGenderMismatch(await auditFamilyGenderMismatch()))}>Scan</button>
-          <ResultList items={genderMismatch} columns={[
-            { key: 'familyRecordName', label: 'Family' },
-            { key: 'issue', label: 'Issue' },
-            { key: 'open', label: '', render: (it) => <button onClick={() => navigate(`/family/${it.familyRecordName}`)} className="text-interactive hover:underline">open</button> },
-          ]} />
-        </Card>
-
-        {/* The maps can only draw a place that has usable coordinates, and the
-            audit that says which ones do not belongs beside the other audits.
-            The fix itself is the same reviewed batch lookup the map routes
-            open, not a blind write. */}
-        <Card
-          title="Find Missing Coordinates"
-          description="Lists places with no usable latitude/longitude. The lookup that fills them in calls OpenStreetMap's Nominatim service at about one place per second and shows every match for review before it is saved."
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <button className={btnSecondary} disabled={busy}
-              onClick={wrap(async () => setCoordinateCoverage(await scanPlaceCoordinateCoverage()))}>Scan</button>
-            <button className={btnPrimary} disabled={busy || !coordinateCoverage?.lookupable}
-              onClick={() => setShowBatchPlaceLookup(true)}>Review candidates…</button>
-          </div>
-          {coordinateCoverage && (
-            <div className="mt-3 text-sm">
-              <div>{coordinateCoverage.plotted.toLocaleString()} of {coordinateCoverage.total.toLocaleString()} places can be plotted</div>
-              {coordinateCoverage.missing > coordinateCoverage.lookupable && (
-                <div className="text-muted-foreground">
-                  {(coordinateCoverage.missing - coordinateCoverage.lookupable).toLocaleString()} of the missing places have no name to search for — name them in Places first.
-                </div>
+          <Group title={t('maintenancePage.group.dates')}>
+            <Tool
+              {...tool('unreadable')}
+              onFind={find('unreadable', async () => ({ rows: await eventRows(await auditUnreadableDates(), t, (item) => item.value) }))}
+              result={found.unreadable}
+            />
+            <Tool
+              {...tool('dates')}
+              options={(
+                <Select
+                  value={dateFormat}
+                  onChange={(value) => { setDateFormat(value); show('dates', null); }}
+                  ariaLabel={t('maintenancePage.dates.format')}
+                  options={[
+                    { value: 'YYYY-MM-DD', label: t('maintenancePage.dates.iso') },
+                    { value: 'DD MM YYYY', label: t('maintenancePage.dates.dayFirst') },
+                  ]}
+                />
               )}
-            </div>
-          )}
-          <ResultList items={coordinateCoverage?.missingPlaces} columns={[
-            { key: 'label', label: 'Place', render: (it) => it.label || '(unnamed place)' },
-            { key: 'recordName', label: 'Record' },
-            { key: 'open', label: '', render: (it) => <button onClick={() => navigate(`/places?placeId=${encodeURIComponent(it.recordName)}`)} className="text-interactive hover:underline">open</button> },
-          ]} />
-        </Card>
+              onFind={find('dates', async () => ({ rows: await eventRows(await reformatAllDates(dateFormat), t, (item) => becomes(item, t)) }))}
+              result={found.dates}
+              applyLabel={t('maintenancePage.dates.apply')}
+              onApply={apply('dates', {
+                message: t('maintenancePage.dates.confirm', { count: num(found.dates?.rows.length || 0) }),
+                title: t('maintenancePage.dates.title'),
+                okLabel: t('maintenancePage.dates.apply'),
+                work: () => reformatAllDates(dateFormat, { dryRun: false }),
+              })}
+            />
+          </Group>
 
-        <Card title="Media Size" description="Read-only summary of media records and their declared sizes.">
-          <button className={btnSecondary} disabled={busy} onClick={wrap(async () => setMedia(await mediaSizeReport()))}>Compute</button>
-          {media && (
-            <div className="mt-3 text-sm">
-              <div>{media.count.toLocaleString()} media records</div>
-              <div className="text-muted-foreground">{(media.totalBytes / 1024 / 1024).toFixed(2)} MB total (recorded sizes)</div>
-            </div>
-          )}
-        </Card>
+          <Group title={t('maintenancePage.group.records')}>
+            <Tool
+              {...tool('names')}
+              options={(
+                <>
+                  <Select
+                    value={nameField}
+                    onChange={(value) => { setNameField(value); show('names', null); }}
+                    ariaLabel={t('maintenancePage.names.field')}
+                    options={['firstName', 'nameMiddle', 'lastName'].map((id) => ({ value: id, label: t(`record.field.${id}`) }))}
+                  />
+                  <Select
+                    value={nameMode}
+                    onChange={(value) => { setNameMode(value); show('names', null); }}
+                    ariaLabel={t('maintenancePage.names.mode')}
+                    options={['TITLE', 'UPPER', 'LOWER', 'TRIM'].map((id) => ({ value: id, label: t(`maintenancePage.names.modes.${id}`) }))}
+                  />
+                </>
+              )}
+              onFind={find('names', async () => ({
+                rows: (await reformatNames({ field: nameField, mode: nameMode })).map((item) => ({
+                  title: becomes(item, t), to: `/person/${encodeURIComponent(item.recordName)}`,
+                })),
+              }))}
+              result={found.names}
+              applyLabel={t('maintenancePage.names.apply')}
+              onApply={apply('names', {
+                message: t('maintenancePage.names.confirm', { count: num(found.names?.rows.length || 0) }),
+                title: t('maintenancePage.names.title'),
+                okLabel: t('maintenancePage.names.apply'),
+                work: () => reformatNames({ field: nameField, mode: nameMode, dryRun: false }),
+              })}
+            />
+            <Tool
+              {...tool('empty')}
+              onFind={find('empty', async () => ({
+                rows: (await auditEmptyEntries()).map((item) => ({
+                  title: t('changeLogPage.unnamed', { type: recordTypeName(t, item.recordType) }),
+                  to: `/${item.recordType === 'Family' ? 'family' : 'person'}/${encodeURIComponent(item.recordName)}`,
+                })),
+              }))}
+              result={found.empty}
+              destructive
+              applyLabel={t('maintenancePage.empty.apply')}
+              onApply={apply('empty', {
+                message: t('maintenancePage.empty.confirm', { count: num(found.empty?.rows.length || 0) }),
+                title: t('maintenancePage.empty.title'),
+                okLabel: t('common.delete'),
+                destructive: true,
+                work: () => removeEmptyEntries({ dryRun: false }),
+              })}
+            />
+            <Tool
+              {...tool('gender')}
+              onFind={find('gender', async () => ({ rows: await genderRows(await auditFamilyGenderMismatch(), t) }))}
+              result={found.gender}
+            />
+          </Group>
 
-        <Card title="Optimize Media" description="Downscale oversized photos to 2048px and re-encode as JPEG to reclaim storage. Scan estimates the saving; Apply rewrites the stored images.">
-          <div className="flex gap-2">
-            <button className={btnSecondary} disabled={busy}
-              onClick={wrap(async () => setOptimize(await optimizeMedia({ dryRun: true })))}>Scan</button>
-            <button className={btnPrimary} disabled={busy || !optimize?.count}
-              onClick={wrap(async () => {
-                if (!(await modal.confirm(`Optimize ${optimize.count} image${optimize.count === 1 ? '' : 's'}? This rewrites the stored images.`, { title: 'Optimize media', okLabel: 'Apply', destructive: true }))) return;
-                const result = await optimizeMedia({ dryRun: false });
-                setOptimize(result);
-                setMedia(null);
-              })}>Apply</button>
-          </div>
-          {optimize && (
-            <div className="mt-3 text-sm">
-              <div>{optimize.count.toLocaleString()} image{optimize.count === 1 ? '' : 's'} can be optimized</div>
-              <div className="text-muted-foreground">{(optimize.savedBytes / 1024 / 1024).toFixed(2)} MB reclaimable</div>
+          <Group title={t('maintenancePage.group.placesMedia')}>
+            {/* The lookup is the reviewed batch the map pages open, not a blind write. */}
+            <Tool
+              {...tool('places')}
+              onFind={scanPlaces}
+              result={found.places}
+              summary={found.places ? [
+                t('maintenancePage.places.coverage', { plotted: num(found.places.plotted), total: num(found.places.total) }),
+                found.places.missing > found.places.lookupable
+                  ? t('maintenancePage.places.nameless', { count: num(found.places.missing - found.places.lookupable) })
+                  : '',
+              ].filter(Boolean).join(' ') : null}
+              applyLabel={t('maintenancePage.places.apply')}
+              onApply={found.places?.lookupable ? () => setPlaceLookupOpen(true) : null}
+            />
+            <Tool
+              {...tool('mediaSize')}
+              onFind={find('mediaSize', mediaSizeReport)}
+              result={found.mediaSize}
+              summary={found.mediaSize ? t('maintenancePage.mediaSize.result', {
+                count: num(found.mediaSize.count), size: megabytes(found.mediaSize.totalBytes),
+              }) : null}
+            />
+            <Tool
+              {...tool('shrink')}
+              onFind={find('shrink', () => optimizeMedia({ dryRun: true }))}
+              result={found.shrink}
+              summary={found.shrink ? (found.shrink.count ? t('maintenancePage.shrink.result', {
+                count: num(found.shrink.count), size: megabytes(found.shrink.savedBytes),
+              }) : t('maintenancePage.nothing')) : null}
+              applyLabel={t('maintenancePage.shrink.apply')}
+              onApply={found.shrink?.count ? apply('shrink', {
+                message: t('maintenancePage.shrink.confirm', { count: num(found.shrink.count) }),
+                title: t('maintenancePage.shrink.title'),
+                okLabel: t('maintenancePage.shrink.apply'),
+                destructive: true,
+                work: () => optimizeMedia({ dryRun: false }),
+              }) : null}
+            />
+          </Group>
+
+          <Group title={t('maintenancePage.group.more')}>
+            <div className="p-4">
+              <h3 className="text-sm font-medium">{t('maintenancePage.otherTools')}</h3>
+              <p className="mt-1 flex flex-wrap gap-x-5 text-sm">
+                {OTHER_TOOLS.map(([to, key]) => (
+                  <Link key={to} to={to} className="inline-flex min-h-11 items-center text-interactive hover:underline md:min-h-8">{t(key)}</Link>
+                ))}
+              </p>
             </div>
-          )}
-        </Card>
+            <div id="help" className="p-4">
+              <h3 className="text-sm font-medium">{t('maintenancePage.help.title')}</h3>
+              <p className="text-sm text-muted-foreground">{t('maintenancePage.help.body')}</p>
+              <p className="mt-1 flex flex-wrap gap-x-5 text-sm">
+                {Object.entries(HELP_LINKS).map(([id, href]) => (
+                  <a key={id} href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 text-interactive hover:underline md:min-h-8">
+                    {t(`maintenancePage.help.${id}`)}
+                    <ExternalLink size={14} aria-hidden="true" />
+                  </a>
+                ))}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 p-4">
+              <div className="min-w-0 flex-1 basis-60">
+                <h3 className="text-sm font-medium">{t('maintenancePage.erase.title')}</h3>
+                <p className="text-sm text-muted-foreground">{t('maintenancePage.erase.body')}</p>
+              </div>
+              <Button variant="destructiveOutline" size="md" onClick={onEraseAll} disabled={Boolean(busy)}>
+                {t('maintenancePage.erase.open')}
+              </Button>
+            </div>
+          </Group>
+        </div>
       </div>
-      {showBatchPlaceLookup && (
+      {placeLookupOpen ? (
         <BatchPlaceLookupSheet
-          onClose={() => setShowBatchPlaceLookup(false)}
+          onClose={() => setPlaceLookupOpen(false)}
           onDone={async () => {
-            setCoordinateCoverage(await scanPlaceCoordinateCoverage());
+            await scanPlaces();
             await refresh();
           }}
         />
-      )}
+      ) : null}
     </div>
   );
+}
+
+function Group({ title, children }) {
+  return (
+    <section className="mb-6">
+      <h2 className="mb-2 text-base font-semibold">{title}</h2>
+      <div className="divide-y divide-border rounded-xl bg-card">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * One tool: what it looks for, Check, then the findings and what to do.
+ * `summary` replaces the default count for tools that report a figure.
+ */
+function Tool({ id, t, num, busy, working, disabled, options, onFind, result, summary, applyLabel, onApply, destructive }) {
+  const rows = result?.rows;
+  const canApply = onApply && (rows ? rows.length > 0 : Boolean(result));
+  return (
+    <div className="p-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-60">
+          <h3 className="text-sm font-medium">{t(`maintenancePage.${id}.title`)}</h3>
+          <p className="text-sm text-muted-foreground">{t(`maintenancePage.${id}.body`)}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          {options}
+          <Button size="md" onClick={onFind} disabled={busy || disabled}>
+            {t(working ? 'maintenancePage.checking' : 'maintenancePage.check')}
+          </Button>
+        </div>
+      </div>
+      {result ? (
+        <div className="mt-3" aria-live="polite">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="min-w-0 flex-1 text-sm font-medium">
+              {summary || (rows.length ? t('maintenancePage.found', { count: rows.length, formatted: num(rows.length) }) : t('maintenancePage.nothing'))}
+            </p>
+            {canApply ? (
+              <Button size="md" variant={destructive ? 'destructiveOutline' : 'secondary'} onClick={onApply} disabled={busy}>{applyLabel}</Button>
+            ) : null}
+          </div>
+          {rows?.length ? (
+            <ul className="mt-2 max-h-72 divide-y divide-border overflow-auto rounded-md bg-background px-3">
+              {rows.slice(0, LIST_LIMIT).map((row, index) => (
+                <li key={index} className="py-2 text-sm">
+                  <Link to={row.to} className="block hover:underline"><bdi>{row.title}</bdi></Link>
+                  {row.detail ? <span className="block text-xs text-muted-foreground"><bdi>{row.detail}</bdi></span> : null}
+                </li>
+              ))}
+              {rows.length > LIST_LIMIT ? (
+                <li className="py-2 text-sm text-muted-foreground">{t('import.review.more', { formatted: num(rows.length - LIST_LIMIT) })}</li>
+              ) : null}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function becomes({ before, after }, t) {
+  return t('maintenancePage.becomes', { before, after });
+}
+
+/** Events named by whose they are: "Ada Oak, Birth". */
+async function eventRows(items, t, detail) {
+  const db = getAppDataClient().records;
+  const events = new Map((await db.getMany(items.map((item) => item.recordName))).map((event) => [event.recordName, event]));
+  const ownerId = (event) => readRef(event?.fields?.person) || readRef(event?.fields?.family);
+  const owners = await recordsWithPartners([...events.values()].map(ownerId));
+  return items.map((item) => {
+    const event = events.get(item.recordName);
+    const owner = owners.get(ownerId(event));
+    const { date: _date, description: _description, ...fields } = event?.fields || {};
+    return {
+      title: [recordTitle(owner, { people: owners, t }), recordTitle({ ...event, fields }, { t })].filter(Boolean).join(', '),
+      detail: detail(item),
+      to: owner ? `/${owner.recordType === 'Family' ? 'family' : 'person'}/${encodeURIComponent(owner.recordName)}` : '/events',
+    };
+  });
+}
+
+async function genderRows(items, t) {
+  const records = await recordsWithPartners(items.map((item) => item.familyRecordName));
+  return items.map((item) => ({
+    title: recordTitle(records.get(item.familyRecordName), { people: records, t }) || recordTypeName(t, 'Family'),
+    detail: t(`maintenancePage.gender.${item.role}`, { name: recordTitle(records.get(item.personRecordName), { t }) }),
+    to: `/family/${encodeURIComponent(item.familyRecordName)}`,
+  }));
+}
+
+/** The records with these ids, plus both partners of any family among them. */
+async function recordsWithPartners(ids) {
+  const db = getAppDataClient().records;
+  const records = await db.getMany([...new Set(ids.filter(Boolean))]);
+  const partners = records.filter((record) => record.recordType === 'Family')
+    .flatMap((family) => [readRef(family.fields?.man), readRef(family.fields?.woman)]).filter(Boolean);
+  const more = partners.length ? await db.getMany([...new Set(partners)]) : [];
+  return new Map([...records, ...more].map((record) => [record.recordName, record]));
 }

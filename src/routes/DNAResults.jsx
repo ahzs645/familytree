@@ -52,7 +52,6 @@ export default function DNAResults() {
     dirty, saving, status, onCreate, onSave, onDelete, onToggleLock,
   } = useRecordEditor({
     recordType: 'DNATestResult',
-    noun: 'DNA result',
     idPrefix: 'dna',
     fields: DNA_FIELDS,
     refFields: { person: 'Person' },

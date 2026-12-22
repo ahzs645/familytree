@@ -235,7 +235,6 @@ export default function Sources() {
     dirty, saving, status, setStatus, loadSeq, onCreate, onSave, onToggleLock,
   } = useRecordEditor({
     recordType: 'Source',
-    noun: 'source',
     idPrefix: 'src',
     sortRows: sortSources,
     createValues: createSourceValues,

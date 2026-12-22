@@ -148,7 +148,7 @@ export function PersonList({ persons, activeId, onPick, selection = null, onTogg
   }, [queryText, scrollToTop]);
 
   return (
-    <div className="flex h-full flex-col border-e border-border bg-card">
+    <div className={cn('flex min-h-0 flex-1 flex-col bg-card', !isMobile && 'border-e border-border')}>
       {/* `searchRowActions` shares this row rather than taking one of its own —
           on a phone the page's actions used to sit on a separate line above. */}
       <div className="flex items-center gap-2 p-2.5">

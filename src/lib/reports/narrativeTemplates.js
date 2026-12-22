@@ -20,6 +20,7 @@
  */
 
 import { Gender } from '../../models/constants.js';
+import { gregorianDateText } from '../genealogyDate.js';
 
 export const EVENT = Object.freeze({
   BIRTH: 'Birth',
@@ -260,6 +261,6 @@ export function describeMarriage(personSummary, partnerSummary, marriageDate, ma
 
 function yearOf(raw) {
   if (!raw) return '';
-  const match = String(raw).match(/\b(\d{4})\b/);
+  const match = gregorianDateText(raw).match(/\b(\d{4})\b/);
   return match ? match[1] : '';
 }

@@ -4,7 +4,7 @@
  * Uses models/wrap.js for record-to-summary conversion — single source of truth.
  */
 import { getAppDataClient } from './data/AppDataClient.js';
-import { isPublicRecord } from './privacy.js';
+import { isPublicRecord, isShownRecord } from './privacy.js';
 import { refToRecordName } from './recordRef.js';
 import { readField } from './schema.js';
 import { familySummary, personSummary } from '../models/index.js';
@@ -12,6 +12,11 @@ import { attachLineageToPersonSummaries, buildPersonLineage } from './personLine
 import { decorateSummaryName, loadAdditionalNameSuffixes } from './additionalNames.js';
 import { childRelationKind, childRelationLabel } from './childRelationshipTypes.js';
 import { siblingRecordNames } from './chartData/ancestorBuilder.js';
+
+/** Charts, reports and exports get the public records; a screen may show more. */
+function visibility(options) {
+  return options?.onScreen ? isShownRecord : isPublicRecord;
+}
 
 /**
  * Build an ancestor pedigree tree to a given depth.
@@ -26,6 +31,7 @@ import { siblingRecordNames } from './chartData/ancestorBuilder.js';
  *       then follow only one side above that.
  */
 export async function buildAncestorTree(rootRecordName, maxGenerations = 5, options = {}) {
+  const isPublicRecord = visibility(options);
   const branch = options?.branch || 'both';
   const showRootSiblings = Boolean(options?.showRootSiblings);
   const showAncestorSiblings = Boolean(options?.showAncestorSiblings);
@@ -81,7 +87,8 @@ export async function buildAncestorTree(rootRecordName, maxGenerations = 5, opti
  * Build a descendant tree to a given depth.
  * Returns nested { person, unions: [{ partner, children }] }.
  */
-export async function buildDescendantTree(rootRecordName, maxGenerations = 4) {
+export async function buildDescendantTree(rootRecordName, maxGenerations = 4, options = {}) {
+  const isPublicRecord = visibility(options);
   const db = getAppDataClient().records;
   const root = await db.get(rootRecordName);
   if (!isPublicRecord(root)) return null;
@@ -130,6 +137,7 @@ export async function buildDescendantTree(rootRecordName, maxGenerations = 4) {
  * partners, and children of the displayed family groups.
  */
 export async function buildInteractiveFamilyGraph(rootRecordName, options = {}) {
+  const isPublicRecord = visibility(options);
   const maxAncestorGenerations = options.maxAncestorGenerations ?? 4;
   const maxDescendantGenerations = options.maxDescendantGenerations ?? 1;
   // Persons the user has clicked to expand-in-place: each reveals that person's
@@ -434,7 +442,8 @@ function extractDuplicateYear(value) {
 /**
  * Flat list of all persons (for picker UIs). Sorted by full name.
  */
-export async function listAllPersons({ includePrivate = false } = {}) {
+export async function listAllPersons({ includePrivate = false, onScreen = false } = {}) {
+  const isPublicRecord = visibility({ onScreen });
   const db = getAppDataClient().records;
   const [{ records }, { records: families }, { records: childRelations }] = await Promise.all([
     db.query('Person', { limit: 100000 }),

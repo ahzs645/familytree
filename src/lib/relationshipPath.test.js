@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildRelationshipMatrix, findRelationshipPath, findRelationshipPaths, relationshipLabel } from './relationshipPath.js';
+import { buildRelationshipMatrix, collectRelatives, computeKinshipCoefficient, findRelationshipPath, findRelationshipPaths, relationshipLabel } from './relationshipPath.js';
 
 const mockState = vi.hoisted(() => ({ db: null }));
 
@@ -168,6 +168,82 @@ describe('relationship path discovery', () => {
     expect(matrix.people.map((entry) => entry.id)).toEqual(['a', 'b']);
     expect(matrix.rows[0].cells.map((cell) => cell.label)).toEqual(['Self', 'Sibling']);
     expect(matrix.rows[1].cells.map((cell) => cell.label)).toEqual(['Sibling', 'Self']);
+  });
+});
+
+describe('relationships through marriage and further generations', () => {
+  const household = () => createMockDb([
+    person('greatGrandfather', 'صالح', 0),
+    person('grandfather', 'فارس', 0),
+    person('father', 'ناصر', 0),
+    person('mother', 'هناء', 1),
+    person('secondWife', 'سمر', 1),
+    person('me', 'وليد', 0),
+    person('brother', 'زياد', 0),
+    person('halfBrother', 'مازن', 0),
+    person('brothersWife', 'ريم', 1),
+    person('wife', 'دانة', 1),
+    person('wifesFather', 'بدر', 0),
+    family('f0', 'greatGrandfather', null),
+    family('f1', 'grandfather', null),
+    family('f2', 'father', 'mother'),
+    family('f3', 'father', 'secondWife'),
+    family('f4', 'brother', 'brothersWife'),
+    family('f5', 'me', 'wife'),
+    family('f6', 'wifesFather', null),
+    childRelation('c0', 'f0', 'grandfather'),
+    childRelation('c1', 'f1', 'father'),
+    childRelation('c2', 'f2', 'me'),
+    childRelation('c3', 'f2', 'brother'),
+    childRelation('c4', 'f3', 'halfBrother'),
+    childRelation('c5', 'f6', 'wife'),
+  ]);
+  const label = async (to, options = {}) => (
+    (await findRelationshipPaths('me', to, { localization: { locale: 'ar' }, ...options })).paths[0]?.label
+  );
+
+  it('names in-laws, step-parents and great-grandparents in Arabic', async () => {
+    mockState.db = household();
+    expect(await label('secondWife')).toBe('زوجة الأب');
+    expect(await label('wifesFather')).toBe('حمو');
+    expect(await label('brothersWife')).toBe('زوجة الأخ');
+    expect(await label('greatGrandfather')).toBe('والد الجد');
+    expect(await label('brother')).toBe('أخ شقيق');
+    expect(await label('halfBrother')).toBe('أخ لأب');
+  });
+
+  it('never offers a mother as the father’s wife, or a co-parent as blood', async () => {
+    mockState.db = household();
+    const { paths } = await findRelationshipPaths('me', 'mother', { localization: { locale: 'ar' } });
+    expect(paths[0].label).toBe('أم');
+    expect(paths.map((path) => path.label)).not.toContain('زوجة الأب');
+    expect((await findRelationshipPaths('father', 'mother', { bloodlineOnly: true })).paths).toEqual([]);
+  });
+
+  it('labels a roster of relatives the same way', async () => {
+    mockState.db = household();
+    const relatives = await collectRelatives('me');
+    const labels = Object.fromEntries(relatives.map((entry) => [entry.id, relationshipLabel(entry.steps, 'ar')]));
+    expect(labels).toMatchObject({ halfBrother: 'أخ لأب', secondWife: 'زوجة الأب', wifesFather: 'حمو' });
+  });
+});
+
+describe('computeKinshipCoefficient', () => {
+  it('gives full siblings r = 0.5 and φ = 0.25 when grandparents are recorded', async () => {
+    const records = [
+      person('gf', 'Gerald', 0), person('gm', 'Greta', 1), person('dad', 'Dan', 0), person('mum', 'Mia', 1),
+      person('a', 'Ann', 1), person('b', 'Ben', 0),
+      family('f1', 'gf', 'gm'), family('f2', 'dad', 'mum'),
+      childRelation('c1', 'f1', 'dad'), childRelation('c2', 'f2', 'a'), childRelation('c3', 'f2', 'b'),
+    ];
+    mockState.db = {
+      ...createMockDb(records),
+      query: vi.fn(async (type) => ({ records: records.filter((record) => record.recordType === type) })),
+    };
+    const result = await computeKinshipCoefficient('a', 'b');
+    expect(result.relationshipCoefficient).toBe(0.5);
+    expect(result.kinshipCoefficient).toBe(0.25);
+    expect(result.contributions.map((entry) => entry.ancestorId).sort()).toEqual(['dad', 'mum']);
   });
 });
 

@@ -42,13 +42,15 @@ const FILTER_STACK_CLASS = cn(
  *                button, because a hidden filter that is still on looks like
  *                missing data.
  *
+ *   onReset      clears the filters; offered while any are on
+ *
  * Behaviour: click outside closes, Escape closes and returns focus to the
  * trigger, opening moves focus into the panel.
  *
  * Popover-based controls do not belong in here — a ColumnChooser or report
  * workbench inside this panel is a popover inside a popover.
  */
-export function FiltersMenu({ label, actions = null, children, className, showLabel = false, activeCount = 0 }) {
+export function FiltersMenu({ label, actions = null, children, className, showLabel = false, activeCount = 0, onReset = null }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
@@ -96,7 +98,7 @@ export function FiltersMenu({ label, actions = null, children, className, showLa
         ref={buttonRef}
         variant="secondary"
         size={showLabel ? 'sm' : 'icon'}
-        className={cn('relative', !showLabel && 'h-10 w-10', activeCount > 0 && 'bg-selected text-interactive')}
+        className={cn('relative', showLabel ? 'h-10 fine:h-8' : 'h-10 w-10', activeCount > 0 && 'bg-selected text-interactive')}
         onClick={() => setOpen((value) => !value)}
         aria-label={accessibleLabel}
         aria-haspopup="dialog"
@@ -133,6 +135,9 @@ export function FiltersMenu({ label, actions = null, children, className, showLa
         >
           {actions ? <div className="mb-3 flex flex-wrap items-center gap-2">{actions}</div> : null}
           <div className={FILTER_STACK_CLASS}>{children}</div>
+          {onReset && activeCount > 0 ? (
+            <Button className="mt-3 h-10 w-full" onClick={onReset}>{t('lists.clearFilters')}</Button>
+          ) : null}
         </AnchoredPopover>
       ) : null}
     </div>

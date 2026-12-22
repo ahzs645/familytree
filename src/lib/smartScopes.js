@@ -12,6 +12,7 @@ import { matchesSearchText } from './i18n.js';
 import { refToRecordName } from './recordRef.js';
 import { FIELD_ALIASES, readField, readRef } from './schema.js';
 import { listCustomFilters, runCustomFilter } from './customScopes.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 export const BUILTIN_SCOPES = [
   {
@@ -118,7 +119,7 @@ export const BUILTIN_SCOPES = [
 
 function parseYear(s) {
   if (s == null) return null;
-  const m = String(s).match(/(\d{4})/);
+  const m = gregorianDateText(s).match(/(\d{4})/);
   return m ? parseInt(m[1], 10) : null;
 }
 

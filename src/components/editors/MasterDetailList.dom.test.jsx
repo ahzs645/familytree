@@ -16,15 +16,19 @@
 import React, { useMemo } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 
-vi.mock('../../contexts/LocalizationContext.jsx', () => ({
-  useTranslation: () => ({
+vi.mock('../../contexts/LocalizationContext.jsx', () => {
+  // One `t` for every render, as in the app. A fresh one each time rebuilds the
+  // sections and hides stale-memo bugs in the windowing.
+  const value = {
     t: (key, params = {}) => {
       if (key === 'lists.rowsOfTotal') return `${params.count} of ${params.total} rows`;
       return params.defaultValue ?? key;
     },
-  }),
-}));
+  };
+  return { useTranslation: () => value };
+});
 
 const { MasterDetailList } = await import('./MasterDetailList.jsx');
 const { useListSelection } = await import('../lists/useListSelection.js');
@@ -120,14 +124,17 @@ describe('MasterDetailList without windowing', () => {
     expect(screen.getByText("Add one from a person's timeline")).toBeTruthy();
   });
 
-  it('shows the empty state when a search matches nothing', () => {
+  it('says a search matched nothing, and clears it on request', () => {
     const { container } = render(
       <MasterDetailList items={makeEvents(30)} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} emptyTitle="No events yet" />
     );
     const input = container.querySelector('input[type="search"]');
     act(() => { fireEvent.change(input, { target: { value: 'zzzz' } }); });
-    expect(screen.getByText('No events yet')).toBeTruthy();
+    expect(screen.getByText('lists.noMatchesTitle')).toBeTruthy();
     expect(renderedRows(container).length).toBe(0);
+    // The way out of a search that found nothing is right there.
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'lists.clearFilters' })); });
+    expect(renderedRows(container).length).toBe(30);
   });
 
   it('keeps picking a row and reporting the filtered count', () => {
@@ -343,5 +350,132 @@ describe('MasterDetailList keyboard and accessibility', () => {
     rerender(<MasterDetailList items={makeEvents()} activeId="event-600" onPick={() => {}} renderRow={renderRow} detail={null} />);
     expect(viewport.scrollTop).toBeGreaterThan(0);
     expect(screen.getByText('Event 600')).toBeTruthy();
+  });
+});
+
+/**
+ * The page opens on a record (the shared active person, a deep link), so the
+ * list has to arrive with that row on screen and with Tab able to enter it.
+ * Both failed: the rows are taller than the estimate the first scroll aims
+ * with, and the tab stop's row was never rendered.
+ */
+describe('MasterDetailList opened on a record far down the list', () => {
+  const TALL = 64;
+  let savedScrollTop;
+  let savedOffset;
+  const scrolls = new WeakMap();
+
+  beforeEach(() => {
+    savedScrollTop = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
+    savedOffset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(Element.prototype, 'scrollTop', {
+      configurable: true,
+      get() { return scrolls.get(this) || 0; },
+      set(value) {
+        scrolls.set(this, value);
+        this.dispatchEvent(new Event('scroll'));
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() { return this.getAttribute('role') === 'button' ? TALL : 0; },
+    });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(Element.prototype, 'scrollTop', savedScrollTop);
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', savedOffset);
+  });
+
+  const open = (activeId) => render(
+    <MasterDetailList items={makeEvents()} activeId={activeId} onPick={() => {}} renderRow={renderRow} detail={null} />
+  );
+  const row = (name) => screen.getByText(name).closest('[role="button"]');
+
+  it('gives Tab a row to land on', () => {
+    const { container } = open('event-700');
+    const stops = [...container.querySelectorAll('[role="button"][tabindex="0"]')];
+    expect(stops).toEqual([row('Event 700')]);
+    act(() => { fireEvent.keyDown(stops[0], { key: 'ArrowDown' }); });
+    expect(document.activeElement).toBe(row('Event 701'));
+  });
+
+  it('scrolls until the row is really on screen, not where the estimate put it', () => {
+    const { container } = open('event-700');
+    const viewport = container.querySelector('[data-list-viewport]');
+    // Where the row is, from what is laid out above it.
+    let top = 0;
+    const list = row('Event 700').closest('[role="list"]');
+    for (const node of list.children) {
+      if (node.contains(row('Event 700'))) break;
+      top += node.getAttribute('aria-hidden') ? parseFloat(node.style.height) : TALL;
+    }
+    expect(top).toBeGreaterThanOrEqual(viewport.scrollTop);
+    expect(top + TALL).toBeLessThanOrEqual(viewport.scrollTop + VIEWPORT_H);
+  });
+
+  it('leaves the position alone once the user has scrolled', () => {
+    const { container } = open('event-700');
+    const viewport = container.querySelector('[data-list-viewport]');
+    act(() => {
+      fireEvent.wheel(viewport);
+      viewport.scrollTop = 1200;
+    });
+    expect(viewport.scrollTop).toBe(1200);
+  });
+});
+
+describe('MasterDetailList on a phone', () => {
+  beforeEach(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
+    });
+  });
+
+  function Phone({ onPick = () => {} }) {
+    const items = useMemo(() => makeEvents(5), []);
+    const ids = useMemo(() => items.map((item) => item.id), [items]);
+    const selection = useListSelection(ids);
+    return (
+      <MemoryRouter>
+        <MasterDetailList
+          title="Events"
+          items={items}
+          activeId="event-1"
+          onPick={onPick}
+          renderRow={renderRow}
+          detail={<div>detail pane</div>}
+          selection={selection}
+          bulkBar={<SelectionBar selection={selection} />}
+        />
+      </MemoryRouter>
+    );
+  }
+  const SelectionBar = ({ selection, onDone }) => <button type="button" onClick={onDone}>{`done with ${selection.count}`}</button>;
+
+  it('shows the list, then the record in its place, and a way back', () => {
+    const onPick = vi.fn();
+    const { container } = render(<Phone onPick={onPick} />);
+    expect(screen.queryByText('detail pane')).toBe(null);
+    act(() => { fireEvent.click(screen.getByText('Event 3')); });
+    expect(onPick).toHaveBeenCalledWith('event-3');
+    expect(screen.getByText('detail pane')).toBeTruthy();
+    expect(renderedRows(container)).toHaveLength(0);
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Events' })); });
+    expect(renderedRows(container)).toHaveLength(5);
+  });
+
+  it('has no checkboxes until selecting is turned on, and then a tap selects', () => {
+    const { container } = render(<Phone />);
+    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'lists.more' })); });
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'lists.selectMode' })); });
+    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(5);
+    act(() => { fireEvent.click(screen.getByText('Event 3')); });
+    expect(screen.queryByText('detail pane')).toBe(null);
+    act(() => { fireEvent.click(screen.getByText('done with 1')); });
+    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+    expect(screen.queryByText(/done with/)).toBe(null);
   });
 });

@@ -14,12 +14,13 @@ import { eventTypeLabel } from '../lib/catalogs.js';
 import { formatEventDate } from '../utils/formatDate.js';
 import { BdiText, LtrText } from '../components/BdiText.jsx';
 import { PageTitle } from '../components/ui/PageTitle.jsx';
+import { gregorianDateText } from '../lib/genealogyDate.js';
 
 const CATEGORY_STORAGE_KEY = 'worldHistory.enabledCategories';
 const RANGE_PADDING_YEARS = 20;
 
 function yearOf(s) {
-  const m = String(s || '').match(/(\d{4})/);
+  const m = gregorianDateText(s).match(/(\d{4})/);
   return m ? parseInt(m[1], 10) : null;
 }
 

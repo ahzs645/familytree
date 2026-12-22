@@ -270,6 +270,13 @@ export function formatDecimal(value, localization = getCurrentLocalization(), ma
   return formatNumber(value, localization, { maximumFractionDigits });
 }
 
+/** A moment (ms, ISO text or Date) in the reader's calendar and digits; '' if it is not one. */
+export function formatDateTime(value, localization = getCurrentLocalization(), options = { dateStyle: 'medium', timeStyle: 'short' }) {
+  const date = value instanceof Date ? value : new Date(value ?? NaN);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(localeWithExtensions(localization), options).format(date);
+}
+
 /**
  * Join a list into a phrase the way the locale writes one — "Poland, Lebanon
  * and Ireland" in English, "بولندا ولبنان وإيرلندا" in Arabic. Building these

@@ -29,8 +29,19 @@ import {
   VIEWER_OPTIONS_STORAGE_KEY,
   VIEWER_OPTIONS_VERSION,
 } from './constants.js';
+import { MOBILE_MEDIA_QUERY } from '../../../lib/useIsMobile.js';
 
-function defaultViewerOptions() {
+/**
+ * How much of the family opens by default. A phone is about 450 units wide at
+ * a size where names can be read, which is a couple and its four parents; the
+ * wider screen has room for aunts and uncles and one generation more.
+ */
+const EXTENT = {
+  compact: { ancestorGenerations: 2, descendantGenerations: 1, siblingGenerations: 0 },
+  wide: { ancestorGenerations: 3, descendantGenerations: 2, siblingGenerations: 1 },
+};
+
+export function defaultViewerOptions({ compact = false } = {}) {
   return {
     version: VIEWER_OPTIONS_VERSION,
     appearanceMode: 'app',
@@ -40,8 +51,7 @@ function defaultViewerOptions() {
     personImageStyle: 'round',
 
     // Generations (drives layout traversal depth)
-    ancestorGenerations: 4,
-    descendantGenerations: 6,
+    ...(compact ? EXTENT.compact : EXTENT.wide),
 
     // Layout & spacing (multipliers; 1.0 = native default look)
     generationDirection: 'topToBottom',
@@ -50,11 +60,10 @@ function defaultViewerOptions() {
     parentsChildrenSpacing: 1.1, // native default (decompiled config)
     partnerSpacing: 1.0,
     branchSpacing: 1.0,
-    siblingGenerations: 4,
-    // Native TreeBuilderConfiguration defaults (decompiled): ancestors start
-    // minifying at level 3, descendants at level 2, reciprocal scaling.
-    ancestorScaleStartLevel: 3,
-    descendantScaleStartLevel: 2,
+    // Reciprocal scaling (1/2, 1/3…) starts beyond the generations that open by
+    // default, so nothing is drawn too small to read before anyone asks for more.
+    ancestorScaleStartLevel: 4,
+    descendantScaleStartLevel: 3,
     siblingMinification: 0,
     otherSiblingMinification: 0,
     personWidth: 1.0,
@@ -84,19 +93,19 @@ function defaultViewerOptions() {
 
     // Connections
     connectionThickness: 1.0,
-    connectionColorMode: 'byGenerationLight',
+    connectionColorMode: 'calm',
     connectionCustomColor: '#7b5af6',
 
-    // Generation Bands — defaults match the Mac Flat viewer aesthetic
+    // Generation Bands
     generationBandStyle: 'pedestalProminent', // native default mode 5 (decompiled config)
-    generationBandColorMode: 'macPink',
+    generationBandColorMode: 'calm',
     generationBandCustomColor: DEFAULT_GENERATION_BAND_CUSTOM_COLOR,
     generationBandOpacity: 0.62,
     generationBandsFullWidth: true,
     generationBandsShowBirthDates: true,
     generationBandsShowGenerations: true,
     generationBandsSegmentByPedigree: true,
-    keepLabelsVisible: false,
+    keepLabelsVisible: true,
 
     // Camera — "Top Down, tilted" (orthographic, pitch -49.5°). Flatter than
     // topDownSlight so the generation depth-stagger reads as nested/overlapping
@@ -126,13 +135,12 @@ function defaultViewerOptions() {
     // Selection behavior
     liftPersonsOnMouseOver: true,
     enlargeNameBadgesOnMouseOver: true,
-    autoSelectInsertedObjects: true,
     scrollSelectedToVisible: true,
   };
 }
 
-export function readInitialViewerOptions() {
-  const fallback = defaultViewerOptions();
+export function readInitialViewerOptions({ compact = isCompactScreen() } = {}) {
+  const fallback = defaultViewerOptions({ compact });
   if (typeof window === 'undefined') return fallback;
   try {
     const raw = window.localStorage.getItem(VIEWER_OPTIONS_STORAGE_KEY);
@@ -145,7 +153,40 @@ export function readInitialViewerOptions() {
   }
 }
 
-function migrateAndValidate(parsed, fallback) {
+function isCompactScreen() {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.(MOBILE_MEDIA_QUERY)?.matches);
+}
+
+export function persistViewerOptions(options) {
+  try {
+    window.localStorage.setItem(VIEWER_OPTIONS_STORAGE_KEY, JSON.stringify(options));
+  } catch {
+    // Persisting viewer preferences is optional.
+  }
+}
+
+// What v10 stored for someone who never touched these options. The whole
+// record is written on first use, so a stored value equal to the old default is
+// not a choice: v11 moves it to the new one and leaves everything else alone.
+const V10_DEFAULTS = {
+  ancestorGenerations: 4,
+  descendantGenerations: 6,
+  siblingGenerations: 4,
+  ancestorScaleStartLevel: 3,
+  descendantScaleStartLevel: 2,
+  connectionColorMode: 'byGenerationLight',
+  generationBandColorMode: 'macPink',
+  keepLabelsVisible: false,
+};
+
+function migrateAndValidate(stored, fallback) {
+  const parsed = { ...stored };
+  if ((Number(parsed.version) || 0) < 11) {
+    for (const [key, value] of Object.entries(V10_DEFAULTS)) {
+      if (parsed[key] === value) parsed[key] = fallback[key];
+    }
+  }
+
   // Migrate legacy camera mode ids.
   const migratedCameraMode = LEGACY_CAMERA_MODE_MAP[parsed.cameraMode] || parsed.cameraMode;
 
@@ -170,7 +211,7 @@ function migrateAndValidate(parsed, fallback) {
     personImageStyle: pickFrom(PERSON_IMAGE_STYLES, parsed.personImageStyle, fallback.personImageStyle),
 
     ancestorGenerations: clampInt(parsed.ancestorGenerations, MIN_GENERATIONS, MAX_ANCESTOR_GENERATIONS, fallback.ancestorGenerations),
-    descendantGenerations: clampInt(parsed.descendantGenerations, MIN_GENERATIONS, MAX_DESCENDANT_GENERATIONS, fallback.descendantGenerations),
+    descendantGenerations: clampInt(parsed.descendantGenerations, 0, MAX_DESCENDANT_GENERATIONS, fallback.descendantGenerations),
 
     generationDirection: pickFrom(GENERATION_DIRECTIONS, parsed.generationDirection, fallback.generationDirection),
     boxAlignment: pickFrom(BOX_ALIGNMENTS, parsed.boxAlignment, fallback.boxAlignment),
@@ -241,7 +282,6 @@ function migrateAndValidate(parsed, fallback) {
 
     liftPersonsOnMouseOver: pickBool(parsed.liftPersonsOnMouseOver, fallback.liftPersonsOnMouseOver),
     enlargeNameBadgesOnMouseOver: pickBool(parsed.enlargeNameBadgesOnMouseOver, fallback.enlargeNameBadgesOnMouseOver),
-    autoSelectInsertedObjects: pickBool(parsed.autoSelectInsertedObjects, fallback.autoSelectInsertedObjects),
     scrollSelectedToVisible: pickBool(parsed.scrollSelectedToVisible, fallback.scrollSelectedToVisible),
   };
 }

@@ -1,44 +1,87 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { useSettings } from '../SettingsContext.jsx';
-import { Field, Grid, Panel, SettingsSelect, Switch } from '../sharedUI.jsx';
+import { Group, SelectRow, SwitchRow } from '../sharedUI.jsx';
+import { Button } from '../../ui/Button.jsx';
 import { APP_FUNCTIONS } from '../../../lib/functionCatalog.js';
+import { PERSON_EVENT_TYPES, localizeTypeOptions } from '../../../lib/catalogs.js';
+import { DIRECTION_OPTIONS, NUMBERING_SYSTEM_OPTIONS, SUPPORTED_LOCALES } from '../../../lib/i18n.js';
+import { destinationName } from '../destinationName.js';
+
+const NO_EVENT = '';
 
 export default function GeneralPanel() {
-  const { prefs, update, theme, setTheme, t } = useSettings();
+  const { prefs, update, exportPrefs, importPrefs, reset, t } = useSettings();
+  const fileRef = useRef(null);
+  const { applyDefaultEvents, defaultEventType } = prefs.editControllers;
+  const eventOptions = localizeTypeOptions(PERSON_EVENT_TYPES).map((type) => ({ value: type.id, label: type.label }));
+
   return (
-    <Panel title={t('settingsPage.general.panel')}>
-      <Grid>
-        <Field label={t('settingsPage.general.theme')}>
-          <SettingsSelect
-            value={theme}
-            onChange={setTheme}
-            options={[
-              // 'system' is the persisted default (see ThemeContext's
-              // normalizeThemePreference), so it leads the list: the control
-              // opens on its own default instead of falling through to the
-              // Select placeholder, and the way back to "follow the OS" sits in
-              // a fixed, predictable spot once a user has picked light or dark.
-              { value: 'system', label: t('settingsPage.general.themeSystem', { defaultValue: 'System' }) },
-              { value: 'light', label: t('settingsPage.general.themeLight') },
-              { value: 'dark', label: t('settingsPage.general.themeDark') },
-            ]}
+    <>
+      <Group title={t('settingsPage.general.languageGroup')}>
+        <SelectRow
+          label={t('settingsPage.formats.language')}
+          value={prefs.localization.locale}
+          onChange={(value) => update('localization', 'locale', value)}
+          options={SUPPORTED_LOCALES.map((locale) => ({ value: locale.value, label: locale.nativeLabel }))}
+        />
+        <SelectRow
+          label={t('settingsPage.general.digits')}
+          value={prefs.localization.numberingSystem}
+          onChange={(value) => update('localization', 'numberingSystem', value)}
+          options={NUMBERING_SYSTEM_OPTIONS.map((option) => ({ value: option.value, label: t(`constants.numberingSystem.${option.value}`) }))}
+        />
+        <SelectRow
+          label={t('settingsPage.general.readingDirection')}
+          value={prefs.localization.direction}
+          onChange={(value) => update('localization', 'direction', value)}
+          options={DIRECTION_OPTIONS.map((option) => ({ value: option.value, label: t(`constants.direction.${option.value}`) }))}
+        />
+      </Group>
+
+      <Group title={t('settingsPage.general.workingGroup')}>
+        <SelectRow
+          label={t('settingsPage.general.continuePage')}
+          hint={t('settingsPage.general.continuePageHint')}
+          value={prefs.general.startRoute}
+          onChange={(value) => update('general', 'startRoute', value)}
+          options={APP_FUNCTIONS.filter((item) => !item.unavailable && item.to !== '/').map((item) => ({ value: item.to, label: destinationName(item, t) }))}
+        />
+        <SelectRow
+          label={t('settingsPage.general.newPersonEvent')}
+          hint={t('settingsPage.general.newPersonEventHint')}
+          value={applyDefaultEvents ? defaultEventType : NO_EVENT}
+          onChange={(value) => {
+            if (value) update('editControllers', 'defaultEventType', value);
+            update('editControllers', 'applyDefaultEvents', value !== NO_EVENT);
+          }}
+          options={[{ value: NO_EVENT, label: t('settingsPage.none') }, ...eventOptions]}
+        />
+        <SwitchRow
+          label={t('settingsPage.general.askBeforeDelete')}
+          hint={t('settingsPage.general.askBeforeDeleteHint')}
+          checked={prefs.general.confirmDeletes}
+          onChange={(value) => update('general', 'confirmDeletes', value)}
+        />
+      </Group>
+
+      <Group title={t('settingsPage.general.fileGroup')} description={t('settingsPage.general.fileGroupHint')}>
+        <div className="flex flex-wrap gap-2">
+          <Button size="md" onClick={exportPrefs}>{t('settingsPage.general.downloadSettings')}</Button>
+          <Button size="md" onClick={() => fileRef.current?.click()}>{t('settingsPage.general.loadSettings')}</Button>
+          <Button size="md" variant="destructiveOutline" onClick={reset}>{t('settingsPage.general.resetSettings')}</Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            aria-label={t('settingsPage.general.loadSettings')}
+            onChange={(event) => {
+              importPrefs(event.target.files?.[0]);
+              event.target.value = '';
+            }}
           />
-        </Field>
-        <Field label={t('settingsPage.general.startView')}>
-          <SettingsSelect
-            value={prefs.general.startRoute}
-            onChange={(value) => update('general', 'startRoute', value)}
-            options={APP_FUNCTIONS.filter((item) => !item.unavailable).map((item) => ({
-              value: item.to,
-              label: t(`appFunctions.${item.to}`, { defaultValue: item.label }),
-            }))}
-          />
-        </Field>
-        <Switch label={t('settingsPage.general.confirmDeletes')} checked={prefs.general.confirmDeletes} onChange={(value) => update('general', 'confirmDeletes', value)} />
-        <Switch label={t('settingsPage.general.autoSaveEditors')} checked={prefs.general.autoSaveEditors} onChange={(value) => update('general', 'autoSaveEditors', value)} />
-        <Switch label={t('settingsPage.general.showPrivateRecords')} checked={prefs.general.showPrivateRecords} onChange={(value) => update('general', 'showPrivateRecords', value)} />
-        <Switch label={t('settingsPage.general.compactLists')} checked={prefs.general.compactLists} onChange={(value) => update('general', 'compactLists', value)} />
-      </Grid>
-    </Panel>
+        </div>
+      </Group>
+    </>
   );
 }

@@ -22,6 +22,7 @@ import {
   eventDescription,
   eventReportRow,
   eventTypeLabel as eventTypeLabelOf,
+  formatCoefficient,
   genderLabel,
   getAppDataClient,
   lifeSpanLabel,
@@ -261,7 +262,7 @@ export async function buildKinshipRosterReport(recordName, options = {}) {
   const rows = relatives
     .map((entry) => ({
       name: nameOf(entry.person),
-      relation: relationshipLabel(entry.steps),
+      relation: relationshipLabel(entry.steps, options.localization),
       span: lifeSpanLabel(entry.person),
       depth: entry.steps.length - 1,
     }))
@@ -302,6 +303,7 @@ export async function buildKinshipReport(recordA, recordB, options = {}) {
     maxDepth,
     bloodlineOnly: lineType !== 'any',
     excludeNonBiological: lineType === 'biological',
+    ...(options.localization ? { localization: options.localization } : {}),
   };
   const { paths } = await findRelationshipPaths(recordA, recordB, { ...pathOptions, maxPaths: 1 });
   const path = paths[0] || null;
@@ -333,7 +335,8 @@ export async function buildKinshipReport(recordA, recordB, options = {}) {
   if (options.showCoefficients === false) return report;
   const coefficient = await computeKinshipCoefficient(recordA, recordB);
   if (coefficient) {
-    report.blocks.push(block.paragraph(`Relationship coefficient: ${formatCoefficient(coefficient.relationshipCoefficient)}; kinship coefficient: ${formatCoefficient(coefficient.kinshipCoefficient)}.`));
+    report.blocks.push(block.paragraph(`Coefficient of relationship (r): ${formatCoefficient(coefficient.relationshipCoefficient)}`));
+    report.blocks.push(block.paragraph(`Coefficient of kinship (φ): ${formatCoefficient(coefficient.kinshipCoefficient)}`));
     if (coefficient.contributions.length > 0) {
       report.blocks.push(
         block.table(
@@ -651,9 +654,4 @@ export async function buildNarrativeReport(recordName, generations = 4, options 
     await appendCitationsSection(report, citationTargetsForContext(ctx));
   }
   return report;
-}
-
-function formatCoefficient(value) {
-  if (!Number.isFinite(value)) return '';
-  return `${(value * 100).toFixed(value < 0.01 ? 3 : 2)}%`;
 }

@@ -10,6 +10,7 @@
  * the person-only modes (gender / birth year / age / uniform) are computed
  * directly from the person summary so they also work on non-tree charts.
  */
+import { gregorianDateText } from '../../lib/genealogyDate.js';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -38,7 +39,7 @@ function rampColor(t) {
 }
 
 function yearOf(dateValue) {
-  const match = String(dateValue || '').match(/-?\d{3,4}/);
+  const match = gregorianDateText(dateValue).match(/-?\d{3,4}/);
   return match ? parseInt(match[0], 10) : null;
 }
 

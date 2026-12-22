@@ -291,6 +291,19 @@ export class LocalDatabase {
     await db[STORE_META].put({ key, value });
   }
 
+  /** Every metadata entry as a plain `{ key: value }` object. */
+  async getAllMeta() {
+    const db = await this.open();
+    const rows = await db[STORE_META].toArray();
+    return Object.fromEntries(rows.map((row) => [row.key, row.value]));
+  }
+
+  /** Write several metadata entries together, leaving the others alone. */
+  async setManyMeta(entries) {
+    const db = await this.open();
+    await db[STORE_META].bulkPut(Object.entries(entries || {}).map(([key, value]) => ({ key, value })));
+  }
+
   // -- Family Tree Specific Queries --
 
   async getPersonBirthEvents(personRecordName) {

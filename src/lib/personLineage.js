@@ -1,4 +1,5 @@
-import { Gender, NO_NAME, personSummary } from '../models/index.js';
+import { Gender, personSummary } from '../models/index.js';
+import { isNoName } from './noName.js';
 import { compareStrings, matchesSearchText, normalizeSearchText } from './i18n.js';
 import { readRef } from './schema.js';
 
@@ -33,7 +34,7 @@ export function buildPersonLineage(records = [], families = [], childRelations =
     // "No name recorded" placeholder, which would otherwise leak the literal
     // word "No" into lineage chains and search text.
     const full = String(summary?.fullName || '').trim();
-    if (!full || full === NO_NAME) return '';
+    if (isNoName(full)) return '';
     return full.split(/\s+/)[0] || '';
   };
   const gender = (personId) => personSummary(peopleById.get(personId))?.gender;

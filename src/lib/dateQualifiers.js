@@ -19,6 +19,8 @@
  *   _DateParser_EraAD / _EraBC           — AD; BC
  */
 
+import { arabicQualifiersToGedcom } from './dateWords.js';
+
 export const PREFIX = Object.freeze({
   NONE: '',
   ABT: 'ABT',
@@ -83,7 +85,7 @@ function normalizePrefixToken(token) {
 export function parseQualifiedDate(raw) {
   const empty = { prefix: '', date1: '', date2: '', era: '', phrase: '' };
   if (raw == null) return empty;
-  let s = String(raw).trim();
+  let s = arabicQualifiersToGedcom(raw);
   if (!s) return empty;
 
   let phrase = '';
@@ -94,10 +96,10 @@ export function parseQualifiedDate(raw) {
   }
 
   let era = '';
-  const eraMatch = s.match(/\s+(BC|BCE|AD|CE)$/i);
+  const eraMatch = s.match(/\s+(BC|BCE|B\.C\.?|AD|A\.D\.?|CE)$/i);
   if (eraMatch) {
     const tag = eraMatch[1].toUpperCase();
-    era = (tag === 'BC' || tag === 'BCE') ? ERA.BC : ERA.AD;
+    era = tag.startsWith('B') ? ERA.BC : ERA.AD;
     s = s.slice(0, eraMatch.index).trim();
   }
 

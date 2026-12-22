@@ -65,12 +65,12 @@
     "birthAndDeath": "Birth and death",
     "day": "Day",
     "death": "Death",
-    "emptyHint": "No birth or death dates with month and day match the current filters.",
-    "emptyTitle": "No anniversaries",
+    "emptyHint": "Anyone with a full birth or death date, day and month included, shows up here.",
+    "emptyTitle": "No anniversaries yet",
     "filterType": "Type",
     "loading": "Loading anniversaries...",
     "month": "Month",
-    "monthDay": "Month/Day",
+    "monthDay": "Day",
     "months": {
       "1": "January",
       "2": "February",
@@ -87,17 +87,21 @@
     },
     "openPerson": "Open person",
     "person": "Person",
-    "personScope": "Person scope",
+    "personScope": "People",
     "searchPlaceholder": "Search anniversaries...",
     "subtitle": "Birth and death anniversaries with month/day filtering and readable years.",
-    "title": "Anniversary List",
+    "title": "Anniversaries",
     "type": "Type",
     "year": "Year",
-    "yearsAgo": "Years Ago",
+    "yearsAgo": "Years ago",
     "yearsAgoValue": {
-      "one": "{count} yr",
-      "other": "{count} yrs"
-    }
+      "one": "{shown} year",
+      "other": "{shown} years"
+    },
+    "dayOfMonth": "Day of the month",
+    "anyDay": "Any day",
+    "unknownYear": "Year unknown",
+    "upcoming": "Next to come first"
   },
   "app": {
     "loadingView": "Loading view...",
@@ -114,7 +118,7 @@
       "downloading": "Downloading family tree…",
       "failedTitle": "Could not import that family tree",
       "importAction": "Import",
-      "importBody": "The data is imported into this browser only — it is never uploaded anywhere.",
+      "importBody": "The file is saved in this browser only. It is not uploaded anywhere.",
       "importing": "Importing records…",
       "replaceBody": "This will replace the family tree currently stored in this browser.",
       "retry": "Try again",
@@ -741,10 +745,10 @@
     "title": "Saved Charts"
   },
   "commandPalette": {
-    "ariaLabel": "Command palette",
+    "ariaLabel": "Find a person or page",
     "empty": "No matches.",
-    "footer": "Up/down to navigate - Enter to run - Esc to close",
-    "placeholder": "Type a command or page name..."
+    "footer": "Up and down to move, Enter to open, Esc to close",
+    "placeholder": "Find a person or page"
   },
   "common": {
     "add": "Add",
@@ -806,7 +810,7 @@
       "islamic-umalqura": "Islamic Umm al-Qura"
     },
     "direction": {
-      "auto": "Auto",
+      "auto": "Same as the language",
       "ltr": "Left to right",
       "rtl": "Right to left"
     },
@@ -833,7 +837,7 @@
     "numberingSystem": {
       "arab": "Arabic-Indic digits",
       "arabext": "Extended Arabic-Indic digits",
-      "auto": "Locale default",
+      "auto": "Same as the language",
       "latn": "Latin digits"
     },
     "plausibility": {
@@ -843,7 +847,9 @@
       "lifespan-over-120": "Lifespan over N years",
       "marriage-too-young": "Marriage under age N",
       "parent-too-old": "Parent over age N",
-      "parent-too-young": "Parent under age N"
+      "parent-too-young": "Parent under age N",
+      "event-outside-lifespan": "Event before birth or after death",
+      "birth-order-mismatch": "Children out of birth order"
     },
     "vitalMarker": {
       "arabic-labels": "Arabic labels",
@@ -935,7 +941,8 @@
       "Similar author": "Similar author",
       "Similar birth place": "Similar birth place",
       "Similar names": "Similar names",
-      "Similar title": "Similar title"
+      "Similar title": "Similar title",
+      "Same father and grandfather names": "Same father and grandfather names"
     },
     "scan": "Scan",
     "scanning": "Scanning…",
@@ -1045,8 +1052,9 @@
       "lockedHint": "Record is locked. Unlock it before editing.",
       "unlocked": "Unlocked",
       "unlockedHint": "Lock this record to prevent accidental edits.",
-      "lockAction": "Lock Record",
-      "unlockAction": "Unlock Record"
+      "lockAction": "Lock against edits",
+      "unlockAction": "Unlock Record",
+      "unlockShort": "Unlock"
     },
     "mode": {
       "alwaysEdit": "Always open editors in Edit mode",
@@ -1123,7 +1131,7 @@
       },
       "markedPrivate": "Marked as Private",
       "media": "Media",
-      "milkKinship": "Milk Kinship / الرضاعة",
+      "milkKinship": "Milk kinship",
       "nameGender": "Name & Gender",
       "namePlaceholder": "Name",
       "nameType": "Name type",
@@ -1211,7 +1219,14 @@
         "partner": "Pick the existing person to set as a partner below.",
         "child": "Pick the existing person to add as a child below."
       }
-    }
+    },
+    "unsavedShort": "Not saved",
+    "pickRecord": "Pick one from the list to see it here.",
+    "unlockBeforeSaving": "Unlock it before saving.",
+    "unlockBeforeDeleting": "Unlock it before deleting.",
+    "deleteNamedConfirm": "Delete “{name}”?",
+    "changedOn": "Changed {date}",
+    "createdOn": "Added {date}"
   },
   "exportPage": {
     "backup": {
@@ -1221,10 +1236,16 @@
     },
     "clearReview": "Clear review",
     "contacts": {
-      "choose": "Choose CSV or vCard…",
+      "choose": "Choose a contacts file",
       "description": "Import CSV or vCard contacts as new person records. This is the browser equivalent of MacFamilyTree contact import.",
-      "picker": "Pick from device contacts…",
-      "title": "Contacts import"
+      "picker": "Pick from this device",
+      "title": "Contacts",
+      "body": "Add people to this tree from an address book file (.vcf or .csv).",
+      "none": "There are no contacts in this file.",
+      "imported": {
+        "one": "{formatted} person added",
+        "other": "{formatted} people added"
+      }
     },
     "currentRecords": "Currently {formatted} records.",
     "gedcomExport": {
@@ -1407,26 +1428,67 @@
       "rootPerson": "Root person",
       "title": "Subtree export / remove"
     },
-    "title": "Import & Export",
+    "title": "Import and export",
     "undo": {
-      "action": "Undo merge",
+      "action": "Undo",
       "canceled": "Undo canceled.",
       "confirm": "Undo this merge? Records it overwrote are restored, records it added are removed, and records it deleted come back.",
       "description": "Reverse a merge you did not want: records it overwrote are restored, records it added are removed, and records it deleted come back.",
       "done": "Undone: {restored} records restored, {removed} removed, {reinstated} put back.",
-      "lastMerge": "Last merge: {source} · {when} · {count} records affected",
+      "lastMerge": "{source}, {when}: {count} records affected",
       "nothingToUndo": "No merge left to undo.",
-      "title": "Undo merge",
+      "title": "Undo the last merge",
       "unavailable": "That merge can no longer be undone."
+    },
+    "format": "File format",
+    "formats": {
+      "ged": {
+        "title": "GEDCOM (.ged)",
+        "body": "Opens in every family tree program. Without pictures."
+      },
+      "gdz": {
+        "title": "GEDCOM with pictures (.gdz)",
+        "body": "For newer programs that read GedZip."
+      },
+      "mftpkg": {
+        "title": "Package for this app (.mftpkg)",
+        "body": "Everything, with pictures. Best for a relative who also uses this app."
+      },
+      "json": {
+        "title": "Backup file (.json)",
+        "body": "Everything in one plain file, to keep safe or restore later."
+      },
+      "dot": {
+        "title": "Diagram (.dot)",
+        "body": "People and links for Graphviz and other drawing tools."
+      }
+    },
+    "living": {
+      "label": "Living people",
+      "all": "Include with all details",
+      "mask": "Include names only",
+      "omit": "Leave out",
+      "everyone": "This file includes living people with all their details."
+    },
+    "download": "Download",
+    "downloaded": "File downloaded",
+    "failed": "That did not work: {message}",
+    "nothingOpen": "Open or import a tree first.",
+    "shared": {
+      "title": "Shared tree",
+      "body": "Look at a tree someone sent you as a link.",
+      "open": "Open a link",
+      "prompt": "Paste the link you were sent",
+      "invalid": "This is not a link to a shared tree. Paste the whole link."
     }
   },
   "factsList": {
     "action": "Action",
     "allTypes": "All types",
     "date": "Date",
-    "datePlaceholder": "YYYY or text",
-    "emptyHint": "No PersonFact rows match the current filters.",
-    "emptyTitle": "No facts",
+    "datePlaceholder": "A year, for example 1931",
+    "emptyHint": "Facts such as eye colour, phone number or tribe are added on a person's page.",
+    "emptyTitle": "No facts yet",
     "fact": "Fact",
     "factType": "Fact type",
     "loading": "Loading facts...",
@@ -1435,20 +1497,21 @@
     "noValue": "No value",
     "openPerson": "Open person",
     "person": "Person",
-    "personScope": "Person scope",
+    "personScope": "People",
     "searchPlaceholder": "Search facts...",
     "subtitle": "Report-compatible person facts with type and date filtering.",
-    "title": "Facts List",
-    "value": "Value"
+    "title": "Facts",
+    "value": "Value",
+    "dateContains": "Date contains"
   },
   "families": {
-    "emptyHint": "Family rows appear here once partner records have been linked or imported.",
-    "emptyTitle": "No families",
+    "emptyHint": "A family joins two partners and their children. Add one here, or link partners from a person's page.",
+    "emptyTitle": "No families yet",
     "family": "Family",
     "familyId": "Family ID",
-    "familyScope": "Family scope",
+    "familyScope": "Smart filter",
     "loading": "Loading families...",
-    "marriageDate": "Marriage Date",
+    "marriageDate": "Marriage date",
     "newFamily": "New family",
     "noDate": "No date",
     "openFamily": "Open family",
@@ -1457,7 +1520,14 @@
     "searchPlaceholder": "Search families...",
     "subtitle": "Dedicated family list matching partner-pair and marriage data.",
     "title": "Families",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "children": "Children",
+    "childrenCount": {
+      "one": "{shown} child",
+      "other": "{shown} children"
+    },
+    "partnersUnknown": "Partners not recorded",
+    "marriedOn": "Married {date}"
   },
   "familyTreeView": {
     "divorced": "Divorced {date}",
@@ -1470,7 +1540,8 @@
     "pickPerson": "Pick a person to view their family tree.",
     "siblings": "Siblings",
     "spouses": "Spouses",
-    "subject": "Subject"
+    "subject": "Subject",
+    "noSiblings": "No siblings recorded."
   },
   "gender": {
     "female": "Female",
@@ -1712,7 +1783,7 @@
     "treeActions": "More actions for {name}"
   },
   "import": {
-    "body": "Drop a .mftpkg folder, .mftsql file, SQLite database, GEDCOM .ged/.uged/.uged16, GedZip .zip, or .json export. Data is stored locally in your browser's IndexedDB and never leaves your device.",
+    "body": "Drop a file anywhere on this page, or choose one.",
     "done": "Done!",
     "encodingBody": "The encoding of “{name}” could not be detected automatically. Pick the encoding that makes the preview readable.",
     "encodingCharTag": "The file declares CHAR “{tag}”, which is not a recognised encoding.",
@@ -1723,7 +1794,7 @@
     "imported": "Imported {count} records",
     "loadingImporter": "Loading importer…",
     "loadingSqlite": "Loading SQLite engine…",
-    "noDbOrGedcom": "No database or GEDCOM file found in that folder.",
+    "noDbOrGedcom": "There is no MacFamilyTree or GEDCOM file in that folder.",
     "parsing": "Parsing family tree data…",
     "parsingJson": "Parsing JSON…",
     "reading": "Reading file…",
@@ -1735,10 +1806,91 @@
       "one": "Review {count} GEDCOM import issue →",
       "other": "Review {count} GEDCOM import issues →"
     },
-    "savingDb": "Saving to IndexedDB…",
-    "scanning": "Scanning package folder…",
-    "srHint": "You can also drop a folder containing a GEDCOM file plus its associated media files.",
-    "title": "Import family tree"
+    "savingDb": "Saving…",
+    "scanning": "Reading the folder…",
+    "srHint": "Choose a MacFamilyTree package folder, or a folder with a GEDCOM file and its pictures.",
+    "title": "Import family tree",
+    "target": {
+      "title": "Where should this file go?",
+      "subtitle": {
+        "one": "{file}: {formatted} record",
+        "other": "{file}: {formatted} records"
+      },
+      "new": "Add as a new tree",
+      "newHint": "“{tree}” is saved first. You can switch between your trees at any time.",
+      "merge": "Merge into “{tree}”",
+      "mergeHint": "Adds what is new. Where both have the same record with different details, you choose which to keep.",
+      "replace": "Replace “{tree}”",
+      "replaceHint": {
+        "one": "Deletes the {formatted} record in it now.",
+        "other": "Deletes the {formatted} records in it now."
+      },
+      "nameLabel": "Name of the new tree",
+      "newAction": "Add tree",
+      "mergeAction": "Merge",
+      "replaceAction": "Replace tree",
+      "replaceConfirmTitle": "Replace this tree?",
+      "replaceConfirm": "Everything in “{tree}” will be deleted and replaced by the file. This cannot be undone."
+    },
+    "error": {
+      "empty": "There is no family tree in this file. Nothing was changed.",
+      "gedcomBlocked": "This GEDCOM file has errors, and your settings only allow files without any. First error: {message}",
+      "quota": "This browser is out of storage space. Delete a saved tree you no longer need, then try again.",
+      "json": "This file is damaged or is not a backup.",
+      "legacyMft": "Old .mft files cannot be opened here. In MacFamilyTree, save the tree as .mftpkg or export it as GEDCOM, then import that file.",
+      "noTreeInZip": "There is no family tree inside this ZIP file.",
+      "unsupported": "This file type cannot be imported. Use MacFamilyTree (.mftpkg, .mftsql), GEDCOM (.ged), GedZip (.zip, .gdz) or a backup (.json).",
+      "remoteUnreachable": "That address could not be reached. The site may be offline, or it may not allow other sites to read its files.",
+      "remoteStatus": "The site did not return the file (error {status}).",
+      "remoteTooLarge": "The file is too large ({size}). The limit is {limit}."
+    },
+    "importAnyway": "Import anyway",
+    "chooseFile": "Choose a file",
+    "chooseFolder": "Choose a folder",
+    "merged": {
+      "one": "{formatted} record added or updated",
+      "other": "{formatted} records added or updated"
+    },
+    "canceled": "Nothing was imported.",
+    "dropNow": "Drop to import",
+    "formats": "MacFamilyTree (.mftpkg, .mftsql), GEDCOM (.ged), GedZip (.zip, .gdz) or a backup (.json). Files stay in this browser.",
+    "review": {
+      "title": "What could not be read",
+      "subtitle": {
+        "one": "{formatted} record was read. Check the lines below.",
+        "other": "{formatted} records were read. Check the lines below."
+      },
+      "continue": "Continue",
+      "errors": "Errors ({formatted})",
+      "warnings": "Warnings ({formatted})",
+      "line": "Line {line}",
+      "more": "{formatted} more",
+      "clean": "Everything in the file was read.",
+      "counts": {
+        "INDI": "People",
+        "FAM": "Families",
+        "SOUR": "Sources",
+        "NOTE": "Notes",
+        "OBJE": "Media",
+        "unsupportedEvents": "Unknown events",
+        "customTags": "Tags of another app"
+      }
+    },
+    "issue": {
+      "unsupported-top-level-record": "A “{refs}” record was skipped. This app has no place for it.",
+      "duplicate-xref": "Two records share the number {refs}.",
+      "unsupported-event-tag": "An event of the unknown type “{refs}” was skipped.",
+      "unresolved-xref": "A link points to {refs}, which is not in the file.",
+      "missing-head": "The file has no header. It may be incomplete.",
+      "missing-trailer": "The file has no end mark. It may be cut off.",
+      "media-resource-matching": "The file mentions pictures or documents. They are included only when they come in the same ZIP or folder.",
+      "custom-tags": "Details written by another app were skipped: {refs}",
+      "unsupported-tags-summary": "These kinds of details were skipped: {refs}",
+      "gedcom-syntax": "This line is not valid GEDCOM and was skipped.",
+      "excessive-level": "This line is nested unusually deep.",
+      "level-jump": "This line skips a level, so it may be attached to the wrong record.",
+      "orphan-continuation": "This continued text belongs to no record and was skipped."
+    }
   },
   "interactiveTree": {
     "addBrother": "Add Brother",
@@ -1830,7 +1982,36 @@
     "showNavigation": "Show navigation",
     "showPeople": "Show person list",
     "treeMenu": "Tree menu",
-    "zoom": "Zoom"
+    "zoom": "Zoom",
+    "canvasLabel": "Family tree. Arrow keys move between people, Enter centres the tree on one.",
+    "moreViews": "More views",
+    "viewHint": {
+      "sun": "Descendants in rings",
+      "canvas": "Everyone in rows, with groups",
+      "details": "Relatives and events as text"
+    },
+    "jumpTo": "Go to a person",
+    "fullScreen": "Full screen",
+    "exitFullScreen": "Exit full screen",
+    "fewer": "Fewer: {name}",
+    "moreOf": "More: {name}",
+    "hint": "Press a person to see their details. Press twice to centre the tree on them.",
+    "details": "Details",
+    "isFocus": "Centre of the tree",
+    "makeFocus": "Centre on them",
+    "addRelative": "Add relative",
+    "moreActions": "More actions",
+    "openPerson": "Open profile",
+    "openFamily": "Open family",
+    "familyLink": "Family",
+    "brothersAndSisters": "Brothers and sisters",
+    "maybeDuplicate": "Possible duplicate",
+    "noRelatives": "No relatives recorded for this person.",
+    "noDescendants": "No descendants recorded for this person.",
+    "deletePersonTitle": "Delete person",
+    "deletePersonMessage": "Delete {name}? They are removed from their families. Their descendants are kept.",
+    "deleteFamilyTitle": "Delete family",
+    "deleteFamilyMessage": "Delete this family? The relationship and its events are removed. The parents and children are kept."
   },
   "labels": {
     "Important": "Important",
@@ -1876,17 +2057,17 @@
   "lists": {
     "assignLabel": "Assign label",
     "citationFootnotes": "Footnotes",
-    "citationFull": "Full Citations Style",
+    "citationFull": "Full",
     "citationPictureSize": "Pictures Size",
     "citationPictures": "Pictures",
     "citationReferencedEntries": "Referenced Entries",
-    "citationShort": "Short Citations Style",
+    "citationShort": "Short",
     "citationSourceCitationNotes": "Source Citation Notes",
     "citationSourceNotes": "Source Notes",
     "citationSourceRepository": "Source Repository",
     "citationText": "Text",
     "citations": "Citations",
-    "citationsMode": "Citations Mode",
+    "citationsMode": "Citation style",
     "clear": "Clear",
     "close": "Close",
     "columns": "Columns",
@@ -1949,7 +2130,7 @@
       "year": "Year"
     },
     "general": "General",
-    "hidePrivate": "Hide Information marked as Private",
+    "hidePrivate": "Leave out private entries",
     "infoBirthDate": "Birth Date",
     "infoBirthPlace": "Birth Place",
     "infoDeathDate": "Death Date",
@@ -1959,15 +2140,15 @@
     "infoLifespan": "Lifespan",
     "infoName": "Name",
     "infoRecordId": "Record ID",
-    "informationColumn": "Information Column {index}",
+    "informationColumn": "Column {index}",
     "langArabic": "Arabic",
     "langEnglish": "English",
     "langHebrew": "Hebrew",
     "langSystem": "System default",
     "list": "List",
-    "localization": "Localization",
+    "localization": "Language",
     "noLabels": "No labels yet",
-    "noRows": "No rows",
+    "noRows": "Nothing here yet",
     "orientation": "Orientation",
     "orientationLandscape": "Landscape",
     "orientationPortrait": "Portrait",
@@ -1976,7 +2157,7 @@
     "paperA4": "A4",
     "paperLegal": "Legal",
     "paperLetter": "Letter",
-    "personPictureColumn": "Separate Column for Person Picture",
+    "personPictureColumn": "Leave space for a picture",
     "personsWithoutLastName": "Persons without Last Name",
     "picture": "Picture",
     "preview": "Preview",
@@ -1987,8 +2168,8 @@
     "rowsCount": "{count} rows · {language}",
     "rowsOfTotal": "{count} of {total} rows",
     "rowsTotal": "{count} rows",
-    "rowsWithCitations": "{count} rows · {language} · {mode} citations",
-    "saveReport": "Save Report",
+    "rowsWithCitations": "{count} rows · {language} · Citations: {mode}",
+    "saveReport": "Web page (HTML)",
     "selectAll": "Select all",
     "selectNone": "Select none",
     "selectRow": "Select row",
@@ -1997,7 +2178,7 @@
       "other": "{count} selected"
     },
     "separateNameComponents": "Separate Columns for Name Components",
-    "separateSections": "Separate Sections",
+    "separateSections": "Group by first letter",
     "share": "Share",
     "sizeLarge": "Large",
     "sizeMedium": "Medium",
@@ -2007,13 +2188,13 @@
     "smartMissingDates": "Missing dates",
     "smartNone": "No Smart Filter",
     "smartPrivate": "Private records",
-    "sortAscending": "Sort Ascending",
+    "sortAscending": "Ascending order",
     "sortBirthDate": "By Birth Date",
     "sortCurrent": "Current sort",
     "sortLastName": "By Last Name",
     "sortRecordId": "By Record ID",
     "sorting": "Sorting",
-    "sourceCitations": "Source Citations",
+    "sourceCitations": "Include source citations",
     "style": "Style",
     "styleComfortable": "Comfortable rows",
     "styleCompact": "Compact rows",
@@ -2026,23 +2207,45 @@
     "themePresentation": "Presentation",
     "unknownGroup": "Unspecified",
     "filters": "Filters",
-    "filtersActive": "{label}, {count} active"
+    "filtersActive": "{label}, {count} active",
+    "entries": {
+      "one": "{shown} entry",
+      "other": "{shown} entries"
+    },
+    "shownOfTotal": "{shown} of {total}",
+    "more": "More actions",
+    "selectMode": "Select several",
+    "selectHint": "Tap the ones you want",
+    "selectDone": "Done",
+    "selectNamed": "Select {name}",
+    "exportHeading": "Export and print",
+    "exportCsv": "Spreadsheet (CSV)",
+    "exportJson": "Data file (JSON)",
+    "previewReport": "View as a report",
+    "reportOptions": "Report options",
+    "backToRows": "Back to the list",
+    "noMatchesTitle": "Nothing matches",
+    "noMatchesHint": "Try other words, or clear the search and filters.",
+    "clearFilters": "Clear filters",
+    "sortAscendingAction": "Sort ascending",
+    "sortDescendingAction": "Sort descending",
+    "rowDetails": "Shown in each row"
   },
   "marriageList": {
-    "emptyHint": "Family rows appear here once partner records have been imported or created.",
-    "emptyTitle": "No marriages",
+    "emptyHint": "Marriages show up here once two partners are linked.",
+    "emptyTitle": "No marriages yet",
     "family": "Family",
     "familyId": "Family ID",
-    "familyScope": "Family scope",
+    "familyScope": "Smart filter",
     "loading": "Loading marriage list...",
-    "marriageDate": "Marriage Date",
+    "marriageDate": "Marriage date",
     "noDate": "No date",
     "openFamily": "Open family",
     "partner1": "Partner 1",
     "partner2": "Partner 2",
     "searchPlaceholder": "Search partners or dates...",
     "subtitle": "Report-compatible list of family partner pairs and marriage dates.",
-    "title": "Marriage List",
+    "title": "Marriages",
     "unknown": "Unknown"
   },
   "mediaManager": {
@@ -2256,19 +2459,19 @@
     }
   },
   "merge": {
-    "apply": "Apply merge",
-    "assetCollisions": "Asset collisions ({count})",
+    "apply": "Merge",
+    "assetCollisions": "Files in both ({count})",
     "bulk": "Bulk:",
-    "bulkKeepBoth": "Keep both all",
-    "bulkKeepCurrent": "Keep current all",
-    "bulkUseIncoming": "Use incoming all",
+    "bulkKeepBoth": "Keep both for all",
+    "bulkKeepCurrent": "Keep all current",
+    "bulkUseIncoming": "Use all incoming",
     "current": "Current",
-    "defaultWarning": "Every row below is set to \"Keep current\", so applying now keeps your values and discards all {count} incoming changes. Choose \"Use incoming all\" to take them instead.",
+    "defaultWarning": "“Keep current” is chosen for every record, so all {count} incoming changes would be dropped.",
     "deleteAll": "Delete all here too",
     "deletedBy": "deleted by {author}",
     "deletionsFound": {
-      "one": "{count} record was deleted in the other copy.",
-      "other": "{count} records were deleted in the other copy."
+      "one": "{formatted} record was deleted in the other copy.",
+      "other": "{formatted} records were deleted in the other copy."
     },
     "deletionsHeading": "Deleted in the other copy ({count})",
     "deletionsHint": "These records still exist here. Nothing is removed unless you tick it.",
@@ -2276,26 +2479,27 @@
     "editedByOn": "Changed by {author} · {date}",
     "editedOn": "Changed {date}",
     "field": "Field",
-    "footerCounts": "Kept current: {existing} · Used incoming: {incoming} · Kept both: {rename}",
+    "footerCounts": "Current {existing} · Incoming {incoming} · Both {rename}",
     "footerDeletions": "Deleting: {count}",
     "incoming": "Incoming",
     "incomingFrom": "Incoming ({author})",
     "keepAll": "Keep all",
     "newRecords": {
-      "one": "{count} new record will be added automatically.",
-      "other": "{count} new records will be added automatically."
+      "one": "{formatted} new record will be added.",
+      "other": "{formatted} new records will be added."
     },
     "resolution": {
-      "keepBoth": "Keep both (rename)",
+      "keepBoth": "Keep both",
       "keepCurrent": "Keep current",
       "useIncoming": "Use incoming"
     },
     "resolutionFor": "Resolution for {record}",
     "subtitle": {
-      "one": "{count} record already exists with different values.",
-      "other": "{count} records already exist with different values."
+      "one": "{formatted} record is in both, with different details.",
+      "other": "{formatted} records are in both, with different details."
     },
-    "title": "Resolve merge conflicts"
+    "title": "Which details do you want to keep?",
+    "onlyInternal": "Only internal data differs."
   },
   "eventEditor": {
     "address": "Address",
@@ -2306,7 +2510,7 @@
     "eventFallback": "Event",
     "familyEvent": "Family event",
     "familyEvents": "Family events",
-    "kind": "Record kind",
+    "kind": "About",
     "personEvent": "Person event",
     "personEvents": "Person events",
     "place": "Place",
@@ -2321,10 +2525,25 @@
       "renameEverywhere": "Rename place",
       "title": "Create new place or rename current one?"
     },
-    "subject": "Subject",
+    "subject": "Person or family",
     "time": "Time",
     "type": "Type",
-    "unlockBeforeSave": "Unlock this event before saving."
+    "unlockBeforeSave": "Unlock this event before saving.",
+    "events": "Events",
+    "allEvents": "All events",
+    "search": "Search events",
+    "newPersonEvent": "New event for a person",
+    "newFamilyEvent": "New event for a family",
+    "relatedMedia": "Pictures and files",
+    "typeHint": "Pick one or type your own.",
+    "placeDetail": "Exact spot",
+    "placeDetailPlaceholder": "Building, plot or room",
+    "private": "Private: leave out of charts and reports",
+    "linkNotFound": "The event this link points to is not in this tree.",
+    "deleteConfirm": "Delete this event?",
+    "deleteTitle": "Delete event",
+    "emptyTitle": "No events yet",
+    "emptyHint": "Births, moves, jobs, weddings: anything with a date or a place."
   },
   "nav": {
     "actions": "Actions",
@@ -2359,7 +2578,7 @@
     "groupPeople": "People",
     "groupPlacesEvents": "Places & Events",
     "groupQuality": "Quality",
-    "groupResearch": "Sources & Research",
+    "groupResearch": "Research",
     "groupSettings": "Settings & Data",
     "groupViewsReports": "Views & Reports",
     "heritageTree": "Heritage Tree",
@@ -2399,7 +2618,7 @@
     "sources": "Sources",
     "statistics": "Statistics",
     "stories": "Stories",
-    "subtree": "Subtree",
+    "subtree": "Part of the tree",
     "templates": "Templates",
     "todos": "ToDos",
     "tree": "Tree",
@@ -2414,17 +2633,36 @@
     "more": "More",
     "primary": "Main navigation",
     "lightMode": "Light mode",
-    "darkMode": "Dark mode"
+    "darkMode": "Dark mode",
+    "groupFamily": "Family",
+    "groupExplore": "Explore",
+    "groupManage": "Manage",
+    "setGroups": "Groups and lineages",
+    "setMaps": "Maps",
+    "setOnline": "Online records",
+    "setHealth": "Data health",
+    "setShare": "Share and back up",
+    "setCustomise": "Customise"
   },
   "newPerson": {
     "confirmBody": "This creates an empty person record in your tree, ready to edit.",
     "confirmTitle": "Add a new person?",
-    "create": "Create person",
+    "create": "Add person",
     "createFailed": "Could not create person.",
     "createFailedTitle": "Could not create person",
     "creating": "Creating new person…",
     "linking": "Linking to anchor person…",
-    "wait": "Hold on a moment…"
+    "wait": "Hold on a moment…",
+    "dateUnknown": "Unknown",
+    "title": {
+      "father": "Father of {name}",
+      "mother": "Mother of {name}",
+      "partner": "Partner of {name}",
+      "son": "Son of {name}",
+      "daughter": "Daughter of {name}",
+      "brother": "Brother of {name}",
+      "sister": "Sister of {name}"
+    }
   },
   "onboarding": {
     "back": "Back",
@@ -2573,7 +2811,7 @@
     "relationshipReferencePlaceholder": "Choose reference person...",
     "milkFather": "Milk father",
     "milkKinship": "Milk kinship",
-    "milkKinshipHeading": "Milk Kinship / الرضاعة",
+    "milkKinshipHeading": "Milk kinship",
     "missingBirth": "Missing birth date",
     "missingDeath": "Missing death date",
     "newPerson": "New person",
@@ -2598,7 +2836,8 @@
     "summary": "{visible} of {total}",
     "unknownPartner": "Unknown partner",
     "unnamedGroup": "No name recorded",
-    "withPartner": "With"
+    "withPartner": "With",
+    "openProfile": "Open profile"
   },
   "plausibilityList": {
     "action": "Action",
@@ -2615,13 +2854,13 @@
     "loading": "Running plausibility checks...",
     "low": "Low",
     "medium": "Medium",
-    "message": "Message",
+    "message": "What looks wrong",
     "open": "Open",
-    "record": "Record",
+    "record": "Name",
     "recordType": "Record Type",
-    "rule": "Rule",
+    "rule": "Kind of problem",
     "searchPlaceholder": "Search warnings...",
-    "severity": "Severity",
+    "severity": "How serious",
     "severityHigh": "high",
     "severityLow": "low",
     "severityMedium": "medium",
@@ -2686,7 +2925,7 @@
     "associateDate": "Associate relation date",
     "associatePerson": "Associate person",
     "associateType": "Associate relation type",
-    "attachNow": "Attach now",
+    "attachNow": "Attach",
     "attribution": "Attribution",
     "certaintyAxis": {
       "evidenceQuality": "Evidence",
@@ -2712,39 +2951,53 @@
     "dateOptional": "Date (optional)",
     "detach": "Detach",
     "detachHint": "Detach this citation. The source record will not be deleted.",
-    "entryImageRemove": "★ Entry image — remove",
-    "entryImageRemoveHint": "Stop using this picture as the entry image.",
-    "entryImageUse": "Use as entry image",
-    "entryImageUseHint": "Use this picture as the profile/entry image.",
+    "entryImageRemove": "Main picture",
+    "entryImageRemoveHint": "Stop using this as the main picture",
+    "entryImageUse": "Make main picture",
+    "entryImageUseHint": "Show this picture next to the name",
     "evidenceConfidence": "Evidence confidence",
     "lineage": {
-      "batch": "Batch",
+      "batch": "Added by",
       "citation": "Citation",
       "event": "event",
-      "loading": "Loading lineage…",
+      "loading": "Loading…",
       "source": "Source",
-      "target": "Target",
-      "timeline": "Timeline",
-      "title": "Citation lineage",
+      "target": "Cited for",
+      "timeline": "What happened to it",
+      "title": "Where this citation came from",
       "transcriptionPresent": "Transcription present",
       "unknownOperation": "unknown",
-      "unknownOrigin": "Legacy / unknown origin"
+      "unknownOrigin": "It was here before changes were tracked.",
+      "operation": {
+        "unknown": "Not recorded",
+        "manualEdit": "Edited by hand",
+        "duplicateMerge": "Merging duplicates",
+        "mftpkgImport": "MacFamilyTree import",
+        "gedcomImport": "GEDCOM import"
+      },
+      "eventType": {
+        "created": "Added",
+        "edited": "Edited",
+        "detached": "Removed",
+        "imported": "Imported",
+        "rewritten": "Moved while merging duplicates"
+      }
     },
     "mediaRecord": "Media record",
     "mediaType": "Media type",
     "newAssociateDate": "New associate relation date",
     "newAssociatePerson": "New associate person",
     "newAssociateType": "New associate relation type",
-    "noInfluential": "No influential persons",
-    "noInfluentialHint": "Attach witnesses, friends, neighbors, or other associated people.",
-    "noMedia": "No media attached",
-    "noMediaHint": "Attach media records to this entry.",
-    "noNotes": "No notes present",
-    "noNotesHint": "Add notes directly from this editor.",
-    "noReferencedEntries": "No referenced entries present",
-    "noReferencedEntriesHint": "Add entries assigned to this source.",
-    "noSourceCitations": "No source citations",
-    "noSourceCitationsHint": "Attach sources that document this entry.",
+    "noInfluential": "No associated people",
+    "noInfluentialHint": "Add witnesses, friends, neighbours or anyone else who mattered.",
+    "noMedia": "No media",
+    "noMediaHint": "No pictures or files attached yet.",
+    "noNotes": "No notes",
+    "noNotesHint": "No notes yet.",
+    "noReferencedEntries": "Nothing cites this source",
+    "noReferencedEntriesHint": "Nothing cites this source yet.",
+    "noSourceCitations": "No sources",
+    "noSourceCitationsHint": "Nothing backs this up yet. Attach the source it came from.",
     "noteText": "Note text",
     "noteTitle": "Note title",
     "page": "Page",
@@ -2766,7 +3019,20 @@
     "stageNote": "Stage note",
     "stageRemoval": "Stage removal",
     "transcription": "Transcription / excerpt",
-    "viewLineage": "View lineage"
+    "viewLineage": "History",
+    "missingRecord": "Record not found",
+    "addNote": "Add note",
+    "confidenceUnset": "Confidence not set",
+    "evidenceDetails": "Transcription and quality",
+    "certainty": {
+      "Derivative": "Copy or transcript",
+      "Original": "Original",
+      "Secondary": "Second-hand",
+      "Primary": "First-hand",
+      "Negative": "Missing where expected",
+      "Indirect": "Implied",
+      "Direct": "Stated outright"
+    }
   },
   "relations": {
     "Brother": "Brother",
@@ -2815,7 +3081,8 @@
       "story-report": "Story Report",
       "timeline-report": "Timeline Report",
       "today-report": "Today Report",
-      "todo-list": "ToDo List"
+      "todo-list": "ToDo List",
+      "related-couples": "Marriages Between Relatives"
     },
     "categories": {
       "analysis": "Analysis",
@@ -2869,7 +3136,8 @@
       "story-report": "Prints a selected story with metadata, sections, and related people, families, events, and media.",
       "timeline-report": "Orders all person and family events by date.",
       "today-report": "Shows recorded births and deaths that match a given month and day, with how many years ago.",
-      "todo-list": "Lists ToDo records with status, priority, due date, and description."
+      "todo-list": "Lists ToDo records with status, priority, due date, and description.",
+      "related-couples": "Lists couples who share a recorded ancestor, how they are related, and the inbreeding coefficient of their children."
     },
     "load": "Load...",
     "newBook": "New book: Family Reports",
@@ -3143,7 +3411,20 @@
       "stillInDatabase": "Still in Database",
       "add": "Add",
       "change": "Change",
-      "delete": "Delete"
+      "delete": "Delete",
+      "couplesExamined": "Couples examined",
+      "relatedCouples": "Related couples",
+      "husband": "Husband",
+      "wife": "Wife",
+      "wifeRelationship": "Wife’s Relationship to Husband",
+      "commonAncestor": "Common Ancestor",
+      "commonAncestors": "Common Ancestors",
+      "childrenInbreeding": "Children’s Inbreeding Coefficient (F)",
+      "coefficientRelationship": "Coefficient of relationship (r)",
+      "coefficientKinship": "Coefficient of kinship (φ)",
+      "distanceA": "Distance A",
+      "distanceB": "Distance B",
+      "contribution": "Contribution"
     },
     "theme": "Theme",
     "title": "Title",
@@ -3182,6 +3463,15 @@
       "stopSpeaking": "Stop speaking",
       "readAloud": "Read this report aloud",
       "contentOptions": "Report content"
+    },
+    "relatedCouples": {
+      "aboutFigures": "About These Figures",
+      "bloodOnly": "Only blood ties count. Adoptive, step and foster links are left out.",
+      "lowerBounds": "The coefficients are lower bounds. Ancestors who are missing from the tree, or hidden as private, could make a couple more closely related than shown.",
+      "notAdvice": "This report describes what is recorded in the tree. It is not medical or religious advice.",
+      "none": "No couples with a recorded common ancestor were found.",
+      "milkTitle": "Milk Kinship Between Spouses",
+      "milkNote": "Milk kinship is recorded between these spouses. It is listed for information and does not change the coefficient."
     }
   },
   "research": {
@@ -3371,7 +3661,7 @@
   },
   "placeLookup": {
     "actions": {
-      "lookupPlace": "Look Up Place"
+      "lookupPlace": "Find on the map"
     },
     "batch": {
       "ariaLabel": "Batch place lookup",
@@ -3386,7 +3676,7 @@
       "matchedMessage": "{coordinates} — {name}",
       "noMatch": "No match found.",
       "noMatchCount": "{count} without matches",
-      "open": "Find Missing Coordinates…",
+      "open": "Find missing coordinates…",
       "openHint": "Review candidates for places that do not have coordinates",
       "recordMissing": "The place record is missing.",
       "run": "Review {count} places",
@@ -3482,15 +3772,15 @@
   "simpleCrud": {
     "delete": "Delete",
     "deleteConfirm": "Delete this record?",
-    "deleteTitle": "Delete record",
-    "empty": "No {type} records yet.",
-    "new": "+ New",
+    "deleteTitle": "Delete",
+    "empty": "Nothing here yet",
+    "new": "New",
     "noSelection": "No {type} selected.",
     "save": "Save",
     "saveFailed": "Could not save the record.",
     "saved": "Saved",
     "saving": "Saving…",
-    "search": "Search…"
+    "search": "Search"
   },
   "templatesPage": {
     "deleteUnusedConfirm": "Delete this unused template key?",
@@ -3681,7 +3971,22 @@
       "theme": "Theme",
       "themeDark": "Dark",
       "themeLight": "Light",
-      "themeSystem": "System"
+      "themeSystem": "System",
+      "languageGroup": "Language",
+      "digits": "Digits",
+      "readingDirection": "Reading direction",
+      "workingGroup": "Working in the tree",
+      "continuePage": "Page to continue on",
+      "continuePageHint": "Where the button on the home page takes you.",
+      "newPersonEvent": "Event added to each new person",
+      "newPersonEventHint": "Ready for you to fill in the date and place.",
+      "askBeforeDelete": "Ask before deleting a record",
+      "askBeforeDeleteHint": "Deleting several records, or a whole tree, always asks.",
+      "fileGroup": "Settings file",
+      "fileGroupHint": "Carry these settings to another browser. The file holds no family data.",
+      "downloadSettings": "Download settings",
+      "loadSettings": "Load settings",
+      "resetSettings": "Reset all settings"
     },
     "history": {
       "categories": "Categories (comma-separated)",
@@ -3690,7 +3995,7 @@
       "yearsAfter": "Years shown after death",
       "yearsBefore": "Years shown before birth"
     },
-    "imported": "Imported",
+    "imported": "Settings loaded",
     "integrations": {
       "customUrl": "Custom Search URL",
       "defaultFsTask": "Default FamilySearch Task",
@@ -3777,10 +4082,10 @@
       "threshold": "Living Person Threshold (years)"
     },
     "reset": "Reset",
-    "resetConfirm": "Reset application preferences?",
+    "resetConfirm": "Put every setting back to its default? Your family tree is not affected.",
     "resetOk": "Reset",
-    "resetStatus": "Reset",
-    "resetTitle": "Reset preferences",
+    "resetStatus": "Settings are back to their defaults",
+    "resetTitle": "Reset settings",
     "save": "Save",
     "saved": "Saved",
     "subtitle": "Shared defaults for local editing, display, exports, and function shortcuts.",
@@ -3810,6 +4115,292 @@
       "footer": "These preferences track the Athara-inspired cases: couple virtual nodes, multi-generation spouse placement, in-law positioning, single-parent children, and relationship cycle protection.",
       "panel": "Tree layout safeguards",
       "singleParentFallback": "Single-parent Couple Fallback"
+    },
+    "savedAsYouGo": "Changes are saved as you make them",
+    "sectionsLabel": "Settings sections",
+    "saveFailed": "That change could not be saved. Your browser may be out of storage.",
+    "importFailed": "That file is not a settings file from this app.",
+    "none": "None",
+    "years": "years",
+    "sections": {
+      "general": {
+        "name": "General",
+        "about": "Language, what happens when you delete, settings file"
+      },
+      "names-dates": {
+        "name": "Names and dates",
+        "about": "Name order, surnames, date style"
+      },
+      "appearance": {
+        "name": "Appearance",
+        "about": "Light or dark, colour, lists, menu"
+      },
+      "arabic-islamic": {
+        "name": "Arabic and Islamic",
+        "about": "Calendar, life years, Arabic event names"
+      },
+      "charts-reports": {
+        "name": "Charts and reports",
+        "about": "Paper, margins, background"
+      },
+      "maps-media": {
+        "name": "Maps and media",
+        "about": "Map style, offline places, slideshow"
+      },
+      "privacy-sharing": {
+        "name": "Privacy and sharing",
+        "about": "Living and private people, files"
+      },
+      "data-checks": {
+        "name": "Data checks",
+        "about": "Which mistakes to look for"
+      },
+      "connections": {
+        "name": "Connections",
+        "about": "Web search and FamilySearch"
+      }
+    },
+    "sampleName": {
+      "title": "Dr.",
+      "first": "Maria",
+      "middle": "Eleanor",
+      "last": "García",
+      "suffix": "Jr."
+    },
+    "names": {
+      "group": "Names",
+      "display": "Name order",
+      "displayHint": "Used in lists, the tree, charts and reports.",
+      "surnames": "Surnames",
+      "surnamesHint": "For scripts with capital letters. What you typed is not changed.",
+      "case": {
+        "as-entered": "As entered",
+        "upper": "ALL CAPITALS",
+        "title": "Capital first letter"
+      },
+      "sort": "Sort names by",
+      "additional": "Other names after the name",
+      "additionalHint": "Shown in the tree and in charts."
+    },
+    "dates": {
+      "group": "Dates",
+      "style": "Date style",
+      "styles": {
+        "auto": "Short, as my language writes it",
+        "long": "Month written in full",
+        "day-first": "Numbers, day first",
+        "month-first": "Numbers, month first",
+        "iso": "Numbers, year first"
+      }
+    },
+    "look": {
+      "group": "Look",
+      "theme": "Light or dark",
+      "themes": {
+        "system": "Same as this device",
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "accent": "Accent colour",
+      "accentReset": "Use the default",
+      "compact": "Compact lists",
+      "compactHint": "More rows on the screen, with less space between them."
+    },
+    "menu": {
+      "group": "Pages in the menu",
+      "description": "Hide pages you never use or make some bold. Starred pages are listed under Favorites. A hidden page still opens from its address and from search.",
+      "star": "Star {name}",
+      "inMenu": "{name} in the menu",
+      "states": {
+        "normal": "Shown",
+        "bold": "Bold",
+        "hidden": "Hidden"
+      },
+      "top": "Top of the menu",
+      "other": "Other pages"
+    },
+    "arabic": {
+      "calendar": "Show dates in",
+      "calendarHint": "For dates with a month. The dates you recorded are not changed.",
+      "lifeYears": "Birth and death years",
+      "lifeYearsHint": "Beside names in lists, the tree, charts and reports.",
+      "namesGroup": "Names of events and facts",
+      "arabicTypes": "Always in Arabic",
+      "arabicTypesHint": "Writes types such as birth, burial or marriage contract in Arabic whatever language the app is in."
+    },
+    "print": {
+      "pageGroup": "Paper",
+      "pageGroupHint": "What a new report, book or chart starts with. You can still change each one.",
+      "paper": "Paper size",
+      "papers": {
+        "a4": "A4",
+        "letter": "US Letter",
+        "legal": "US Legal"
+      },
+      "reportsGroup": "Reports and books",
+      "orientation": "Orientation",
+      "orientations": {
+        "portrait": "Portrait",
+        "landscape": "Landscape"
+      },
+      "margin": "Margin",
+      "marginHint": "From 24 to 96 pixels; 96 is an inch (2.5 cm).",
+      "background": "Background",
+      "backgrounds": {
+        "none": "White",
+        "soft": "Soft grey",
+        "sepia": "Old paper"
+      },
+      "chartsGroup": "Charts",
+      "chartTheme": "Charts are",
+      "chartThemeHint": "For charts whose own theme is set to automatic.",
+      "chartThemes": {
+        "auto": "Same as the app",
+        "light": "Always light",
+        "dark": "Always dark"
+      }
+    },
+    "mapsMedia": {
+      "mapsGroup": "Maps",
+      "style": "Map style",
+      "styles": {
+        "auto": "Follow light or dark",
+        "positron": "Light",
+        "voyager": "Coloured",
+        "dark": "Dark"
+      },
+      "labels": "Place names on the map",
+      "clustering": "Group pins that are close together",
+      "clusteringHint": "On maps with 60 pins or more.",
+      "zoom": "Zoom for one place",
+      "zoomHint": "1 shows the world, 18 a street.",
+      "batch": "Places looked up at once",
+      "batchHint": "When you find coordinates for many places. The map service allows one a second.",
+      "slideshowGroup": "Slideshow",
+      "slideshowHint": "How a new slideshow starts.",
+      "interval": "Time for each picture",
+      "seconds": "seconds",
+      "show": "Show",
+      "kinds": {
+        "all": "Everything",
+        "MediaPicture": "Pictures",
+        "MediaPDF": "PDF files",
+        "MediaURL": "Web links",
+        "MediaAudio": "Audio",
+        "MediaVideo": "Video"
+      },
+      "fit": "Picture size",
+      "fits": {
+        "contain": "Fit the whole picture",
+        "cover": "Fill the screen",
+        "actual": "Actual size"
+      },
+      "background": "Background",
+      "backgrounds": {
+        "dark": "Dark",
+        "light": "Light",
+        "soft": "Soft"
+      },
+      "captions": "Show captions",
+      "details": "Show dates and linked people",
+      "loop": "Start again at the end",
+      "shuffle": "Random order"
+    },
+    "offline": {
+      "group": "Place search without internet",
+      "description": "Lists of place names can be kept in this browser. They come from a server you or your society runs; without one, place search uses the internet.",
+      "server": "Server address",
+      "regions": {
+        "africa": "Africa",
+        "asia": "Asia",
+        "europe": "Europe",
+        "north-america": "North America",
+        "south-america": "South America",
+        "oceania": "Oceania"
+      },
+      "size": "{size} MB",
+      "installed": "In this browser, {size} MB",
+      "download": "Download",
+      "downloading": "Downloading…",
+      "downloadFailed": "This list could not be downloaded. Check the server address.",
+      "loadFailed": "The saved lists could not be read.",
+      "removeTitle": "Remove place names",
+      "removeConfirm": "Remove the place names of {name} from this browser? Your family tree is not affected."
+    },
+    "sharing": {
+      "screenGroup": "On this screen",
+      "showPrivate": "Show private people in the tree",
+      "showPrivateHint": "Also as relatives on a person’s page. Charts and exported files still leave them out.",
+      "shareGroup": "In what you share",
+      "shareGroupHint": "For GEDCOM files and list reports. A website has its own choice when you publish it.",
+      "living": "Living people",
+      "livingChoices": {
+        "include": "Include them fully",
+        "names": "Names only, no dates",
+        "omit": "Leave them out"
+      },
+      "threshold": "Count as living for",
+      "thresholdHint": "Years after birth when no death is recorded.",
+      "omitPrivate": "Leave private records out of list reports",
+      "omitPrivateHint": "GEDCOM files never contain them.",
+      "filesGroup": "Files",
+      "csv": "Spreadsheet (CSV) separator",
+      "csvHint": "Choose semicolon if Excel puts everything in one column.",
+      "gedcomProblems": "A GEDCOM file with problems",
+      "gedcomProblemsHint": "What happens when you import one.",
+      "gedcomModes": {
+        "review": "Import unless it is broken",
+        "lenient": "Import what can be read",
+        "strict": "Refuse it"
+      },
+      "gedcomText": "GEDCOM text encoding",
+      "gedcomTextHint": "Change this only if names come in with wrong letters."
+    },
+    "checks": {
+      "group": "Look for these mistakes",
+      "description": "Used on the Plausibility page and in its report.",
+      "open": "Run the checks",
+      "rules": {
+        "death-before-birth": "Died before being born",
+        "lifespan-over-120": "Lived too long",
+        "birth-year-suspicious": "Born before the year 1000",
+        "marriage-too-young": "Married too young",
+        "parent-too-young": "Parent too young",
+        "parent-too-old": "Parent too old",
+        "child-after-parent-death": "Child born after a parent died",
+        "event-outside-lifespan": "Event before birth or after death",
+        "birth-order-mismatch": "Children in a different order than their birth dates"
+      },
+      "limits": {
+        "maxLifespan": "Longest life",
+        "minMarriageAge": "Youngest age at marriage",
+        "minParentAge": "Youngest age at a child’s birth",
+        "maxParentAge": "Oldest age at a child’s birth"
+      }
+    },
+    "connections": {
+      "webGroup": "Web search",
+      "webGroupHint": "Where the Web Search page looks first.",
+      "site": "Search on",
+      "anotherSite": "Another site",
+      "address": "Search address",
+      "addressHint": "Write {first}, {last}, {name} or {year} where they belong; the person’s details replace them.",
+      "newTab": "Open results in a new tab",
+      "familySearchHint": "What the FamilySearch page starts with.",
+      "task": "Kind of task",
+      "tasks": {
+        "match-review": "Matching people",
+        "record-match-review": "Matching records",
+        "picture-review": "Pictures",
+        "ordinance-review": "Ordinances",
+        "sync-review": "Differences to copy"
+      },
+      "people": "People listed",
+      "peopleChoices": {
+        "all": "Everyone",
+        "unmatched": "Not matched yet",
+        "matched": "Already matched"
+      }
     }
   },
   "smartScopes": {
@@ -3842,7 +4433,7 @@
     "dueDate": "Due date",
     "duplicateRisk": "Duplicate risk",
     "id": "Family ID",
-    "label": "Sort profile",
+    "label": "Sort by",
     "marriageDate": "Marriage date",
     "missingDateLabel": "Missing dates",
     "ordinance": "Ordinance",
@@ -3864,7 +4455,8 @@
     "title": "Title",
     "type": "Type",
     "typeAndDate": "Type + date",
-    "typeName": "Type name"
+    "typeName": "Type name",
+    "upcoming": "Next to come"
   },
   "sourcePicker": {
     "cite": "Cite",
@@ -3987,9 +4579,62 @@
     "title": "Map contact relationships"
   },
   "changeLogPage": {
-    "recordMissing": "This record no longer exists",
+    "recordMissing": "no longer in this tree",
     "revealObject": "Reveal object",
-    "toggleDetails": "Toggle change details for {name}"
+    "toggleDetails": "Toggle change details for {name}",
+    "count": {
+      "one": "{formatted} change",
+      "other": "{formatted} changes"
+    },
+    "recordType": "Record type",
+    "changeKind": "What happened",
+    "kind": {
+      "Add": "Added",
+      "Change": "Changed",
+      "Delete": "Deleted",
+      "ResolvedConflict": "Conflict resolved"
+    },
+    "search": "Search by name or author",
+    "more": "More actions",
+    "unknownDate": "No date",
+    "unnamed": "{type} without a name",
+    "noDetails": "No details were recorded.",
+    "showMore": "Show more ({shown} of {total})",
+    "empty": {
+      "title": "No changes yet",
+      "body": "Every edit you make to this tree is listed here.",
+      "filteredTitle": "No changes match",
+      "clear": "Clear search and filters"
+    },
+    "purge": {
+      "open": "Delete old entries…",
+      "title": "Delete old entries",
+      "hint": "Only the log is shortened. Your tree does not change.",
+      "older": "Older than {period}",
+      "deleted": "About records that no longer exist",
+      "period": {
+        "hour": "an hour",
+        "day": "a day",
+        "week": "a week",
+        "month": "a month",
+        "year": "a year"
+      },
+      "confirmOlder": "Delete log entries older than {period}? This cannot be undone.",
+      "confirmDeleted": "Delete log entries about records that no longer exist? This cannot be undone.",
+      "done": {
+        "one": "{formatted} entry deleted",
+        "other": "{formatted} entries deleted"
+      }
+    },
+    "added": "{name} added",
+    "deleted": "{name} deleted",
+    "changed": "{name} changed",
+    "addedValue": "{field} added: “{value}”",
+    "deletedValue": "{field} deleted: “{value}”",
+    "setValue": "{field} set to “{value}”",
+    "clearedValue": "{field} cleared (was “{value}”)",
+    "changedValue": "{field} changed from “{from}” to “{to}”",
+    "conflictResolved": "{field}: conflict resolved"
   },
   "dictation": {
     "start": "Dictate",
@@ -4420,13 +5065,19 @@
       "listTitle": "No labels yet",
       "title": "No labels yet"
     },
-    "assignedRecords": "Assigned Records",
-    "assignmentCount": "{count} assignments",
+    "assignedRecords": "Used on",
+    "assignmentCount": {
+      "one": "On {count} record",
+      "other": "On {count} records"
+    },
     "deleteConfirm": "Delete this label?",
     "deleteTitle": "Delete label",
-    "deleteWithAssignmentsConfirm": "Delete this label and remove {count} label assignments?",
-    "newName": "New Label",
-    "noAssignments": "No records currently use this label.",
+    "deleteWithAssignmentsConfirm": {
+      "one": "Delete this label? It is taken off {count} record.",
+      "other": "Delete this label? It is taken off {count} records."
+    },
+    "newName": "New label",
+    "noAssignments": "Nothing has this label yet. Add it from a person, family, place or source.",
     "searchPlaceholder": "Search labels...",
     "unlockBeforeDelete": "Unlock this label before deleting."
   },
@@ -4472,12 +5123,19 @@
     },
     "memberSelectLabel": "Group member person",
     "membersHeading": "Members · {count}",
-    "newName": "New Group",
-    "noMembers": "No members.",
+    "newName": "New group",
+    "noMembers": "Nobody yet. Add people above.",
     "removeNow": "Remove now",
     "searchPlaceholder": "Search groups...",
     "unlockBeforeDelete": "Unlock this group before deleting.",
-    "unlockBeforeEditMembers": "Unlock this group before editing members."
+    "unlockBeforeEditMembers": "Unlock this group before editing members.",
+    "members": "People in this group",
+    "addPerson": "Add a person",
+    "removePerson": "Take {name} out of the group",
+    "memberCount": {
+      "one": "{count} person",
+      "other": "{count} people"
+    }
   },
   "tribalAffiliations": {
     "empty": {
@@ -4491,10 +5149,10 @@
       "title": "No tribal affiliations yet"
     },
     "affiliation": "Affiliation",
-    "createAndSave": "Create & Save",
+    "createAndSave": "Save as an affiliation",
     "deleteConfirm": "Delete this tribal affiliation and its memberships?",
     "deleteTitle": "Delete tribal affiliation",
-    "derivedBadge": "Derived from imported facts",
+    "derivedBadge": "Found in people’s facts. Save it to add details.",
     "field": {
       "arabicName": "Arabic name",
       "confidence": "Confidence",
@@ -4504,7 +5162,7 @@
     },
     "fromDate": "From",
     "fromDateLabel": "Membership from date",
-    "importSeed": "Import Iraqi Seed",
+    "importSeed": "Add the Iraqi tribes list",
     "importedFactBadge": "Imported fact",
     "materializedNote": "Created from imported person fact values.",
     "membersHeading": "Members · {count}",
@@ -4516,7 +5174,7 @@
     "rowSummary": "{level} · {count} members",
     "rowSummaryImported": "{level} · {count} members · imported fact",
     "searchPlaceholder": "Search tribal affiliations...",
-    "seedAlreadyImported": "Iraqi seed already imported",
+    "seedAlreadyImported": "The Iraqi tribes list is already here",
     "seedImported": "Imported {count} Iraqi seed affiliations",
     "sourceEvidence": "Source evidence",
     "sourceRefWithPage": "{source} · page index {page}",
@@ -4536,7 +5194,11 @@
       "family-tradition": "Family tradition",
       "documented": "Documented",
       "conflicting": "Conflicting"
-    }
+    },
+    "fromFacts": "From facts",
+    "members": "People",
+    "memberDetails": "Role, certainty and dates",
+    "saveMember": "Save these details"
   },
   "mapCoverage": {
     "chipHint": "Look up coordinates for the places that have none. Every match is shown for review before anything is saved.",
@@ -4569,8 +5231,8 @@
   },
   "placeSelector": {
     "clearCoordinates": "Clear coordinates",
-    "coordinatesMissing": "No coordinates yet — click the map below to drop a pin, or use Look Up Place.",
-    "coordinatesSet": "Coordinates set: {coordinates} — drag the map pin or edit the numbers to correct them.",
+    "coordinatesMissing": "Not on the map yet. Tap the map to drop a pin, or search by name.",
+    "coordinatesSet": "{coordinates}. Drag the pin or edit the numbers to move it.",
     "createPlace": "Create place",
     "detailsToggle": "Locality, region and country",
     "existingHeading": "Places already in this tree",
@@ -4616,5 +5278,759 @@
     "useExisting": "Use this place",
     "usingExisting": "Using the existing place selected below.",
     "willCreate": "No place selected — “{name}” will be created."
+  },
+  "dates": {
+    "hijriMonths": {
+      "1": "Muharram",
+      "2": "Safar",
+      "3": "Rabi I",
+      "4": "Rabi II",
+      "5": "Jumada I",
+      "6": "Jumada II",
+      "7": "Rajab",
+      "8": "Shaban",
+      "9": "Ramadan",
+      "10": "Shawwal",
+      "11": "Dhu al-Qadah",
+      "12": "Dhu al-Hijjah"
+    },
+    "hijriDay": "{day} {month} {year} AH",
+    "hijriMonth": "{month} {year} AH",
+    "hijriYear": "{year} AH",
+    "gregorian": "{date}",
+    "approximate": "≈ {date}",
+    "both": "{recorded} ({converted})",
+    "between": "between {from} and {to}",
+    "fromTo": "from {from} to {to}",
+    "since": "from {date}",
+    "until": "until {date}",
+    "about": "about {date}",
+    "calculated": "calculated {date}",
+    "estimated": "estimated {date}",
+    "before": "before {date}",
+    "after": "after {date}"
+  },
+  "profile": {
+    "son": "Son",
+    "daughter": "Daughter",
+    "brother": "Brother",
+    "sister": "Sister",
+    "addRelative": "Add a relative",
+    "add": {
+      "father": "Add father",
+      "mother": "Add mother",
+      "partner": "Add partner",
+      "son": "Add son",
+      "daughter": "Add daughter",
+      "brother": "Add brother",
+      "sister": "Add sister"
+    },
+    "noFamily": "No relatives recorded yet.",
+    "fatherUnknown": "Father not recorded",
+    "motherUnknown": "Mother not recorded",
+    "married": "married {date}",
+    "children": {
+      "one": "{count} child",
+      "other": "{count} children"
+    },
+    "siblings": {
+      "one": "{count} sibling",
+      "other": "{count} siblings"
+    },
+    "timeline": "Life",
+    "details": "Details",
+    "group": "Group",
+    "allMedia": {
+      "one": "Open gallery",
+      "other": "All {count}"
+    },
+    "born": "Born {date}",
+    "died": "Died {date}",
+    "deceased": "Deceased",
+    "noDates": "No birth or death date recorded",
+    "addKind": {
+      "event": "Event",
+      "fact": "Fact",
+      "note": "Note",
+      "source": "Source",
+      "media": "Photo or file",
+      "name": "Other name"
+    },
+    "hidden": "Private record, hidden",
+    "marriedOn": "Married {date}",
+    "marriedUndated": "Married"
+  },
+  "datePicker": {
+    "title": "Choose date",
+    "placeholder": "Select date",
+    "qualifier": "Qualifier",
+    "era": "Era",
+    "eraAd": "AD/CE",
+    "eraBc": "BC/BCE",
+    "rangeStart": "start…",
+    "rangeEnd": "end…",
+    "and": "and",
+    "to": "to",
+    "typeDate": "Type a date",
+    "typePlaceholder": "1961, 1961-02-27 or 12 Ramadan 1380",
+    "readsAs": "Reads as {date}",
+    "hijriOffer": "Is this a Hijri date? Change to {date}",
+    "phrase": "Interpretation",
+    "phrasePlaceholder": "Original wording, e.g. census entry",
+    "calendar": "Calendar",
+    "gregorian": "Gregorian",
+    "hijri": "Hijri",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "month": "Month",
+    "year": "Year",
+    "wholeMonth": "Whole month",
+    "wholeYear": "Whole year",
+    "today": "Today",
+    "clear": "Clear",
+    "done": "Done",
+    "prefix": {
+      "EXACT": "Exact",
+      "ABT": "About (ABT)",
+      "CAL": "Calculated (CAL)",
+      "EST": "Estimated (EST)",
+      "BEF": "Before (BEF)",
+      "AFT": "After (AFT)",
+      "BET": "Between (BET … AND)",
+      "FROM": "From (FROM … TO)",
+      "INT": "Interpreted (INT)"
+    }
+  },
+  "canvas": {
+    "percent": "{value}%",
+    "born": "b. {year}",
+    "died": "d. {year}",
+    "generation": {
+      "own": "Same generation",
+      "ancestor1": "Parents",
+      "ancestor2": "Grandparents",
+      "ancestor3": "Great-grandparents",
+      "ancestorN": "Ancestors, generation {value}",
+      "descendant1": "Children",
+      "descendant2": "Grandchildren",
+      "descendant3": "Great-grandchildren",
+      "descendantN": "Descendants, generation {value}"
+    }
+  },
+  "record": {
+    "type": {
+      "Record": "Record",
+      "Person": "Person",
+      "Family": "Family",
+      "PersonEvent": "Event",
+      "FamilyEvent": "Family event",
+      "Event": "Event",
+      "PersonFact": "Fact",
+      "AdditionalName": "Additional name",
+      "Place": "Place",
+      "PlaceDetail": "Place detail",
+      "Source": "Source",
+      "SourceRepository": "Repository",
+      "SourceRelation": "Source citation",
+      "ChildRelation": "Child link",
+      "AssociateRelation": "Associated person",
+      "MediaRelation": "Media link",
+      "MediaPicture": "Picture",
+      "MediaPDF": "PDF",
+      "MediaURL": "Web link",
+      "MediaAudio": "Audio",
+      "MediaVideo": "Video",
+      "Note": "Note",
+      "Story": "Story",
+      "StorySection": "Story section",
+      "ToDo": "To-do",
+      "Label": "Label",
+      "LabelRelation": "Label link",
+      "PersonGroup": "Group",
+      "Coordinate": "Coordinates",
+      "DNATestResult": "DNA result",
+      "ResearchAssistantQuestionInfo": "Research question"
+    },
+    "field": {
+      "firstName": "First name",
+      "nameMiddle": "Middle name",
+      "lastName": "Last name",
+      "namePrefix": "Title",
+      "nameSuffix": "Suffix",
+      "name": "Name",
+      "gender": "Gender",
+      "birthDate": "Birth date",
+      "deathDate": "Death date",
+      "marriageDate": "Marriage date",
+      "date": "Date",
+      "place": "Place",
+      "country": "Country",
+      "state": "State",
+      "county": "County",
+      "province": "Province",
+      "region": "Region",
+      "coordinate": "Coordinates",
+      "type": "Type",
+      "description": "Description",
+      "value": "Value",
+      "cause": "Cause",
+      "title": "Title",
+      "text": "Text",
+      "author": "Author",
+      "man": "Husband or father",
+      "woman": "Wife or mother",
+      "child": "Child",
+      "family": "Family",
+      "person": "Person",
+      "source": "Source",
+      "media": "Media",
+      "record": "Record",
+      "isPrivate": "Private",
+      "isDeceased": "Deceased",
+      "isBookmarked": "Bookmarked",
+      "district": "District",
+      "department": "Department",
+      "borough": "Borough",
+      "parish": "Parish",
+      "territory": "Territory",
+      "municipality": "Municipality",
+      "prefecture": "Prefecture"
+    },
+    "changedData": "Changed data"
+  },
+  "backupPage": {
+    "records": {
+      "one": "{formatted} record",
+      "other": "{formatted} records"
+    },
+    "fileTitle": "Backup file",
+    "fileBody": "One file with your whole tree: {records} and all pictures. Keep it somewhere other than this browser.",
+    "fileEmpty": "No tree is open. You can still restore one from a backup file.",
+    "download": "Download backup",
+    "downloaded": "Backup downloaded",
+    "restoreFile": "Restore from a file…",
+    "restoreHint": "When you restore a file you choose whether to add it as a new tree, merge it, or replace the open tree.",
+    "restored": "Backup restored",
+    "autoTitle": "Automatic backups",
+    "autoBody": "Kept in this browser so you can go back after a mistake. They do not include pictures.",
+    "interval": "How often",
+    "intervalOff": "Off",
+    "everyMinutes": {
+      "one": "Every {formatted} minute",
+      "other": "Every {formatted} minutes"
+    },
+    "everyHours": {
+      "one": "Every {formatted} hour",
+      "other": "Every {formatted} hours"
+    },
+    "keep": "How many to keep",
+    "onSave": "Also back up whenever I save a change",
+    "now": "Back up now",
+    "saved": "Backup saved in this browser",
+    "none": "No automatic backups yet.",
+    "clear": "Delete all",
+    "clearConfirmTitle": "Delete all automatic backups?",
+    "clearConfirm": "Your tree stays as it is, but you can no longer go back to an earlier state.",
+    "deleteConfirmTitle": "Delete this backup?",
+    "deleteConfirm": "The backup from {date} will be deleted.",
+    "restore": "Go back",
+    "restoreConfirmTitle": "Go back to this backup?",
+    "restoreConfirm": "Your tree returns to how it was on {date}. How it is now is backed up first, so you can undo this.",
+    "wentBack": "Your tree is back to {date}",
+    "reason": {
+      "manual": "Made by you",
+      "scheduled": "Automatic",
+      "save": "After a change",
+      "before-restore": "Before going back",
+      "before-remove": "Before removing people"
+    },
+    "trees": {
+      "title": "Your trees",
+      "body": "Every tree saved in this browser. Download one to share it or keep it safe.",
+      "open": "Open now",
+      "download": "Download “{name}”",
+      "saveCopy": "Save a copy of the open tree…",
+      "copyPrompt": "Name of the copy",
+      "copySaved": "Saved as “{name}”"
+    }
+  },
+  "treeOptions": {
+    "title": "View options",
+    "reset": "Reset to defaults",
+    "off": "Off",
+    "degrees": "{value}°",
+    "group": {
+      "people": "People",
+      "information": "Shown with each person",
+      "generations": "Generations",
+      "layout": "Layout and spacing",
+      "bands": "Generation bands",
+      "connections": "Lines",
+      "background": "Background",
+      "camera": "Camera and light",
+      "movement": "Movement"
+    },
+    "personStyle": "Figure",
+    "personImageStyle": "Pictures",
+    "personColoringMode": "Colour people",
+    "personCustomColor": "Colour",
+    "childSortingMode": "Order of children",
+    "personWidth": "Width of figures",
+    "personSaturation": "Colour strength",
+    "highlightLivingPersons": "Mark living people",
+    "desaturatePartnerAncestors": "Fade partners’ families",
+    "displayLabels": "Names",
+    "displayBirthDate": "Year of birth",
+    "displayDeathDate": "Year of death",
+    "displayKinships": "Relationship to the focus person",
+    "displayPersonGroups": "Group",
+    "displayEventDescription": "Event description",
+    "displayNumberingSystem": "Reference number",
+    "numberingSystem": "Numbering system",
+    "displayNotesIcon": "Notes icon",
+    "displayMediaIcon": "Media icon",
+    "displayInfluentialIcon": "Influential persons icon",
+    "displayFamilySearchIcons": "FamilySearch icon",
+    "displayFurtherPersonsIndicators": "Mark people with more relatives",
+    "ordinancesMode": "LDS ordinances",
+    "fontSize": "Text size",
+    "ancestorGenerations": "Ancestors",
+    "descendantGenerations": "Descendants",
+    "siblingGenerations": "Aunts and uncles",
+    "ancestorScaleStartLevel": "Shrink ancestors from generation",
+    "descendantScaleStartLevel": "Shrink descendants from generation",
+    "siblingMinification": "Shrink brothers and sisters",
+    "otherSiblingMinification": "Shrink aunts and uncles",
+    "generationDirection": "Direction",
+    "boxAlignment": "Position in the band",
+    "adjustParentPositions": "Centre parents above their children",
+    "parentsChildrenSpacing": "Space between generations",
+    "partnerSpacing": "Space between partners",
+    "branchSpacing": "Space between branches",
+    "generationBandStyle": "Shape",
+    "generationBandColorMode": "Colours",
+    "generationBandCustomColor": "Colour",
+    "generationBandOpacity": "Opacity",
+    "generationBandsFullWidth": "Full width",
+    "generationBandsShowGenerations": "Name of the generation",
+    "generationBandsShowBirthDates": "Range of years",
+    "generationBandsSegmentByPedigree": "Separate band for each family",
+    "keepLabelsVisible": "Keep labels in view while moving",
+    "connectionColorMode": "Colour",
+    "connectionCustomColor": "Custom colour",
+    "connectionThickness": "Thickness",
+    "flatBackgroundStyle": "Style",
+    "flatBackgroundCustomColor": "Colour",
+    "appearanceMode": "Theme",
+    "bottomPlaneMode": "Floor",
+    "groundColorMode": "Floor colour",
+    "groundCustomColor": "Custom colour",
+    "cameraMode": "Viewpoint",
+    "lightingMode": "Light",
+    "illuminationStrength": "Brightness",
+    "shadowStrength": "Shadow strength",
+    "shadowRadius": "Shadow softness",
+    "shadowDistance": "Shadow length",
+    "shadowAngle": "Shadow angle",
+    "animationDuration": "Animation length",
+    "liftPersonsOnMouseOver": "Lift people under the pointer",
+    "enlargeNameBadgesOnMouseOver": "Enlarge the name under the pointer",
+    "scrollSelectedToVisible": "Bring the selected person into view",
+    "personStyles": {
+      "simplified": "Simple",
+      "cartoon": "Cartoon",
+      "gender": "Gender symbol",
+      "flat": "Flat"
+    },
+    "personImageStyles": {
+      "round": "Round",
+      "roundRaised": "Round, raised",
+      "rectangle": "Rectangle",
+      "rectangleRaised": "Rectangle, raised",
+      "none": "None"
+    },
+    "personColors": {
+      "byGender": "By gender",
+      "byGeneration": "By generation",
+      "byPedigree": "By side of the family",
+      "byBirthYear": "By year of birth",
+      "byAge": "By age at death",
+      "byLabel": "By label",
+      "byPersonGroup": "By group",
+      "customColor": "One colour"
+    },
+    "childSorting": {
+      "byBirthAsc": "Oldest first",
+      "byBirthDesc": "Youngest first",
+      "byName": "By name"
+    },
+    "numbering": {
+      "ahnentafel": "Ahnentafel",
+      "daboville": "d’Aboville",
+      "henry": "Henry",
+      "generation": "Generation"
+    },
+    "ordinances": {
+      "none": "Hidden",
+      "icon": "Icon",
+      "color": "Coloured ring"
+    },
+    "directions": {
+      "topToBottom": "Ancestors at the top",
+      "bottomToTop": "Ancestors at the bottom",
+      "leftToRight": "Ancestors on the left",
+      "rightToLeft": "Ancestors on the right"
+    },
+    "alignments": {
+      "centered": "Centre",
+      "centeredUniform": "Centre, equal height",
+      "baseline": "Aligned by name",
+      "leading": "Top edge",
+      "leadingUniform": "Top edge, equal height"
+    },
+    "bandStyles": {
+      "raised": "Raised",
+      "raisedProminent": "Raised, relatives higher",
+      "flat": "Flat",
+      "pedestal": "Pedestal",
+      "pedestalProminent": "Pedestal, relatives higher",
+      "smallStairs": "Small steps",
+      "smallStairsProminent": "Small steps, relatives higher",
+      "largeStairs": "Large steps",
+      "largeStairsProminent": "Large steps, relatives higher",
+      "none": "None"
+    },
+    "bandColors": {
+      "calm": "Soft",
+      "macPink": "Lilac to yellow",
+      "byGeneration": "One per generation",
+      "gray": "Grey",
+      "highSaturation": "One per generation, strong",
+      "blueGradient": "Blues",
+      "greenGradient": "Greens",
+      "blueOrange": "Blue to orange",
+      "magentaOrange": "Magenta to orange",
+      "customColor": "One colour"
+    },
+    "lineColors": {
+      "calm": "Soft",
+      "byGenerationLight": "By generation, light",
+      "byGenerationDark": "By generation, dark",
+      "byBlood": "By blood relationship",
+      "gray": "Grey",
+      "blackOrWhite": "Black or white",
+      "customColor": "One colour"
+    },
+    "flatBackgrounds": {
+      "none": "Same as the app",
+      "gray": "Grey",
+      "blue": "Blue",
+      "whiteSpotlight": "White spotlight",
+      "lightBlueSpotlight": "Light blue spotlight",
+      "lightOrangeSpotlight": "Light orange spotlight",
+      "customColor": "Own colour",
+      "customGradient": "Own colour, gradient",
+      "customSpotlight": "Own colour, spotlight"
+    },
+    "appearances": {
+      "macLight": "Always light",
+      "app": "Same as the app"
+    },
+    "grounds": {
+      "plain": "Plain",
+      "grid": "Grid",
+      "smallGrid": "Small grid",
+      "largeGrid": "Large grid",
+      "checker": "Checkerboard",
+      "smallChecker": "Small checkerboard",
+      "largeChecker": "Large checkerboard",
+      "dots": "Dots",
+      "smallDots": "Small dots",
+      "largeDots": "Large dots",
+      "smallPlaid": "Small plaid",
+      "largePlaid": "Large plaid",
+      "smallRectangles": "Small rectangles",
+      "largeRectangles": "Large rectangles",
+      "wood": "Wood",
+      "concrete": "Concrete",
+      "marble": "Marble"
+    },
+    "groundColors": {
+      "auto": "Same as the app",
+      "white": "White",
+      "lightGray": "Light grey",
+      "gray": "Grey",
+      "blue": "Blue",
+      "green": "Green",
+      "sand": "Sand",
+      "dark": "Dark",
+      "customColor": "Own colour"
+    },
+    "cameras": {
+      "topDown": "From above",
+      "topDownSlight": "From above, slightly tilted",
+      "topDownTilted": "From above, tilted",
+      "front": "Front",
+      "frontLeft": "Front left",
+      "frontRight": "Front right",
+      "topLeft": "Above left",
+      "topRight": "Above right",
+      "isoLeft": "Corner, left",
+      "isoRight": "Corner, right"
+    },
+    "lights": {
+      "normal": "Normal",
+      "flat": "Even",
+      "sunset": "Sunset",
+      "blue": "Light blue",
+      "green": "Light green",
+      "violet": "Light violet"
+    }
+  },
+  "vital": {
+    "bornShort": "b. {date}",
+    "diedShort": "d. {date}"
+  },
+  "subtreePage": {
+    "people": {
+      "one": "{formatted} person",
+      "other": "{formatted} people"
+    },
+    "chosen": "{chosen} of {total} chosen",
+    "save": "Save as a file",
+    "fileSuffix": "part",
+    "saved": "File saved with {people}",
+    "slice": "Save as a file, then remove",
+    "sliceConfirm": "{people} will be saved to a file and then removed from this tree. A backup is kept on the Backup page.",
+    "remove": "Remove from this tree",
+    "removeTitle": "Remove these people?",
+    "removeConfirm": "{people} will be removed from this tree, with their events, facts and notes. A backup is kept on the Backup page.",
+    "removed": "Removed: {people}",
+    "failed": "That did not work: {message}",
+    "search": "Search people",
+    "show": "Show",
+    "everyone": "Everyone",
+    "chosenOnly": "Chosen",
+    "addRelatives": "Add relatives of…",
+    "noMatch": "Nobody matches",
+    "empty": {
+      "title": "Nobody chosen yet",
+      "body": "Tick people in the list, or add all ancestors or descendants of one person."
+    }
+  },
+  "recordPane": {
+    "locked": "Locked",
+    "lock": "Lock against changes",
+    "unlock": "Unlock",
+    "unnamed": "Without a name",
+    "showAll": "Show all {total}"
+  },
+  "lineages": {
+    "new": "New lineage",
+    "notSaved": "Not saved yet",
+    "search": "Search lineages",
+    "emptyTitle": "No lineages yet",
+    "emptyBody": "A lineage is one person and everyone descended from them, through either parent or only through fathers or mothers. It grows as your tree does.",
+    "types": {
+      "all": "Both parents",
+      "patrilineal": "Fathers only",
+      "matrilineal": "Mothers only"
+    },
+    "startsWith": "Starts with",
+    "through": "Descent through",
+    "descendantsOf": "Descendants of {name}",
+    "people": {
+      "one": "{total} person",
+      "other": "{total} people"
+    },
+    "nobody": "Choose the person this lineage starts with.",
+    "first": "First ancestor",
+    "generation": "Generation {number}",
+    "makeGroup": "Save and make a person group",
+    "groupDescription": "Descendants of {name}",
+    "groupMade": {
+      "one": "The group “{name}” now has {count} person",
+      "other": "The group “{name}” now has {count} people"
+    },
+    "deleteTitle": "Delete lineage",
+    "deleteConfirm": "Delete this lineage? The people in it, and any group made from it, stay."
+  },
+  "plausibility": {
+    "count": {
+      "one": "{formatted} thing to check",
+      "other": "{formatted} things to check"
+    },
+    "checking": "Checking dates and ages…",
+    "severityLabel": "How serious",
+    "ruleLabel": "Kind of problem",
+    "severity": {
+      "high": "Almost certainly wrong",
+      "medium": "Unlikely",
+      "low": "Worth a look"
+    },
+    "rule": {
+      "death-before-birth": "Died before being born",
+      "lifespan-over-120": "Very long life",
+      "birth-year-suspicious": "Very early birth year",
+      "marriage-too-young": "Married too young",
+      "parent-too-young": "Parent too young",
+      "parent-too-old": "Parent too old",
+      "child-after-parent-death": "Child born after a parent died",
+      "event-outside-lifespan": "Event outside the person’s life",
+      "birth-order-mismatch": "Children in the wrong order"
+    },
+    "message": {
+      "deathBeforeBirth": "Died in {death}, before being born in {birth}.",
+      "lifespan": "Lived {age} years.",
+      "birthYear": "Born in {birth}, which is unusually early.",
+      "eventBeforeBirth": "Has an event in {year}, before being born in {birth}.",
+      "eventAfterDeath": "Has an event in {year}, after dying in {death}.",
+      "marriedYoung": "Married at age {age}.",
+      "marriedBeforeBirth": "Married in {year}, before being born in {birth}.",
+      "birthOrder": "Born in {birth}, but listed after a sibling born in {sibling}.",
+      "parentAge": "Was {age} when {child} was born.",
+      "childBeforeParent": "Was born after their own child, {child}.",
+      "childAfterDeath": "{child} was born {years} years after this person died."
+    },
+    "empty": {
+      "title": "Dates and ages look right",
+      "body": "Nothing in this tree looks impossible or unlikely.",
+      "checkAll": "Check the whole tree",
+      "filtered": "Nothing of this kind"
+    }
+  },
+  "maintenancePage": {
+    "intro": "Look for a problem first. Nothing changes until you have seen the list and agreed.",
+    "check": "Check",
+    "checking": "Checking…",
+    "found": {
+      "one": "{formatted} found",
+      "other": "{formatted} found"
+    },
+    "nothing": "Nothing to fix here",
+    "applied": "Changes saved",
+    "failed": "That did not work: {message}",
+    "becomes": "{before} becomes {after}",
+    "megabytes": "{size} MB",
+    "group": {
+      "dates": "Dates",
+      "records": "Names and records",
+      "placesMedia": "Places and pictures",
+      "more": "More"
+    },
+    "unreadable": {
+      "title": "Dates that cannot be read",
+      "body": "Events whose date the app does not understand, so it is left out of ages and timelines."
+    },
+    "dates": {
+      "title": "Write dates the same way",
+      "body": "Rewrites complete dates. “Before”, “about” and ranges stay as they are.",
+      "format": "How to write dates",
+      "iso": "Year-month-day",
+      "dayFirst": "Day month year",
+      "apply": "Rewrite dates",
+      "confirm": "{count} dates will be rewritten."
+    },
+    "names": {
+      "title": "Tidy up names",
+      "body": "Changes the letters of one part of every name.",
+      "field": "Part of the name",
+      "mode": "How",
+      "modes": {
+        "TITLE": "Capital first letter",
+        "UPPER": "All capitals",
+        "LOWER": "All small letters",
+        "TRIM": "Remove extra spaces"
+      },
+      "apply": "Change names",
+      "confirm": "{count} names will change."
+    },
+    "empty": {
+      "title": "Empty records",
+      "body": "People without a name and families without anyone in them, when nothing else depends on them.",
+      "apply": "Delete all of these",
+      "confirm": "{count} empty records will be deleted."
+    },
+    "gender": {
+      "title": "Husband and wife swapped",
+      "body": "Families where a woman is entered as husband, or a man as wife.",
+      "man": "{name} is a woman entered as husband",
+      "woman": "{name} is a man entered as wife"
+    },
+    "places": {
+      "title": "Places without a position",
+      "body": "They cannot appear on maps. Looking them up asks OpenStreetMap, about one place per second, and you check every match before it is saved.",
+      "unnamed": "Place without a name",
+      "coverage": "{plotted} of {total} places have a position.",
+      "nameless": "{count} have no name to look up.",
+      "apply": "Look up places…"
+    },
+    "mediaSize": {
+      "title": "Space used by media",
+      "body": "Adds up the sizes recorded for pictures and other files.",
+      "result": "{count} files, {size}"
+    },
+    "shrink": {
+      "title": "Make large pictures smaller",
+      "body": "Saves space in this browser. Pictures wider or taller than 2048 pixels lose some detail.",
+      "result": "{count} pictures can be smaller, saving {size}",
+      "apply": "Make smaller",
+      "confirm": "{count} pictures will be replaced by smaller ones. This cannot be undone."
+    },
+    "otherTools": "Other tools",
+    "help": {
+      "title": "Help",
+      "body": "This app follows MacFamilyTree closely, so its manual explains most features.",
+      "manual": "Manual",
+      "tutorials": "Videos",
+      "faq": "Common questions",
+      "feedback": "Contact",
+      "website": "Website"
+    },
+    "erase": {
+      "title": "Erase everything in this browser",
+      "body": "Deletes every tree, picture and backup kept here.",
+      "open": "Erase everything…",
+      "action": "Erase everything",
+      "confirm": "All your trees, pictures and automatic backups in this browser will be deleted. Download a backup first if you want to keep anything. This cannot be undone.",
+      "done": "Everything was erased"
+    }
+  },
+  "placesPage": {
+    "title": "Places",
+    "newName": "New place",
+    "linkNotFound": "The place this link points to is not in this tree.",
+    "geoNameLookup": "Fill in from a GeoNames number",
+    "geoNamePrompt": "GeoNames number of the place",
+    "matchGeoNames": "Find GeoNames numbers…",
+    "matchGeoNamesConfirm": "Look up the GeoNames number of up to {count} places that have none?",
+    "matchGeoNamesOk": "Look up",
+    "matchedGeoNames": {
+      "one": "Found the GeoNames number of {count} place.",
+      "other": "Found the GeoNames number of {count} places."
+    },
+    "moveIntoPlace": "Move inside another place…",
+    "template": "Layout",
+    "templateHint": "Which parts a place name has here: county, state, province…",
+    "noTemplate": "Default",
+    "nameType": {
+      "standard": "Standard",
+      "official": "Official",
+      "historical": "Historical",
+      "native": "Local",
+      "abbreviation": "Abbreviation",
+      "alternate": "Alternative"
+    },
+    "details": "Spots within this place",
+    "detailsHint": "A church, a street, a cemetery plot.",
+    "detailName": "Name of the spot",
+    "addDetail": "Add a spot",
+    "detailsFromName": "Add the parts of the name",
+    "detailsAdded": {
+      "one": "Added {count} spot.",
+      "other": "Added {count} spots."
+    },
+    "emptyTitle": "No places yet",
+    "emptyHint": "Places are shared: name one once and use it for every event that happened there."
   }
 }

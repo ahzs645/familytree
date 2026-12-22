@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { confirmDelete } from '../lib/confirmDelete.js';
 import { useSearchParams } from 'react-router';
 import { ListChecks } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
@@ -93,7 +94,6 @@ export default function ToDos() {
     dirty, saving, status, setStatus, flashStatus, onCreate, onSave: saveTodo, onToggleLock,
   } = useRecordEditor({
     recordType: 'ToDo',
-    noun: 'ToDo',
     idPrefix: 'todo',
     fields: TODO_FIELDS,
     labelOf: todoTitle,
@@ -230,7 +230,7 @@ export default function ToDos() {
       setStatus('Unlock this ToDo before deleting.');
       return;
     }
-    if (!(await modal.confirm(t('todosPage.deleteConfirm'), { title: t('todosPage.deleteTitle'), okLabel: t('todosPage.deleteOk'), destructive: true }))) return;
+    if (!(await confirmDelete(modal, t('todosPage.deleteConfirm'), { title: t('todosPage.deleteTitle'), okLabel: t('todosPage.deleteOk'), destructive: true }))) return;
     await getAppDataClient().records.transaction({
       deleteRecordNames: [active.recordName, ...activeRelations.map((r) => r.recordName)],
     });

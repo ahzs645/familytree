@@ -26,6 +26,7 @@ import {
   trimText,
   visibleReportRecords,
 } from './_helpers.js';
+import { gregorianDateText } from '../../genealogyDate.js';
 
 export async function buildPersonsList(options = {}) {
   const db = getAppDataClient().records;
@@ -113,7 +114,7 @@ export async function buildPersonsList(options = {}) {
 function personGroupLabel(person, groupBy) {
   if (groupBy === 'gender') return genderLabel(person.gender) || 'Unknown';
   if (groupBy === 'birthDecade') {
-    const year = parseInt(String(person.birthDate || '').match(/(\d{4})/)?.[1] || '', 10);
+    const year = parseInt(gregorianDateText(person.birthDate).match(/(\d{4})/)?.[1] || '', 10);
     return Number.isFinite(year) ? `${Math.floor(year / 10) * 10}s` : 'No birth date';
   }
   // surname initial
@@ -188,11 +189,11 @@ export async function buildSourceCitationAuditReport() {
 }
 
 function hasFullDate(value) {
-  return /\d{3,4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{3,4}/.test(String(value || ''));
+  return /\d{3,4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{3,4}/.test(gregorianDateText(value));
 }
 
 function yearOfDate(value) {
-  const match = String(value || '').match(/\b(\d{3,4})\b/);
+  const match = gregorianDateText(value).match(/\b(\d{3,4})\b/);
   return match ? parseInt(match[1], 10) : null;
 }
 

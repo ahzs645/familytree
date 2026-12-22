@@ -7,7 +7,9 @@
  * cached data, the recordWrite helpers do all change-logged writes, and the
  * dirty/lock/save-shortcut wiring mirrors the shared hook.
  */
+import { confirmDelete } from '../lib/confirmDelete.js';
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { BookOpenText, CalendarDays, Images, Lock, Plus } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { saveWithChangeLog } from '../lib/changeLog.js';
 import { refToRecordName } from '../lib/recordRef.js';
@@ -19,7 +21,6 @@ import { buildPersonLineage, attachLineageToPersonSummaries } from '../lib/perso
 import { personDisplayName } from '../lib/personDisplayName.js';
 import { MasterDetailList } from '../components/editors/MasterDetailList.jsx';
 import { NotesEditor, SourceCitationsEditor } from '../components/editors/RelatedRecordEditors.jsx';
-import { FieldRow } from '../components/editors/FieldRow.jsx';
 import { formClasses } from '../components/ui/formClasses.js';
 import { formatEventDate } from '../utils/formatDate.js';
 import { DatePicker } from '../components/ui/DatePicker.jsx';
@@ -27,12 +28,7 @@ import { useModal } from '../contexts/ModalContext.jsx';
 import { isRecordLocked } from '../lib/recordLock.js';
 import { useDirtyBaseline } from '../lib/editorState.js';
 import { useSaveShortcut } from '../lib/useSaveShortcut.js';
-import { SaveStatus } from '../components/editors/SaveStatus.jsx';
 import { useRecordLock } from '../lib/useRecordLock.js';
-import { RecordLockButton } from '../components/editors/RecordLockButton.jsx';
-import { BdiText, LtrText } from '../components/BdiText.jsx';
-import { Button } from '../components/ui/Button.jsx';
-import { PageTitle } from '../components/ui/PageTitle.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { generateId } from '../lib/ids.js';
 import {
@@ -45,34 +41,50 @@ import { SharedPlaceEditSheet } from '../components/SharedPlaceEditSheet.jsx';
 import { useListSelection } from '../components/lists/useListSelection.js';
 import { RecordBulkBar } from '../components/lists/RecordBulkBar.jsx';
 import { useColumnVisibility } from '../components/lists/useColumnVisibility.js';
-import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
 import { GroupBySelect } from '../components/lists/GroupBySelect.jsx';
-import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
 import { useGroupProfile } from '../components/lists/useGroupProfile.js';
 import { useSortProfile } from '../components/lists/useSortProfile.js';
-import { Select } from '../components/ui/Select.jsx';
-import { listToolbarSelectTriggerClass } from '../components/lists/listToolbarClasses.js';
-import { yearFromListDate } from '../lib/listGrouping.js';
-import { useIsMobile } from '../lib/useIsMobile.js';
+import { compareListValues, dateSortValue, yearFromListDate } from '../lib/listGrouping.js';
+import { compareStrings } from '../lib/i18n.js';
+import { FAMILY_EVENT_TYPES, PERSON_EVENT_TYPES, eventTypeLabel, localizeTypeOptions } from '../lib/catalogs.js';
+import { familyLabel } from '../lib/familyLabel.js';
+import { PaneCard, PaneField, PaneGrid, RecordPane, paneSwitchClass } from '../components/editors/RecordPane.jsx';
+import { ColumnField, FilterSelect, SortField } from '../components/lists/listFilterFields.jsx';
+import { ListRowText } from '../components/lists/ListHeader.jsx';
+import { Input, Textarea } from '../components/ui/Input.jsx';
+import { Switch } from '../components/ui/Switch.jsx';
 
-const KIND_FILTER_OPTIONS = [
-  { value: 'all', label: 'All events' },
-  { value: 'PersonEvent', label: 'Person events' },
-  { value: 'FamilyEvent', label: 'Family events' },
-];
+const KINDS = ['PersonEvent', 'FamilyEvent'];
+
+/** The type as stored: the catalog label is derived from it, in the reader's language. */
+function eventType(event) {
+  return eventTypeLabel(readConclusionType(event), '');
+}
+
+/**
+ * The types on offer: the tree's own, then the built-in ones it does not name.
+ * `stored` is what goes on the event, whatever language the label is in.
+ */
+export function eventTypeOptions(records, catalog) {
+  const own = records
+    .map((record) => ({ id: record.recordName, stored: readConclusionType(record) }))
+    .filter((type) => type.stored)
+    .map((type) => ({ ...type, label: eventTypeLabel(type.stored, '') }));
+  const known = new Set(own.map((type) => type.label));
+  const builtIn = localizeTypeOptions(catalog)
+    .filter((type) => !known.has(type.label))
+    .map((type) => ({ id: type.id, stored: type.id, label: type.label }));
+  return [...own, ...builtIn];
+}
 
 export default function Events({
-  initialKindFilter = 'all',
-  showKindFilter = true,
-  showPersonEventCreate = true,
-  showFamilyEventCreate = true,
+  fixedKind = null,
 } = {}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const modal = useModal();
-  const isMobile = useIsMobile();
   const [searchParams] = useSearchParams();
   const queryEventId = searchParams.get('eventId');
   const { records: personEventRecords, loading: loadingPersonEvents, reload: reloadPersonEvents } = useRecords('PersonEvent');
@@ -85,13 +97,14 @@ export default function Events({
   const { records: familyTypeRecords } = useRecords('ConclusionFamilyEventType');
   const [events, setEvents] = useState([]);
   const [activeId, setActiveId] = useState(null);
-  const [kindFilter, setKindFilter] = useState(initialKindFilter);
+  const [kindFilter, setKindFilter] = useState(fixedKind || 'all');
   const [values, setValues] = useState({});
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState(null);
   const [queryMessage, setQueryMessage] = useState(null);
   const [loadSeq, setLoadSeq] = useState(0);
   const [pendingPlaceEdit, setPendingPlaceEdit] = useState(null);
+  const [openRequest, setOpenRequest] = useState(queryEventId);
 
   // Attach Arabic-patrilineal lineage so events for name-less records show a
   // readable descriptor instead of "No name recorded" (see personDisplayName).
@@ -102,17 +115,16 @@ export default function Events({
   const families = familyRecords;
   const places = placeRecords;
   const types = useMemo(() => ({
-    Person: personTypeRecords.map((r) => ({ id: r.recordName, label: readConclusionType(r) })).filter((r) => r.label),
-    Family: familyTypeRecords.map((r) => ({ id: r.recordName, label: readConclusionType(r) })).filter((r) => r.label),
-  }), [personTypeRecords, familyTypeRecords]);
+    Person: eventTypeOptions(personTypeRecords, PERSON_EVENT_TYPES),
+    Family: eventTypeOptions(familyTypeRecords, FAMILY_EVENT_TYPES),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the labels follow the language
+  }), [personTypeRecords, familyTypeRecords, t]);
 
   const loading = loadingPersonEvents || loadingFamilyEvents;
   useEffect(() => {
     if (loading) return;
     const merged = [...personEventRecords, ...familyEventRecords].sort((a, b) => {
-      const ad = a.fields?.date?.value || '';
-      const bd = b.fields?.date?.value || '';
-      return String(bd).localeCompare(String(ad));
+      return compareListValues(dateSortValue(a.fields?.date?.value), dateSortValue(b.fields?.date?.value), 'desc');
     });
     setEvents(merged);
     setActiveId((current) => {
@@ -139,9 +151,9 @@ export default function Events({
       if (kindFilter !== 'all' && kindFilter !== target.recordType) setKindFilter(target.recordType);
       setQueryMessage(null);
     } else {
-      setQueryMessage(`The linked event record "${queryEventId}" was not found in this tree.`);
+      setQueryMessage(t('eventEditor.linkNotFound'));
     }
-  }, [events, kindFilter, queryEventId]);
+  }, [events, kindFilter, queryEventId, t]);
 
   useEffect(() => {
     const explicitKind = searchParams.get('kind');
@@ -149,10 +161,7 @@ export default function Events({
       if (explicitKind !== kindFilter) setKindFilter(explicitKind);
       return;
     }
-    if (initialKindFilter && initialKindFilter !== kindFilter) {
-      setKindFilter(initialKindFilter);
-    }
-  }, [initialKindFilter, kindFilter, searchParams]);
+  }, [kindFilter, searchParams]);
 
   useEffect(() => {
     if (!activeId) return;
@@ -160,7 +169,7 @@ export default function Events({
     if (!ev) return;
     setValues({
       conclusionType: refToRecordName(ev.fields?.conclusionType?.value) || ev.fields?.conclusionType?.value || ev.fields?.eventType?.value || '',
-      conclusionTypeLabel: readConclusionType(ev),
+      conclusionTypeLabel: eventType(ev),
       date: ev.fields?.date?.value || '',
       time: ev.fields?.time?.value || '',
       address: ev.fields?.address?.value || '',
@@ -201,10 +210,10 @@ export default function Events({
     delete next.fields.placeName;
     delete next.fields.authority;
     const typeOptions = ev.recordType === 'FamilyEvent' ? types.Family : types.Person;
-    const chosenType = typeOptions.find((type) => type.id === saveValues.conclusionType || type.label === saveValues.conclusionType);
+    const chosenType = typeOptions.find((type) => [type.id, type.label, type.stored].includes(saveValues.conclusionType));
     if (chosenType) {
       next.fields.conclusionType = writeRef(chosenType.id, ev.recordType === 'FamilyEvent' ? 'ConclusionFamilyEventType' : 'ConclusionPersonEventType');
-      next.fields.eventType = stringField(chosenType.label);
+      next.fields.eventType = stringField(chosenType.stored);
     } else if (saveValues.conclusionType) {
       delete next.fields.conclusionType;
       next.fields.eventType = stringField(saveValues.conclusionType);
@@ -294,14 +303,14 @@ export default function Events({
     const ev = events.find((e) => e.recordName === activeId);
     if (!ev) return;
     if (isRecordLocked(ev)) {
-      setStatus('Unlock this event before deleting.');
+      setStatus(t('editor.unlockBeforeDeleting'));
       return;
     }
-    if (!(await modal.confirm('Delete this event?', { title: 'Delete event', okLabel: 'Delete', destructive: true }))) return;
+    if (!(await confirmDelete(modal, t('eventEditor.deleteConfirm'), { title: t('eventEditor.deleteTitle'), okLabel: t('common.delete'), destructive: true }))) return;
     // No setActiveId here: the events-sync effect drops the deleted id and
     // reselects the first remaining event once the cache refreshes.
     await deleteWithChangeLog(ev.recordName, ev.recordType);
-  }, [activeId, events, modal]);
+  }, [activeId, events, modal, t]);
 
   const filtered = events.filter((e) => {
     if (kindFilter === 'all') return true;
@@ -312,29 +321,38 @@ export default function Events({
   const familyByName = React.useMemo(() => new Map(families.map((f) => [f.recordName, f])), [families]);
 
   const eventSubjectLabel = useCallback((event) => {
-    const subjectId = readRef(event.fields?.person) || readRef(event.fields?.family) || '';
-    if (event.recordType === 'PersonEvent') return personDisplayName(personByName.get(subjectId)) || subjectId;
-    return familyByName.get(subjectId)?.fields?.cached_familyName?.value || subjectId;
+    if (event.recordType === 'PersonEvent') {
+      return personDisplayName(personByName.get(readRef(event.fields?.person))) || '';
+    }
+    const family = familyByName.get(readRef(event.fields?.family));
+    return family ? familyLabel(family, personByName) : '';
   }, [familyByName, personByName]);
+  const placeByName = useMemo(() => new Map(placeRecords.map((place) => [place.recordName, place])), [placeRecords]);
+  const eventPlaceLabel = useCallback((event) => (
+    event.fields?.placeName?.value
+      || placeDisplayName(placeByName.get(readRef(event.fields?.place) || readRef(event.fields?.assignedPlace)))
+      || event.fields?.placeDetail?.value
+      || ''
+  ), [placeByName]);
   const listColumns = useMemo(() => [
-    { key: 'type', label: t('eventEditor.type'), alwaysVisible: true, exportValue: (event) => readConclusionType(event) || t('eventEditor.eventFallback') },
+    { key: 'type', label: t('eventEditor.type'), alwaysVisible: true, exportValue: (event) => eventType(event) || t('eventEditor.eventFallback') },
     { key: 'date', label: t('eventEditor.date'), exportValue: (event) => event.fields?.date?.value || '' },
     { key: 'subject', label: t('eventEditor.subject'), exportValue: eventSubjectLabel },
     { key: 'kind', label: t('eventEditor.kind'), exportValue: (event) => event.recordType === 'PersonEvent' ? t('eventEditor.personEvent') : t('eventEditor.familyEvent') },
-    { key: 'place', label: t('eventEditor.place'), defaultVisible: false, exportValue: (event) => event.fields?.placeName?.value || placeDisplayName(placeRecords.find((place) => place.recordName === (readRef(event.fields?.place) || readRef(event.fields?.assignedPlace)))) || '' },
+    { key: 'place', label: t('eventEditor.place'), defaultVisible: false, exportValue: eventPlaceLabel },
     { key: 'description', label: t('eventEditor.description'), defaultVisible: false, exportValue: (event) => event.fields?.description?.value || event.fields?.userDescription?.value || '' },
     { key: 'private', label: t('lists.columnLabels.private'), defaultVisible: false, exportValue: (event) => !!event.fields?.isPrivate?.value },
     { key: 'recordId', label: t('lists.columnLabels.recordId'), defaultVisible: false, exportValue: (event) => event.recordName },
-  ], [eventSubjectLabel, placeRecords, t]);
+  ], [eventPlaceLabel, eventSubjectLabel, t]);
   const columnVisibility = useColumnVisibility('events', listColumns);
   const scoped = useScopedRows(filtered, {
     entityType: kindFilter === 'PersonEvent' || kindFilter === 'FamilyEvent' ? kindFilter : 'Event',
     rowIds: (event) => event.recordName,
   });
   const eventSortOptions = useMemo(() => [
-    { key: 'date', label: t('eventEditor.date'), compare: (a, b) => String(b.fields?.date?.value || '').localeCompare(String(a.fields?.date?.value || '')) },
-    { key: 'typeName', label: t('eventEditor.type'), compare: (a, b) => String(readConclusionType(a) || '').localeCompare(String(readConclusionType(b) || '')) },
-    { key: 'subject', label: t('eventEditor.subject'), compare: (a, b) => eventSubjectLabel(a).localeCompare(eventSubjectLabel(b)) },
+    { key: 'date', label: t('eventEditor.date'), compare: (a, b) => compareListValues(dateSortValue(a.fields?.date?.value), dateSortValue(b.fields?.date?.value), 'desc') },
+    { key: 'typeName', label: t('eventEditor.type'), compare: (a, b) => compareListValues(eventType(a), eventType(b), 'asc', compareStrings) },
+    { key: 'subject', label: t('eventEditor.subject'), compare: (a, b) => compareListValues(eventSubjectLabel(a), eventSubjectLabel(b), 'asc', compareStrings) },
     { key: 'kind', label: t('eventEditor.kind'), compare: (a, b) => a.recordType.localeCompare(b.recordType) },
   ], [eventSubjectLabel, t]);
   const sortProfile = useSortProfile('events', eventSortOptions, 'date');
@@ -342,7 +360,7 @@ export default function Events({
   const groupOptions = useMemo(() => [
     { key: 'none', label: t('lists.groups.none') },
     { key: 'kind', label: t('eventEditor.kind'), getGroup: (event) => event.recordType === 'PersonEvent' ? t('eventEditor.personEvents') : t('eventEditor.familyEvents') },
-    { key: 'type', label: t('eventEditor.type'), getGroup: (event) => readConclusionType(event) || t('eventEditor.eventFallback') },
+    { key: 'type', label: t('eventEditor.type'), getGroup: (event) => eventType(event) || t('eventEditor.eventFallback') },
     { key: 'year', label: t('lists.groups.year'), getGroup: (event) => {
       const year = yearFromListDate(event.fields?.date?.value);
       return year ? String(year) : t('lists.groups.unknownDate');
@@ -353,105 +371,63 @@ export default function Events({
   const selection = useListSelection(eventIds);
   const eventTypeFor = useCallback((id) => events.find((event) => event.recordName === id)?.recordType || 'PersonEvent', [events]);
 
-  const renderRow = (e) => {
-    const eventType = readConclusionType(e) || t('eventEditor.eventFallback');
-    const d = formatEventDate(e.fields?.date?.value);
-    const extended = [e.fields?.time?.value, e.fields?.address?.value, e.fields?.agency?.value || e.fields?.authority?.value, e.fields?.cause?.value].filter(Boolean);
-    const subjectRef =
-      readRef(e.fields?.person) ||
-      readRef(e.fields?.family) ||
-      '';
-    let subjectLabel = null;
-    if (e.recordType === 'PersonEvent') {
-      const p = personByName.get(subjectRef);
-      subjectLabel = p ? <BdiText>{personDisplayName(p)}</BdiText> : <LtrText>{subjectRef}</LtrText>;
-    } else {
-      const f = familyByName.get(subjectRef);
-      if (f) {
-        const manRef = readRef(f.fields?.man);
-        const womanRef = readRef(f.fields?.woman);
-        const manName = manRef ? personDisplayName(personByName.get(manRef)) : null;
-        const womanName = womanRef ? personDisplayName(personByName.get(womanRef)) : null;
-        subjectLabel = manName || womanName ? (
-          <>
-            {manName && <BdiText>{manName}</BdiText>}
-            {manName && womanName && <span> & </span>}
-            {womanName && <BdiText>{womanName}</BdiText>}
-          </>
-        ) : <LtrText>{subjectRef}</LtrText>;
-      } else {
-        subjectLabel = <LtrText>{subjectRef}</LtrText>;
-      }
-    }
-    return (
-      <div>
-        {columnVisibility.isVisible('type') ? <div className="text-sm text-foreground">
-          {eventType}{columnVisibility.isVisible('date') && d ? <span className="text-muted-foreground"> · <LtrText>{d}</LtrText></span> : null}
-        </div> : null}
-        {columnVisibility.isVisible('kind') || columnVisibility.isVisible('subject') ? <div className="text-xs text-muted-foreground">
-          {columnVisibility.isVisible('kind') ? (e.recordType === 'PersonEvent' ? t('glossary.person') : t('glossary.family')) : null} {columnVisibility.isVisible('subject') && subjectLabel ? <>· {subjectLabel}</> : null}
-        </div> : null}
-        {columnVisibility.isVisible('place') && (e.fields?.placeName?.value || e.fields?.placeDetail?.value) ? <div className="text-xs text-muted-foreground truncate">{e.fields?.placeName?.value || e.fields?.placeDetail?.value}</div> : null}
-        {columnVisibility.isVisible('description') && (e.fields?.description?.value || e.fields?.userDescription?.value) ? <div className="text-xs text-muted-foreground truncate">{e.fields?.description?.value || e.fields?.userDescription?.value}</div> : null}
-        {columnVisibility.isVisible('private') && e.fields?.isPrivate?.value ? <div className="text-2xs font-semibold text-interactive">{t('lists.columnLabels.private')}</div> : null}
-        {columnVisibility.isVisible('recordId') ? <div className="text-2xs text-muted-foreground truncate">{e.recordName}</div> : null}
-        {extended.length > 0 && <div className="text-xs text-muted-foreground truncate" dir="auto">{extended.join(' · ')}</div>}
-      </div>
-    );
-  };
+  const shows = columnVisibility.isVisible;
+  const renderRow = (e) => (
+    <ListRowText
+      title={eventType(e) || t('eventEditor.eventFallback')}
+      meta={[
+        shows('date') && formatEventDate(e.fields?.date?.value),
+        shows('subject') && eventSubjectLabel(e),
+        shows('kind') && kindFilter === 'all' && (e.recordType === 'PersonEvent' ? t('glossary.person') : t('glossary.family')),
+        shows('place') && eventPlaceLabel(e),
+        shows('description') && (e.fields?.description?.value || e.fields?.userDescription?.value),
+        shows('recordId') && e.recordName,
+      ]}
+      trailing={shows('private') && e.fields?.isPrivate?.value ? <Lock size={14} className="shrink-0 text-muted-foreground" aria-label={t('lists.columnLabels.private')} /> : null}
+    />
+  );
+  const searchText = useCallback((event) => [
+    eventType(event),
+    eventSubjectLabel(event),
+    eventPlaceLabel(event),
+    event.fields?.date?.value,
+    formatEventDate(event.fields?.date?.value),
+    ...['description', 'userDescription', 'address', 'agency', 'authority', 'cause'].map((name) => event.fields?.[name]?.value),
+  ].filter(Boolean).join(' '), [eventPlaceLabel, eventSubjectLabel]);
 
   const filterControls = (
     <>
-      {/* Only on a phone: the desktop toolbar keeps its own uncaptioned copy
-          of this select up in the page header. */}
-      {isMobile && showKindFilter ? (
-        <label className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground whitespace-nowrap">{t('eventEditor.kind')}</span>
-          <select
-            aria-label="Filter events by kind"
-            value={kindFilter}
-            onChange={(e) => setKindFilter(e.target.value)}
-            className={`${listToolbarSelectTriggerClass} min-w-0`}
-          >
-            {KIND_FILTER_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </label>
-      ) : null}
+      {fixedKind ? null : (
+        <FilterSelect
+          label={t('eventEditor.kind')}
+          value={kindFilter}
+          onChange={setKindFilter}
+          options={[
+            { value: 'all', label: t('eventEditor.allEvents') },
+            { value: 'PersonEvent', label: t('eventEditor.personEvents') },
+            { value: 'FamilyEvent', label: t('eventEditor.familyEvents') },
+          ]}
+        />
+      )}
       <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />
-      <label className="flex items-center gap-2">
-        <span className="text-xs text-muted-foreground">{t('sortProfiles.label')}</span>
-        <Select value={sortProfile.sortKey} onChange={sortProfile.setSortKey} ariaLabel={t('sortProfiles.label')} options={eventSortOptions.map((option) => ({ value: option.key, label: option.label }))} triggerClassName={listToolbarSelectTriggerClass} />
-      </label>
+      <SortField value={sortProfile.sortKey} onChange={sortProfile.setSortKey} options={eventSortOptions.map((option) => ({ value: option.key, label: option.label }))} />
       <GroupBySelect value={groupProfile.groupKey} onChange={groupProfile.setGroupKey} options={groupOptions} />
+      <ColumnField columns={listColumns} isVisible={columnVisibility.isVisible} onToggle={columnVisibility.toggle} onReset={columnVisibility.resetToDefaults} label={t('lists.rowDetails')} />
     </>
   );
 
-  const createActions = (
-    <>
-      {showPersonEventCreate ? <Button size={isMobile ? 'md' : 'sm'} onClick={() => onCreate('PersonEvent')}>+ Person event</Button> : null}
-      {showFamilyEventCreate ? <Button size={isMobile ? 'md' : 'sm'} onClick={() => onCreate('FamilyEvent')}>+ Family event</Button> : null}
-    </>
-  );
-
-  // A phone got the page toolbar (title, kind filter, two create buttons) and
-  // four stacked control rows before the first event — 401px, half the screen.
-  // On a phone the page toolbar folds away, the create buttons move here, and
-  // every control including the kind filter goes behind one button. The column
-  // chooser is a popover, so it stays on desktop rather than nesting inside
-  // this one.
-  const listToolbar = isMobile ? (
-    <>
-      {createActions}
-      <FiltersMenu>{filterControls}</FiltersMenu>
-    </>
-  ) : (
-    <>
-      {filterControls}
-      <ColumnChooser columns={listColumns} isVisible={columnVisibility.isVisible} onToggle={columnVisibility.toggle} onReset={columnVisibility.resetToDefaults} />
-    </>
-  );
+  const createKind = fixedKind || (kindFilter === 'FamilyEvent' ? 'FamilyEvent' : 'PersonEvent');
+  const primaryAction = {
+    label: createKind === 'FamilyEvent' ? t('eventEditor.newFamilyEvent') : t('eventEditor.newPersonEvent'),
+    icon: Plus,
+    onClick: () => onCreate(createKind),
+  };
+  const menuItems = fixedKind ? [] : KINDS.filter((kind) => kind !== createKind).map((kind) => ({
+    key: kind,
+    label: kind === 'FamilyEvent' ? t('eventEditor.newFamilyEvent') : t('eventEditor.newPersonEvent'),
+    icon: Plus,
+    onSelect: async () => { await onCreate(kind); setOpenRequest(kind + Date.now()); },
+  }));
 
   const active = events.find((e) => e.recordName === activeId);
   const editableSnapshot = useMemo(() => ({ activeFields: active?.fields || {}, values }), [active, values]);
@@ -470,181 +446,108 @@ export default function Events({
   });
   const availableTypes = active?.recordType === 'FamilyEvent' ? types.Family : types.Person;
 
+  const set = (patch) => setValues((current) => ({ ...current, ...patch }));
+  const locked = isRecordLocked(active);
+
   const detail = active ? (
-    <div className="p-7 max-w-[860px]">
-      <div className="flex items-center mb-4">
-        <h2 className="text-base font-semibold text-foreground m-0">
-          {active.recordType === 'PersonEvent' ? 'Person event' : 'Family event'}
-        </h2>
-        <div className="ms-auto flex items-center gap-2">
-          <SaveStatus status={status} dirty={dirty} />
-          <Button
-            onClick={() => navigate(`/views/media-gallery?targetId=${encodeURIComponent(active.recordName)}&targetType=${active.recordType}`)}
-          >
-            Related media
-          </Button>
-          <Button onClick={() => navigate(`/stories?createFromEvent=1&eventId=${encodeURIComponent(active.recordName)}`)}>
-            {t('stories.createForEvent')}
-          </Button>
-          <RecordLockButton record={active} saving={saving} onToggle={onToggleLock} />
-          <Button variant="destructiveOutline" size="md" onClick={onDelete} disabled={isRecordLocked(active)}>Delete</Button>
-          <Button variant="primary" size="md" onClick={onSave} disabled={saving || isRecordLocked(active) || !dirty} title="Save (⌘/Ctrl+S)">{saving ? 'Saving…' : 'Save'}</Button>
-        </div>
-      </div>
-      {queryMessage && (
-        <div className={`${warningBoxClass} mb-3.5`}>
-          {queryMessage}
-        </div>
-      )}
-
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 mb-3">
-        <FieldRow label="Type" hint="Matches your ConclusionType library. Free-text is accepted.">
-          <input
-            list="event-types"
-            value={values.conclusionTypeLabel || values.conclusionType || ''}
-            onChange={(e) => setValues({ ...values, conclusionType: e.target.value, conclusionTypeLabel: '' })}
-            className={formClasses.input}
-          />
-          <datalist id="event-types">
-            {availableTypes.map((t) => <option key={t.id} value={t.label} />)}
-          </datalist>
-        </FieldRow>
-        <FieldRow label="Date" hint="Supports ABT, BEF, AFT, BET…AND, FROM…TO, EST, CAL, INT, and BC era.">
-          <DatePicker
-            value={values.date ?? ''}
-            onChange={(v) => setValues({ ...values, date: v })}
-            placeholder="YYYY, YYYY-MM, or YYYY-MM-DD"
-          />
-        </FieldRow>
-        <FieldRow label={t('eventEditor.time')}>
-          <input type="time" step="1" value={values.time ?? ''} onChange={(e) => setValues({ ...values, time: e.target.value })} className={formClasses.input} />
-        </FieldRow>
-        {active.recordType === 'PersonEvent' ? (
-          <FieldRow label="Person">
-            <select
-              value={values.personRef ?? ''}
-              onChange={(e) => setValues({ ...values, personRef: e.target.value })}
-              className={formClasses.input}
+    <RecordPane
+      title={[eventType(active) || t('eventEditor.eventFallback'), eventSubjectLabel(active)].filter(Boolean).join(', ')}
+      record={active}
+      status={status}
+      dirty={dirty}
+      saving={saving}
+      onSave={onSave}
+      onDelete={onDelete}
+      onToggleLock={onToggleLock}
+      menuItems={[
+        { label: t('eventEditor.relatedMedia'), icon: Images, onClick: () => navigate(`/views/media-gallery?targetId=${encodeURIComponent(active.recordName)}&targetType=${active.recordType}`) },
+        { label: t('stories.createForEvent'), icon: BookOpenText, onClick: () => navigate(`/stories?createFromEvent=1&eventId=${encodeURIComponent(active.recordName)}`) },
+      ]}
+    >
+      {queryMessage ? <p role="alert" className="rounded-xl bg-destructive/10 p-4 text-sm text-destructive-text">{queryMessage}</p> : null}
+      <fieldset disabled={locked} className="contents">
+      <PaneCard>
+        <PaneGrid>
+          <PaneField label={t('eventEditor.type')} hint={t('eventEditor.typeHint')}>
+            <Input
+              list="event-types"
               dir="auto"
-            >
-              <option value="">—</option>
-              {persons.map((p) => (
-                <option key={p.recordName} value={p.recordName}>{personDisplayName(p)}</option>
-              ))}
-            </select>
-          </FieldRow>
-        ) : (
-          <FieldRow label="Family">
-            <select
-              value={values.familyRef ?? ''}
-              onChange={(e) => setValues({ ...values, familyRef: e.target.value })}
-              className={formClasses.input}
-              dir="auto"
-            >
-              <option value="">—</option>
-              {families.map((f) => (
-                <option key={f.recordName} value={f.recordName}>
-                  {f.fields?.cached_familyName?.value || f.recordName}
-                </option>
-              ))}
-            </select>
-          </FieldRow>
-        )}
-        <FieldRow label={t('eventEditor.place')} hint={t('eventEditor.placeHint')}>
-          <input
-            list="event-places"
-            value={values.placeName ?? ''}
-            onChange={(e) => setValues({ ...values, placeName: e.target.value })}
-            className={formClasses.input}
-            dir="auto"
-          />
-          <datalist id="event-places">
-            {places.map((place) => <option key={place.recordName} value={placeDisplayName(place)} />)}
-          </datalist>
-        </FieldRow>
-        <FieldRow label="Place detail">
-          <input
-            value={values.placeDetail ?? ''}
-            onChange={(e) => setValues({ ...values, placeDetail: e.target.value })}
-            className={formClasses.input}
-            placeholder="e.g. St Mary's Church, Plot 14"
-          />
-        </FieldRow>
-      </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 mb-3">
-        <FieldRow label={t('eventEditor.address')}>
-          <input value={values.address ?? ''} onChange={(e) => setValues({ ...values, address: e.target.value })} className={formClasses.input} dir="auto" />
-        </FieldRow>
-        <FieldRow label={t('eventEditor.agency')}>
-          <input value={values.agency ?? ''} onChange={(e) => setValues({ ...values, agency: e.target.value })} className={formClasses.input} dir="auto" />
-        </FieldRow>
-        <FieldRow label={t('eventEditor.cause')}>
-          <input value={values.cause ?? ''} onChange={(e) => setValues({ ...values, cause: e.target.value })} className={formClasses.input} dir="auto" />
-        </FieldRow>
-      </div>
-      <FieldRow label="Description">
-        <textarea
-          value={values.description ?? ''}
-          onChange={(e) => setValues({ ...values, description: e.target.value })}
-          className={formClasses.textarea}
-          rows={4}
+              value={values.conclusionTypeLabel || values.conclusionType || ''}
+              onChange={(e) => set({ conclusionType: e.target.value, conclusionTypeLabel: '' })}
+            />
+          </PaneField>
+            <datalist id="event-types">
+              {availableTypes.map((type) => <option key={type.id} value={type.label} />)}
+            </datalist>
+          <PaneField label={t('eventEditor.date')}>
+            <DatePicker value={values.date ?? ''} onChange={(date) => set({ date })} disabled={locked} />
+          </PaneField>
+          {active.recordType === 'PersonEvent' ? (
+            <PaneField label={t('glossary.person')}>
+              <select value={values.personRef ?? ''} onChange={(e) => set({ personRef: e.target.value })} className={formClasses.input} dir="auto">
+                <option value="">—</option>
+                {persons.map((p) => <option key={p.recordName} value={p.recordName}>{personDisplayName(p)}</option>)}
+              </select>
+            </PaneField>
+          ) : (
+            <PaneField label={t('glossary.family')}>
+              <select value={values.familyRef ?? ''} onChange={(e) => set({ familyRef: e.target.value })} className={formClasses.input} dir="auto">
+                <option value="">—</option>
+                {families.map((f) => <option key={f.recordName} value={f.recordName}>{familyLabel(f, personByName) || t('families.partnersUnknown')}</option>)}
+              </select>
+            </PaneField>
+          )}
+          <PaneField label={t('eventEditor.place')} hint={t('eventEditor.placeHint')}>
+            <Input list="event-places" dir="auto" value={values.placeName ?? ''} onChange={(e) => set({ placeName: e.target.value })} />
+          </PaneField>
+            <datalist id="event-places">
+              {places.map((place) => <option key={place.recordName} value={placeDisplayName(place)} />)}
+            </datalist>
+          <PaneField label={t('eventEditor.placeDetail')}>
+            <Input dir="auto" value={values.placeDetail ?? ''} onChange={(e) => set({ placeDetail: e.target.value })} placeholder={t('eventEditor.placeDetailPlaceholder')} />
+          </PaneField>
+          <PaneField label={t('eventEditor.time')}>
+            <Input type="time" step="1" value={values.time ?? ''} onChange={(e) => set({ time: e.target.value })} />
+          </PaneField>
+          <PaneField label={t('eventEditor.address')}>
+            <Input dir="auto" value={values.address ?? ''} onChange={(e) => set({ address: e.target.value })} />
+          </PaneField>
+          <PaneField label={t('eventEditor.agency')}>
+            <Input dir="auto" value={values.agency ?? ''} onChange={(e) => set({ agency: e.target.value })} />
+          </PaneField>
+          <PaneField label={t('eventEditor.cause')}>
+            <Input dir="auto" value={values.cause ?? ''} onChange={(e) => set({ cause: e.target.value })} />
+          </PaneField>
+        </PaneGrid>
+          <PaneField label={t('eventEditor.description')}>
+            <Textarea dir="auto" rows={4} value={values.description ?? ''} onChange={(e) => set({ description: e.target.value })} />
+          </PaneField>
+          <Switch label={t('eventEditor.private')} checked={!!values.isPrivate} onChange={(isPrivate) => set({ isPrivate })} disabled={locked} className={paneSwitchClass} />
+      </PaneCard>
+      <PaneCard title={t('editor.person.sourceCitations')}>
+        <SourceCitationsEditor
+          key={`sources-${active.recordName}`}
+          ownerRecordName={active.recordName}
+          ownerRecordType={active.recordType}
+          ownerRole="target"
+          onChanged={reload}
         />
-      </FieldRow>
-      <FieldRow label="Privacy">
-        <label className="flex items-center gap-2 text-sm text-foreground">
-          <input type="checkbox" checked={!!values.isPrivate} onChange={(e) => setValues({ ...values, isPrivate: e.target.checked })} />
-          Mark this event as private (hidden from charts and reports)
-        </label>
-      </FieldRow>
+      </PaneCard>
+      <PaneCard title={t('editor.person.notes')}>
+        <NotesEditor
+          key={`notes-${active.recordName}`}
+          ownerRecordName={active.recordName}
+          ownerRecordType={active.recordType}
+          onChanged={reload}
+        />
+      </PaneCard>
+      </fieldset>
+    </RecordPane>
+  ) : queryMessage ? <p role="alert" className="p-4 text-sm text-destructive-text">{queryMessage}</p> : null;
 
-      <div className="mt-6 grid gap-5">
-        <section>
-          <h3 className="text-sm font-semibold text-foreground mb-2.5">Source Citations</h3>
-          <SourceCitationsEditor
-            key={`sources-${active.recordName}`}
-            ownerRecordName={active.recordName}
-            ownerRecordType={active.recordType}
-            ownerRole="target"
-            onChanged={reload}
-          />
-        </section>
-        <section>
-          <h3 className="text-sm font-semibold text-foreground mb-2.5">Notes</h3>
-          <NotesEditor
-            key={`notes-${active.recordName}`}
-            ownerRecordName={active.recordName}
-            ownerRecordType={active.recordType}
-            onChanged={reload}
-          />
-        </section>
-      </div>
-    </div>
-  ) : (
-    <div className="text-muted-foreground p-10">No event selected. Create one from the toolbar.</div>
-  );
-
-  const toolbar = (
-    <div className="flex flex-wrap items-center gap-2 px-5 py-2.5 border-b border-border bg-card">
-      <PageTitle className="text-sm font-bold text-foreground me-1">Events</PageTitle>
-      {showKindFilter ? (
-        <select aria-label="Filter events by kind" value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} className="rounded-md bg-secondary text-secondary-foreground px-2.5 py-1.5 text-xs cursor-pointer">
-          {KIND_FILTER_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
-          ))}
-        </select>
-      ) : (
-        <span className="text-muted-foreground text-xs">
-          {kindFilter === 'FamilyEvent' ? 'Family events' : kindFilter === 'PersonEvent' ? 'Person events' : 'All events'}
-        </span>
-      )}
-      <div className="ms-auto flex gap-1.5">
-        {createActions}
-      </div>
-    </div>
-  );
-
+  const kindFiltered = !fixedKind && kindFilter !== 'all';
   return (
-    <div className="flex flex-col h-full">
+    <>
       {pendingPlaceEdit && (
         <SharedPlaceEditSheet
           oldName={placeDisplayName(pendingPlaceEdit.place)}
@@ -655,40 +558,44 @@ export default function Events({
           onCancel={() => setPendingPlaceEdit(null)}
         />
       )}
-      {!isMobile && toolbar}
-      {queryMessage && !active && (
-        <div className={`${warningBoxClass} m-3`}>
-          {queryMessage}
-        </div>
-      )}
-      <div className="flex-1 min-h-0">
-        <MasterDetailList
-          items={sortedEvents}
-          activeId={activeId}
-          onPick={setActiveId}
-          renderRow={renderRow}
-          placeholder="Search events…"
-          detail={detail}
-          toolbar={listToolbar}
-          groupBy={groupProfile.activeGroup?.key === 'none' ? null : groupProfile.activeGroup}
-          selection={selection}
-          bulkBar={(
-            <RecordBulkBar
-              selection={selection}
-              recordType={eventTypeFor}
-              onDeleted={(ids) => {
-                if (ids.includes(activeId)) setActiveId(null);
-                reload();
-              }}
-              exportRows={sortedEvents}
-              exportColumns={listColumns}
-              exportFilename="events-selected"
-            />
-          )}
-        />
-      </div>
-    </div>
+      <MasterDetailList
+        title={fixedKind === 'FamilyEvent' ? t('eventEditor.familyEvents') : t('eventEditor.events')}
+        total={fixedKind ? filtered.length : events.length}
+        items={sortedEvents}
+        activeId={activeId}
+        onPick={setActiveId}
+        renderRow={renderRow}
+        searchText={searchText}
+        placeholder={t('eventEditor.search')}
+        detail={detail}
+        filters={filterControls}
+        filterCount={[kindFiltered, scoped.scopeId].filter(Boolean).length}
+        onResetFilters={() => { if (!fixedKind) setKindFilter('all'); scoped.setScopeId(''); }}
+        menuItems={menuItems}
+        exportColumns={listColumns}
+        exportName="events"
+        primaryAction={primaryAction}
+        openRequest={openRequest}
+        groupBy={groupProfile.activeGroup?.key === 'none' ? null : groupProfile.activeGroup}
+        emptyIcon={CalendarDays}
+        emptyTitle={t('eventEditor.emptyTitle')}
+        emptyHint={t('eventEditor.emptyHint')}
+        emptyAction={primaryAction}
+        selection={selection}
+        bulkBar={(
+          <RecordBulkBar
+            selection={selection}
+            recordType={eventTypeFor}
+            onDeleted={(ids) => {
+              if (ids.includes(activeId)) setActiveId(null);
+              reload();
+            }}
+            exportRows={sortedEvents}
+            exportColumns={listColumns}
+            exportFilename="events-selected"
+          />
+        )}
+      />
+    </>
   );
 }
-
-const warningBoxClass = 'border border-destructive/40 bg-destructive/10 text-destructive-text rounded-md px-2.5 py-2 text-xs';

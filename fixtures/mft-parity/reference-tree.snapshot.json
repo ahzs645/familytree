@@ -1,0 +1,330 @@
+{
+  "assets": {
+    "count": 0,
+    "mediaIdentifiers": {
+      "MediaAudio": {
+        "records": 0,
+        "withAssetIds": 0,
+        "withFileIdentifier": 0
+      },
+      "MediaPDF": {
+        "records": 0,
+        "withAssetIds": 0,
+        "withFileIdentifier": 0
+      },
+      "MediaPicture": {
+        "records": 0,
+        "withAssetIds": 0,
+        "withFileIdentifier": 0
+      },
+      "MediaURL": {
+        "records": 0,
+        "withAssetIds": 0,
+        "withFileIdentifier": 0
+      },
+      "MediaVideo": {
+        "records": 0,
+        "withAssetIds": 0,
+        "withFileIdentifier": 0
+      }
+    },
+    "mediaRecordsWithAssetIds": 0,
+    "owners": {}
+  },
+  "charts": {
+    "ancestorNodes5": 27,
+    "chartTypes": [
+      "ancestor",
+      "descendant",
+      "hourglass",
+      "tree",
+      "double-ancestor",
+      "fan",
+      "circular",
+      "symmetrical",
+      "distribution",
+      "timeline",
+      "genogram",
+      "sociogram",
+      "fractal-h-tree",
+      "square-tree",
+      "fractal-tree",
+      "relationship",
+      "virtual"
+    ],
+    "descendantNodes4": 1,
+    "peopleWithTimelineDates": 83,
+    "startPerson": {
+      "name": "#e27cf354",
+      "recordName": "person-575",
+      "uniqueID": "A4849E47-AA8D-494D-94E3-D43214EE7E96"
+    }
+  },
+  "counts": {
+    "AdditionalName": 16,
+    "ChangeLogEntry": 624,
+    "ChangeLogSubEntry": 2073,
+    "ChildRelation": 768,
+    "ConclusionAdditionalNameType": 13,
+    "ConclusionAssociateRelationType": 13,
+    "ConclusionFamilyEventType": 16,
+    "ConclusionPersonEventType": 48,
+    "ConclusionPersonFactType": 19,
+    "Coordinate": 8,
+    "Family": 282,
+    "FamilyEvent": 8,
+    "FamilyTreeInformation": 1,
+    "Label": 3,
+    "LabelRelation": 4,
+    "Note": 3,
+    "Person": 836,
+    "PersonEvent": 136,
+    "PersonFact": 74,
+    "Place": 18,
+    "PlaceKeyValue": 43,
+    "PlaceTemplate": 40,
+    "PlaceTemplateKey": 70,
+    "PlaceTemplateKeyRelation": 175,
+    "ResearchAssistantQuestionInfo": 440,
+    "SavedChart": 2,
+    "Scope": 17,
+    "Source": 11,
+    "SourceKeyValue": 10,
+    "SourceRelation": 12,
+    "SourceTemplate": 88,
+    "SourceTemplateKey": 72,
+    "SourceTemplateKeyRelation": 640,
+    "ToDo": 1,
+    "ToDoRelation": 1
+  },
+  "format": "cloudtreeweb-mft-parity-snapshot",
+  "recordTotal": 6598,
+  "reports": {
+    "changesListRows": 624,
+    "eventsListRows": 144,
+    "factsListRows": 74,
+    "mapRows": 90,
+    "marriageListRows": 8,
+    "mediaGalleryRows": 0,
+    "personsListRows": 836,
+    "placesListRows": 18,
+    "sourcesListRows": 11,
+    "statusRows": {
+      "personsWithoutBirth": 755,
+      "personsWithoutDeath": 827,
+      "placesWithoutCoordinates": 10
+    },
+    "todayRows": 0,
+    "todoListRows": 1
+  },
+  "savedViews": [
+    {
+      "author": "",
+      "bookStatus": null,
+      "chartStatus": null,
+      "hasBookData": false,
+      "hasChartData": false,
+      "hasReportData": false,
+      "hasThumbnail": false,
+      "recordName": "savedchart-1",
+      "recordType": "SavedChart",
+      "reportStatus": null,
+      "title": "#fef2cb1f"
+    },
+    {
+      "author": "",
+      "bookStatus": null,
+      "chartStatus": null,
+      "hasBookData": false,
+      "hasChartData": false,
+      "hasReportData": false,
+      "hasThumbnail": false,
+      "recordName": "savedchart-2",
+      "recordType": "SavedChart",
+      "reportStatus": null,
+      "title": "#fef2cb1f"
+    }
+  ],
+  "smartScopes": {
+    "count": 17,
+    "executable": 17,
+    "scopes": [
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Person",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Persons_FamilySearch",
+        "name": "#0b8c94ad",
+        "recordName": "scope-33",
+        "resultCount": 0
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Source",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Sources_AtLeastOneMedia",
+        "name": "#1e41966c",
+        "recordName": "scope-21",
+        "resultCount": 0
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Family",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Families_Label",
+        "name": "#22a98417",
+        "recordName": "scope-28",
+        "resultCount": 0
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Source",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Sources_Label",
+        "name": "#22a98417",
+        "recordName": "scope-30",
+        "resultCount": 0
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Person",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Persons_Labels",
+        "name": "#22a98417",
+        "recordName": "scope-32",
+        "resultCount": 4
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Place",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Places_Label",
+        "name": "#22a98417",
+        "recordName": "scope-34",
+        "resultCount": 0
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Person",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Persons_IsLiving",
+        "name": "#2c771c77",
+        "recordName": "scope-37",
+        "resultCount": 827
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Person",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Persons_Ancestors",
+        "name": "#467fe91d",
+        "recordName": "scope-36",
+        "resultCount": 35
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "ToDo",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_ToDos_AtLeastOneAssignedEntry",
+        "name": "#50ffd48e",
+        "recordName": "scope-22",
+        "resultCount": 1
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Place",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Places_WithoutCoordinates",
+        "name": "#669492b2",
+        "recordName": "scope-25",
+        "resultCount": 10
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Family",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Families_NumberOfChildren",
+        "name": "#7f525c35",
+        "recordName": "scope-23",
+        "resultCount": 70
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Place",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Places_AtLeastOneEvent",
+        "name": "#81820d81",
+        "recordName": "scope-31",
+        "resultCount": 14
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Person",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Persons_HasPictures",
+        "name": "#a06b00dd",
+        "recordName": "scope-27",
+        "resultCount": 0
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Source",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Sources_AtLeastOneAssignedEntry",
+        "name": "#a934a5fb",
+        "recordName": "scope-29",
+        "resultCount": 11
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "Family",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_Families_MarriageDate",
+        "name": "#c3c014f5",
+        "recordName": "scope-35",
+        "resultCount": 2
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "ToDo",
+        "executable": true,
+        "filterCount": 2,
+        "identifier": "StandardScope_ToDos_FurtherResearchAndPriorityHigh",
+        "name": "#c504344f",
+        "recordName": "scope-26",
+        "resultCount": 0
+      },
+      {
+        "decodedStatus": "decoded",
+        "entityType": "ToDo",
+        "executable": true,
+        "filterCount": 1,
+        "identifier": "StandardScope_ToDos_FurtherResearch",
+        "name": "#e52658e5",
+        "recordName": "scope-24",
+        "resultCount": 0
+      }
+    ]
+  },
+  "sourceName": "reference-tree.mftpkg",
+  "version": 1,
+  "warnings": {
+    "archivedPayloads": 0,
+    "total": 0
+  }
+}

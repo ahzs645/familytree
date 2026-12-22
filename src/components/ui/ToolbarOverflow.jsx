@@ -19,21 +19,25 @@ import { cn } from '../../lib/utils.js';
  * Use `MenuItem` for plain actions; settings that need a control (a select, a
  * toggle) can be laid out however the page needs.
  */
-export function ToolbarOverflow({ label, children, className, align = 'end' }) {
+export function ToolbarOverflow({ label, children, className, align = 'end', icon: Icon = Ellipsis, size = 'sm' }) {
   const ref = useRef(null);
   const close = () => { if (ref.current) ref.current.open = false; };
 
   return (
     <details ref={ref} className={cn('relative shrink-0', className)}>
       <summary
-        className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-md bg-secondary text-foreground hover:bg-accent [&::-webkit-details-marker]:hidden"
+        className={cn(
+          'flex max-md:h-11 max-md:w-11 cursor-pointer list-none items-center justify-center rounded-md bg-secondary text-foreground hover:bg-accent [&::-webkit-details-marker]:hidden',
+          size === 'md' ? 'h-10 w-10' : 'h-8 w-8',
+        )}
         aria-label={label}
+        title={label}
       >
-        <Ellipsis size={18} />
+        <Icon size={18} aria-hidden="true" />
       </summary>
       <div
         className={cn(
-          'absolute top-full z-40 mt-2 w-[min(19rem,calc(100vw-1.5rem))] rounded-md border border-border bg-card p-2 shadow-xl',
+          'absolute top-full z-40 mt-2 w-[min(19rem,calc(100vw-1.5rem))] rounded-xl bg-popover p-1.5 shadow-xl ring-1 ring-border',
           align === 'end' ? 'end-0' : 'start-0',
         )}
       >

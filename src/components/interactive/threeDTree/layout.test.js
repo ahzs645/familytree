@@ -160,7 +160,6 @@ describe('buildInteractiveLayout', () => {
     expect(Math.min(...trunk.points.map((point) => point.y))).toBeLessThan(nodes.get('root').y + 210);
     expect(layout.bands.find((band) => band.generation === 0)).toMatchObject({
       count: 2,
-      title: 'Root Generation',
     });
   });
 
@@ -234,6 +233,59 @@ describe('buildInteractiveLayout', () => {
     // The partner is a full-size figure beside the root, not a minified sibling.
     expect(nodes.get('partner').scale).toBe(1);
     expect(layout.bands.map((band) => band.generation).sort((a, b) => a - b)).toEqual([-1, 0, 1]);
+  });
+
+  const largeFamily = (childIds) => ({
+    rootId: 'root',
+    rootFamilyId: 'root-family',
+    nodes: [
+      graphNode('root', ['root']),
+      graphNode('father', ['ancestor-parent']),
+      graphNode('mother', ['ancestor-parent']),
+      ...childIds.map((id) => graphNode(id, ['collateral'])),
+    ],
+    families: [{ id: 'root-family', parents: ['father', 'mother'], children: ['root', ...childIds] }],
+  });
+
+  it('draws every sibling of the focused person, not just one', () => {
+    const siblings = ['s1', 's2', 's3', 's4', 's5'];
+    const layout = buildInteractiveLayout(null, null, 'root', largeFamily(siblings));
+    const nodes = nodeById(layout);
+    expect(siblings.every((id) => nodes.has(id))).toBe(true);
+    const xs = siblings.map((id) => nodes.get(id).x).sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i += 1) expect(xs[i] - xs[i - 1]).toBeGreaterThan(90);
+  });
+
+  it('draws as many generations up and down as the options ask for', () => {
+    const chain = ['g2', 'g1', 'root', 'c1', 'c2', 'c3'];
+    const familyGraph = {
+      rootId: 'root',
+      rootFamilyId: 'f1',
+      nodes: chain.map((id) => graphNode(id, id === 'root' ? ['root'] : [])),
+      families: chain.slice(1).map((id, index) => ({ id: `f${index}`, parents: [chain[index]], children: [id] })),
+    };
+    const generations = (options) => buildInteractiveLayout(null, null, 'root', familyGraph, options)
+      .bands.map((band) => band.generation).sort((a, b) => a - b);
+    expect(generations({ ancestorGenerations: 1, descendantGenerations: 1 })).toEqual([-1, 0, 1]);
+    expect(generations({ ancestorGenerations: 2, descendantGenerations: 3 })).toEqual([-2, -1, 0, 1, 2, 3]);
+  });
+
+  it('keeps the families of two children apart', () => {
+    const familyGraph = {
+      rootId: 'root',
+      rootFamilyId: null,
+      nodes: ['root', 'a', 'b', 'a1', 'a2', 'a3', 'b1', 'b2'].map((id) => graphNode(id, id === 'root' ? ['root'] : ['descendant'])),
+      families: [
+        { id: 'own', parents: ['root'], children: ['a', 'b'] },
+        { id: 'fa', parents: ['a'], children: ['a1', 'a2', 'a3'] },
+        { id: 'fb', parents: ['b'], children: ['b1', 'b2'] },
+      ],
+    };
+    const nodes = nodeById(buildInteractiveLayout(null, null, 'root', familyGraph, { descendantGenerations: 2 }));
+    const x = (id) => nodes.get(id).x;
+    const [left, right] = x('a') < x('b') ? [['a1', 'a2', 'a3'], ['b1', 'b2']] : [['b1', 'b2'], ['a1', 'a2', 'a3']];
+    expect(Math.max(...left.map(x))).toBeLessThan(Math.min(...right.map(x)));
+    expect(x('a')).toBeCloseTo((Math.min(x('a1'), x('a3')) + Math.max(x('a1'), x('a3'))) / 2);
   });
 
   it('applies sibling minification to collateral figures only', () => {

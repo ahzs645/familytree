@@ -1,84 +1,105 @@
 /**
- * Settings layout — header + tab nav + nested route outlet.
+ * Settings: a list of sections and the open one beside it. On a phone the list
+ * is its own page (/settings) and each section opens as another, with a way
+ * back. Every section is a real URL, so each loads only its own code.
  *
- * Each tab is a real route (/settings/general, /settings/privacy, ...) with
- * its own lazy-loaded panel, so opening the page only ships the panel the
- * user is looking at. The shared Save / Reset / status row sits in this
- * layout, and the SettingsProvider exposes the preference state to whichever
- * panel renders into the outlet.
+ * There is no Save button: SettingsContext writes every change as it is made.
  */
 import React from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SettingsProvider, useSettings } from '../components/settings/SettingsContext.jsx';
-import { primaryButton, secondaryButton } from '../components/settings/sharedUI.jsx';
-import { PageTitle } from '../components/ui/PageTitle.jsx';
+import { SETTINGS_SECTIONS } from '../components/settings/sections.js';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { useIsMobile } from '../lib/useIsMobile.js';
+import { cn } from '../lib/utils.js';
 
-const TAB_IDS = [
-  'general', 'formats', 'colors', 'arabic-islamic', 'tree-layout', 'maps', 'media',
-  'pdf', 'history', 'content-download', 'edit-controllers', 'categories',
-  'export', 'privacy', 'plausibility', 'integrations', 'functions',
-];
+export default function Settings() {
+  const { t } = useTranslation();
+  const isMobile = useIsMobile();
+  const onIndex = /\/settings\/?$/.test(useLocation().pathname);
 
-function SettingsLayout() {
-  const { prefs, mapPrefs, save, reset, status, t } = useSettings();
-  const tabs = TAB_IDS.map((id) => ({ id, label: t(`settingsPage.tabs.${id}`) }));
-  const location = useLocation();
-  const navigate = useNavigate();
-
-  // /settings (no panel) → redirect to first tab. We do it in JSX so the
-  // SettingsProvider has already finished loading prefs when we arrive.
-  React.useEffect(() => {
-    if (location.pathname.replace(/\/$/, '').endsWith('/settings')) {
-      navigate('general', { replace: true });
-    }
-  }, [location.pathname, navigate]);
-
-  if (!prefs || !mapPrefs) return <div className="p-10 text-muted-foreground">{t('settingsPage.loading')}</div>;
+  if (onIndex && !isMobile) return <Navigate to="/settings/general" replace />;
 
   return (
-    <div className="h-full overflow-auto bg-background">
-      <div className="max-w-5xl mx-auto p-5">
-        <header className="flex flex-wrap items-center gap-3 mb-5">
-          <div className="min-w-0 flex-1">
-            <PageTitle className="text-xl font-bold">{t('settingsPage.title')}</PageTitle>
-            <p className="text-sm text-muted-foreground mt-1">{t('settingsPage.subtitle')}</p>
+    <SettingsProvider>
+      <div className="flex h-full flex-col">
+        <PageHeader title={t('settingsPage.title')} summary={t('settingsPage.savedAsYouGo')} />
+        {isMobile ? (
+          onIndex ? <SectionList /> : <Section back />
+        ) : (
+          <div className="flex min-h-0 flex-1">
+            <SectionTabs />
+            <Section />
           </div>
-          {status && <span className="text-xs text-success-text">{status}</span>}
-          <div className="ms-auto flex flex-wrap items-center gap-3">
-            <button onClick={save} className={primaryButton}>{t('settingsPage.save')}</button>
-            <button onClick={reset} className={secondaryButton}>{t('settingsPage.reset')}</button>
-          </div>
-        </header>
-
-        {/* 17 panels. Below sm the strip scrolls horizontally (with an edge
-            fade so the overflow is visible); from sm up it wraps, so every
-            panel is reachable without discovering a hidden scroll. */}
-        <div className="scroll-fade-inline-end sm:after:hidden mb-5">
-        <nav className="flex gap-2 overflow-x-auto whitespace-nowrap border-b border-border sm:flex-wrap sm:overflow-x-visible sm:whitespace-normal">
-          {tabs.map((tab) => (
-            <NavLink
-              key={tab.id}
-              to={tab.id}
-              className={({ isActive }) =>
-                `shrink-0 px-3 py-2.5 text-sm font-semibold border-b-2 ${isActive ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`
-              }
-            >
-              {tab.label}
-            </NavLink>
-          ))}
-        </nav>
-        </div>
-
-        <Outlet />
+        )}
       </div>
-    </div>
+    </SettingsProvider>
   );
 }
 
-export default function Settings() {
+function SectionTabs() {
+  const { t } = useTranslation();
   return (
-    <SettingsProvider>
-      <SettingsLayout />
-    </SettingsProvider>
+    <nav aria-label={t('settingsPage.sectionsLabel')} className="w-60 shrink-0 overflow-y-auto px-4 pb-6">
+      <ul className="flex flex-col gap-0.5">
+        {SETTINGS_SECTIONS.map(({ path, icon: Icon }) => (
+          <li key={path}>
+            <NavLink
+              to={`/settings/${path}`}
+              className={({ isActive }) => cn(
+                'flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm',
+                isActive ? 'bg-selected font-medium text-interactive' : 'text-foreground hover:bg-accent',
+              )}
+            >
+              <Icon size={18} aria-hidden="true" className="shrink-0" />
+              {t(`settingsPage.sections.${path}.name`)}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function SectionList() {
+  const { t } = useTranslation();
+  return (
+    <nav aria-label={t('settingsPage.sectionsLabel')} className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3">
+      <ul className="rounded-xl bg-card py-1">
+        {SETTINGS_SECTIONS.map(({ path, icon: Icon }) => (
+          <li key={path}>
+            <Link to={`/settings/${path}`} className="flex min-h-14 items-center gap-3 px-4 py-2 active:bg-accent">
+              <Icon size={20} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">{t(`settingsPage.sections.${path}.name`)}</span>
+                <span className="block truncate text-xs text-muted-foreground">{t(`settingsPage.sections.${path}.about`)}</span>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-muted-foreground rtl:rotate-180" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function Section({ back = false }) {
+  const { prefs, mapPrefs } = useSettings();
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  return (
+    <div key={pathname} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 pb-8 md:ps-2">
+      {back ? (
+        <Link to="/settings" className="-ms-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm text-interactive">
+          <ChevronLeft size={18} aria-hidden="true" className="rtl:rotate-180" />
+          {t('settingsPage.title')}
+        </Link>
+      ) : null}
+      <div className="flex max-w-2xl flex-col gap-4">
+        {prefs && mapPrefs ? <Outlet /> : <p className="text-sm text-muted-foreground">{t('settingsPage.loading')}</p>}
+      </div>
+    </div>
   );
 }

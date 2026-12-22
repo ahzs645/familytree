@@ -3,6 +3,13 @@ import {
   PlaceCitationMode,
   PlaceCitationTrailingMode,
 } from '../models/constants.js';
+import {
+  ADDITIONAL_NAME_TYPES,
+  PERSON_FACT_TYPES,
+  eventTypeLabel,
+  labelForCatalogType,
+  normalizeConclusionTypeId,
+} from './catalogs.js';
 import { readRef } from './schema.js';
 import { humanizeType } from '../utils/humanizeType.js';
 
@@ -116,25 +123,65 @@ export function templateFieldsForType(recordType) {
   return TEMPLATE_FIELDS_BY_TYPE[recordType] || BASE_TEMPLATE_FIELDS;
 }
 
-export function templateRecordLabel(record) {
+/**
+ * What to call a template, a key or a type. Those that came from MacFamilyTree
+ * mostly carry no name, only its stable identifier, which says what they are:
+ * "SourceTemplate_ChurchRecord_Books" is "Church record, books".
+ *
+ * `records` (Map by recordName) names the two ends of a relation.
+ */
+export function templateRecordLabel(record, records = null) {
   if (!record) return '';
   const fields = record.fields || {};
+  const identifier = [fields.uniqueID, fields.localizeableNameKey, fields.identifier, fields.typeName, { value: record.recordName }]
+    .map((field) => identifierLabel(field?.value))
+    .find(Boolean);
+  // The importer makes this name out of the identifier, without word breaks.
+  const generic = /^PlaceTemplate_Generic/.test(fields.uniqueID?.value || '') && identifier;
   return (
+    generic ||
     fields.name?.value ||
     fields.title?.value ||
     fields.internationalName?.value ||
     fields.localName?.value ||
-    relationLabel(record) ||
+    relationLabel(record, records) ||
+    typeLabel(record) ||
+    identifier ||
     humanizeType(fields.typeName?.value) ||
     humanizeType(record.recordName)
   );
 }
 
-function relationLabel(record) {
+const IDENTIFIER_RE = /^(SourceTemplate_KeyName_|SourceTemplate_|PlaceTemplateKey_|PlaceTemplate_)(.+)$/;
+
+function identifierLabel(value) {
+  const match = String(value || '').match(IDENTIFIER_RE);
+  if (!match) return '';
+  const parts = match[2].split('_').map((part) => part.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2'));
+  if (match[1].startsWith('PlaceTemplateKey')) return parts.join(', ');
+  // Sentence case, leaving abbreviations such as "US" and "CDROM" alone.
+  const text = parts.join(', ').replace(/(\s)([A-Z])(?=[a-z])/g, (_all, space, letter) => space + letter.toLowerCase());
+  return text;
+}
+
+/** Event, fact and name types, in the interface language. */
+function typeLabel(record) {
+  if (!/^Conclusion\w*Type$/.test(record.recordType || '')) return '';
+  const id = record.fields?.uniqueID?.value || record.fields?.identifier?.value || record.recordName;
+  if (record.recordType === 'ConclusionPersonFactType') return labelForCatalogType(PERSON_FACT_TYPES, id, humanizeType(id));
+  if (record.recordType === 'ConclusionAdditionalNameType') {
+    return labelForCatalogType(ADDITIONAL_NAME_TYPES, id, humanizeType(normalizeConclusionTypeId(id)));
+  }
+  return eventTypeLabel(id, '');
+}
+
+function relationLabel(record, records) {
   if (!String(record.recordType || '').endsWith('TemplateKeyRelation')) return '';
-  const templateId = readRef(record.fields?.template);
-  const keyId = readRef(record.fields?.templateKey);
-  return [templateId, keyId].filter(Boolean).join(' / ');
+  return [record.fields?.template, record.fields?.templateKey]
+    .map(readRef)
+    .filter(Boolean)
+    .map((id) => (records?.has(id) ? templateRecordLabel(records.get(id)) : id))
+    .join(' / ');
 }
 
 function yesNoOptions() {

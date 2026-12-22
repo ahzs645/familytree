@@ -18,6 +18,22 @@ const ACTIVE_TREE_KEY = 'cloudtreeweb.activeTreeId';
 export const ACTIVE_TREE_CHANGED_EVENT = 'cloudtreeweb:active-tree-changed';
 export const TREES_CHANGED_EVENT = 'cloudtreeweb:trees-changed';
 
+/**
+ * Settings of the app rather than of one tree. They share the meta store with
+ * tree-owned entries (saved books, research journal, backup history…), and
+ * importDataset() empties that store, so they are carried across by hand.
+ */
+const APP_META_KEYS = [
+  'appPreferences',
+  'backupSettings',
+  'familySearchApiConfig',
+  'familySearchPolicyAcceptances',
+  'mapPreferences',
+];
+
+/** Written by importDataset() from the dataset itself. */
+const DATASET_META_KEYS = [DATASET_SCHEMA_VERSION_META_KEY, 'importInfo', 'zones'];
+
 let libraryDb = null;
 
 function newTreeId() {
@@ -69,7 +85,7 @@ async function openLibrary() {
 export async function listTreeSnapshots({ sortBy = 'updatedAt' } = {}) {
   const db = await openLibrary();
   const snapshots = await db[STORE].toArray();
-  const mapped = snapshots.map(({ backup, ...summary }) => ({
+  const mapped = snapshots.map(({ backup, treeMeta: _treeMeta, ...summary }) => ({
     ...summary,
     favorite: !!summary.favorite,
     label: summary.label || '',
@@ -128,6 +144,25 @@ function imageForMedia(mediaId, backup) {
 export async function clearTreeSnapshots() {
   const db = await openLibrary();
   await db[STORE].clear();
+  setActiveTreeId(null);
+  emitTreesChanged();
+}
+
+/** Books, charts, journals and other work kept beside the records of a tree. */
+async function readTreeMeta() {
+  const all = await getAppDataClient().meta.all();
+  return Object.fromEntries(Object.entries(all).filter(([key]) => (
+    !APP_META_KEYS.includes(key) && !DATASET_META_KEYS.includes(key)
+  )));
+}
+
+/** Run `replaceDataset`, which empties the meta store, and keep app settings. */
+async function keepingAppMeta(replaceDataset) {
+  const all = await getAppDataClient().meta.all();
+  const settings = Object.fromEntries(Object.entries(all).filter(([key]) => APP_META_KEYS.includes(key)));
+  const result = await replaceDataset();
+  if (Object.keys(settings).length > 0) await getAppDataClient().meta.setMany(settings);
+  return result;
 }
 
 function sortSnapshots(list, sortBy) {
@@ -176,7 +211,7 @@ export async function sendTreeSnapshotAsCopy(snapshotId) {
 }
 
 function safeFilename(value) {
-  return String(value || 'tree').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '') || 'tree';
+  return String(value || 'tree').replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '_').replace(/^_+|_+$/g, '') || 'tree';
 }
 
 export async function saveCurrentTreeSnapshot(name = '') {
@@ -191,6 +226,7 @@ export async function saveCurrentTreeSnapshot(name = '') {
     recordCount: Object.keys(backup.records || {}).length,
     assetCount: Array.isArray(backup.assets) ? backup.assets.length : 0,
     backup,
+    treeMeta: await readTreeMeta(),
     artwork: normalizeTreeArtwork(),
   };
   const db = await openLibrary();
@@ -202,14 +238,17 @@ export async function restoreTreeSnapshot(snapshotId) {
   const db = await openLibrary();
   const snapshot = await db[STORE].get(snapshotId);
   if (!snapshot?.backup?.records) throw new Error('Tree snapshot was not found.');
-  await getAppDataClient().records.importDataset({
+  await keepingAppMeta(() => getAppDataClient().records.importDataset({
     ...snapshot.backup,
     meta: {
       ...(snapshot.backup.meta || {}),
       restoredFromSnapshot: snapshot.name,
       restoredAt: new Date().toISOString(),
     },
-  });
+  }));
+  if (snapshot.treeMeta && Object.keys(snapshot.treeMeta).length > 0) {
+    await getAppDataClient().meta.setMany(snapshot.treeMeta);
+  }
   return {
     records: Object.keys(snapshot.backup.records || {}).length,
     assets: Array.isArray(snapshot.backup.assets) ? snapshot.backup.assets.length : 0,
@@ -248,7 +287,9 @@ function defaultTreeName() {
  * of being lost.
  *
  * No-op when the dataset is empty AND there is no existing entry AND no name
- * was provided (avoids creating phantom empty entries on first run).
+ * was provided (avoids creating phantom empty entries on first run). Also a
+ * no-op when the dataset is empty but the entry is not: that is "Clear data",
+ * and overwriting the entry would delete the saved copy as well.
  *
  * Returns the upserted snapshot summary (without backup), or null on no-op.
  */
@@ -267,6 +308,8 @@ export async function upsertActiveTreeSnapshot({ name } = {}) {
     setActiveTreeId(id);
   }
 
+  if (recordCount === 0 && existing?.recordCount > 0 && !name) return null;
+
   const now = new Date().toISOString();
   const next = {
     id,
@@ -280,10 +323,11 @@ export async function upsertActiveTreeSnapshot({ name } = {}) {
     recordCount,
     assetCount,
     backup,
+    treeMeta: await readTreeMeta(),
   };
   await db[STORE].put(next);
   emitTreesChanged();
-  const { backup: _omit, ...summary } = next;
+  const { backup: _omit, treeMeta: _omitMeta, ...summary } = next;
   return summary;
 }
 
@@ -317,7 +361,7 @@ export async function switchToTree(snapshotId) {
  */
 export async function startNewTree(name) {
   await saveActiveTree();
-  await getAppDataClient().records.clearAll();
+  await keepingAppMeta(() => getAppDataClient().records.clearAll());
   // Stamp the current dataset schema version so the SchemaMigrationSheet
   // doesn't prompt the user on a freshly created tree (importDataset sets
   // this for imports; we have to set it explicitly for from-scratch trees).
@@ -326,4 +370,48 @@ export async function startNewTree(name) {
   setActiveTreeId(id);
   await upsertActiveTreeSnapshot({ name: name || defaultTreeName() });
   return id;
+}
+
+/** What an import would land on: the open tree's name and size, or null. */
+export async function getOpenTree() {
+  const client = getAppDataClient();
+  if (!(await client.records.hasData())) return null;
+  return { name: await getActiveTreeName(), recordCount: await client.records.count() };
+}
+
+/**
+ * Import into a new library entry and leave the open tree alone.
+ *
+ * `load` replaces the dataset (an importer does so in one transaction) and
+ * resolves to the import result. The open tree is saved before it runs; if that
+ * fails nothing is imported. The new id is taken before `load` rather than
+ * after, so a tab closed halfway cannot leave the old id on the new records.
+ *
+ * `name` wins over the name in the file, `fallbackName` is for files without.
+ */
+export async function importAsNewTree(load, { name = '', fallbackName = '' } = {}) {
+  const previousId = getActiveTreeId();
+  if (await getAppDataClient().records.hasData()) await saveActiveTree();
+  // A tree that was named but never filled is what the person is filling now.
+  const previous = previousId ? await (await openLibrary())[STORE].get(previousId) : null;
+  if (!previous || previous.recordCount > 0) setActiveTreeId(newTreeId());
+  let result;
+  try {
+    result = await keepingAppMeta(load);
+  } catch (error) {
+    setActiveTreeId(previousId);
+    throw error;
+  }
+  await upsertActiveTreeSnapshot({ name: name || result?.treeName || fallbackName || defaultTreeName() });
+  return result;
+}
+
+/**
+ * Import over the open tree. Its library entry is overwritten too, so callers
+ * must have asked first.
+ */
+export async function importReplacingOpenTree(load, { name = '', fallbackName = '' } = {}) {
+  const result = await keepingAppMeta(load);
+  await upsertActiveTreeSnapshot({ name: name || result?.treeName || fallbackName });
+  return result;
 }

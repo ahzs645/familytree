@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { confirmDelete } from '../lib/confirmDelete.js';
 import { useSearchParams } from 'react-router';
 import { BookOpen } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
@@ -55,7 +56,6 @@ export default function Stories() {
     dirty, saving, status, setStatus, onCreate, onSave, onToggleLock,
   } = useRecordEditor({
     recordType: 'Story',
-    noun: 'story',
     idPrefix: 'story',
     fields: STORY_FIELDS,
     labelOf: storyTitle,
@@ -166,7 +166,7 @@ export default function Stories() {
       setStatus('Unlock this story before deleting.');
       return;
     }
-    if (!(await modal.confirm(t('stories.deleteConfirm'), { title: t('stories.deleteTitle'), okLabel: t('stories.deleteOk'), destructive: true }))) return;
+    if (!(await confirmDelete(modal, t('stories.deleteConfirm'), { title: t('stories.deleteTitle'), okLabel: t('stories.deleteOk'), destructive: true }))) return;
     for (const section of storySections) await deleteWithChangeLog(section.recordName, 'StorySection');
     for (const relation of storyRelations) await deleteWithChangeLog(relation.recordName, 'StoryRelation');
     for (const relation of sectionRelations) await deleteWithChangeLog(relation.recordName, 'StorySectionRelation');

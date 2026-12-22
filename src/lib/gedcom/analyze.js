@@ -9,7 +9,8 @@
  */
 import { compareIssues, hasBlockingIssues } from '../validationIssues.js';
 import { tokenizeGedcomText, isPointerValue, eventLikeTag, issue } from './tokenize.js';
-import { EVENT_TAG_TO_NAME, TOP_LEVEL_TAGS } from './constants.js';
+import { ATTRIBUTE_TAG_TO_FACT, EVENT_TAG_TO_NAME, TOP_LEVEL_TAGS } from './constants.js';
+import { isReadExtensionTag } from './extensions.js';
 
 export function analyzeGedcomText(text) {
   const { tokens, issues } = tokenizeGedcomText(text);
@@ -26,9 +27,10 @@ export function analyzeGedcomText(text) {
     if (token.level === 0 && token.tag === 'HEAD') hasHead = true;
     if (token.level === 0 && token.tag === 'TRLR') hasTrailer = true;
     if (token.level === 0 && counts[token.tag] !== undefined && token.tag !== 'OBJE') counts[token.tag] += 1;
+    if (token.level === 0 && token.tag === 'SNOTE') counts.NOTE += 1;
     if (token.tag === 'OBJE') counts.OBJE += 1;
     if (token.tag === 'CONC' || token.tag === 'CONT') counts.continuations += 1;
-    if (token.tag.startsWith('_')) {
+    if (token.tag.startsWith('_') && !isReadExtensionTag(token.tag)) {
       customTags.add(token.tag);
       counts.customTags += 1;
     }
@@ -44,10 +46,10 @@ export function analyzeGedcomText(text) {
         declaredXrefs.set(token.xref, { line: token.line, tag: token.tag });
       }
     }
-    if (isPointerValue(token.value)) {
+    if (isPointerValue(token.value) && token.value !== '@VOID@') {
       pointerRefs.push({ line: token.line, tag: token.tag, value: token.value });
     }
-    if (token.level > 0 && /^[A-Z0-9_]+$/.test(token.tag) && token.tag.length >= 3 && !EVENT_TAG_TO_NAME[token.tag] && eventLikeTag(token.tag)) {
+    if (token.level > 0 && /^[A-Z0-9_]+$/.test(token.tag) && token.tag.length >= 3 && !EVENT_TAG_TO_NAME[token.tag] && !ATTRIBUTE_TAG_TO_FACT[token.tag] && !isReadExtensionTag(token.tag) && eventLikeTag(token.tag)) {
       unsupportedTags.add(token.tag);
       counts.unsupportedTags += 1;
       counts.unsupportedEvents += 1;

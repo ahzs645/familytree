@@ -1,3 +1,7 @@
+import { getCurrentLocalization } from '../../../lib/i18n.js';
+import { kinshipName } from '../../../lib/kinship/index.js';
+import { translate } from '../../../lib/translate.js';
+
 const DEFAULT_NODE = { width: 180, height: 54 };
 const DEFAULT_SPACING = { horizontal: 24, vertical: 110, branch: 44 };
 const ROOT_KEY = 'root';
@@ -287,23 +291,19 @@ function calculateKinshipLabels(ancestorTree, descendantTree, rootId) {
   const graph = buildKinshipGraph(ancestorTree, descendantTree);
   const labels = new Map();
   if (!rootId || !graph.has(rootId)) return labels;
-  const queue = [{ id: rootId, ups: 0, downs: 0, spouses: 0, path: [rootId] }];
+  const localization = getCurrentLocalization();
+  const stepTo = (id, edgeFromPrev) => ({ recordName: id, edgeFromPrev, person: graph.get(id)?.person });
+  const queue = [{ id: rootId, steps: [stepTo(rootId, null)] }];
   const seen = new Set([rootId]);
-  labels.set(rootId, 'Self');
+  labels.set(rootId, translate('common.me', {}, { localization }));
   while (queue.length) {
     const current = queue.shift();
     for (const edge of graph.get(current.id) || []) {
       if (seen.has(edge.id)) continue;
-      const next = {
-        id: edge.id,
-        ups: current.ups + (edge.kind === 'parent' ? 1 : 0),
-        downs: current.downs + (edge.kind === 'child' ? 1 : 0),
-        spouses: current.spouses + (edge.kind === 'spouse' ? 1 : 0),
-        path: [...current.path, edge.id],
-      };
       seen.add(edge.id);
-      labels.set(edge.id, relationshipLabel(next, graph.get(edge.id)?.person));
-      queue.push(next);
+      const steps = [...current.steps, stepTo(edge.id, edge.kind)];
+      labels.set(edge.id, kinshipName(steps, localization));
+      queue.push({ id: edge.id, steps });
     }
   }
   return labels;
@@ -363,39 +363,6 @@ function buildKinshipGraph(ancestorTree, descendantTree) {
   visitAncestor(ancestorTree);
   visitDescendant(descendantTree);
   return graph;
-}
-
-function relationshipLabel({ ups, downs, spouses }, person) {
-  if (spouses === 1 && ups === 0 && downs === 0) return gendered(person, 'Husband', 'Wife', 'Spouse');
-  if (spouses > 0 && ups === 0 && downs === 1) return gendered(person, 'Son-in-law', 'Daughter-in-law', 'Child-in-law');
-  if (spouses > 0 && ups === 1 && downs === 1) return gendered(person, 'Brother-in-law', 'Sister-in-law', 'Sibling-in-law');
-  if (ups === 1 && downs === 0) return gendered(person, 'Father', 'Mother', 'Parent');
-  if (ups === 0 && downs === 1) return gendered(person, 'Son', 'Daughter', 'Child');
-  if (ups === 1 && downs === 1) return gendered(person, 'Brother', 'Sister', 'Sibling');
-  if (ups === 2 && downs === 0) return gendered(person, 'Grandfather', 'Grandmother', 'Grandparent');
-  if (ups === 0 && downs === 2) return gendered(person, 'Grandson', 'Granddaughter', 'Grandchild');
-  if (ups > 2 && downs === 0) return `${'Great-'.repeat(ups - 2)}${gendered(person, 'grandfather', 'grandmother', 'grandparent').toLowerCase()}`;
-  if (ups === 0 && downs > 2) return `${'Great-'.repeat(downs - 2)}${gendered(person, 'grandson', 'granddaughter', 'grandchild').toLowerCase()}`;
-  if (ups === 2 && downs === 1) return gendered(person, 'Uncle', 'Aunt', 'Aunt/Uncle');
-  if (ups === 1 && downs === 2) return gendered(person, 'Nephew', 'Niece', 'Niece/Nephew');
-  if (ups >= 2 && downs >= 2) {
-    const degree = Math.min(ups, downs) - 1;
-    const removed = Math.abs(ups - downs);
-    return `${ordinal(degree)} Cousin${removed ? ` ${removed}x removed` : ''}`;
-  }
-  return `Relative (${ups} up / ${downs} down${spouses ? ` / ${spouses} spouse` : ''})`;
-}
-
-function gendered(person, male, female, fallback) {
-  if (person?.gender === 0 || person?.gender === 'male') return male;
-  if (person?.gender === 1 || person?.gender === 'female') return female;
-  return fallback;
-}
-
-function ordinal(value) {
-  const n = Number(value) || 0;
-  const suffix = n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th';
-  return `${n}${suffix}`;
 }
 
 function makeCoupleKey(person, partner, familyRecordName) {

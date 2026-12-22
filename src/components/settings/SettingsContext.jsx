@@ -1,18 +1,19 @@
 /**
- * Provider that owns every piece of state shared across the Settings panels.
+ * The state the Settings sections share. A change is shown at once and saved
+ * at once: there is no Save button to forget.
  *
- * The Settings layout (routes/Settings.jsx) wraps its <Outlet /> in this
- * provider so panels can read and update preferences without explicit
- * prop-drilling. `update(section, key, value)` merges a key into a nested
- * preferences object; `updateMap(key, value)` does the same for the
- * geocoding map preferences (which live in their own store).
+ * `update(section, key, value)` changes one key of the app preferences;
+ * `updateMap(key, value)` one of the map preferences, which have their own
+ * store.
  */
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../../contexts/ThemeContext.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { useModal } from '../../contexts/ModalContext.jsx';
 import {
+  APP_PREFERENCES_EVENT,
   getAppPreferences,
+  patchAppPreferences,
   preferenceDownloadPayload,
   resetAppPreferences,
   saveAppPreferences,
@@ -33,52 +34,49 @@ export function SettingsProvider({ children }) {
   const { themePreference, setTheme } = useTheme();
   const [prefs, setPrefs] = useState(null);
   const [mapPrefs, setMapPrefs] = useState(null);
-  const [status, setStatus] = useState('');
-  const fileRef = useRef(null);
+  const mapWrites = useRef(Promise.resolve());
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const [app, map] = await Promise.all([getAppPreferences(), getMapPreferences()]);
-      if (!cancelled) {
-        setPrefs(app);
-        setMapPrefs(map);
-      }
+      if (cancelled) return;
+      setPrefs(app);
+      setMapPrefs(map);
     })();
     return () => { cancelled = true; };
   }, []);
 
-  const update = useCallback((section, key, value) => {
-    setPrefs((current) => ({
-      ...current,
-      [section]: {
-        ...(current?.[section] || {}),
-        [key]: value,
-      },
-    }));
+  // The language can also be changed from the shell while this page is open.
+  useEffect(() => {
+    const onChange = ({ detail }) => setPrefs((current) => current && { ...current, localization: detail.localization });
+    window.addEventListener(APP_PREFERENCES_EVENT, onChange);
+    return () => window.removeEventListener(APP_PREFERENCES_EVENT, onChange);
   }, []);
+
+  const reportFailure = useCallback(() => {
+    modal.toast(t('settingsPage.saveFailed'), { kind: 'error' });
+  }, [modal, t]);
+
+  const update = useCallback((section, key, value) => {
+    setPrefs((current) => ({ ...current, [section]: { ...(current?.[section] || {}), [key]: value } }));
+    patchAppPreferences([section, key], value).catch(reportFailure);
+  }, [reportFailure]);
 
   const updateMap = useCallback((key, value) => {
     setMapPrefs((current) => ({ ...(current || {}), [key]: value }));
-  }, []);
-
-  const save = useCallback(async () => {
-    const [nextPrefs, nextMap] = await Promise.all([
-      saveAppPreferences(prefs),
-      mapPrefs ? saveMapPreferences(mapPrefs) : Promise.resolve(mapPrefs),
-    ]);
-    setPrefs(nextPrefs);
-    setMapPrefs(nextMap);
-    setStatus(t('settingsPage.saved'));
-    setTimeout(() => setStatus(''), 1500);
-  }, [mapPrefs, prefs, t]);
+    mapWrites.current = mapWrites.current.then(() => saveMapPreferences({ [key]: value })).catch(reportFailure);
+  }, [reportFailure]);
 
   const reset = useCallback(async () => {
-    if (!(await modal.confirm(t('settingsPage.resetConfirm'), { title: t('settingsPage.resetTitle'), okLabel: t('settingsPage.resetOk'), destructive: true }))) return;
-    const next = await resetAppPreferences();
-    setPrefs(next);
-    setStatus(t('settingsPage.resetStatus'));
-    setTimeout(() => setStatus(''), 1500);
+    const confirmed = await modal.confirm(t('settingsPage.resetConfirm'), {
+      title: t('settingsPage.resetTitle'),
+      okLabel: t('settingsPage.resetOk'),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    setPrefs(await resetAppPreferences());
+    modal.toast(t('settingsPage.resetStatus'), { kind: 'success' });
   }, [modal, t]);
 
   const exportPrefs = useCallback(() => {
@@ -95,29 +93,20 @@ export function SettingsProvider({ children }) {
 
   const importPrefs = useCallback(async (file) => {
     if (!file) return;
-    const parsed = JSON.parse(await file.text());
-    const next = await saveAppPreferences(parsed.preferences || parsed);
-    setPrefs(next);
-    setStatus(t('settingsPage.imported'));
-    setTimeout(() => setStatus(''), 1500);
-  }, [t]);
+    try {
+      const parsed = JSON.parse(await file.text());
+      const next = parsed?.preferences || parsed;
+      if (!next || typeof next !== 'object' || Array.isArray(next)) throw new Error('not a settings file');
+      setPrefs(await saveAppPreferences(next));
+      modal.toast(t('settingsPage.imported'), { kind: 'success' });
+    } catch {
+      modal.toast(t('settingsPage.importFailed'), { kind: 'error' });
+    }
+  }, [modal, t]);
 
-  const value = {
-    prefs,
-    setPrefs,
-    mapPrefs,
-    update,
-    updateMap,
-    theme: themePreference,
-    setTheme,
-    save,
-    reset,
-    exportPrefs,
-    importPrefs,
-    status,
-    fileRef,
-    t,
-  };
+  const value = useMemo(() => ({
+    prefs, mapPrefs, update, updateMap, theme: themePreference, setTheme, reset, exportPrefs, importPrefs, t,
+  }), [exportPrefs, importPrefs, mapPrefs, prefs, reset, setTheme, t, themePreference, update, updateMap]);
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

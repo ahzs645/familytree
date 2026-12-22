@@ -1,176 +1,109 @@
 /**
- * Right-pane focus view for a single person — parents / partners / children / events,
- * each as a clickable chip that re-focuses the pane. Summaries arrive from
- * buildPersonContext() already converted via models/wrap.js.
+ * The "Details" view: the focus person on one page, with their relatives and
+ * events as text instead of a drawing. Pressing a relative moves the focus.
  */
 import React from 'react';
-import { useNavigate } from 'react-router';
-import { Gender, genderLabel, lifeSpanLabel } from '../../models/index.js';
-import { eventTypeLabel } from '../../lib/catalogs.js';
-import { MiniTimeline } from '../MiniTimeline.jsx';
-import { BdiText, LtrText } from '../BdiText.jsx';
-import { Button } from '../ui/Button.jsx';
+import { Link } from 'react-router';
+import { Pencil, UserPlus } from 'lucide-react';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { eventTypeLabel } from '../../lib/catalogs.js';
+import { formatInteger } from '../../lib/i18n.js';
+import { localizeNoName } from '../../lib/personDisplayName.js';
+import { genderLabel, lifeSpanLabel } from '../../models/index.js';
+import { BdiText, LtrText } from '../BdiText.jsx';
+import { MiniTimeline } from '../MiniTimeline.jsx';
+import { Button, buttonClasses } from '../ui/Button.jsx';
+import { PopoverMenu } from '../ui/PopoverMenu.jsx';
+import { AddRelativeItems } from './AddRelativeItems.jsx';
+import { PersonTile } from './PersonTile.jsx';
 
-const humanizeConclusionLabel = (raw) => eventTypeLabel(raw);
+const eventName = (event) => eventTypeLabel(event.fields?.conclusionType?.value || event.fields?.eventType?.value);
 
-// Semi-transparent fills work on both light and dark backgrounds.
-const CHIP_COLORS = {
-  [Gender.Male]: ['hsl(215 80% 55% / 0.18)', 'hsl(215 80% 55% / 0.6)'],
-  [Gender.Female]: ['hsl(330 70% 55% / 0.18)', 'hsl(330 70% 55% / 0.6)'],
-  [Gender.UnknownGender]: ['hsl(var(--muted))', 'hsl(var(--border))'],
-  [Gender.Intersex]: ['hsl(280 60% 55% / 0.18)', 'hsl(280 60% 55% / 0.6)'],
-};
-
-function Chip({ person, onPick, unknownLabel }) {
-  if (!person) {
-    return (
-      <div className="min-w-[160px] rounded-md border border-dashed border-border bg-muted px-3.5 py-2.5 text-muted-foreground">
-        {unknownLabel}
-      </div>
-    );
-  }
-  const [fill, stroke] = CHIP_COLORS[person.gender] || CHIP_COLORS[Gender.UnknownGender];
-  return (
-    <div
-      onClick={() => onPick(person.recordName)}
-      className="min-w-[160px] cursor-pointer rounded-md border px-3.5 py-2.5 text-foreground transition-[filter] hover:brightness-[1.15]"
-      style={{ background: fill, borderColor: stroke }}
-    >
-      <div className="text-sm font-semibold text-foreground"><BdiText>{person.fullName}</BdiText></div>
-      <div className="text-xs text-muted-foreground"><LtrText>{lifeSpanLabel(person)}</LtrText></div>
-    </div>
-  );
-}
-
-function Section({ title, children, count }) {
-  return (
-    <div className="mb-6">
-      <div className="mb-2.5 text-sm font-semibold text-foreground">
-        {title} {count != null && <span className="font-normal text-muted-foreground">· {count}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-export function PersonFocus({ context, onPick, onEditPerson, onAddRelative, onOpenAncestorChart, onOpenDescendantChart }) {
+export function PersonFocus({ context, actions }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  if (!context) {
-    return <div className="p-10 text-muted-foreground">{t('interactiveTree.pickFromList', { defaultValue: 'Pick a person from the list.' })}</div>;
-  }
+  if (!context) return <p className="p-6 text-sm text-muted-foreground">{t('interactiveTree.pickFromList')}</p>;
+
   const self = context.selfSummary;
-  const parents = context.parents.flatMap((fam) => [fam.man, fam.woman]).filter(Boolean);
-  const partners = context.families.map((f) => f.partner).filter(Boolean);
-  const children = context.families.flatMap((f) => f.children).filter(Boolean);
+  const id = self.recordName;
+  const parents = context.parents.flatMap((family) => [family.man, family.woman]).filter(Boolean);
+  const partners = context.families.filter((family) => family.partner);
+  const children = context.families.flatMap((family) => family.children).filter(Boolean);
+  const tiles = (people) => people.map((person) => <PersonTile key={person.recordName} person={person} onPress={actions.focus} />);
 
   return (
-    <div className="h-full overflow-auto p-7">
-      <div className="mb-6 border-b border-border pb-5">
-        <div className="text-[22px] font-bold text-foreground"><BdiText>{self.fullName}</BdiText></div>
-        <div className="mt-1 text-sm text-muted-foreground">
-          <LtrText>{lifeSpanLabel(self) || t('interactiveTree.noLifeDates')}</LtrText> · {genderLabel(self.gender)}
-        </div>
-        <div className="mt-3.5 flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => (onEditPerson ? onEditPerson(self.recordName) : navigate(`/person/${self.recordName}`))}>
-            {t('interactiveTree.editPerson')}
-          </Button>
-          <Button onClick={() => onOpenAncestorChart(self.recordName)}>{t('interactiveTree.ancestorChart')}</Button>
-          <Button onClick={() => onOpenDescendantChart(self.recordName)}>{t('interactiveTree.descendantChart')}</Button>
-        </div>
-        {/* This pane has no canvas to right-click, so the add actions are
-            spelled out rather than hidden behind a gesture. */}
-        {onAddRelative && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className="self-center text-xs font-semibold text-muted-foreground">
-              {t('interactiveTree.addRelatives')}
-            </span>
-            {[
-              ['father', 'interactiveTree.addFather'],
-              ['mother', 'interactiveTree.addMother'],
-              ['partner', 'interactiveTree.addPartner'],
-              ['son', 'interactiveTree.addSon'],
-              ['daughter', 'interactiveTree.addDaughter'],
-              ['brother', 'interactiveTree.addBrother'],
-              ['sister', 'interactiveTree.addSister'],
-            ].map(([relation, key]) => (
-              <Button key={relation} onClick={() => onAddRelative({ relation, anchorId: self.recordName })}>
-                {t(key)}
-              </Button>
-            ))}
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 pb-8 pt-4 md:px-6">
+        <header>
+          <h2 className="text-xl font-semibold"><BdiText>{localizeNoName(self.fullName)}</BdiText></h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            <LtrText>{lifeSpanLabel(self) || t('interactiveTree.noLifeDates')}</LtrText> · {genderLabel(self.gender)}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link to={`/person/${encodeURIComponent(id)}`} className={buttonClasses({ variant: 'primary', className: 'max-md:h-11' })}>{t('common.open')}</Link>
+            <Button className="max-md:h-11" onClick={() => actions.edit(id)}><Pencil size={15} aria-hidden="true" />{t('common.edit')}</Button>
+            <PopoverMenu
+              label={t('interactiveTree.addRelative')}
+              align="start"
+              className="max-md:h-11"
+              trigger={<><UserPlus size={15} aria-hidden="true" />{t('interactiveTree.addRelative')}</>}
+            >
+              {({ close }) => <AddRelativeItems personId={id} onAdd={(request) => { close(); actions.addRelative(request); }} />}
+            </PopoverMenu>
+            <Button className="max-md:h-11" onClick={() => actions.ancestorChart(id)}>{t('interactiveTree.ancestorChart')}</Button>
+            <Button className="max-md:h-11" onClick={() => actions.descendantChart(id)}>{t('interactiveTree.descendantChart')}</Button>
           </div>
-        )}
+        </header>
+
+        <Section title={t('interactiveTree.navSection.parents')} count={parents.length} empty={t('editor.person.noParents')}>
+          <Grid>{tiles(parents)}</Grid>
+        </Section>
+        <Section title={t('interactiveTree.navSection.partners')} count={partners.length} empty={t('personFocus.noPartners')}>
+          <Grid>
+            {partners.map(({ partner, family }) => (
+              <div key={family.recordName} className="flex min-w-0 flex-col items-start gap-1">
+                <PersonTile person={partner} onPress={actions.focus} className="w-full" />
+                <button type="button" className="px-3 py-1 text-xs text-interactive hover:underline" onClick={() => actions.openFamily(family.recordName)}>
+                  {t('interactiveTree.openFamily')}
+                </button>
+              </div>
+            ))}
+          </Grid>
+        </Section>
+        <Section title={t('interactiveTree.navSection.children')} count={children.length} empty={t('familyTreeView.noChildren')}>
+          <Grid>{tiles(children)}</Grid>
+        </Section>
+        <Section title={t('editor.person.events')} count={context.events.length} empty={t('personFocus.noEvents')}>
+          <MiniTimeline events={context.events.map((event) => ({ label: eventName(event), date: event.fields?.date?.value }))} />
+          <ul className="mt-3 rounded-xl bg-card px-4 py-2">
+            {context.events.map((event) => (
+              <li key={event.recordName} className="flex flex-wrap gap-x-4 py-1.5 text-sm">
+                <span className="w-40 shrink-0">{eventName(event)}</span>
+                <span className="w-32 shrink-0 text-muted-foreground"><BdiText>{event.fields?.date?.value || ''}</BdiText></span>
+                <span className="min-w-0 flex-1 text-muted-foreground"><BdiText>{event.fields?.description?.value || ''}</BdiText></span>
+              </li>
+            ))}
+          </ul>
+        </Section>
       </div>
-
-      <Section title={t('interactiveTree.navSection.parents', { defaultValue: 'Parents' })} count={parents.length}>
-        {parents.length === 0 ? (
-          <div className="text-sm italic text-muted-foreground">{t('editor.person.noParents', { defaultValue: 'No parents recorded' })}</div>
-        ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2">{parents.map((p) => <Chip key={p.recordName} person={p} onPick={onPick} unknownLabel={t('common.unknown', { defaultValue: 'Unknown' })} />)}</div>
-        )}
-      </Section>
-
-      <Section title={t('interactiveTree.navSection.partners', { defaultValue: 'Partners' })} count={partners.length}>
-        {partners.length === 0 ? (
-          <div className="text-sm italic text-muted-foreground">{t('personFocus.noPartners', { defaultValue: 'No partners recorded.' })}</div>
-        ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2">{partners.map((p) => <Chip key={p.recordName} person={p} onPick={onPick} unknownLabel={t('common.unknown', { defaultValue: 'Unknown' })} />)}</div>
-        )}
-        {context.families.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {context.families.map((fam) => (
-              <Button
-                key={fam.family.recordName}
-                variant="outline"
-                className="text-interactive"
-                onClick={() => navigate(`/family/${fam.family.recordName}`)}
-              >
-                {t('personFocus.editFamilyWith', { defaultValue: 'Edit family with' })}{' '}
-                {fam.partner?.fullName ? <BdiText>{fam.partner.fullName}</BdiText> : '?'}
-              </Button>
-            ))}
-          </div>
-        )}
-      </Section>
-
-      <Section title={t('interactiveTree.navSection.children', { defaultValue: 'Children' })} count={children.length}>
-        {children.length === 0 ? (
-          <div className="text-sm italic text-muted-foreground">{t('familyTreeView.noChildren', { defaultValue: 'No children recorded.' })}</div>
-        ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2">{children.map((p) => <Chip key={p.recordName} person={p} onPick={onPick} unknownLabel={t('common.unknown', { defaultValue: 'Unknown' })} />)}</div>
-        )}
-      </Section>
-
-      <Section title={t('editor.person.events', { defaultValue: 'Events' })} count={context.events.length}>
-        {context.events.length === 0 ? (
-          <div className="text-sm italic text-muted-foreground">{t('personFocus.noEvents', { defaultValue: 'No events recorded.' })}</div>
-        ) : (
-          <>
-            <div className="mb-3">
-              <MiniTimeline
-                events={context.events.map((e) => ({
-                  label: humanizeConclusionLabel(e.fields?.conclusionType?.value || e.fields?.eventType?.value),
-                  date: e.fields?.date?.value,
-                }))}
-              />
-            </div>
-            <table className="w-full border-collapse text-sm">
-              <tbody>
-                {context.events.map((e) => (
-                  <tr key={e.recordName}>
-                    <td className="w-[28%] py-1.5 text-foreground">{humanizeConclusionLabel(e.fields?.conclusionType?.value || e.fields?.eventType?.value)}</td>
-                    <td className="w-[18%] px-2 py-1.5 text-muted-foreground">{e.fields?.date?.value || '—'}</td>
-                    <td className="py-1.5 text-muted-foreground">{e.fields?.description?.value || ''}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        )}
-      </Section>
     </div>
   );
+}
+
+function Section({ title, count, empty, children }) {
+  const { localization } = useTranslation();
+  return (
+    <section>
+      <h3 className="mb-2 text-base font-semibold">
+        {title}
+        {count ? <span className="ms-2 text-sm font-normal tabular-nums text-muted-foreground">{formatInteger(count, localization)}</span> : null}
+      </h3>
+      {count ? children : <p className="text-sm text-muted-foreground">{empty}</p>}
+    </section>
+  );
+}
+
+function Grid({ children }) {
+  return <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">{children}</div>;
 }
 
 export default PersonFocus;

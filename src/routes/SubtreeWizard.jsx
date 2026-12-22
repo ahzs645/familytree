@@ -1,234 +1,206 @@
 /**
- * SubtreeWizard — two-column picker mirroring MacFamilyTree's SliceSheet.
- * Left:  "Available Persons" (everyone not yet in the working set).
- * Right: "Persons to be Exported" (the working set).
- * Actions:
- *   - Add selected, Remove selected
- *   - Add Ancestors of Person, Add Descendants of Person
- *   - Export Subtree (downloads JSON)
- *   - Remove Subtree (deletes from the active database)
+ * Part of the tree — tick the people, then save them as a file, take them out
+ * of this tree, or both. Counterpart of MacFamilyTree's Slice sheet.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
-import { Button } from '../components/ui/Button.jsx';
+import { Download, Scissors, SearchX, Trash2, UserPlus, Users } from 'lucide-react';
 import { listAllPersons } from '../lib/treeQuery.js';
-import {
-  exportSubtreeBackup,
-  removeSubtree,
-} from '../lib/subtree.js';
-import { compareStrings, getCurrentLocalization } from '../lib/i18n.js';
+import { exportPeopleBackup, removePeople } from '../lib/subtree.js';
+import { exportFileBaseName, takeBackupSnapshot } from '../lib/backup.js';
+import { compareStrings, formatInteger, matchesSearchText } from '../lib/i18n.js';
+import { localizeNoName } from '../lib/personDisplayName.js';
+import { lifeSpanLabel } from '../models/index.js';
+import { getActiveTreeName } from '../lib/treeLibrary.js';
+import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
 import { useModal } from '../contexts/ModalContext.jsx';
-import { RelativesSelectionSheet } from '../components/editors/RelativesSelectionSheet.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { RelativesSelectionSheet } from '../components/editors/RelativesSelectionSheet.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { SegmentedButtons } from '../components/ui/SegmentedButtons.jsx';
+import { MenuItem, ToolbarOverflow } from '../components/ui/ToolbarOverflow.jsx';
 
 function downloadJson(filename, payload) {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 200);
 }
 
 export default function SubtreeWizard() {
-  const navigate = useNavigate();
   const modal = useModal();
-  const { t } = useTranslation();
-  const [allPersons, setAllPersons] = useState([]);
-  const [working, setWorking] = useState(new Set());
-  const [leftSelection, setLeftSelection] = useState(new Set());
-  const [rightSelection, setRightSelection] = useState(new Set());
+  const { refresh } = useDatabaseStatus();
+  const { t, localization } = useTranslation();
+  const [persons, setPersons] = useState(null);
+  const [chosen, setChosen] = useState(() => new Set());
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState('all');
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState('');
-  const [relativeSheetOpen, setRelativeSheetOpen] = useState(false);
-  const localization = getCurrentLocalization();
+  const [relativesOpen, setRelativesOpen] = useState(false);
+  const num = (value) => formatInteger(value, localization);
+  const people = (count) => t('subtreePage.people', { count, formatted: num(count) });
 
-  useEffect(() => {
-    (async () => {
-      const list = await listAllPersons();
-      setAllPersons(list);
-    })();
-  }, []);
+  useEffect(() => { listAllPersons().then(setPersons); }, []);
 
-  const sortedPersons = useMemo(() => (
-    [...allPersons].sort((a, b) => compareStrings(a.fullName || '', b.fullName || '', localization))
-  ), [allPersons, localization.locale]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sorted = useMemo(() => (persons || [])
+    .map((person) => ({ ...person, label: localizeNoName(person.fullName) }))
+    .sort((a, b) => compareStrings(a.label, b.label, localization)), [persons, localization]);
+  const visible = sorted.filter((person) => (
+    (view === 'all' || chosen.has(person.recordName))
+    && (!query.trim() || matchesSearchText(person.label, query, localization))
+  ));
 
-  const availablePersons = sortedPersons.filter((p) => !working.has(p.recordName));
-  const workingPersons = sortedPersons.filter((p) => working.has(p.recordName));
+  const toggle = (id) => setChosen((current) => {
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
 
-  const addSelected = () => {
-    const next = new Set(working);
-    for (const id of leftSelection) next.add(id);
-    setWorking(next);
-    setLeftSelection(new Set());
-  };
-
-  const removeSelected = () => {
-    const next = new Set(working);
-    for (const id of rightSelection) next.delete(id);
-    setWorking(next);
-    setRightSelection(new Set());
-  };
-
-  const addRelativeSet = (ids) => {
-    setWorking((current) => new Set([...current, ...ids]));
-    setStatus(t('relativeSelection.addedToSubtree', { count: ids.size }));
-  };
-
-  const exportWorkingSet = async () => {
-    if (working.size === 0) { setStatus('Select at least one person to export.'); return; }
+  const run = async (work) => {
     setBusy(true);
     try {
-      const roots = [...working];
-      // Collect the union of every root's subtree closure (events, relations, assets).
-      const backups = await Promise.all(roots.map((id) => exportSubtreeBackup(id)));
-      const merged = mergeBackups(backups);
-      downloadJson(`cloudtreeweb-subtree-${Date.now()}.json`, merged);
-      setStatus(`Exported ${Object.keys(merged.records).length} records across ${roots.length} root(s).`);
+      modal.toast(await work(), { kind: 'success' });
+    } catch (error) {
+      modal.toast(t('subtreePage.failed', { message: error?.message || String(error) }), { kind: 'error' });
     } finally {
       setBusy(false);
     }
   };
 
-  const removeWorkingSet = async () => {
-    if (working.size === 0) return;
-    if (!(await modal.confirm(`Remove ${working.size} persons and their attached records from the database? This cannot be undone.`, { title: 'Remove subtree', okLabel: 'Remove', destructive: true }))) return;
-    setBusy(true);
-    try {
-      let removed = 0;
-      for (const id of working) {
-        const n = await removeSubtree(id);
-        removed += n;
-      }
-      setWorking(new Set());
-      setStatus(`Removed ${removed} records.`);
-    } finally {
-      setBusy(false);
-    }
+  const save = async () => {
+    const name = exportFileBaseName({ treeName: (await getActiveTreeName()) || '' });
+    downloadJson(`${name}-${t('subtreePage.fileSuffix')}.json`, await exportPeopleBackup([...chosen]));
   };
 
-  const exportAndRemove = async () => {
-    if (working.size === 0) { setStatus('Select at least one person.'); return; }
-    if (!(await modal.confirm(
-      `Export ${working.size} persons (and their subtree) to a JSON file, then remove them from the current database?\n\nThis mirrors the Mac "Slice" flow. The export happens first — if it succeeds, the remove runs. The operation cannot be undone from here.`,
-      { title: 'Slice subtree (export then remove)', okLabel: 'Slice', destructive: true },
-    ))) return;
-    setBusy(true);
-    try {
-      const roots = [...working];
-      const backups = await Promise.all(roots.map((id) => exportSubtreeBackup(id)));
-      const merged = mergeBackups(backups);
-      downloadJson(`cloudtreeweb-subtree-slice-${Date.now()}.json`, merged);
-      let removed = 0;
-      for (const id of working) removed += await removeSubtree(id);
-      setWorking(new Set());
-      setStatus(`Sliced: exported ${Object.keys(merged.records).length} records, then removed ${removed}.`);
-    } catch (err) {
-      setStatus(`Slice failed before remove: ${err.message}. Nothing was removed.`);
-    } finally {
-      setBusy(false);
-    }
+  const remove = async () => {
+    // Kept on the Backup page, so this can be taken back.
+    await takeBackupSnapshot({ reason: 'before-remove' });
+    const removed = await removePeople([...chosen]);
+    setChosen(new Set());
+    setView('all');
+    setPersons(await listAllPersons());
+    await refresh();
+    return removed;
+  };
+
+  const onSave = () => run(async () => {
+    await save();
+    return t('subtreePage.saved', { people: people(chosen.size) });
+  });
+
+  const confirmRemove = (message, title) => modal.confirm(message, { title, okLabel: t('common.remove'), destructive: true });
+
+  const onRemove = async () => {
+    if (!(await confirmRemove(t('subtreePage.removeConfirm', { people: people(chosen.size) }), t('subtreePage.removeTitle')))) return;
+    run(async () => t('subtreePage.removed', { people: people(await remove()) }));
+  };
+
+  const onSaveAndRemove = async () => {
+    if (!(await confirmRemove(t('subtreePage.sliceConfirm', { people: people(chosen.size) }), t('subtreePage.slice')))) return;
+    run(async () => {
+      await save();
+      return t('subtreePage.removed', { people: people(await remove()) });
+    });
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto p-3 sm:p-6 md:overflow-hidden">
-      <header className="mb-4 flex flex-wrap items-center gap-3 md:flex-nowrap">
-        <div className="min-w-0 me-auto">
-          <h2 className="text-base font-semibold leading-tight">Subtree wizard</h2>
-          <p className="text-xs text-muted-foreground">Build a slice of the tree, then export or remove it.</p>
-        </div>
-        <button onClick={() => navigate('/export')} className="inline-flex h-8 items-center border border-border rounded-md px-3 text-xs hover:bg-accent">Back to Export</button>
-      </header>
+    <div className="flex h-full min-h-0 flex-col">
+      <PageHeader
+        title={t('nav.subtree')}
+        summary={persons ? t('subtreePage.chosen', { chosen: num(chosen.size), total: num(persons.length) }) : null}
+        actions={(
+          <>
+            <Button variant="primary" size="md" onClick={onSave} disabled={busy || chosen.size === 0}>
+              <Download size={16} aria-hidden="true" />
+              {t('subtreePage.save')}
+            </Button>
+            <ToolbarOverflow label={t('changeLogPage.more')} size="md">
+              {({ close }) => (
+                <>
+                  <MenuItem icon={Scissors} disabled={busy || chosen.size === 0} onClick={() => { close(); onSaveAndRemove(); }}>
+                    {t('subtreePage.slice')}
+                  </MenuItem>
+                  <MenuItem icon={Trash2} disabled={busy || chosen.size === 0} onClick={() => { close(); onRemove(); }}>
+                    {t('subtreePage.remove')}
+                  </MenuItem>
+                </>
+              )}
+            </ToolbarOverflow>
+          </>
+        )}
+      >
+        <Input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('subtreePage.search')}
+          aria-label={t('subtreePage.search')}
+          className="min-w-0 max-w-sm flex-1"
+        />
+      </PageHeader>
 
-      <div className="flex flex-wrap items-center gap-2 mb-3 text-xs">
-        <Button size="sm" onClick={() => setRelativeSheetOpen(true)}>{t('relativeSelection.addSet')}</Button>
-        <Button variant="primary" size="sm" onClick={exportWorkingSet} disabled={busy || working.size === 0}>
-          Export subtree ({working.size})
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-3 md:px-6">
+        <SegmentedButtons
+          value={view}
+          onChange={setView}
+          ariaLabel={t('subtreePage.show')}
+          options={[
+            { value: 'all', label: t('subtreePage.everyone') },
+            { value: 'chosen', label: t('subtreePage.chosenOnly') },
+          ]}
+        />
+        <Button size="md" onClick={() => setRelativesOpen(true)}>
+          <UserPlus size={16} aria-hidden="true" />
+          {t('subtreePage.addRelatives')}
         </Button>
-        <button onClick={removeWorkingSet} disabled={busy || working.size === 0} className="border border-destructive text-destructive-text rounded-md px-3 py-1.5 hover:bg-destructive/10 disabled:opacity-50">
-          Remove subtree
-        </button>
-        <button onClick={exportAndRemove} disabled={busy || working.size === 0} className="border border-border rounded-md px-3 py-1.5 hover:bg-accent disabled:opacity-50" title="Mac 'Slice': export then remove">
-          Slice (export then remove)
-        </button>
-        {status ? <span className="text-muted-foreground ms-2">{status}</span> : null}
+        {chosen.size ? <Button variant="ghost" size="md" onClick={() => setChosen(new Set())}>{t('common.clear')}</Button> : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:min-h-0 md:flex-1 wide:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <Column
-          title={`Available persons (${availablePersons.length})`}
-          persons={availablePersons}
-          selection={leftSelection}
-          onToggle={(id) => toggle(leftSelection, setLeftSelection, id)}
-        />
-        <div className="flex flex-wrap items-center justify-center gap-2 md:flex-col md:flex-nowrap">
-          <button onClick={addSelected} disabled={leftSelection.size === 0} className="inline-flex h-8 items-center border border-border rounded-md px-3 text-xs hover:bg-accent disabled:opacity-50">Add →</button>
-          <button onClick={removeSelected} disabled={rightSelection.size === 0} className="inline-flex h-8 items-center border border-border rounded-md px-3 text-xs hover:bg-accent disabled:opacity-50">← Remove</button>
-          <div className="border-t border-border w-full my-2" />
-          <button onClick={() => setRelativeSheetOpen(true)} disabled={busy} className="inline-flex h-8 items-center border border-border rounded-md px-3 text-xs hover:bg-accent disabled:opacity-50">{t('relativeSelection.addSet')}</button>
-        </div>
-        <Column
-          title={`Persons to be exported (${workingPersons.length})`}
-          persons={workingPersons}
-          selection={rightSelection}
-          onToggle={(id) => toggle(rightSelection, setRightSelection, id)}
-        />
+      <div className="min-h-0 flex-1 overflow-auto px-4 pb-8 md:px-6">
+        {persons && visible.length === 0 ? (
+          view === 'chosen' && !query.trim() ? (
+            <EmptyState
+              icon={Users}
+              title={t('subtreePage.empty.title')}
+              description={t('subtreePage.empty.body')}
+              action={{ label: t('subtreePage.addRelatives'), onClick: () => setRelativesOpen(true) }}
+            />
+          ) : (
+            <EmptyState icon={SearchX} title={t('subtreePage.noMatch')} action={{ label: t('common.clear'), onClick: () => setQuery('') }} />
+          )
+        ) : (
+          <ul className="overflow-hidden rounded-xl bg-card">
+            {visible.map((person) => (
+              <li key={person.recordName} className="border-b border-border last:border-b-0 [content-visibility:auto] [contain-intrinsic-size:auto_44px]">
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 px-4 py-1.5 text-sm hover:bg-accent">
+                  <input
+                    type="checkbox"
+                    className="h-[18px] w-[18px] shrink-0"
+                    checked={chosen.has(person.recordName)}
+                    onChange={() => toggle(person.recordName)}
+                  />
+                  <span className="min-w-0 flex-1 truncate"><bdi>{person.label}</bdi></span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{lifeSpanLabel(person)}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
+
       <RelativesSelectionSheet
-        open={relativeSheetOpen}
-        onClose={() => setRelativeSheetOpen(false)}
-        persons={sortedPersons}
-        initialPersonId={workingPersons[0]?.recordName || ''}
-        onApply={addRelativeSet}
+        open={relativesOpen}
+        onClose={() => setRelativesOpen(false)}
+        persons={sorted}
+        initialPersonId={[...chosen][0] || ''}
+        onApply={(ids) => setChosen((current) => new Set([...current, ...ids]))}
       />
     </div>
   );
-}
-
-function toggle(set, setSet, id) {
-  const next = new Set(set);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  setSet(next);
-}
-
-function Column({ title, persons, selection, onToggle }) {
-  return (
-    <div className="flex min-h-64 flex-col overflow-hidden rounded-md border border-border md:min-h-0">
-      <header className="px-3 py-2 bg-muted border-b border-border text-xs font-semibold">{title}</header>
-      <ul className="flex-1 overflow-auto p-1">
-        {persons.map((p) => (
-          <li key={p.recordName}>
-            <label className={`flex items-center gap-2 px-2 py-1.5 rounded text-xs hover:bg-accent cursor-pointer ${selection.has(p.recordName) ? 'bg-primary/10' : ''}`}>
-              <input type="checkbox" checked={selection.has(p.recordName)} onChange={() => onToggle(p.recordName)} />
-              <span className="truncate">{p.fullName}</span>
-            </label>
-          </li>
-        ))}
-        {persons.length === 0 ? <li className="text-center text-xs text-muted-foreground py-6">Empty</li> : null}
-      </ul>
-    </div>
-  );
-}
-
-function mergeBackups(list) {
-  const merged = {
-    format: 'cloudtreeweb-backup',
-    version: 2,
-    exportedAt: new Date().toISOString(),
-    records: {},
-    assets: [],
-  };
-  for (const b of list) {
-    Object.assign(merged.records, b.records || {});
-    if (Array.isArray(b.assets)) merged.assets.push(...b.assets);
-  }
-  // De-dupe assets by assetId.
-  const seen = new Set();
-  merged.assets = merged.assets.filter((a) => (seen.has(a.assetId) ? false : (seen.add(a.assetId), true)));
-  return merged;
 }

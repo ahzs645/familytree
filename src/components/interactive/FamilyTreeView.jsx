@@ -1,176 +1,84 @@
 import React from 'react';
-import { Gender, lifeSpanLabel } from '../../models/index.js';
-import { useIsMobile } from '../../lib/useIsMobile.js';
-import { BdiText, LtrText } from '../BdiText.jsx';
-import { cn } from '../../lib/utils.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { cn } from '../../lib/utils.js';
+import { PersonTile } from './PersonTile.jsx';
+import { usePersonPress } from './usePersonPress.js';
 
-const emptyClass = 'h-full grid place-items-center text-sm text-muted-foreground';
-
-export function FamilyTreeView({ model, activeId, loading, onPick, onEditPerson, onOpenFamily, menu }) {
+/** Parents, siblings, partners and children around one person, as tiles. */
+export function FamilyTreeView({ model, selectedId, actions, menu }) {
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
-  if (loading) return <div className={emptyClass}>{t('familyTreeView.loading', { defaultValue: 'Loading family tree…' })}</div>;
-  if (!model) return <div className={emptyClass}>{t('familyTreeView.pickPerson', { defaultValue: 'Pick a person to view their family tree.' })}</div>;
+  const press = usePersonPress({ onSelect: actions.select, onFocus: actions.focus });
+  if (!model) return <div className="grid h-full place-items-center p-6 text-sm text-muted-foreground">{t('familyTreeView.pickPerson')}</div>;
 
-  const hasParents = model.parents.length > 0;
-  const hasSpouses = model.spouses.length > 0;
-  const hasChildren = model.children.length > 0;
+  const siblings = model.siblings.filter((person) => person.recordName !== model.subject.recordName);
+  const tile = (person, props) => (
+    <PersonTile
+      key={person.recordName}
+      person={person}
+      node={{ familyBlockId: person.familyRecordName }}
+      note={person.relationToSubject && person.relationToSubject !== 'Self' ? t(`relations.${person.relationToSubject}`, { defaultValue: person.relationToSubject }) : ''}
+      selected={person.recordName === selectedId}
+      onPress={press}
+      menu={menu}
+      {...props}
+    />
+  );
 
   return (
-    <div className="h-full overflow-auto bg-gradient-to-b from-background to-secondary">
-      <div className={cn('grid min-h-full content-start', isMobile ? 'gap-1 p-3' : 'min-w-[980px] p-6')}>
-        <FamilyBand title={t('interactiveTree.navSection.parents', { defaultValue: 'Parents' })} emptyText={t('editor.person.noParents', { defaultValue: 'No parents recorded' })} people={model.parents} onPick={onPick} onEditPerson={onEditPerson} menu={menu} />
-
-        <Connector visible={hasParents || model.siblings.length > 1} />
-
-        <div
-          className={cn(
-            'grid',
-            isMobile
-              ? 'grid-cols-1 items-stretch gap-3'
-              : 'grid-cols-[minmax(270px,1fr)_260px_minmax(270px,1fr)] items-center gap-4'
-          )}
-        >
-          <FamilyPanel title={t('familyTreeView.siblings', { defaultValue: 'Siblings' })}>
-            <div className="flex gap-2.5 overflow-x-auto pb-0.5">
-              {model.siblings.map((person) => (
-                <PersonNode
-                  key={person.recordName}
-                  person={person}
-                  active={person.recordName === activeId}
-                  onPick={onPick}
-                  onEditPerson={onEditPerson}
-                  menu={menu}
-                />
-              ))}
-            </div>
-          </FamilyPanel>
-
-          <div className="grid justify-items-center gap-2">
-            <div className="text-xs font-extrabold text-muted-foreground">{t('familyTreeView.subject', { defaultValue: 'Subject' })}</div>
-            <PersonNode person={model.subject} active onPick={onPick} onEditPerson={onEditPerson} menu={menu} large />
-          </div>
-
-          <FamilyPanel title={t('familyTreeView.spouses', { defaultValue: 'Spouses' })}>
-            {hasSpouses ? (
-              <div className="grid gap-2.5">
-                {model.spouses.map((person) => (
-                  <div key={person.recordName} className="flex items-center gap-2.5">
-                    <PersonNode person={person} onPick={onPick} onEditPerson={onEditPerson} menu={menu} />
-                    <div className="grid min-w-24 gap-1 text-xs text-muted-foreground">
-                      {person.dateOfMarriage ? <span>{t('familyTreeView.married', { date: person.dateOfMarriage, defaultValue: `Married ${person.dateOfMarriage}` })}</span> : <span>{t('familyTreeView.noMarriageDate', { defaultValue: 'No marriage date' })}</span>}
-                      {person.dateOfDivorce ? <span>{t('familyTreeView.divorced', { date: person.dateOfDivorce, defaultValue: `Divorced ${person.dateOfDivorce}` })}</span> : null}
-                      {person.familyRecordName ? (
-                        <button
-                          type="button"
-                          className="w-fit cursor-pointer border-0 bg-transparent p-0 text-xs font-bold text-interactive"
-                          onClick={() => onOpenFamily(person.familyRecordName)}
-                        >
-                          {t('familyTreeView.editFamily', { defaultValue: 'Edit family' })}
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
+    <div className="@container h-full overflow-y-auto">
+      <div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center gap-6 px-4 pb-8 pt-4 @4xl:gap-0 md:px-6">
+        <Group title={t('interactiveTree.navSection.parents')} empty={t('editor.person.noParents')} center>
+          {model.parents.map((person) => tile(person, { className: '@md:w-60' }))}
+        </Group>
+        <Line show={model.parents.length > 0} />
+        <div className="grid items-center gap-6 @4xl:grid-cols-[minmax(0,1fr)_17rem_minmax(0,1fr)]">
+          <Group title={t('familyTreeView.siblings')} empty={t('familyTreeView.noSiblings')} className="max-@4xl:order-2">
+            {siblings.map((person) => tile(person, { className: '@md:w-56' }))}
+          </Group>
+          {tile(model.subject, { emphasis: true, className: 'min-h-20 max-@4xl:order-1' })}
+          <Group title={t('familyTreeView.spouses')} empty={t('familyTreeView.noSpouses')} className="max-@4xl:order-3">
+            {model.spouses.map((person) => (
+              <div key={`${person.familyRecordName}:${person.recordName}`} className="flex w-full min-w-0 flex-col gap-1">
+                {tile(person)}
+                <span className="flex flex-wrap items-center gap-x-2 px-3 text-xs text-muted-foreground">
+                  <span>{person.dateOfMarriage ? t('familyTreeView.married', { date: person.dateOfMarriage }) : t('familyTreeView.noMarriageDate')}</span>
+                  {person.dateOfDivorce ? <span>{t('familyTreeView.divorced', { date: person.dateOfDivorce })}</span> : null}
+                  {person.familyRecordName ? (
+                    <button type="button" className="py-1 text-interactive hover:underline" onClick={() => actions.openFamily(person.familyRecordName)}>
+                      {t('interactiveTree.openFamily')}
+                    </button>
+                  ) : null}
+                </span>
               </div>
-            ) : (
-              <PanelEmpty>{t('familyTreeView.noSpouses', { defaultValue: 'No spouses recorded.' })}</PanelEmpty>
-            )}
-          </FamilyPanel>
+            ))}
+          </Group>
         </div>
-
-        <Connector visible={hasChildren || hasSpouses} />
-
-        <FamilyBand title={t('interactiveTree.navSection.children', { defaultValue: 'Children' })} emptyText={t('familyTreeView.noChildren', { defaultValue: 'No children recorded.' })} people={model.children} onPick={onPick} onEditPerson={onEditPerson} menu={menu} />
+        <Line show={model.children.length > 0} />
+        <Group title={t('interactiveTree.navSection.children')} empty={t('familyTreeView.noChildren')} center>
+          {model.children.map((person) => tile(person, { className: '@md:w-60' }))}
+        </Group>
       </div>
     </div>
   );
 }
 
-function FamilyBand({ title, emptyText, people, onPick, onEditPerson, menu }) {
+function Group({ title, empty, center = false, className, children }) {
+  const people = React.Children.toArray(children);
   return (
-    <FamilyPanel title={title}>
+    <section className={className}>
+      <h2 className={cn('mb-2 text-sm text-muted-foreground', center && '@4xl:text-center')}>{title}</h2>
       {people.length ? (
-        <div className="flex flex-wrap justify-center gap-3">
-          {people.map((person) => (
-            <PersonNode key={person.recordName} person={person} onPick={onPick} onEditPerson={onEditPerson} menu={menu} />
-          ))}
-        </div>
+        <div className={cn('grid gap-2 @md:flex @md:flex-wrap', center && '@4xl:justify-center')}>{people}</div>
       ) : (
-        <PanelEmpty>{emptyText}</PanelEmpty>
+        <p className={cn('text-sm text-muted-foreground', center && '@4xl:text-center')}>{empty}</p>
       )}
-    </FamilyPanel>
-  );
-}
-
-function FamilyPanel({ title, children }) {
-  return (
-    <section className="rounded-md border border-border bg-card p-3.5 shadow-[0_8px_22px_rgb(0_0_0/0.06)]">
-      <div className="mb-2.5 text-xs font-extrabold text-muted-foreground">{title}</div>
-      {children}
     </section>
   );
 }
 
-function PanelEmpty({ children }) {
-  return <div className="grid min-h-[42px] place-items-center text-sm text-muted-foreground">{children}</div>;
-}
-
-function Connector({ visible }) {
-  return <div className={cn('h-8 w-0.5 justify-self-center bg-border', !visible && 'opacity-[0.18]')} aria-hidden="true" />;
-}
-
-function PersonNode({ person, active = false, large = false, onPick, onEditPerson, menu }) {
-  const { t } = useTranslation();
-  if (!person) return null;
-  const [fill, stroke] = palette(person.gender);
-  return (
-    <button
-      type="button"
-      className={cn(
-        'flex max-w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-md text-start text-foreground',
-        active ? 'shadow-[0_12px_28px_rgb(0_0_0/0.14)]' : 'shadow-[0_6px_16px_rgb(0_0_0/0.07)]',
-        large ? 'min-h-[86px] w-60 p-3' : 'min-h-[74px] w-[210px] p-2.5'
-      )}
-      style={{ background: fill, border: `${active ? 2 : 1}px solid ${stroke}` }}
-      onClick={() => onPick(person.recordName)}
-      onDoubleClick={() => onEditPerson?.(person.recordName)}
-      title={person.fullName}
-      {...(menu?.handlersFor?.({ person, node: { familyBlockId: person.familyRecordName } }) || {})}
-    >
-      {/* Avatar fills are fixed mid-tone gender colors, so the white initials
-          stay readable in both themes. */}
-      <span
-        className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full text-xs font-extrabold text-white"
-        style={{ background: stroke }}
-      >
-        {initials(person.fullName)}
-      </span>
-      <span className="grid min-w-0 gap-0.5">
-        <span className="truncate text-sm font-extrabold"><BdiText>{person.fullName}</BdiText></span>
-        <span className="text-xs text-muted-foreground"><LtrText>{lifeSpanLabel(person) || t('interactiveTree.noLifeDates')}</LtrText></span>
-        {person.relationToSubject ? <span className="text-xs font-bold text-foreground">{t(`relations.${person.relationToSubject}`, { defaultValue: person.relationToSubject })}</span> : null}
-      </span>
-    </button>
-  );
-}
-
-function initials(name) {
-  return String(name || '?')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase() || '?';
-}
-
-function palette(gender) {
-  if (gender === Gender.Male) return ['hsl(206 74% 96%)', 'hsl(207 64% 48%)'];
-  if (gender === Gender.Female) return ['hsl(344 72% 96%)', 'hsl(343 61% 52%)'];
-  if (gender === Gender.Intersex) return ['hsl(275 66% 96%)', 'hsl(274 52% 50%)'];
-  return ['hsl(var(--secondary))', 'hsl(var(--muted-foreground))'];
+/** The line from one generation to the next, where they are drawn one above the other. */
+function Line({ show }) {
+  return <div aria-hidden="true" className={cn('mx-auto hidden h-8 w-px @4xl:my-2 @4xl:block', show && 'bg-input')} />;
 }
 
 export default FamilyTreeView;

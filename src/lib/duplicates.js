@@ -2,7 +2,9 @@
  * Duplicate detection for Person, Family, Source, and Place records.
  *
  * Approach:
- * - Person: block by soundex-ish key of lastName, then score pairs by name + date similarity.
+ * - Person: block by soundex-ish key of lastName and by given name + father's name, then score
+ *   pairs by name + date similarity. Fathers' names are compared up the line: in a tree where names
+ *   recur, a different father or grandfather is what tells two people with one name apart.
  * - Family: block by pair-of-partner recordNames; duplicates are families with same partners.
  * - Source: block by first 6 chars of title, then score by Levenshtein-ratio of title.
  *
@@ -10,6 +12,8 @@
  * Pairs with score >= threshold are returned.
  */
 import { getAppDataClient } from './data/AppDataClient.js';
+import { comparableName, comparableText as normalize, textSimilarity } from './nameComparison.js';
+import { Gender } from '../models/constants.js';
 import { refToRecordName } from './recordRef.js';
 import { planReferenceRewrite, countReferencesTo } from './referenceGraph.js';
 import {
@@ -17,19 +21,19 @@ import {
   createLineageBatchRecord,
   createLineageEventRecord,
 } from './sourceLineage.js';
+import { gregorianDateText } from './genealogyDate.js';
 
 const PERSON_THRESHOLD = 0.85;
 const SOURCE_THRESHOLD = 0.85;
 const PLACE_THRESHOLD = 0.86;
 const MIN_FIELD_SIM = 0.7;
+/** Below this two fathers' names are taken to be different names («محمد», «محمود»). */
+const SAME_NAME_SIM = 0.85;
+/** Recorded years this far apart are not a slip of the pen. */
+const MAX_YEAR_GAP = 5;
 const SKIPPED_DUPLICATE_PAIRS_META = 'duplicateSkippedPairs';
 
-function normalize(s) {
-  return (s || '').toString().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
-}
-
-function soundexKey(s) {
-  const n = normalize(s);
+function soundexKey(n) {
   if (!n) return '';
   const first = n[0];
   const tail = n
@@ -51,90 +55,109 @@ function soundexKey(s) {
   return (first + out).slice(0, 4).padEnd(4, '0');
 }
 
-function levenshtein(a, b) {
-  a = normalize(a);
-  b = normalize(b);
-  if (a === b) return 0;
-  if (!a.length) return b.length;
-  if (!b.length) return a.length;
-  const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
-  for (let i = 0; i <= a.length; i++) dp[i][0] = i;
-  for (let j = 0; j <= b.length; j++) dp[0][j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
-    }
-  }
-  return dp[a.length][b.length];
-}
-
 function similarity(a, b) {
-  a = normalize(a);
-  b = normalize(b);
-  if (!a && !b) return 1;
-  if (!a || !b) return 0;
-  const d = levenshtein(a, b);
-  const m = Math.max(a.length, b.length);
-  return 1 - d / m;
+  return textSimilarity(normalize(a), normalize(b));
 }
 
 function yearOf(s) {
   if (!s) return null;
-  const m = String(s).match(/(\d{4})/);
+  const m = gregorianDateText(s).match(/(\d{4})/);
   return m ? parseInt(m[1], 10) : null;
 }
 
-function scorePersonPair(a, b, context = buildDuplicateContext([a, b])) {
-  const af = a.fields || {};
-  const bf = b.fields || {};
-  const firstSim = similarity(af.firstName?.value, bf.firstName?.value);
-  const lastSim = similarity(af.lastName?.value, bf.lastName?.value);
+const NO_MATCH = Object.freeze({ score: 0, reasons: [] });
 
+function yearsApart(a, b) {
+  return a != null && b != null ? Math.abs(a - b) : null;
+}
+
+/**
+ * Do the recorded years show two different lives? Covers the child named after
+ * a brother or sister who died: born in or after the year the other died.
+ */
+function livesConflict(a, b) {
+  if (yearsApart(a.birthYear, b.birthYear) > MAX_YEAR_GAP) return true;
+  if (yearsApart(a.deathYear, b.deathYear) > MAX_YEAR_GAP) return true;
+  if (a.birthYear != null && a.birthYear === b.birthYear) return false;
+  const follows = (first, second) => first.deathYear != null && second.birthYear != null && second.birthYear >= first.deathYear;
+  return follows(a, b) || follows(b, a);
+}
+
+/**
+ * Compare fathers, then their fathers, until the line ends, meets in one
+ * person, or shows two different names.
+ */
+function compareFatherLines(a, b, context) {
+  const result = { conflict: false, matches: 0, meets: false };
+  let left = context.profiles.get(a.father);
+  let right = context.profiles.get(b.father);
+  const seen = new Set();
+  while (left && right && !seen.has(left.id)) {
+    if (left.id === right.id) { result.meets = true; break; }
+    seen.add(left.id);
+    if (!left.given || !right.given) break;
+    if (context.nameSimilarity(left.given, right.given) < SAME_NAME_SIM) { result.conflict = true; break; }
+    result.matches += 1;
+    left = context.profiles.get(left.father);
+    right = context.profiles.get(right.father);
+  }
+  return result;
+}
+
+function mothersConflict(a, b, context) {
+  const left = context.profiles.get(a.mother);
+  const right = context.profiles.get(b.mother);
+  return !!left?.given && !!right?.given && left.id !== right.id
+    && context.nameSimilarity(left.given, right.given) < MIN_FIELD_SIM;
+}
+
+function scorePersonPair(a, b, context) {
   // Hard gates: both first and last name must be highly similar, and gender
   // must match if both are known. Without these gates a family tree produces
   // noise (hundreds of siblings sharing a surname).
-  if (firstSim < MIN_FIELD_SIM || lastSim < MIN_FIELD_SIM) {
-    return { score: 0, reasons: [] };
-  }
-  const ag = af.gender?.value;
-  const bg = bf.gender?.value;
-  if (ag != null && bg != null && ag !== 0 && bg !== 0 && ag !== bg) {
-    return { score: 0, reasons: [] };
-  }
-  if (isAncestorPair(a.recordName, b.recordName, context)) {
+  if (!a.given || !b.given || gendersConflict(a, b)) return NO_MATCH;
+  const firstSim = context.nameSimilarity(a.given, b.given);
+  if (firstSim < MIN_FIELD_SIM) return NO_MATCH;
+  const surnamesKnown = !!a.last && !!b.last;
+  const lastSim = surnamesKnown ? context.nameSimilarity(a.last, b.last) : 1;
+  if (lastSim < MIN_FIELD_SIM) return NO_MATCH;
+  if (livesConflict(a, b)) return NO_MATCH;
+  const line = compareFatherLines(a, b, context);
+  if (line.conflict || mothersConflict(a, b, context)) return NO_MATCH;
+  if (isAncestorPair(a.id, b.id, context)) {
     return { score: 0, reasons: ['Ancestor/descendant pair excluded'] };
   }
 
   // Corroboration requirement: similar names alone aren't enough — family trees
-  // are full of same-named relatives. We need EITHER exact name match OR
-  // matching birth year to flag as a duplicate candidate.
-  const ay = yearOf(af.cached_birthDate?.value);
-  const by = yearOf(bf.cached_birthDate?.value);
-  const ady = yearOf(af.cached_deathDate?.value);
-  const bdy = yearOf(bf.cached_deathDate?.value);
-  const sameYear = ay != null && by != null && Math.abs(ay - by) <= 1;
-  const sameDeathYear = ady != null && bdy != null && Math.abs(ady - bdy) <= 1;
+  // are full of same-named relatives. We need matching years, places or
+  // relatives as well, and relatives when a surname is missing.
+  const sameYear = a.birthYear != null && yearsApart(a.birthYear, b.birthYear) <= 1 && b.birthYear != null;
+  const sameDeathYear = a.deathYear != null && b.deathYear != null && yearsApart(a.deathYear, b.deathYear) <= 1;
   const identicalNames = firstSim >= 0.98 && lastSim >= 0.98;
-  const birthPlaceSim = eventPlaceSimilarity(a.recordName, b.recordName, 'Birth', context);
-  const deathPlaceSim = eventPlaceSimilarity(a.recordName, b.recordName, 'Death', context);
-  const parentSim = parentNameSimilarity(a.recordName, b.recordName, context);
-  const spouseSim = spouseNameSimilarity(a.recordName, b.recordName, context);
+  const birthPlaceSim = eventPlaceSimilarity(a.id, b.id, 'Birth', context);
+  const deathPlaceSim = eventPlaceSimilarity(a.id, b.id, 'Death', context);
+  const parentSim = parentNameSimilarity(a.id, b.id, context);
+  const spouseSim = spouseNameSimilarity(a.id, b.id, context);
+  // Two ancestors in a row with the same names, or one leading to the same man.
+  const sameLine = line.matches >= 2 || (line.matches === 1 && line.meets);
 
-  const corroborated = sameYear || sameDeathYear || birthPlaceSim >= 0.9 || deathPlaceSim >= 0.9 || parentSim >= 0.9 || spouseSim >= 0.9;
-  if (!corroborated) return { score: 0, reasons: [] };
+  const sameRelatives = sameLine || parentSim >= 0.9 || spouseSim >= 0.9;
+  const corroborated = sameYear || sameDeathYear || birthPlaceSim >= 0.9 || deathPlaceSim >= 0.9 || sameRelatives;
+  if (!corroborated || (!surnamesKnown && !sameRelatives)) return NO_MATCH;
 
   const reasons = [];
   if (identicalNames) reasons.push('Identical names');
   else reasons.push('Similar names');
-  if (sameYear) reasons.push(ay === by ? 'Same birth year' : 'Birth years within 1');
-  if (sameDeathYear) reasons.push(ady === bdy ? 'Same death year' : 'Death years within 1');
+  if (sameYear) reasons.push(a.birthYear === b.birthYear ? 'Same birth year' : 'Birth years within 1');
+  if (sameDeathYear) reasons.push(a.deathYear === b.deathYear ? 'Same death year' : 'Death years within 1');
   if (birthPlaceSim >= 0.9) reasons.push('Same birth place');
   else if (birthPlaceSim >= 0.75) reasons.push('Similar birth place');
   if (deathPlaceSim >= 0.9) reasons.push('Same death place');
-  if (parentSim >= 0.9) reasons.push('Matching parent names');
+  if (sameLine) reasons.push('Same father and grandfather names');
+  else if (parentSim >= 0.9) reasons.push('Matching parent names');
   if (spouseSim >= 0.9) reasons.push('Matching spouse names');
 
+  const yearsDiffer = a.birthYear != null && b.birthYear != null && !sameYear;
   const score = (
     0.34 * firstSim +
     0.34 * lastSim +
@@ -143,44 +166,57 @@ function scorePersonPair(a, b, context = buildDuplicateContext([a, b])) {
     (Math.max(birthPlaceSim, deathPlaceSim) * 0.06) +
     (parentSim * 0.05) +
     (spouseSim * 0.04) +
-    (identicalNames ? 0.04 : 0)
+    (identicalNames ? 0.04 : 0) +
+    (yearsDiffer ? -0.08 : 0)
   );
-  return { score: Math.max(0, Math.min(1, score)), reasons };
+  // The given name, father's and grandfather's together are how a person is
+  // identified in Arabic records; they do not need a year to go with them.
+  const floor = sameLine && identicalNames && !yearsDiffer ? 0.88 : 0;
+  return { score: Math.max(floor, Math.min(1, score)), reasons };
+}
+
+function gendersConflict(a, b) {
+  const known = (gender) => gender != null && gender !== Gender.UnknownGender;
+  return known(a.gender) && known(b.gender) && a.gender !== b.gender;
 }
 
 export function findDuplicatePersonCandidates(records = [], threshold = PERSON_THRESHOLD) {
   const persons = records.filter((record) => record.recordType === 'Person');
   const context = buildDuplicateContext(records);
   const blocks = new Map();
-  for (const r of persons) {
-    const key = soundexKey(r.fields?.lastName?.value || '');
+  const block = (key, profile) => {
     if (!blocks.has(key)) blocks.set(key, []);
-    blocks.get(key).push(r);
+    blocks.get(key).push(profile);
+  };
+  for (const profile of context.profiles.values()) {
+    if (!profile.given) continue;
+    if (profile.last) block(`surname:${soundexKey(profile.last)}`, profile);
+    const father = context.profiles.get(profile.father);
+    if (father?.given) block(`line:${profile.given}|${father.given}`, profile);
   }
   const pairs = [];
-  const seenPairs = new Set();
-  const pairKey = (a, b) => [a.recordName, b.recordName].sort().join('|');
+  const compared = new Set();
+  const flagged = new Set();
+  const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
   for (const group of blocks.values()) {
-    if (group.length < 2) continue;
     for (let i = 0; i < group.length; i++) {
       for (let j = i + 1; j < group.length; j++) {
+        // Cheap test first: most pairs under one surname share nothing else.
+        if (context.nameSimilarity(group[i].given, group[j].given) < MIN_FIELD_SIM) continue;
+        const key = pairKey(group[i].id, group[j].id);
+        if (compared.has(key)) continue;
+        compared.add(key);
         const { score, reasons } = scorePersonPair(group[i], group[j], context);
-        if (score >= threshold) {
-          pairs.push({ a: group[i], b: group[j], score, reasons });
-          seenPairs.add(pairKey(group[i], group[j]));
-        }
+        if (score < threshold) continue;
+        pairs.push({ a: group[i].record, b: group[j].record, score, reasons });
+        flagged.add(key);
       }
     }
   }
   for (const pair of findStructuralPersonCandidates(persons, context)) {
-    if (!seenPairs.has(pairKey(pair.a, pair.b))) pairs.push(pair);
+    if (pair.score >= threshold && !flagged.has(pairKey(pair.a.recordName, pair.b.recordName))) pairs.push(pair);
   }
   return pairs.sort((x, y) => y.score - x.score);
-}
-
-function personNameText(record) {
-  const f = record.fields || {};
-  return normalize([f.firstName?.value, f.lastName?.value].filter(Boolean).join(' '));
 }
 
 /**
@@ -198,29 +234,28 @@ function findStructuralPersonCandidates(persons, context) {
     if (!parents.length) continue;
     const key = parents.join('|');
     if (!byParents.has(key)) byParents.set(key, []);
-    byParents.get(key).push(person);
+    byParents.get(key).push(context.profiles.get(person.recordName));
   }
   const out = [];
   for (const siblings of byParents.values()) {
-    if (siblings.length < 2) continue;
     for (let i = 0; i < siblings.length; i++) {
       for (let j = i + 1; j < siblings.length; j++) {
         const a = siblings[i];
         const b = siblings[j];
-        const ag = a.fields?.gender?.value;
-        const bg = b.fields?.gender?.value;
-        if (ag != null && bg != null && ag !== 0 && bg !== 0 && ag !== bg) continue;
-        const an = personNameText(a);
-        const bn = personNameText(b);
-        const bothUnnamed = !an && !bn;
-        if (!bothUnnamed && an !== bn) continue;
-        const ay = yearOf(a.fields?.cached_birthDate?.value);
-        const by = yearOf(b.fields?.cached_birthDate?.value);
-        if (ay != null && by != null && Math.abs(ay - by) > 1) continue;
+        if (gendersConflict(a, b)) continue;
+        // A surname alone names the family, not the child.
+        const bothUnnamed = !a.given && !b.given;
+        const sameSurname = a.last === b.last || !a.last || !b.last;
+        if (a.given !== b.given || !sameSurname) continue;
+        if (yearsApart(a.birthYear, b.birthYear) > 1 || livesConflict(a, b)) continue;
+        // One is known to have died and nothing says when either was born:
+        // as likely the next child given the same name as a second entry.
+        const sameBirth = a.birthYear != null && b.birthYear != null;
+        const maybeNamesake = !bothUnnamed && !sameBirth && a.deceased !== b.deceased;
         out.push({
-          a,
-          b,
-          score: bothUnnamed ? 0.86 : 0.92,
+          a: a.record,
+          b: b.record,
+          score: bothUnnamed ? 0.86 : maybeNamesake ? 0.8 : 0.92,
           reasons: ['Same parents', bothUnnamed ? 'Both unnamed' : 'Identical names'],
         });
       }
@@ -274,7 +309,51 @@ function buildDuplicateContext(records = []) {
     push(childrenByParent, man, childId);
     push(childrenByParent, woman, childId);
   }
-  return { people, places, eventsByPerson, parentsByChild, spousesByPerson, childrenByParent };
+  const fatherByChild = new Map();
+  const motherByChild = new Map();
+  for (const relation of childRelations) {
+    const family = familyById.get(refToRecordName(relation.fields?.family?.value));
+    const childId = refToRecordName(relation.fields?.child?.value);
+    const man = refToRecordName(family?.fields?.man?.value);
+    const woman = refToRecordName(family?.fields?.woman?.value);
+    if (man && !fatherByChild.has(childId)) fatherByChild.set(childId, man);
+    if (woman && !motherByChild.has(childId)) motherByChild.set(childId, woman);
+  }
+  const profiles = new Map([...people].map(([id, record]) => {
+    const fields = record.fields || {};
+    const deathYear = yearOf(fields.cached_deathDate?.value);
+    return [id, {
+      id,
+      record,
+      given: comparableName(fields.firstName?.value),
+      last: comparableName(fields.lastName?.value),
+      gender: fields.gender?.value,
+      birthYear: yearOf(fields.cached_birthDate?.value),
+      deathYear,
+      deceased: deathYear != null || !!fields.isDeceased?.value,
+      father: fatherByChild.get(id) || null,
+      mother: motherByChild.get(id) || null,
+    }];
+  }));
+  return {
+    people, places, eventsByPerson, parentsByChild, spousesByPerson, childrenByParent, profiles,
+    nameSimilarity: rememberedSimilarity(),
+  };
+}
+
+/** A tree has few distinct names and very many pairs of people. */
+function rememberedSimilarity() {
+  const known = new Map();
+  return (a, b) => {
+    if (a === b) return 1;
+    const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+    let value = known.get(key);
+    if (value === undefined) {
+      value = textSimilarity(a, b);
+      known.set(key, value);
+    }
+    return value;
+  };
 }
 
 function eventPlaceSimilarity(aId, bId, eventType, context) {
@@ -315,12 +394,12 @@ function relatedNameSimilarity(leftIds = [], rightIds = [], context) {
   let best = 0;
   for (const leftId of leftIds || []) {
     for (const rightId of rightIds || []) {
-      const left = context.people.get(leftId);
-      const right = context.people.get(rightId);
-      if (!left || !right) continue;
-      const first = similarity(left.fields?.firstName?.value, right.fields?.firstName?.value);
-      const last = similarity(left.fields?.lastName?.value, right.fields?.lastName?.value);
-      best = Math.max(best, (first + last) / 2);
+      const left = context.profiles.get(leftId);
+      const right = context.profiles.get(rightId);
+      if (!left?.given || !right?.given) continue;
+      const first = context.nameSimilarity(left.given, right.given);
+      const value = left.last && right.last ? (first + context.nameSimilarity(left.last, right.last)) / 2 : first;
+      best = Math.max(best, value);
     }
   }
   return best;

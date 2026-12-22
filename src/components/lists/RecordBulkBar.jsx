@@ -2,6 +2,7 @@ import React, { useCallback } from 'react';
 import { BulkActionBar } from './BulkActionBar.jsx';
 import { BulkLabelMenu } from './BulkLabelMenu.jsx';
 import { deleteRecordsWithLog } from '../../lib/bulkActions.js';
+import { Button } from '../ui/Button.jsx';
 import { useModal } from '../../contexts/ModalContext.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { downloadRowsAsCsv } from '../../lib/listExport.js';
@@ -21,6 +22,7 @@ export function RecordBulkBar({
   exportRows,
   exportColumns,
   exportFilename = 'selected-records',
+  onDone = null,
   children,
 }) {
   const modal = useModal();
@@ -40,32 +42,21 @@ export function RecordBulkBar({
     await onDeleted?.(ids);
   }, [modal, onDelete, onDeleted, recordType, selection, t]);
 
-  if (!selection.count) return null;
+  if (!selection.count && !onDone) return null;
   return (
-    <BulkActionBar count={selection.count} onClear={selection.clear}>
-      {!selection.allSelected ? (
-        <button type="button" onClick={selection.selectAll} className="border border-border rounded-md px-2.5 py-1 text-xs hover:bg-accent">
-          {t('lists.selectAll')}
-        </button>
-      ) : null}
+    <BulkActionBar count={selection.count} onClear={selection.clear} onDone={onDone}>
+      {!selection.allSelected ? <Button variant="ghost" onClick={selection.selectAll}>{t('lists.selectAll')}</Button> : null}
       <BulkLabelMenu selectedIds={selection.selectedIds} recordType={recordType} onAssigned={selection.clear} />
       {exportRows && exportColumns?.length ? (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           onClick={() => downloadRowsAsCsv(exportFilename, exportRows.filter((row) => selection.isSelected(row.recordName || row.id)), exportColumns)}
-          className="border border-border rounded-md px-2.5 py-1 text-xs hover:bg-accent"
         >
           {t('lists.exportSelected')}
-        </button>
+        </Button>
       ) : null}
       {children}
-      <button
-        type="button"
-        onClick={handleDelete}
-        className="border border-destructive text-destructive-text rounded-md px-2.5 py-1 text-xs hover:bg-destructive/10"
-      >
-        {t('common.delete')}
-      </button>
+      <Button variant="destructiveOutline" onClick={handleDelete}>{t('common.delete')}</Button>
     </BulkActionBar>
   );
 }

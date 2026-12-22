@@ -65,7 +65,10 @@ export function formatBytes(bytes) {
 }
 
 function tooLarge(bytes) {
-  return new Error(`Remote dataset is too large (${formatBytes(bytes)}). The limit is ${formatBytes(MAX_REMOTE_IMPORT_BYTES)}.`);
+  return Object.assign(
+    remoteError('remoteTooLarge', `Remote dataset is too large (${formatBytes(bytes)}). The limit is ${formatBytes(MAX_REMOTE_IMPORT_BYTES)}.`),
+    { size: formatBytes(bytes), limit: formatBytes(MAX_REMOTE_IMPORT_BYTES) },
+  );
 }
 
 /**
@@ -108,14 +111,29 @@ async function readAllWithProgress(res, onProgress) {
   return bytes;
 }
 
+/** An error the screen can explain in the reader's language, by `code`. */
+function remoteError(code, message, options) {
+  return Object.assign(new Error(message, options), { code });
+}
+
+/** File name at the end of a dataset link, for naming the tree. */
+export function remoteDatasetName(url) {
+  try {
+    return decodeURIComponent(new URL(url).pathname.split('/').pop() || '');
+  } catch {
+    return '';
+  }
+}
+
 /**
- * Download and import a remote dataset.
+ * Download a remote dataset and hand it to `importer`, which decides what
+ * happens to it (lib/treeImport.js reads first and asks before writing).
  *
- * `onStage` receives `{ stage, loaded, total }` where stage is one of
- * 'downloading' | 'importing' | 'done'. Throws on failure — the caller is
- * expected to surface the message, not swallow it.
+ * `onStage` receives `{ stage, loaded, total }` where stage is 'downloading'
+ * or 'importing'. Throws on failure — the caller is expected to surface the
+ * message, not swallow it.
  */
-export async function importRemoteDataset(url, { onStage } = {}) {
+export async function readRemoteDataset(url, importer, { onStage } = {}) {
   onStage?.({ stage: 'downloading', loaded: 0, total: 0 });
 
   let res;
@@ -124,12 +142,12 @@ export async function importRemoteDataset(url, { onStage } = {}) {
   } catch (cause) {
     // fetch() rejects for DNS, offline, and CORS alike; the browser withholds
     // which, so say what the user can actually check.
-    throw new Error(`Could not reach ${url}. The host may be offline or blocking cross-origin requests.`, { cause });
+    throw remoteError('remoteUnreachable', `Could not reach ${url}. The host may be offline or blocking cross-origin requests.`, { cause });
   }
-  if (!res.ok) throw new Error(`The server returned HTTP ${res.status} for ${url}.`);
+  if (!res.ok) throw Object.assign(remoteError('remoteStatus', `The server returned HTTP ${res.status} for ${url}.`), { status: res.status });
 
   const contentType = res.headers.get('content-type') || '';
-  const sourceName = decodeURIComponent(new URL(url).pathname.split('/').pop() || 'remote-import');
+  const sourceName = remoteDatasetName(url) || 'remote-import';
   const isJson = contentType.includes('application/json') || sourceName.endsWith('.json');
 
   const bytes = await readAllWithProgress(res, ({ loaded, total }) => {
@@ -137,31 +155,17 @@ export async function importRemoteDataset(url, { onStage } = {}) {
   });
 
   onStage?.({ stage: 'importing', loaded: bytes.byteLength, total: bytes.byteLength });
+  return isJson
+    ? importer.importFromJSON(JSON.parse(new TextDecoder().decode(bytes)))
+    : importer.importFromBytes(bytes, sourceName);
+}
 
-  const { MFTPKGImporter } = await import('./MFTPKGImporter.js');
-  const importer = new MFTPKGImporter();
-  const result = isJson
-    ? await importer.importFromJSON(JSON.parse(new TextDecoder().decode(bytes)))
-    : await importer.importFromBytes(bytes, sourceName);
-
+/** Remember that this link has been imported, so reloading it does not ask again. */
+export function rememberLoadedUrl(url) {
   try {
     localStorage.setItem('cloudtreeweb-has-imported', '1');
     localStorage.setItem(LOADED_URL_KEY, url);
   } catch { /* private mode — the import itself still stands */ }
-
-  // Register in the library so the tree switcher and Home's "My family trees"
-  // list show it instead of "No tree yet".
-  try {
-    const { upsertActiveTreeSnapshot } = await import('./treeLibrary.js');
-    await upsertActiveTreeSnapshot({
-      name: result.treeName || sourceName.replace(/\.(mftpkg\.zip|mftpkg|zip|ged|json)$/i, ''),
-    });
-  } catch (err) {
-    console.warn('[CloudTreeWeb] could not register imported tree in the library', err);
-  }
-
-  onStage?.({ stage: 'done', loaded: bytes.byteLength, total: bytes.byteLength });
-  return result;
 }
 
 /** True when the dataset behind `url` is already the one sitting in IndexedDB. */

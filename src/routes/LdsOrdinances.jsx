@@ -108,7 +108,6 @@ export default function LdsOrdinances() {
     dirty, saving, status, setStatus, flashStatus, onSave: saveActive, onToggleLock,
   } = useRecordEditor({
     recordType: active?.editable ? active.recordType : null,
-    noun: 'ordinance',
     idPrefix: 'lds',
     toValues,
     applyValues,

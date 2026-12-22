@@ -30,6 +30,11 @@ export const SOURCE_KIND = Object.freeze({
   ZIP_GEDCOM: 'zip-gedcom',
 });
 
+/** An error the import screen can explain in the reader's language, by `code`. */
+function sourceError(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
 /**
  * Detect the format of a source byte stream.
  * Returns one of:
@@ -66,8 +71,8 @@ export async function parseSource(uint8Array, sourceName) {
   }
 
   if (!isSQLiteBytes(uint8Array)) {
-    if (ext === '.mft') throw new Error(LEGACY_MFT_BINARY_MESSAGE);
-    throw new Error('Not a recognized file format. Import .mftpkg, .mftsql, SQLite database, GEDCOM, UTF GEDCOM, GedZip .zip, or .json export files.');
+    if (ext === '.mft') throw sourceError('legacyMft', LEGACY_MFT_BINARY_MESSAGE);
+    throw sourceError('unsupported', 'Not a recognized file format. Import .mftpkg, .mftsql, SQLite database, GEDCOM, UTF GEDCOM, GedZip .zip, or .json export files.');
   }
 
   return { kind: SOURCE_KIND.SQLITE, bytes: uint8Array };
@@ -130,5 +135,5 @@ async function parseZipBundle(uint8Array, sourceName) {
 
   const files = [];
   zip.forEach((path) => files.push(path));
-  throw new Error('ZIP/GedZip does not contain a MacFamilyTree database or GEDCOM file. Found: ' + files.slice(0, 10).join(', '));
+  throw sourceError('noTreeInZip', 'ZIP/GedZip does not contain a MacFamilyTree database or GEDCOM file. Found: ' + files.slice(0, 10).join(', '));
 }

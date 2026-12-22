@@ -1,114 +1,36 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown, Crosshair, ExternalLink, GitFork, Info, Network, Pencil, Trash2, UserPlus, UsersRound } from 'lucide-react';
 import { useTranslation } from '../../../contexts/LocalizationContext.jsx';
 import { lifeSpanLabel } from '../../../models/index.js';
-import { cn } from '../../../lib/utils.js';
-import { Button } from '../../ui/Button.jsx';
-import { buildTreeNavigationOptions, firstNavigationOption } from './navigationOptions.js';
 import { localizeNoName } from '../../../lib/personDisplayName.js';
+import { cn } from '../../../lib/utils.js';
+import { BdiText, LtrText } from '../../BdiText.jsx';
+import { PopoverDivider, PopoverItem } from '../../ui/PopoverMenu.jsx';
+import { AddRelativeItems } from '../AddRelativeItems.jsx';
 
-const DOCK_SELECT_CLASS =
-  'h-8 cursor-pointer rounded-md bg-secondary ps-2 pe-6 text-xs font-bold text-secondary-foreground';
-
-export function Metric({ label, value }) {
-  return (
-    <div className="min-w-[58px] border-s border-border px-1.5 py-0.5 text-center">
-      <span className="block text-sm font-extrabold text-foreground">{value}</span>
-      <span className="block text-2xs font-semibold text-muted-foreground">{label}</span>
-    </div>
-  );
-}
-
-export function ViewerSelect({ label, value, options, onChange }) {
-  return (
-    <label className="flex items-center gap-1.5 whitespace-nowrap text-xs font-bold text-muted-foreground">
-      <span className="inline-block">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={cn(DOCK_SELECT_CLASS, 'min-w-[84px]')}
-        aria-label={label}
-      >
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>{option.label}</option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-export function TreeNavigationControls({ context, onPick }) {
+function PersonLines({ person }) {
   const { t } = useTranslation();
-  const sections = buildTreeNavigationOptions(context);
-  const selectValue = '';
-  const jump = (sectionId) => {
-    const option = firstNavigationOption(context, sectionId);
-    if (option) onPick?.(option.id);
-  };
-  if (!sections.length) return null;
   return (
-    <div className="flex min-w-0 shrink flex-wrap items-center gap-1.5 ps-0.5">
-      <Button onClick={() => jump('parents')} disabled={!sections.some((section) => section.id === 'parents')}>
-        {t('interactiveTree.navParent')}
-      </Button>
-      <Button onClick={() => jump('partners')} disabled={!sections.some((section) => section.id === 'partners')}>
-        {t('interactiveTree.navPartner')}
-      </Button>
-      <Button onClick={() => jump('children')} disabled={!sections.some((section) => section.id === 'children')}>
-        {t('interactiveTree.navChild')}
-      </Button>
-      <select
-        value={selectValue}
-        onChange={(event) => {
-          if (event.target.value) onPick?.(event.target.value);
-        }}
-        className={cn(DOCK_SELECT_CLASS, 'min-w-0 flex-[1_1_150px] max-w-[min(230px,100%)]')}
-        aria-label={t('interactiveTree.navigateAria')}
-      >
-        <option value="">{t('interactiveTree.navigate')}</option>
-        {/* buildTreeNavigationOptions stays pure English data; the relation
-            words are localized here, at the point they are rendered. */}
-        {sections.map((section) => (
-          <optgroup key={section.id} label={t(`interactiveTree.navSection.${section.id}`, { defaultValue: section.label })}>
-            {section.options.map((option) => (
-              <option key={`${section.id}:${option.id}`} value={option.id}>
-                {t(`interactiveTree.relation.${option.relation}`, { defaultValue: option.relation })}: {localizeNoName(option.label)}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </div>
+    <>
+      <span className="block truncate text-sm font-medium"><BdiText>{localizeNoName(person?.fullName)}</BdiText></span>
+      <span className="block text-xs text-muted-foreground"><LtrText>{lifeSpanLabel(person) || t('interactiveTree.noLifeDates')}</LtrText></span>
+    </>
   );
 }
 
 export function PersonHoverCard({ person, x, y }) {
-  const { t } = useTranslation();
+  const position = clampMenuToViewport(x + 14, y + 14, 220, 56);
   return (
     <div
-      className="pointer-events-none fixed z-40 max-w-[220px] rounded-md border border-border bg-card/90 px-2.5 py-2 shadow-lg backdrop-blur-md"
-      style={{ left: x + 14, top: y + 14 }}
+      className="pointer-events-none fixed z-40 max-w-[220px] rounded-lg bg-popover px-3 py-2 text-popover-foreground shadow-lg"
+      style={position}
     >
-      <div className="truncate text-xs font-bold text-card-foreground">{person?.fullName || t('interactiveTree.unnamedPerson')}</div>
-      <div className="mt-0.5 text-xs font-medium text-muted-foreground">{lifeSpanLabel(person) || t('interactiveTree.noLifeDates')}</div>
+      <PersonLines person={person} />
     </div>
   );
 }
 
-function MenuItem({ className, ...props }) {
-  return (
-    <Button
-      variant="ghost"
-      {...props}
-      className={cn('min-h-[30px] w-full justify-start text-start font-bold', className)}
-    />
-  );
-}
-
-function MenuDivider() {
-  return <div className="mx-0.5 my-1 h-px bg-border/80" />;
-}
-
-const MENU_WIDTH = 230;
+const MENU_WIDTH = 256;
 const MENU_MAX_HEIGHT = 420;
 const MENU_GUTTER = 8;
 
@@ -131,157 +53,78 @@ export function clampMenuToViewport(x, y, width, height, viewport = null) {
   };
 }
 
-export function PersonContextMenu({
-  node,
-  person,
-  x,
-  y,
-  onClose,
-  onPick,
-  onEditPerson,
-  onOpenFamily,
-  onShowInfo,
-  onOpenAncestorChart,
-  onOpenDescendantChart,
-  onAddRelative,
-  onDeletePerson,
-  onDeleteFamily,
-  onEditInfluential,
-  onOpenFamilySearch,
-  context,
-}) {
+/** Right click, or a long press, on a person in any of the tree views. */
+export function PersonContextMenu({ node, person, x, y, actions, onClose }) {
   const { t } = useTranslation();
+  const [addOpen, setAddOpen] = useState(false);
+  const menuRef = useRef(null);
+  useEffect(() => {
+    menuRef.current?.focus();
+    const onPress = (event) => { if (!menuRef.current?.contains(event.target)) onClose?.(); };
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose?.();
+    };
+    document.addEventListener('pointerdown', onPress);
+    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('resize', onClose);
+    return () => {
+      document.removeEventListener('pointerdown', onPress);
+      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('resize', onClose);
+    };
+  }, [onClose]);
+  const id = person?.recordName;
   const familyId = selectableFamilyId(node);
-  const hasFamilySearch = Boolean(node?.status?.familySearch);
-  const run = (handler) => {
+  const run = (action, value = id) => () => {
     onClose?.();
-    handler?.(person?.recordName);
+    action?.(value);
   };
-  const runFamily = () => {
-    onClose?.();
-    if (familyId) onOpenFamily?.(familyId);
-  };
-  const runDeleteFamily = () => {
-    onClose?.();
-    if (familyId) onDeleteFamily?.(familyId);
-  };
-  const runAdd = (relation, options = {}) => {
-    onClose?.();
-    onAddRelative?.({ relation, anchorId: person?.recordName, ...options });
-  };
-  const [addOpen, setAddOpen] = useStateLike(false);
-  const partners = (context?.families || []).map((family) => family.partner).filter(Boolean);
-  // Anchored at the tap point, the menu ran off the edge of a phone screen and
-  // clipped its own labels. Keep it inside the viewport on both axes.
-  const position = clampMenuToViewport(x, y, MENU_WIDTH, MENU_MAX_HEIGHT);
   return (
     <div
-      className="fixed z-50 w-[230px] max-h-[80vh] overflow-y-auto rounded-md border border-border bg-card/95 p-1.5 text-card-foreground shadow-xl backdrop-blur-md"
-      style={position}
+      ref={menuRef}
+      tabIndex={-1}
+      className="fixed z-50 outline-none max-h-[min(420px,80dvh)] w-64 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
+      style={clampMenuToViewport(x, y, MENU_WIDTH, MENU_MAX_HEIGHT)}
       onPointerDown={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.preventDefault()}
-      role="menu"
+      role="dialog"
+      aria-label={localizeNoName(person?.fullName)}
     >
-      <div className="mb-1 border-b border-border px-2 pb-2 pt-1.5">
-        <div className="truncate text-xs font-bold">{person?.fullName || t('interactiveTree.unnamedPerson')}</div>
-        <div className="mt-0.5 text-xs font-medium text-muted-foreground">{lifeSpanLabel(person) || t('interactiveTree.noLifeDates')}</div>
-      </div>
-      <MenuItem onClick={() => run(onPick)} role="menuitem">{t('interactiveTree.focusOnPerson')}</MenuItem>
-      <MenuItem onClick={() => run(onShowInfo)} role="menuitem">{t('interactiveTree.showInfo')}</MenuItem>
-      <MenuItem onClick={() => run(onEditPerson)} role="menuitem">{t('interactiveTree.editPerson')}</MenuItem>
-      {familyId && <MenuItem onClick={runFamily} role="menuitem">{t('interactiveTree.selectFamily')}</MenuItem>}
-      {onAddRelative && (
-        <>
-          <MenuDivider />
-          <MenuItem
-            onClick={() => setAddOpen((open) => !open)}
-            role="menuitem"
-            aria-expanded={addOpen}
-          >
-            {addOpen ? '▾' : '▸'} {t('interactiveTree.addRelatives')}
-          </MenuItem>
-          {addOpen && (
-            <div className="my-0.5 ms-1 flex max-h-80 flex-col overflow-y-auto border-s-2 border-border ps-3">
-              <MenuItem onClick={() => runAdd('father')}>{t('interactiveTree.addFather')}</MenuItem>
-              <MenuItem onClick={() => runAdd('mother')}>{t('interactiveTree.addMother')}</MenuItem>
-              <MenuItem onClick={() => runAdd('partner')}>{t('interactiveTree.addPartner')}</MenuItem>
-              <MenuItem onClick={() => runAdd('brother')}>{t('interactiveTree.addBrother')}</MenuItem>
-              <MenuItem onClick={() => runAdd('sister')}>{t('interactiveTree.addSister')}</MenuItem>
-              {partners.length === 0 && (
-                <>
-                  <MenuItem onClick={() => runAdd('son')}>{t('interactiveTree.addSon')}</MenuItem>
-                  <MenuItem onClick={() => runAdd('daughter')}>{t('interactiveTree.addDaughter')}</MenuItem>
-                </>
-              )}
-              {partners.map((partner) => (
-                <React.Fragment key={partner.recordName}>
-                  <MenuItem onClick={() => runAdd('son', { partnerId: partner.recordName })}>
-                    {t('interactiveTree.addSonWith', { name: partner.fullName || t('interactiveTree.partnerFallback') })}
-                  </MenuItem>
-                  <MenuItem onClick={() => runAdd('daughter', { partnerId: partner.recordName })}>
-                    {t('interactiveTree.addDaughterWith', { name: partner.fullName || t('interactiveTree.partnerFallback') })}
-                  </MenuItem>
-                </React.Fragment>
-              ))}
-              <MenuDivider />
-              <MenuItem onClick={() => runAdd('father')}>{t('interactiveTree.addFurtherFather')}</MenuItem>
-              <MenuItem onClick={() => runAdd('mother')}>{t('interactiveTree.addFurtherMother')}</MenuItem>
-              <MenuItem onClick={() => runAdd('partner')}>{t('interactiveTree.addFurtherPartner')}</MenuItem>
-              <MenuDivider />
-              <MenuItem onClick={() => runAdd('existingFather')}>{t('interactiveTree.selectExistingFather')}</MenuItem>
-              <MenuItem onClick={() => runAdd('existingMother')}>{t('interactiveTree.selectExistingMother')}</MenuItem>
-              <MenuItem onClick={() => runAdd('existingPartner')}>{t('interactiveTree.selectExistingPartner')}</MenuItem>
-              <MenuItem onClick={() => runAdd('existingChild')}>{t('interactiveTree.selectExistingChild')}</MenuItem>
-            </div>
-          )}
-        </>
-      )}
-      {(onEditInfluential || (onOpenFamilySearch && hasFamilySearch)) && (
-        <>
-          <MenuDivider />
-          {onEditInfluential && (
-            <MenuItem onClick={() => run(onEditInfluential)} role="menuitem">{t('interactiveTree.editInfluential')}</MenuItem>
-          )}
-          {onOpenFamilySearch && hasFamilySearch && (
-            <>
-              <MenuItem onClick={() => run(onOpenFamilySearch)} role="menuitem">{t('interactiveTree.displayFamilySearch')}</MenuItem>
-              <MenuItem onClick={() => run(onOpenFamilySearch)} role="menuitem">{t('interactiveTree.matchesFamilySearch')}</MenuItem>
-            </>
-          )}
-        </>
-      )}
-      <MenuDivider />
-      <MenuItem onClick={() => run(onOpenAncestorChart)} role="menuitem">{t('interactiveTree.ancestorChart')}</MenuItem>
-      <MenuItem onClick={() => run(onOpenDescendantChart)} role="menuitem">{t('interactiveTree.descendantChart')}</MenuItem>
-      {(onDeletePerson || (onDeleteFamily && familyId)) && (
-        <>
-          <MenuDivider />
-          {onDeletePerson && (
-            <MenuItem
-              className="text-destructive-text hover:bg-destructive/10"
-              onClick={() => run(onDeletePerson)}
-              role="menuitem"
-            >
-              {t('interactiveTree.deletePerson')}
-            </MenuItem>
-          )}
-          {onDeleteFamily && familyId && (
-            <MenuItem
-              className="text-destructive-text hover:bg-destructive/10"
-              onClick={runDeleteFamily}
-              role="menuitem"
-            >
-              {t('interactiveTree.deleteFamily')}
-            </MenuItem>
-          )}
-        </>
-      )}
+      <div className="px-2.5 pb-1.5 pt-1"><PersonLines person={person} /></div>
+      <PopoverItem icon={Info} onClick={run(actions.select)}>{t('interactiveTree.showInfo')}</PopoverItem>
+      <PopoverItem icon={Crosshair} onClick={run(actions.focus)}>{t('interactiveTree.makeFocus')}</PopoverItem>
+      <PopoverItem icon={ExternalLink} onClick={run(actions.open)}>{t('interactiveTree.openPerson')}</PopoverItem>
+      <PopoverItem icon={Pencil} onClick={run(actions.edit)}>{t('common.edit')}</PopoverItem>
+      {familyId ? <PopoverItem icon={UsersRound} onClick={run(actions.openFamily, familyId)}>{t('interactiveTree.openFamily')}</PopoverItem> : null}
+      <PopoverDivider />
+      <button
+        type="button"
+        aria-expanded={addOpen}
+        onClick={() => setAddOpen((open) => !open)}
+        className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-start text-sm hover:bg-accent max-md:min-h-11"
+      >
+        <UserPlus size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+        <span className="flex-1">{t('interactiveTree.addRelative')}</span>
+        <ChevronDown size={14} aria-hidden="true" className={cn('text-muted-foreground transition-transform', addOpen && 'rotate-180')} />
+      </button>
+      {addOpen ? (
+        <div className="ps-6"><AddRelativeItems personId={id} onAdd={(request) => { onClose?.(); actions.addRelative(request); }} /></div>
+      ) : null}
+      <PopoverDivider />
+      <PopoverItem icon={Network} onClick={run(actions.ancestorChart)}>{t('interactiveTree.ancestorChart')}</PopoverItem>
+      <PopoverItem icon={GitFork} onClick={run(actions.descendantChart)}>{t('interactiveTree.descendantChart')}</PopoverItem>
+      <PopoverItem onClick={run(actions.editInfluential)} className="ps-9">{t('interactiveTree.editInfluential')}</PopoverItem>
+      {node?.status?.familySearch ? (
+        <PopoverItem onClick={run(actions.familySearch)} className="ps-9">{t('interactiveTree.displayFamilySearch')}</PopoverItem>
+      ) : null}
+      <PopoverDivider />
+      <PopoverItem icon={Trash2} destructive onClick={run(actions.deletePerson)}>{t('interactiveTree.deletePerson')}</PopoverItem>
+      {familyId ? <PopoverItem destructive className="ps-9" onClick={run(actions.deleteFamily, familyId)}>{t('interactiveTree.deleteFamily')}</PopoverItem> : null}
     </div>
   );
-}
-
-function useStateLike(initial) {
-  return React.useState(initial);
 }
 
 function selectableFamilyId(node) {
@@ -289,4 +132,3 @@ function selectableFamilyId(node) {
   if (!id || id === 'root' || id.startsWith?.('leaf:')) return null;
   return id;
 }
-

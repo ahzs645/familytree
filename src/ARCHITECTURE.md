@@ -1,7 +1,6 @@
 # Architecture
 
-CloudTreeWeb is a browser-local family-tree application (~95k lines of source).
-It began as a reconstruction of the original CloudTreeWeb bundle but has since
+CloudTreeWeb is a browser-local family-tree application. It began as a reconstruction of the original CloudTreeWeb bundle but has since
 grown into a full app with its own structure, described here.
 
 ## Entry and shell
@@ -12,24 +11,29 @@ grown into a full app with its own structure, described here.
 - Routes are declared as **data** in `routes/manifest.js` and unrolled in
   `App.jsx`; every leaf is `React.lazy()` so the landing route stays small
   (Vite splits chunks per route — see the `Tree`/`HeritageTree` chunks).
-- `components/AppShell.jsx` renders the persistent chrome (navigation drawer,
-  command palette, tree switcher, status) around the route outlet.
+- `components/AppShell.jsx` renders the persistent chrome around the route
+  outlet: the sidebar on a desktop, an app bar and a bottom tab bar on a phone.
+- `lib/navigationConfig.js` says where every page is found: the sidebar links,
+  and the tab sets (`TAB_SETS`) that group pages belonging together, such as
+  Families and Marriages. Its test fails for a page nothing leads to.
 
 ## Layers
 
 ```
 src/
-├── routes/       68 route components — thin screens; feature UIs live in components/
+├── routes/       one component per page — thin screens; feature UIs live in components/
 ├── components/   App chrome + one folder per feature area:
 │   │             books, charts, duplicates, editors, heritageTree, interactive,
-│   │             lists, media, personEditor, presentation, reports, search, settings
+│   │             lists, media, personEditor, presentation, profile, reports, search, settings
 │   └── ui/       Shared primitives: Button, Input/Textarea, Select, Sheet, Panel,
 │                 DatePicker, Map, formClasses (canonical class strings)
-├── lib/          ~170 plain-JS domain/service modules with colocated *.test.js.
+├── lib/          plain-JS domain/service modules with colocated *.test.js.
 │   │             Data access, import/export (GEDCOM, MFTPKG, GeneWeb), family
 │   │             graph, duplicates, reports, website export, FamilySearch API…
 │   ├── chartData/  chart dataset builders (statistics, timeline, genogram, …)
 │   ├── gedcom/, geneweb/, reports/, website/, data/  format- and feature-specific
+│   ├── kinship/    who two people are to each other: terms in ar/en/vi, all closest
+│   │               routes, kinship coefficients (React-free except useMyRelatives)
 │   └── LocalDatabase.js  ← THE data boundary (see below)
 ├── models/       Record classes (BaseRecord + Person/Family/Place/Source/Event),
 │                 constants/enums, and wrap.js summary helpers
@@ -56,11 +60,29 @@ use `components/editors/useRecordEditor.js`. `lib/schema.js` and `models/`
 define record shapes; `lib/datasetSchemaVersion.js` +
 `components/SchemaMigrationSheet.jsx` handle dataset migrations.
 
+## Pages
+
+- **A record** (`/person/:id`, `/family/:id`) reads as a profile
+  (`components/profile/`) loaded in one go by `lib/personProfile.js` or
+  `lib/familyProfile.js`. Edit swaps in the form; `?edit=<section>` opens it at
+  a section. `useProfilePage` holds that behaviour.
+- **A list** uses `components/lists/ListHeader.jsx` (name, count, search,
+  filters, the "…" menu, one primary action) and `useWindowedList` for rows.
+- **Everything else** starts with `ui/PageHeader.jsx`, which leaves out the
+  title where the app bar or a tab already shows it.
+
+## Languages
+
+Texts live in `locales/{en,ar,vi}.json`, which must have the same keys and
+placeholders (tests check). Type names (events, facts, names) come from
+`lib/catalogs.js`, where every id needs an Arabic and a Vietnamese name. A
+person without a name shows `noNameLabel()`; test for one with `isNoName()`.
+
 ## Styling conventions
 
 - **Tailwind + design tokens.** Tokens are shadcn-style HSL CSS variables
-  defined in `src/index.css` (`:root` and `.dark`) and mapped in
-  `tailwind.config.js`: `background`, `foreground`, `card`, `popover`,
+  defined in `src/index.css` (`:root` and `.dark`), where `@theme` maps them for
+  Tailwind: `background`, `foreground`, `card`, `popover`,
   `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`,
   `warning`, `border`, `input`, `ring` (each color has a paired
   `-foreground`).
@@ -105,3 +127,9 @@ with a `// @ts-check` pragma + JSDoc types — the data-layer seams
 (`recordWrite.js`, `data/recordEvents.js`) are checked. Prefer adding
 `@ts-check` to new lib modules; whole-file `.ts` renames are avoided
 because imports use explicit `.js` extensions throughout.
+
+## Mobile
+
+`apps/mobile` imports `src/lib`, `src/models` and `src/locales` directly, so
+those folders must not assume a DOM: guard `window`, `document` and
+`localStorage`, and keep React components out of them (hooks are fine).

@@ -4,6 +4,9 @@
   "private": true,
   "description": "Browser-local family tree application (CloudTreeWeb)",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "dev": "vite",
     "test": "vitest run",
@@ -14,6 +17,7 @@
     "sync:mft-models": "node scripts/sync-mft-model-assets.mjs",
     "extract": "node scripts/extract-mftpkg.js",
     "prepare:assets": "npm run copy-wasm",
+    "crawl": "node scripts/crawl.mjs",
     "parity": "node scripts/validate-mft-parity.mjs",
     "parity:update": "node scripts/validate-mft-parity.mjs --update"
   },

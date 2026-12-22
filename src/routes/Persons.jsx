@@ -1,33 +1,26 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { UserPlus } from 'lucide-react';
-import { BdiText, LtrText } from '../components/BdiText.jsx';
+import { ListChecks, TreePine, UserPlus } from 'lucide-react';
+import { BdiText } from '../components/BdiText.jsx';
 import { Button, buttonClasses } from '../components/ui/Button.jsx';
+import { PersonProfile, usePersonProfile } from '../components/profile/PersonProfile.jsx';
 import { PersonList } from '../components/interactive/PersonList.jsx';
 import { useActivePerson } from '../contexts/ActivePersonContext.jsx';
 import { compareStrings, formatInteger, getCurrentLocalization } from '../lib/i18n.js';
-import { buildPersonContext } from '../lib/personContext.js';
-import { downloadRowsAsCsv, downloadRowsAsJson } from '../lib/listExport.js';
 import { isPatrilinealNameTree, loadPersonRows } from '../lib/listData.js';
 import { hasRealName } from '../lib/personDisplayName.js';
 import { useIsMobile } from '../lib/useIsMobile.js';
 import { Select } from '../components/ui/Select.jsx';
 import { useListSelection } from '../components/lists/useListSelection.js';
 import { useColumnVisibility } from '../components/lists/useColumnVisibility.js';
-import { BulkActionBar } from '../components/lists/BulkActionBar.jsx';
-import { BulkLabelMenu } from '../components/lists/BulkLabelMenu.jsx';
+import { RecordBulkBar } from '../components/lists/RecordBulkBar.jsx';
 import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
 import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
-import { listToolbarButtonClass } from '../components/lists/listToolbarClasses.js';
-import { ListReportPreview, ListReportToolbar, useListReportOptions } from '../components/lists/ListReportWorkbench.jsx';
-import { getAppDataClient } from '../lib/data/AppDataClient.js';
-import { logRecordDeleted } from '../lib/changeLog.js';
-import { useModal } from '../contexts/ModalContext.jsx';
+import { ListActionsMenu, ListReportPreview, useListReportOptions } from '../components/lists/ListReportWorkbench.jsx';
 import { PersonPicker } from '../components/charts/PersonPicker.jsx';
-import { findRelationshipPaths } from '../lib/relationshipPath.js';
+import { useMyRelatives } from '../lib/kinship/useMyRelatives.js';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
-import { cn } from '../lib/utils.js';
-import { PageTitle } from '../components/ui/PageTitle.jsx';
+import { ListHeader, PrimaryAction } from '../components/lists/ListHeader.jsx';
 import { useSetPageMeta } from '../contexts/PageMetaContext.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
@@ -35,9 +28,6 @@ import { GroupBySelect } from '../components/lists/GroupBySelect.jsx';
 import { useGroupProfile } from '../components/lists/useGroupProfile.js';
 import { useSortProfile } from '../components/lists/useSortProfile.js';
 import { decadeDescriptor, initialDescriptor } from '../lib/listGrouping.js';
-import { AnchoredPopover } from '../components/ui/AnchoredPopover.jsx';
-
-const ME_PERSON_STORAGE_KEY = 'cloudtreeweb:mePersonId';
 
 const LIST_COLUMN_DEFS = [
   { key: 'fullName', labelKey: 'persons.columns.fullName', alwaysVisible: true },
@@ -83,17 +73,9 @@ export default function Persons() {
 function PersonsPage({ initialPersons }) {
   const { t } = useTranslation();
   const [persons, setPersons] = useState(initialPersons);
-  const [context, setContext] = useState(null);
   const [filter, setFilter] = useState('all');
-  const [mobilePane, setMobilePane] = useState('list');
-  const [mePersonId, setMePersonId] = useState(() => {
-    try {
-      return localStorage.getItem(ME_PERSON_STORAGE_KEY) || '';
-    } catch {
-      return '';
-    }
-  });
-  const [kinshipById, setKinshipById] = useState(new Map());
+  const { meId: mePersonId, setMeId: setMePersonId, relationOf } = useMyRelatives();
+  const [selecting, setSelecting] = useState(false);
   const isMobile = useIsMobile();
   const { recordName: sharedActivePersonId, setActivePerson } = useActivePerson();
   const [activeId, setActiveId] = useState(() => (
@@ -102,7 +84,6 @@ function PersonsPage({ initialPersons }) {
       : initialPersons.find((person) => person.startPerson)?.id || initialPersons[0]?.id || null
   ));
   const navigate = useNavigate();
-  const modal = useModal();
   const localization = getCurrentLocalization();
   const localizationKey = `${localization.locale}|${localization.direction}|${localization.numberingSystem}|${localization.calendar}`;
   const personSortOptions = useMemo(() => [
@@ -134,7 +115,8 @@ function PersonsPage({ initialPersons }) {
   const pick = (id) => {
     setActiveId(id);
     setActivePerson(id);
-    if (isMobile) setMobilePane('detail');
+    // One screen at a time on a phone: the profile is its own page there.
+    if (isMobile) navigate(`/person/${encodeURIComponent(id)}`);
   };
 
   // Publish the row the page opened on; subsequent picks go through pick().
@@ -178,24 +160,6 @@ function PersonsPage({ initialPersons }) {
     { key: 'id', label: t('lists.columnLabels.recordId') },
   ], [t]);
 
-  const bulkDelete = async () => {
-    if (!selection.count) return;
-    if (!(await modal.confirm(t('persons.deleteConfirm', { count: selection.count }), { title: t('persons.deleteTitle'), okLabel: t('persons.deleteOk'), destructive: true }))) return;
-    const data = getAppDataClient();
-    for (const id of selection.selectedIds) {
-      await data.records.delete(id);
-      await logRecordDeleted(id, 'Person');
-    }
-    selection.clear();
-    const rows = await loadPersonRows();
-    setPersons(rows);
-  };
-
-  const bulkExport = () => {
-    const rows = persons.filter((p) => selection.isSelected(p.id));
-    downloadRowsAsCsv('persons-selected', rows, exportColumns);
-  };
-
   const visiblePersons = useMemo(() => {
     const next = scoped.rows.filter((person) => {
       if (filter === 'bookmarked') return person.bookmarked;
@@ -221,55 +185,15 @@ function PersonsPage({ initialPersons }) {
     }
   }, [activeId, setActivePerson, visiblePersons]);
 
-  useEffect(() => {
-    if (!activeId) {
-      setContext(null);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      const next = await buildPersonContext(activeId);
-      if (!cancelled) setContext(next);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeId]);
-
   const active = persons.find((person) => person.id === activeId);
+  // Arrowing down the list should not flash the pane empty between people.
+  const loaded = usePersonProfile(isMobile ? null : activeId);
+  const lastProfile = useRef(null);
+  if (loaded !== undefined) lastProfile.current = loaded;
+  const profile = active && lastProfile.current;
+  // The same rule as the list row: only when the lineage column is on.
+  const showLineage = active && columnVisibility.isVisible('arabicPatrilinealName') && !active.nameIsPatrilineal;
   const mePerson = persons.find((person) => person.id === mePersonId) || null;
-
-  useEffect(() => {
-    try {
-      if (mePersonId) localStorage.setItem(ME_PERSON_STORAGE_KEY, mePersonId);
-      else localStorage.removeItem(ME_PERSON_STORAGE_KEY);
-    } catch {
-      /* localStorage can be unavailable */
-    }
-  }, [mePersonId]);
-
-  useEffect(() => {
-    if (!mePersonId || !visiblePersons.length) {
-      setKinshipById(new Map());
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      const pairs = await Promise.all(visiblePersons.map(async (person) => {
-        if (person.id === mePersonId) return [person.id, { label: t('common.me'), self: true }];
-        const result = await findRelationshipPaths(mePersonId, person.id, {
-          maxPaths: 1,
-          maxDepth: 8,
-          localization,
-        });
-        return [person.id, result.paths[0] ? { label: result.paths[0].label, path: result.paths[0] } : null];
-      }));
-      if (!cancelled) setKinshipById(new Map(pairs.filter(([, value]) => value)));
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [mePersonId, visiblePersons, localizationKey]);
 
   const openTree = () => {
     if (!activeId) return;
@@ -277,12 +201,12 @@ function PersonsPage({ initialPersons }) {
     navigate('/tree');
   };
 
+  // The phone's app bar shows this under the page name.
   const summaryLine = t('persons.summary', {
     visible: formatInteger(visiblePersons.length, localization),
     total: formatInteger(persons.length, localization),
   });
-  // The phone's app bar shows this under the page name, so the page does not
-  // need a row for it.
+
   useSetPageMeta(isMobile ? summaryLine : null);
 
   const filterOptions = [
@@ -295,58 +219,20 @@ function PersonsPage({ initialPersons }) {
   ];
   const sortOptions = personSortOptions.map((option) => ({ value: option.key, label: option.label }));
 
-  // "New person" is the one action someone reviewing a shared tree comes here
-  // to find. On mobile it sits in the header next to the filter toggle rather
-  // than inside the filter popover, where it was an unlabelled icon two taps
-  // deep.
-  const newPersonAction = (
-    <Button
-      variant="primary"
-      size={isMobile ? 'icon' : 'sm'}
-      onClick={() => navigate('/person/new', { state: { intent: 'create' } })}
-      className={isMobile ? 'h-10 w-10' : undefined}
-      title={t('persons.newPerson', { defaultValue: 'New person' })}
-      aria-label={t('persons.newPerson', { defaultValue: 'New person' })}
-    >
-      <UserPlus size={isMobile ? 17 : 15} className="flex-shrink-0" />
-      {/* Follows isMobile, not `sm:`. The button collapses to an icon on the
-          same boundary, and `sm:` is width-only — on a landscape phone it
-          matched while the button was already icon-sized, so the label
-          rendered outside its 40px box. */}
-      {!isMobile && <span>{t('persons.newPerson', { defaultValue: 'New person' })}</span>}
-    </Button>
-  );
-
-  const listActions = (
-    <>
-      {/* Column chooser and report workbench need desktop width; on a phone
-          they overflow the toolbar, leaving export as the useful action. */}
-      {!isMobile && (
-        <ColumnChooser
-          columns={listColumns}
-          isVisible={columnVisibility.isVisible}
-          onToggle={columnVisibility.toggle}
-          onReset={columnVisibility.resetToDefaults}
-        />
-      )}
-      {!isMobile && (
-        <ListReportToolbar
-          title={t('persons.listTitle')}
-          rows={visiblePersons}
-          columns={exportColumns}
-          options={report.options}
-          update={report.update}
-          updateInfoColumn={report.updateInfoColumn}
-          onPreviewChange={(previewMode) => report.update('previewMode', previewMode)}
-          compact
-        />
-      )}
-      <ExportMenu
-        onCsv={() => downloadRowsAsCsv('persons-list', visiblePersons, exportColumns)}
-        onJson={() => downloadRowsAsJson('persons-list', visiblePersons, exportColumns)}
-        t={t}
-      />
-    </>
+  const newPerson = { label: t('persons.newPerson'), icon: UserPlus, onClick: () => navigate('/person/new') };
+  const stopSelecting = () => {
+    selection.clear();
+    setSelecting(false);
+  };
+  const listMenu = (
+    <ListActionsMenu
+      title={t('persons.listTitle')}
+      filename="persons-list"
+      rows={visiblePersons}
+      columns={exportColumns}
+      report={isMobile ? null : report}
+      items={[isMobile && !selecting && { key: 'select', label: t('lists.selectMode'), icon: ListChecks, onSelect: () => setSelecting(true) }]}
+    />
   );
 
   const filterControls = (
@@ -419,300 +305,100 @@ function PersonsPage({ initialPersons }) {
     Boolean(mePersonId),
   ].filter(Boolean).length;
 
-  // Sit beside the search field on a phone rather than on a row of their own.
-  const mobileSearchActions = (
-    <>
-      <FiltersMenu actions={listActions} activeCount={activeFilterCount}>
-        {filterControls}
-      </FiltersMenu>
-      {newPersonAction}
-    </>
-  );
-
   return (
     <div className="flex flex-col h-full">
-      {!isMobile ? (
-        <header className="flex flex-wrap items-center gap-2 px-5 py-3">
-          <div className="me-auto min-w-0">
-            <PageTitle className="text-xl font-semibold leading-tight">{t('persons.heading')}</PageTitle>
-            <div className="text-sm text-muted-foreground">{summaryLine}</div>
-          </div>
-          <FiltersMenu showLabel activeCount={activeFilterCount}>
-            {filterControls}
-          </FiltersMenu>
-          {listActions}
-          {newPersonAction}
-        </header>
-      ) : null}
+      {/* A phone has one row for all of this, beside the list's search field. */}
+      {isMobile ? null : (
+        <ListHeader
+          title={t('persons.heading')}
+          summary={summaryLine}
+          filters={<FiltersMenu showLabel activeCount={activeFilterCount}>{filterControls}</FiltersMenu>}
+          menu={(
+            <>
+              <ColumnChooser
+                columns={listColumns}
+                isVisible={columnVisibility.isVisible}
+                onToggle={columnVisibility.toggle}
+                onReset={columnVisibility.resetToDefaults}
+              />
+              {listMenu}
+            </>
+          )}
+          primaryAction={newPerson}
+        />
+      )}
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        {(!isMobile || mobilePane === 'list') && (
-          <div className={isMobile ? 'w-full' : 'w-[min(320px,48vw)] flex-shrink-0 flex flex-col'}>
-            {selection.count > 0 ? (
-              <div className="px-3 pt-3">
-                <BulkActionBar count={selection.count} onClear={selection.clear}>
-                  {!selection.allSelected ? <button type="button" onClick={selection.selectAll} className="border border-border rounded-md px-2.5 py-1 text-xs hover:bg-accent">{t('lists.selectAll')}</button> : null}
-                  <BulkLabelMenu selectedIds={selection.selectedIds} recordType="Person" onAssigned={() => selection.clear()} />
-                  <button type="button" onClick={bulkExport} className="border border-border rounded-md px-2.5 py-1 text-xs hover:bg-accent">{t('lists.exportSelected')}</button>
-                  <button type="button" onClick={bulkDelete} className="border border-destructive text-destructive-text rounded-md px-2.5 py-1 text-xs hover:bg-destructive/10">{t('common.delete')}</button>
-                </BulkActionBar>
-              </div>
+        <div className={isMobile ? 'flex w-full flex-col' : 'w-[min(320px,48vw)] flex-shrink-0 flex flex-col'}>
+          {selection.count > 0 || selecting ? (
+            <div className="px-3 pt-3">
+              <RecordBulkBar
+                selection={selection}
+                recordType="Person"
+                exportRows={persons}
+                exportColumns={exportColumns}
+                exportFilename="persons-selected"
+                onDeleted={async () => setPersons(await loadPersonRows())}
+                onDone={selecting ? stopSelecting : null}
+              />
+            </div>
+          ) : null}
+          <PersonList
+            searchRowActions={isMobile ? (
+              <>
+                <FiltersMenu activeCount={activeFilterCount}>{filterControls}</FiltersMenu>
+                {listMenu}
+                <PrimaryAction action={newPerson} />
+              </>
             ) : null}
-            <PersonList
-              searchRowActions={isMobile ? mobileSearchActions : null}
-              persons={visiblePersons}
-              activeId={activeId}
-              onPick={pick}
-              selection={new Set(selection.selectedIds)}
-              onToggleSelect={selection.toggle}
-              visibleColumns={new Set(columnVisibility.visibleColumns.map((c) => c.key))}
-              groupBy={groupProfile.activeGroup}
-              renderBadge={(person) => {
-                const kinship = kinshipById.get(person.id);
-                if (!kinship) return null;
-                return (
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold ${kinship.self ? 'bg-primary text-primary-foreground' : 'bg-selected text-interactive'}`}>
-                    <BdiText>{kinship.label}</BdiText>
-                  </span>
-                );
-              }}
-            />
-          </div>
-        )}
+            persons={visiblePersons}
+            activeId={activeId}
+            onPick={selecting ? selection.toggle : pick}
+            selection={new Set(selection.selectedIds)}
+            onToggleSelect={isMobile && !selecting ? null : selection.toggle}
+            visibleColumns={new Set(columnVisibility.visibleColumns.map((c) => c.key))}
+            groupBy={groupProfile.activeGroup}
+            renderBadge={(person) => {
+              const kinship = relationOf(person.id);
+              if (!kinship) return null;
+              return (
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold ${kinship.self ? 'bg-primary text-primary-foreground' : 'bg-selected text-interactive'}`}>
+                  <BdiText>{kinship.label}</BdiText>
+                </span>
+              );
+            }}
+          />
+        </div>
         {report.options.previewMode ? (
           <div className="flex-1 min-w-0 overflow-auto">
             <ListReportPreview title={t('persons.listTitle')} rows={visiblePersons} columns={exportColumns} options={report.options} />
           </div>
-        ) : (!isMobile || mobilePane === 'detail') && (
+        ) : !isMobile && (
         <div className="flex-1 min-w-0 overflow-auto">
-          {active ? (
-            <div className="max-w-4xl p-4 md:p-6">
-              {isMobile && (
-                <button
-                  type="button"
-                  onClick={() => setMobilePane('list')}
-                  className="mb-3 text-sm text-interactive font-semibold py-2 px-1 min-h-10"
-                >
-                  {t('persons.backToList')}
-                </button>
+          {profile ? (
+            <PersonProfile
+              profile={profile}
+              relation={relationOf(activeId)?.label}
+              lineage={showLineage ? active.arabicPatrilinealName : ''}
+              editPath={(section) => `/person/${encodeURIComponent(activeId)}?edit=${section}`}
+              actions={(
+                <>
+                  <Button size="md" onClick={openTree}>
+                    <TreePine size={16} aria-hidden="true" />
+                    {t('persons.openTree')}
+                  </Button>
+                  <Link to={`/person/${encodeURIComponent(activeId)}`} className={buttonClasses({ variant: 'primary', size: 'md' })}>
+                    {t('persons.openProfile')}
+                  </Link>
+                </>
               )}
-              <div className="flex flex-wrap items-start gap-3 mb-5">
-                <div className="me-auto min-w-0">
-                  <h2 className="text-2xl font-semibold leading-snug text-balance"><BdiText>{active.fullName}</BdiText></h2>
-                  <div className="text-sm text-muted-foreground mt-1 flex flex-wrap items-baseline gap-1.5">
-                    <span>{active.genderLabel}</span>
-                    <span aria-hidden="true">·</span>
-                    <LtrText>{active.birthDate || t('persons.birthUnknown')}</LtrText>
-                    <span aria-hidden="true">-</span>
-                    <LtrText>{active.deathDate || t('persons.deathUnknown')}</LtrText>
-                  </div>
-                  {kinshipById.get(active.id) ? (
-                    <div className="mt-2 inline-flex rounded-full bg-selected px-2.5 py-1 text-sm font-medium text-interactive">
-                      <BdiText>{kinshipById.get(active.id).label}</BdiText>
-                    </div>
-                  ) : null}
-                  {/* Same rule and same bidi handling as the list row: shown
-                      when the lineage column is on, and left to follow the
-                      surrounding direction instead of forcing RTL. */}
-                  {columnVisibility.isVisible('arabicPatrilinealName') && active.arabicPatrilinealName && !active.nameIsPatrilineal ? (
-                    <div className="mt-2 text-sm text-muted-foreground">
-                      <BdiText>{active.arabicPatrilinealName}</BdiText>
-                    </div>
-                  ) : null}
-                  {active.outsideFamily ? (
-                    <div className="mt-2 inline-flex rounded-full border border-violet-400/50 bg-violet-500/10 px-2 py-1 text-xs font-semibold text-violet-700 dark:text-violet-300">
-                      {t('persons.outsideFamily')}
-                    </div>
-                  ) : null}
-                </div>
-                <Button size="md" onClick={openTree}>{t('persons.openTree')}</Button>
-                <Link to={`/person/${active.id}`} className={buttonClasses({ variant: 'primary', size: 'md', })}>
-                  {t('persons.editor')}
-                </Link>
-              </div>
-
-              <dl className="mb-6 flex flex-wrap gap-x-8 gap-y-3">
-                <SummaryStat label={t('glossary.event')} value={context?.events?.length || 0} localization={localization} />
-                <SummaryStat label={t('glossary.fact')} value={context?.facts?.length || 0} localization={localization} />
-                {context?.milkKinships?.length ? (
-                  <SummaryStat label={t('persons.milkKinship')} value={context.milkKinships.length} localization={localization} />
-                ) : null}
-              </dl>
-
-              {(active.cemetery || active.cemeteryLocation || active.graveNumber) ? (
-                <section className="mb-5">
-                  <h3 className="mb-2 text-base font-semibold">{t('persons.graveCemetery')}</h3>
-                  <div className="rounded-xl bg-card p-4 text-sm grid gap-2 sm:grid-cols-3">
-                    {active.cemetery ? <InfoCell label={t('persons.cemetery')} value={active.cemetery} /> : null}
-                    {active.cemeteryLocation ? <InfoCell label={t('persons.cemeteryLocation')} value={active.cemeteryLocation} /> : null}
-                    {active.graveNumber ? <InfoCell label={t('persons.graveNumber')} value={active.graveNumber} /> : null}
-                  </div>
-                </section>
-              ) : null}
-
-              {context?.milkKinships?.length ? (
-                <section className="mb-5">
-                  <h3 className="mb-2 text-base font-semibold">{t('persons.milkKinshipHeading')}</h3>
-                  <div className="grid gap-2">
-                    {context.milkKinships.map((milk) => (
-                      <div key={milk.recordName} className="rounded-xl bg-card p-4 text-sm">
-                        <div className="grid gap-2 sm:grid-cols-3">
-                          <InfoCell label={t('persons.nursingMother')} value={milk.nursingMotherName || '—'} />
-                          <InfoCell label={t('persons.milkFather')} value={milk.milkFatherName || '—'} />
-                          <InfoCell label={t('persons.breastfedChild')} value={milk.childName || '—'} />
-                        </div>
-                        {(milk.startDate || milk.endDate || milk.notes) ? (
-                          <div className="mt-2 text-xs text-muted-foreground">
-                            {[milk.startDate, milk.endDate].filter(Boolean).length ? <LtrText>{[milk.startDate, milk.endDate].filter(Boolean).join(' - ')}</LtrText> : null}
-                            {milk.notes ? <> · <BdiText>{milk.notes}</BdiText></> : ''}
-                          </div>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              ) : null}
-
-              <section className="mb-5">
-                <h3 className="mb-2 text-base font-semibold">{t('persons.parents')}</h3>
-                {context?.parents?.length ? (
-                  <div className="grid gap-2">
-                    {context.parents.map((family) => {
-                      const roles = [
-                        { person: family.man, label: t('glossary.father') },
-                        { person: family.woman, label: t('glossary.mother') },
-                      ].filter((entry) => entry.person);
-                      return (
-                        <div key={family.family.recordName} className="rounded-xl bg-card p-4 grid gap-3 sm:grid-cols-2">
-                          {roles.map(({ person, label }) => (
-                            <div key={person.recordName} className="flex flex-col gap-0.5">
-                              <span className="text-xs text-muted-foreground">{label}</span>
-                              <Link to={`/person/${person.recordName}`} className="text-interactive text-sm">
-                                <BdiText>{person.fullName}</BdiText>
-                              </Link>
-                            </div>
-                          ))}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="text-sm text-muted-foreground">{t('common.noData')}</div>
-                )}
-              </section>
-
-              <section>
-                <h3 className="mb-2 text-base font-semibold">{t('persons.partnerFamilies')}</h3>
-                {context?.families?.length ? (
-                  <div className="grid gap-2">
-                    {context.families.map((family) => (
-                      <div key={family.family.recordName} className="rounded-xl bg-card p-4">
-                        <div className="flex flex-wrap items-center gap-2 text-sm">
-                          <span className="text-muted-foreground">{t('persons.withPartner')}</span>
-                          {family.partner ? (
-                            <Link to={`/person/${family.partner.recordName}`} className="text-interactive"><BdiText>{family.partner.fullName}</BdiText></Link>
-                          ) : (
-                            <span>{t('persons.unknownPartner')}</span>
-                          )}
-                          <Link to={`/family/${family.family.recordName}`} className="ms-auto text-xs text-interactive">{t('persons.openFamily')}</Link>
-                        </div>
-                        <div className="text-xs text-muted-foreground mt-2">
-                          {family.children.length ? t('persons.children', { count: family.children.length }) : t('persons.noChildren')}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-sm text-muted-foreground">{t('persons.noPartnerFamilies')}</div>
-                )}
-              </section>
-            </div>
-          ) : (
+            />
+          ) : active ? null : (
             <div className="h-full flex items-center justify-center text-muted-foreground">{t('persons.detailEmpty')}</div>
           )}
         </div>
         )}
       </div>
-    </div>
-  );
-}
-
-function SummaryStat({ label, value, localization }) {
-  return (
-    <div className="flex flex-row-reverse items-baseline gap-1.5">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-lg font-semibold tabular-nums">{formatInteger(value || 0, localization)}</dd>
-    </div>
-  );
-}
-
-function InfoCell({ label, value }) {
-  return (
-    <div>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 break-words"><BdiText>{value}</BdiText></div>
-    </div>
-  );
-}
-
-function ExportMenu({ onCsv, onJson, t }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  const buttonRef = useRef(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (event) => {
-      if (ref.current && !ref.current.contains(event.target)) setOpen(false);
-    };
-    const onKey = (event) => { if (event.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={listToolbarButtonClass}
-        aria-haspopup="menu"
-        aria-expanded={open}
-      >
-        {t('persons.exportLabel')}
-        <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden="true"><path fill="currentColor" d="M2 4l4 4 4-4z" /></svg>
-      </button>
-      {open ? (
-        <AnchoredPopover
-          anchorRef={buttonRef}
-          align="end"
-          maxHeight={200}
-          role="menu"
-          className="w-40 rounded-md border border-border bg-popover text-popover-foreground shadow-lg py-1"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => { setOpen(false); onCsv(); }}
-            className="block w-full text-start px-3 py-2 text-sm hover:bg-accent"
-          >
-            {t('persons.exportCsv')}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => { setOpen(false); onJson(); }}
-            className="block w-full text-start px-3 py-2 text-sm hover:bg-accent"
-          >
-            {t('persons.exportJson')}
-          </button>
-        </AnchoredPopover>
-      ) : null}
     </div>
   );
 }

@@ -1,334 +1,286 @@
 /**
- * Change Log viewer — lists ChangeLogEntry records grouped by date.
- * Expand any row to fetch + show field-level ChangeLogSubEntries.
- *
- * Reads through the changeLogQuery helpers so it works for both legacy
- * mft entries and ones written by saveWithChangeLog.
+ * Change log — what was changed in this tree, newest first. A row opens to the
+ * individual fields. Covers both entries written here and ones imported from
+ * MacFamilyTree (lib/changeLogQuery.js reads both shapes).
  */
-import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { ChevronDown, History, SearchX, Trash2 } from 'lucide-react';
 import {
-  listChangeLogEntries,
-  getSubEntriesForEntry,
-  entityTypeOf,
-  targetLabelOf,
-  targetIdOf,
-  changeKindOf,
   authorOf,
-  timestampMillis,
+  changeKindOf,
+  entityTypeOf,
+  getSubEntriesForEntry,
+  listChangeLogEntries,
+  loadChangeLogTargets,
   subEntryDescription,
+  targetIdOf,
+  targetLabelOf,
+  timestampMillis,
 } from '../lib/changeLogQuery.js';
-import {
-  PURGE_WINDOWS,
-  purgeChangeLogOlderThan,
-  purgeChangeLogForDeletedRecords,
-} from '../lib/changeLog.js';
-import { useModal } from '../contexts/ModalContext.jsx';
-import { Select } from '../components/ui/Select.jsx';
+import { PURGE_WINDOWS, purgeChangeLogForDeletedRecords, purgeChangeLogOlderThan } from '../lib/changeLog.js';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import { deepLinkForRecord } from '../lib/deepLinks.js';
-import { familySummary, personSummary, placeSummary, sourceSummary } from '../models/index.js';
-import { readConclusionType } from '../lib/schema.js';
+import { formatDateTime, formatInteger } from '../lib/i18n.js';
+import { matchesSearchText } from '../lib/i18n.js';
+import { recordTitle, recordTypeName } from '../lib/recordText.js';
+import { cn } from '../lib/utils.js';
+import { useModal } from '../contexts/ModalContext.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { Select } from '../components/ui/Select.jsx';
+import { Sheet } from '../components/ui/Sheet.jsx';
+import { MenuItem, ToolbarOverflow } from '../components/ui/ToolbarOverflow.jsx';
 
-const ENTITY_TYPES = ['', 'Person', 'Family', 'PersonEvent', 'FamilyEvent', 'Place', 'Source'];
-
-function formatDate(ms) {
-  if (!ms) return '—';
-  const d = new Date(ms);
-  if (isNaN(d.getTime())) return '—';
-  return d.toLocaleString();
-}
-
-function dateKey(ms) {
-  if (!ms) return 'unknown';
-  const d = new Date(ms);
-  if (isNaN(d.getTime())) return 'unknown';
-  return d.toISOString().slice(0, 10);
-}
-
-export default function ChangeLog() {
-  const navigate = useNavigate();
-  const { t } = useTranslation();
-  const modal = useModal();
-  const [entries, setEntries] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('');
-  const [lineageBatch, setLineageBatch] = useState('');
-  const [sourceRecord, setSourceRecord] = useState('');
-  const [targetRecord, setTargetRecord] = useState('');
-  const [expanded, setExpanded] = useState(new Set());
-  const [subs, setSubs] = useState({});
-  const [purgeStatus, setPurgeStatus] = useState('');
-  const [reloadTick, setReloadTick] = useState(0);
-  const [targets, setTargets] = useState(new Map());
-
-  useEffect(() => {
-    let cancel = false;
-    (async () => {
-      setLoading(true);
-      const list = await listChangeLogEntries({
-        entityType: filter || undefined,
-        lineageBatch: lineageBatch || undefined,
-        sourceRecord: sourceRecord || undefined,
-        targetRecord: targetRecord || undefined,
-      });
-      if (!cancel) {
-        setEntries(list);
-        setLoading(false);
-      }
-    })();
-    return () => { cancel = true; };
-  }, [filter, lineageBatch, sourceRecord, targetRecord, reloadTick]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const ids = [...new Set(entries.map(targetIdOf).filter(Boolean))];
-    if (ids.length === 0) {
-      setTargets(new Map());
-      return undefined;
-    }
-    getAppDataClient().records.getMany(ids).then((records) => {
-      if (!cancelled) setTargets(new Map(records.map((record) => [record.recordName, record])));
-    });
-    return () => { cancelled = true; };
-  }, [entries]);
-
-  const runPurge = useCallback(async (window) => {
-    if (!(await modal.confirm(`${window.label}?\n\nThis cannot be undone.`, { title: 'Purge change log', okLabel: 'Purge', destructive: true }))) return;
-    setPurgeStatus('Purging…');
-    try {
-      const { removedEntries, removedSubEntries } = await purgeChangeLogOlderThan(window.ms);
-      setPurgeStatus(`Removed ${removedEntries} entries and ${removedSubEntries} sub-entries.`);
-      setSubs({});
-      setExpanded(new Set());
-      setReloadTick((n) => n + 1);
-    } catch (error) {
-      setPurgeStatus(`Purge failed: ${error?.message || error}`);
-    }
-  }, [modal]);
-
-  const runPurgeOrphans = useCallback(async () => {
-    if (!(await modal.confirm('Purge change-log entries for records that no longer exist?\n\nThis cannot be undone.', { title: 'Purge orphans', okLabel: 'Purge', destructive: true }))) return;
-    setPurgeStatus('Purging orphans…');
-    try {
-      const { removedEntries, removedSubEntries } = await purgeChangeLogForDeletedRecords();
-      setPurgeStatus(`Removed ${removedEntries} orphan entries and ${removedSubEntries} sub-entries.`);
-      setSubs({});
-      setExpanded(new Set());
-      setReloadTick((n) => n + 1);
-    } catch (error) {
-      setPurgeStatus(`Purge failed: ${error?.message || error}`);
-    }
-  }, [modal]);
-
-  const toggle = useCallback(async (recordName) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(recordName)) next.delete(recordName);
-      else next.add(recordName);
-      return next;
-    });
-    if (!subs[recordName]) {
-      const list = await getSubEntriesForEntry(recordName);
-      setSubs((prev) => ({ ...prev, [recordName]: list }));
-    }
-  }, [subs]);
-
-  const groups = [];
-  {
-    let currentKey = null;
-    let currentGroup = null;
-    for (const e of entries) {
-      const k = dateKey(timestampMillis(e));
-      if (k !== currentKey) {
-        currentKey = k;
-        currentGroup = { key: k, entries: [] };
-        groups.push(currentGroup);
-      }
-      currentGroup.entries.push(e);
-    }
-  }
-
-  return (
-    <div className="flex flex-col h-full">
-      <header className="flex items-center gap-3 px-5 py-3 border-b border-border bg-card">
-        <label className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>Entity</span>
-          <Select
-            value={filter}
-            onChange={setFilter}
-            ariaLabel="Record type"
-            className="w-auto"
-            triggerClassName="h-8 ps-2.5 pe-7 text-sm"
-            options={ENTITY_TYPES.map((t) => ({ value: t, label: t || 'All' }))}
-          />
-        </label>
-        <span className="ms-auto text-xs text-muted-foreground">
-          {loading ? 'Loading…' : `${entries.length} entries`}
-        </span>
-      </header>
-
-      <div className="px-5 py-2 border-b border-border bg-background grid grid-cols-1 gap-2 text-xs wide:grid-cols-3">
-        <input value={lineageBatch} onChange={(e) => setLineageBatch(e.target.value)} className="bg-secondary text-foreground rounded-md px-2.5 py-1.5 outline-none" placeholder="Lineage batch id" />
-        <input value={sourceRecord} onChange={(e) => setSourceRecord(e.target.value)} className="bg-secondary text-foreground rounded-md px-2.5 py-1.5 outline-none" placeholder="Source record id" />
-        <input value={targetRecord} onChange={(e) => setTargetRecord(e.target.value)} className="bg-secondary text-foreground rounded-md px-2.5 py-1.5 outline-none" placeholder="Target record id" />
-      </div>
-
-      <div className="px-5 py-2 border-b border-border bg-background flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-muted-foreground me-1">Purge:</span>
-        {PURGE_WINDOWS.map((w) => (
-          <button
-            key={w.id}
-            onClick={() => runPurge(w)}
-            className="rounded-md bg-secondary px-2.5 py-1 hover:bg-accent"
-            title={w.label}
-          >
-            {w.id}
-          </button>
-        ))}
-        <button
-          onClick={runPurgeOrphans}
-          className="rounded-md bg-secondary px-2.5 py-1 hover:bg-accent"
-          title="Purge entries whose target record no longer exists"
-        >
-          orphans
-        </button>
-        {purgeStatus && <span className="text-muted-foreground ms-2">{purgeStatus}</span>}
-      </div>
-
-      <div className="flex-1 overflow-auto p-5 bg-background">
-        {!loading && entries.length === 0 && (
-          <div className="text-center text-muted-foreground py-12">
-            No change log entries{filter ? ` for ${filter}` : ''}.
-          </div>
-        )}
-        {groups.map((g) => (
-          <section key={g.key} className="mb-6">
-            <div className="text-xs font-semibold text-muted-foreground mb-2">
-              {g.key === 'unknown' ? 'Unknown date' : g.key}
-            </div>
-            {g.entries.map((e) => {
-              const isOpen = expanded.has(e.recordName);
-              const kind = changeKindOf(e);
-              const targetId = targetIdOf(e);
-              const target = targets.get(targetId);
-              const targetType = entityTypeOf(e) || target?.recordType || '';
-              const targetRoute = target ? deepLinkForRecord(target.recordType || targetType, targetId, target) : null;
-              const displayName = target ? (recordDisplayName(target) || targetLabelOf(e) || targetId) : (targetId || targetLabelOf(e));
-              return (
-                <div key={e.recordName} className="bg-card border border-border rounded-md mb-1.5">
-                  <div className="flex items-center w-full px-3 py-2.5 text-start hover:bg-secondary/40 transition-colors">
-                    <button type="button" onClick={() => toggle(e.recordName)} aria-expanded={isOpen} aria-label={t('changeLogPage.toggleDetails', { name: displayName })} className="rounded px-1 text-muted-foreground hover:bg-accent">{isOpen ? '▾' : '▸'}</button>
-                    {kind && <KindBadge kind={kind} />}
-                    <span className="flex-1 ms-3 text-sm">
-                      <span className="text-muted-foreground me-2">{targetType || 'Record'}</span>
-                      <button
-                        type="button"
-                        onClick={() => targetRoute && navigate(targetRoute)}
-                        disabled={!targetRoute}
-                        title={targetRoute ? t('changeLogPage.revealObject') : t('changeLogPage.recordMissing')}
-                        className="text-interactive hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
-                      >
-                        {displayName}
-                      </button>
-                    </span>
-                    <span className="text-xs text-muted-foreground me-3">{formatDate(timestampMillis(e))}</span>
-                  </div>
-                  {isOpen && (
-                    <div className="border-t border-border bg-background/60">
-                      <SubEntries
-                        subs={subs[e.recordName] || []}
-                        entityType={entityTypeOf(e)}
-                        author={authorOf(e)}
-                        targetId={targetIdOf(e)}
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </section>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function recordDisplayName(record) {
-  if (!record) return '';
-  if (record.recordType === 'Person') return personSummary(record)?.fullName || '';
-  if (record.recordType === 'Family') return familySummary(record)?.familyName || '';
-  if (record.recordType === 'Place') return placeSummary(record)?.displayName || placeSummary(record)?.name || '';
-  if (record.recordType === 'Source') return sourceSummary(record)?.title || '';
-  if (record.recordType === 'PersonEvent' || record.recordType === 'FamilyEvent') {
-    return [readConclusionType(record), record.fields?.date?.value].filter(Boolean).join(' · ');
-  }
-  return record.fields?.title?.value
-    || record.fields?.name?.value
-    || record.fields?.caption?.value
-    || record.fields?.filename?.value
-    || record.fields?.cached_fullName?.value
-    || record.recordName;
-}
-
-function SubEntries({ subs, entityType, author, targetId }) {
-  if (subs.length === 0) {
-    return (
-      <div className="px-4 py-3">
-        <div className="text-xs text-muted-foreground italic">No field-level changes recorded.</div>
-        {(author || targetId) && (
-          <div className="text-2xs text-muted-foreground mt-1">
-            {author && <>Author: {author} · </>}Target: {targetId || '—'}
-          </div>
-        )}
-      </div>
-    );
-  }
-  // Order sub-entries by their own changeDate so the sentence list reads chronologically.
-  const ordered = [...subs].sort(
-    (a, b) => (a.fields?.changeDate?.value || 0) - (b.fields?.changeDate?.value || 0)
-  );
-  return (
-    <div>
-      {ordered.map((s) => {
-        const ts = s.fields?.changeDate?.value;
-        return (
-          <div
-            key={s.recordName}
-            className="flex items-center px-4 py-2 border-t border-border/40 first:border-t-0"
-          >
-            <span className="flex-1 text-sm text-foreground pe-4 break-words" dir="auto">
-              {subEntryDescription(s, entityType)}
-            </span>
-            {ts && (
-              <span className="text-2xs text-muted-foreground ms-2 whitespace-nowrap">
-                {new Date(ts).toLocaleString()}
-              </span>
-            )}
-          </div>
-        );
-      })}
-      {(author || targetId) && (
-        <div className="px-4 py-2 border-t border-border/40 text-2xs text-muted-foreground">
-          {author && <>Author: {author} · </>}Target: {targetId || '—'}
-        </div>
-      )}
-    </div>
-  );
-}
-
-const KIND_COLORS = {
-  Add: 'text-success-text border-emerald-500/40',
-  Delete: 'text-destructive-text border-destructive/40',
-  Change: 'text-interactive border-primary/40',
-  ResolvedConflict: 'text-warning-text border-amber-500/40',
+const PAGE_SIZE = 100;
+const RECORD_TYPES = ['Person', 'Family', 'PersonEvent', 'FamilyEvent', 'Place', 'Source'];
+const KINDS = ['Add', 'Change', 'Delete'];
+const KIND_CLASSES = {
+  Add: 'text-success-text',
+  Delete: 'text-destructive-text',
+  ResolvedConflict: 'text-warning-text',
 };
 
-function KindBadge({ kind }) {
+export default function ChangeLog() {
+  const { t, localization } = useTranslation();
+  const modal = useModal();
+  const [rows, setRows] = useState(null);
+  const [type, setType] = useState('');
+  const [kind, setKind] = useState('');
+  const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const [purging, setPurging] = useState(false);
+
+  const load = useCallback(async () => {
+    const entries = await listChangeLogEntries();
+    const targets = await loadChangeLogTargets(entries);
+    const people = new Map((await getAppDataClient().records.query('Person', { limit: 100000 })).records
+      .map((person) => [person.recordName, person]));
+    setRows(entries.map((entry) => {
+      const id = targetIdOf(entry);
+      const target = targets.get(id) || null;
+      const recordType = entityTypeOf(entry) || target?.recordType || '';
+      return {
+        entry,
+        id,
+        recordType,
+        kind: changeKindOf(entry),
+        when: timestampMillis(entry),
+        author: authorOf(entry),
+        // Imported entries keep the name the record had, which is all that is
+        // left of a deleted one. Our own summaries ("Created") are not names.
+        name: recordTitle(target, { people, t }) || (entry.fields?.objectUniqueID ? targetLabelOf(entry) : ''),
+        route: target ? deepLinkForRecord(target.recordType, target.recordName, target) : null,
+      };
+    }));
+  }, [t]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const visible = useMemo(() => (rows || []).filter((row) => (
+    (!type || row.recordType === type)
+    && (!kind || row.kind === kind)
+    && (!query.trim() || matchesSearchText([
+      row.name, row.author, row.id, row.entry.fields?.lineageBatch?.value, row.entry.fields?.sourceRecord?.value,
+    ].filter(Boolean).join(' '), query, localization))
+  )), [rows, type, kind, query, localization]);
+
+  useEffect(() => { setShown(PAGE_SIZE); }, [type, kind, query]);
+
+  const groups = useMemo(() => groupByDay(visible.slice(0, shown)), [visible, shown]);
+  const num = (value) => formatInteger(value, localization);
+  const filtered = Boolean(type || kind || query.trim());
+
+  const summary = rows == null ? null : filtered
+    ? t('lists.rowsOfTotal', { visible: num(visible.length), total: num(rows.length) })
+    : t('changeLogPage.count', { count: rows.length, formatted: num(rows.length) });
+
+  const purge = async (window) => {
+    setPurging(false);
+    const orphans = window === 'orphans';
+    const message = orphans
+      ? t('changeLogPage.purge.confirmDeleted')
+      : t('changeLogPage.purge.confirmOlder', { period: t(`changeLogPage.purge.period.${window.id}`) });
+    if (!(await modal.confirm(message, { title: t('changeLogPage.purge.title'), okLabel: t('common.delete'), destructive: true }))) return;
+    const { removedEntries } = orphans ? await purgeChangeLogForDeletedRecords() : await purgeChangeLogOlderThan(window.ms);
+    modal.toast(t('changeLogPage.purge.done', { count: removedEntries, formatted: num(removedEntries) }), { kind: 'success' });
+    await load();
+  };
+
   return (
-    <span className={`inline-block text-2xs font-bold rounded border px-2 py-0.5 min-w-[60px] text-center ${KIND_COLORS[kind] || 'text-muted-foreground border-border'}`}>
-      {kind}
-    </span>
+    <div className="flex h-full flex-col">
+      <PageHeader
+        title={t('nav.changeLog')}
+        summary={summary}
+        actions={(
+          <>
+            <FiltersMenu activeCount={Number(Boolean(type)) + Number(Boolean(kind))}>
+              <label>
+                <span className="text-xs text-muted-foreground">{t('changeLogPage.recordType')}</span>
+                <Select
+                  value={type}
+                  onChange={setType}
+                  ariaLabel={t('changeLogPage.recordType')}
+                  options={[{ value: '', label: t('common.all') }, ...RECORD_TYPES.map((id) => ({ value: id, label: recordTypeName(t, id) }))]}
+                />
+              </label>
+              <label>
+                <span className="text-xs text-muted-foreground">{t('changeLogPage.changeKind')}</span>
+                <Select
+                  value={kind}
+                  onChange={setKind}
+                  ariaLabel={t('changeLogPage.changeKind')}
+                  options={[{ value: '', label: t('common.all') }, ...KINDS.map((id) => ({ value: id, label: t(`changeLogPage.kind.${id}`) }))]}
+                />
+              </label>
+            </FiltersMenu>
+            <ToolbarOverflow label={t('changeLogPage.more')}>
+              {({ close }) => (
+                <MenuItem icon={Trash2} onClick={() => { close(); setPurging(true); }}>
+                  {t('changeLogPage.purge.open')}
+                </MenuItem>
+              )}
+            </ToolbarOverflow>
+          </>
+        )}
+      >
+        <Input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('changeLogPage.search')}
+          aria-label={t('changeLogPage.search')}
+          className="min-w-0 max-w-sm flex-1"
+        />
+      </PageHeader>
+
+      <div className="min-h-0 flex-1 overflow-auto px-4 pb-8 md:px-6">
+        {rows == null ? <p className="py-8 text-sm text-muted-foreground">{t('common.loading')}</p> : null}
+        {rows?.length === 0 ? (
+          <EmptyState icon={History} title={t('changeLogPage.empty.title')} description={t('changeLogPage.empty.body')} />
+        ) : null}
+        {rows?.length > 0 && visible.length === 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title={t('changeLogPage.empty.filteredTitle')}
+            action={{ label: t('changeLogPage.empty.clear'), onClick: () => { setType(''); setKind(''); setQuery(''); } }}
+          />
+        ) : null}
+        {groups.map((group) => (
+          <section key={group.key} className="mb-5">
+            <h3 className="mb-1.5 text-sm font-semibold">
+              {group.when
+                ? formatDateTime(group.when, localization, { dateStyle: 'full' })
+                : t('changeLogPage.unknownDate')}
+            </h3>
+            <ul className="overflow-hidden rounded-xl bg-card">
+              {group.rows.map((row) => (
+                <ChangeRow key={row.entry.recordName} row={row} t={t} localization={localization} />
+              ))}
+            </ul>
+          </section>
+        ))}
+        {visible.length > shown ? (
+          <div className="flex justify-center">
+            <Button size="md" onClick={() => setShown((count) => count + PAGE_SIZE)}>
+              {t('changeLogPage.showMore', { shown: num(shown), total: num(visible.length) })}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
+      {purging ? (
+        <Sheet
+          title={t('changeLogPage.purge.title')}
+          subtitle={t('changeLogPage.purge.hint')}
+          align="center"
+          maxWidth="max-w-sm"
+          bodyClassName="p-2"
+          footer={<Button size="md" onClick={() => setPurging(false)}>{t('common.cancel')}</Button>}
+        >
+          {[...PURGE_WINDOWS].reverse().map((window) => (
+            <MenuItem key={window.id} onClick={() => purge(window)}>
+              {t('changeLogPage.purge.older', { period: t(`changeLogPage.purge.period.${window.id}`) })}
+            </MenuItem>
+          ))}
+          <MenuItem onClick={() => purge('orphans')}>{t('changeLogPage.purge.deleted')}</MenuItem>
+        </Sheet>
+      ) : null}
+    </div>
   );
+}
+
+function ChangeRow({ row, t, localization }) {
+  const [open, setOpen] = useState(false);
+  const [changes, setChanges] = useState(null);
+  const name = row.name || t('changeLogPage.unnamed', { type: recordTypeName(t, row.recordType) });
+  const meta = [
+    row.name ? recordTypeName(t, row.recordType) : null,
+    row.when ? formatDateTime(row.when, localization, { timeStyle: 'short' }) : null,
+    row.author,
+  ].filter(Boolean).join(' · ');
+
+  const toggle = async () => {
+    setOpen((value) => !value);
+    if (!changes) {
+      const list = await getSubEntriesForEntry(row.entry.recordName);
+      setChanges(list.sort((a, b) => (a.fields?.changeDate?.value || 0) - (b.fields?.changeDate?.value || 0)));
+    }
+  };
+
+  return (
+    <li className="border-b border-border last:border-b-0">
+      <div className="flex min-h-11 items-center gap-2 px-4 py-2">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium">
+            {row.route
+              ? <Link to={row.route} className="hover:underline"><bdi>{name}</bdi></Link>
+              : <bdi className="text-muted-foreground">{name}</bdi>}
+          </div>
+          <div className="truncate text-xs text-muted-foreground">
+            {row.kind ? (
+              <span className={cn('font-medium', KIND_CLASSES[row.kind])}>{t(`changeLogPage.kind.${row.kind}`)} · </span>
+            ) : null}
+            {meta}
+            {row.route ? null : ` · ${t('changeLogPage.recordMissing')}`}
+          </div>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-expanded={open}
+          aria-label={t('changeLogPage.toggleDetails', { name })}
+          onClick={toggle}
+        >
+          <ChevronDown size={16} aria-hidden="true" className={cn('transition-transform', open && 'rotate-180')} />
+        </Button>
+      </div>
+      {open && changes ? (
+        <ul className="space-y-1 px-4 pb-3 text-sm">
+          {changes.length === 0 ? (
+            <li className="text-muted-foreground">{t('changeLogPage.noDetails')}</li>
+          ) : changes.map((change) => (
+            <li key={change.recordName} className="break-words" dir="auto">
+              {subEntryDescription(change, row.recordType, t)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+function groupByDay(rows) {
+  const groups = [];
+  for (const row of rows) {
+    const date = row.when ? new Date(row.when) : null;
+    const key = date ? `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}` : 'unknown';
+    if (groups.at(-1)?.key !== key) groups.push({ key, when: row.when, rows: [] });
+    groups.at(-1).rows.push(row);
+  }
+  return groups;
 }

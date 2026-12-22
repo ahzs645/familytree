@@ -65,12 +65,12 @@
     "birthAndDeath": "الميلاد والوفاة",
     "day": "اليوم",
     "death": "وفاة",
-    "emptyHint": "لا توجد تواريخ ميلاد أو وفاة بشهر ويوم تطابق المرشحات الحالية.",
-    "emptyTitle": "لا توجد ذكريات",
+    "emptyHint": "يظهر هنا كل شخص له تاريخ ميلاد أو وفاة كامل باليوم والشهر.",
+    "emptyTitle": "لا توجد ذكريات بعد",
     "filterType": "النوع",
     "loading": "جارٍ تحميل الذكريات السنوية...",
     "month": "الشهر",
-    "monthDay": "الشهر/اليوم",
+    "monthDay": "اليوم",
     "months": {
       "1": "يناير",
       "2": "فبراير",
@@ -87,17 +87,25 @@
     },
     "openPerson": "فتح الشخص",
     "person": "الشخص",
-    "personScope": "نطاق الشخص",
+    "personScope": "الأشخاص",
     "searchPlaceholder": "ابحث في الذكريات السنوية...",
     "subtitle": "ذكريات الميلاد والوفاة مع تصفية بالشهر/اليوم وسنوات مقروءة.",
-    "title": "قائمة الذكريات السنوية",
+    "title": "الذكريات السنوية",
     "type": "النوع",
     "year": "السنة",
     "yearsAgo": "عدد السنوات",
     "yearsAgoValue": {
-      "one": "{count} سنة",
-      "other": "{count} سنة"
-    }
+      "zero": "{shown} سنة",
+      "one": "سنة واحدة",
+      "two": "سنتان",
+      "few": "{shown} سنوات",
+      "many": "{shown} سنة",
+      "other": "{shown} سنة"
+    },
+    "dayOfMonth": "يوم من الشهر",
+    "anyDay": "أي يوم",
+    "unknownYear": "السنة غير معروفة",
+    "upcoming": "الأقرب أولاً"
   },
   "app": {
     "loadingView": "جار تحميل العرض...",
@@ -114,7 +122,7 @@
       "downloading": "جارٍ تنزيل شجرة العائلة…",
       "failedTitle": "تعذّر استيراد شجرة العائلة",
       "importAction": "استيراد",
-      "importBody": "تُستورد البيانات إلى هذا المتصفح فقط — ولا تُرفع إلى أي مكان.",
+      "importBody": "يُحفظ الملف في هذا المتصفح فقط ولا يُرفع إلى أي مكان.",
       "importing": "جارٍ استيراد السجلات…",
       "replaceBody": "سيحل هذا محل شجرة العائلة المخزَّنة حاليًا في هذا المتصفح.",
       "retry": "إعادة المحاولة",
@@ -780,10 +788,10 @@
     "title": "المخططات المحفوظة"
   },
   "commandPalette": {
-    "ariaLabel": "لوحة الأوامر",
+    "ariaLabel": "ابحث عن شخص أو صفحة",
     "empty": "لا توجد نتائج.",
-    "footer": "أعلى/أسفل للتنقل - Enter للتنفيذ - Esc للإغلاق",
-    "placeholder": "اكتب أمراً أو اسم صفحة..."
+    "footer": "الأسهم للتنقل، Enter للفتح، Esc للإغلاق",
+    "placeholder": "ابحث عن شخص أو صفحة"
   },
   "common": {
     "add": "إضافة",
@@ -849,7 +857,7 @@
       "islamic-umalqura": "هجري أم القرى"
     },
     "direction": {
-      "auto": "تلقائي",
+      "auto": "حسب اللغة",
       "ltr": "من اليسار لليمين",
       "rtl": "من اليمين لليسار"
     },
@@ -876,7 +884,7 @@
     "numberingSystem": {
       "arab": "أرقام عربية-هندية",
       "arabext": "أرقام عربية-هندية موسعة",
-      "auto": "افتراضي اللغة",
+      "auto": "حسب اللغة",
       "latn": "أرقام لاتينية"
     },
     "plausibility": {
@@ -886,7 +894,9 @@
       "lifespan-over-120": "عمر يتجاوز N سنة",
       "marriage-too-young": "زواج تحت سن N",
       "parent-too-old": "والد فوق سن N",
-      "parent-too-young": "والد تحت سن N"
+      "parent-too-young": "والد تحت سن N",
+      "event-outside-lifespan": "حدث قبل الميلاد أو بعد الوفاة",
+      "birth-order-mismatch": "الأبناء على غير ترتيب ميلادهم"
     },
     "vitalMarker": {
       "arabic-labels": "تسميات عربية",
@@ -981,7 +991,8 @@
       "Similar author": "مؤلف متشابه",
       "Similar birth place": "مكان ميلاد متشابه",
       "Similar names": "أسماء متشابهة",
-      "Similar title": "عنوان متشابه"
+      "Similar title": "عنوان متشابه",
+      "Same father and grandfather names": "نفس اسم الأب والجد"
     },
     "scan": "فحص",
     "scanning": "جارٍ الفحص…",
@@ -1041,8 +1052,22 @@
   "relativeSelection": {
     "addSet": "إضافة مجموعة أقارب…",
     "addSetToGroup": "إضافة مجموعة أقارب إلى المجموعة…",
-    "addedToGroup": "تمت إضافة {count} أشخاص إلى المجموعة.",
-    "addedToSubtree": "تمت إضافة {count} أشخاص إلى تحديد الشجرة الفرعية.",
+    "addedToGroup": {
+      "zero": "تمت إضافة {count} شخص إلى المجموعة.",
+      "one": "تمت إضافة شخص واحد إلى المجموعة.",
+      "two": "تمت إضافة شخصين إلى المجموعة.",
+      "few": "تمت إضافة {count} أشخاص إلى المجموعة.",
+      "many": "تمت إضافة {count} شخصًا إلى المجموعة.",
+      "other": "تمت إضافة {count} شخص إلى المجموعة."
+    },
+    "addedToSubtree": {
+      "zero": "تمت إضافة {count} شخص إلى تحديد الشجرة الفرعية.",
+      "one": "تمت إضافة شخص واحد إلى تحديد الشجرة الفرعية.",
+      "two": "تمت إضافة شخصين إلى تحديد الشجرة الفرعية.",
+      "few": "تمت إضافة {count} أشخاص إلى تحديد الشجرة الفرعية.",
+      "many": "تمت إضافة {count} شخصًا إلى تحديد الشجرة الفرعية.",
+      "other": "تمت إضافة {count} شخص إلى تحديد الشجرة الفرعية."
+    },
     "changeSet": "تغيير مجموعة الأقارب…",
     "chartButton": "مجموعة أقارب…",
     "choose": "اختيار الأقارب",
@@ -1091,8 +1116,9 @@
       "lockedHint": "السجل مقفل. افتح القفل قبل التعديل.",
       "unlocked": "غير مقفل",
       "unlockedHint": "اقفل هذا السجل لمنع التعديلات غير المقصودة.",
-      "lockAction": "قفل السجل",
-      "unlockAction": "فتح قفل السجل"
+      "lockAction": "قفل ضد التعديل",
+      "unlockAction": "فتح قفل السجل",
+      "unlockShort": "فتح القفل"
     },
     "mode": {
       "alwaysEdit": "فتح المحررات دائماً في وضع التعديل",
@@ -1265,7 +1291,14 @@
         "partner": "اختر الشخص الموجود لتعيينه شريكًا في الأسفل.",
         "child": "اختر الشخص الموجود لإضافته ابنًا في الأسفل."
       }
-    }
+    },
+    "unsavedShort": "غير محفوظ",
+    "pickRecord": "اختر عنصراً من القائمة لعرضه هنا.",
+    "unlockBeforeSaving": "افتح القفل قبل الحفظ.",
+    "unlockBeforeDeleting": "افتح القفل قبل الحذف.",
+    "deleteNamedConfirm": "هل تريد حذف «{name}»؟",
+    "changedOn": "عُدّل في {date}",
+    "createdOn": "أُضيف في {date}"
   },
   "exportPage": {
     "backup": {
@@ -1275,10 +1308,20 @@
     },
     "clearReview": "إلغاء المراجعة",
     "contacts": {
-      "choose": "اختر ملف CSV أو vCard…",
+      "choose": "اختيار ملف جهات اتصال",
       "description": "استورد جهات اتصال بصيغة CSV أو vCard كسجلات أشخاص جديدة، بما يعادل استيراد جهات الاتصال في MacFamilyTree.",
-      "picker": "اختر من جهات اتصال الجهاز…",
-      "title": "استيراد جهات الاتصال"
+      "picker": "الاختيار من هذا الجهاز",
+      "title": "جهات الاتصال",
+      "body": "أضف أشخاصًا إلى هذه الشجرة من ملف دفتر عناوين (.vcf أو .csv).",
+      "none": "لا جهات اتصال في هذا الملف.",
+      "imported": {
+        "zero": "لم يُضف أحد ({formatted})",
+        "one": "أُضيف شخص واحد ({formatted})",
+        "two": "أُضيف شخصان ({formatted})",
+        "few": "أُضيف {formatted} أشخاص",
+        "many": "أُضيف {formatted} شخصًا",
+        "other": "أُضيف {formatted} شخص"
+      }
     },
     "currentRecords": "يوجد حالياً {formatted} سجل.",
     "gedcomExport": {
@@ -1303,7 +1346,14 @@
       "modeLenient": "متساهل",
       "modeReview": "مراجعة التحذيرات",
       "modeStrict": "صارم",
-      "moreIssues": "+{count} ملاحظة أخرى — عالج الأخطاء المانعة أو انتقل إلى الوضع المتساهل للمتابعة.",
+      "moreIssues": {
+        "zero": "و{count} ملاحظة أخرى — عالج الأخطاء المانعة أو انتقل إلى الوضع المتساهل للمتابعة.",
+        "one": "وملاحظة أخرى — عالج الأخطاء المانعة أو انتقل إلى الوضع المتساهل للمتابعة.",
+        "two": "وملاحظتان أخريان — عالج الأخطاء المانعة أو انتقل إلى الوضع المتساهل للمتابعة.",
+        "few": "و{count} ملاحظات أخرى — عالج الأخطاء المانعة أو انتقل إلى الوضع المتساهل للمتابعة.",
+        "many": "و{count} ملاحظة أخرى — عالج الأخطاء المانعة أو انتقل إلى الوضع المتساهل للمتابعة.",
+        "other": "و{count} ملاحظة أخرى — عالج الأخطاء المانعة أو انتقل إلى الوضع المتساهل للمتابعة."
+      },
       "review": "مراجعة GEDCOM",
       "title": "استيراد GEDCOM / GedZip"
     },
@@ -1484,24 +1534,65 @@
     },
     "title": "الاستيراد والتصدير",
     "undo": {
-      "action": "التراجع عن الدمج",
+      "action": "تراجع",
       "canceled": "أُلغي التراجع.",
       "confirm": "هل تريد التراجع عن هذا الدمج؟ ستُستعاد السجلات التي استُبدلت، وتُزال السجلات التي أُضيفت، وتعود السجلات التي حُذفت.",
       "description": "التراجع عن دمج غير مرغوب: تُستعاد السجلات التي استُبدلت، وتُزال السجلات التي أُضيفت، وتعود السجلات التي حُذفت.",
       "done": "تم التراجع: استُعيد {restored} سجل، وأُزيل {removed}، وأُعيد {reinstated}.",
-      "lastMerge": "آخر دمج: {source} · {when} · {count} سجل متأثّر",
+      "lastMerge": "{source}، {when}: السجلات المتأثرة {count}",
       "nothingToUndo": "لا يوجد دمج للتراجع عنه.",
-      "title": "التراجع عن الدمج",
+      "title": "التراجع عن آخر دمج",
       "unavailable": "لم يعد بالإمكان التراجع عن ذلك الدمج."
+    },
+    "format": "صيغة الملف",
+    "formats": {
+      "ged": {
+        "title": "GEDCOM (.ged)",
+        "body": "يُفتح في كل برامج شجرة العائلة. بلا صور."
+      },
+      "gdz": {
+        "title": "GEDCOM مع الصور (.gdz)",
+        "body": "للبرامج الأحدث التي تقرأ GedZip."
+      },
+      "mftpkg": {
+        "title": "حزمة لهذا التطبيق (.mftpkg)",
+        "body": "كل شيء مع الصور. الأنسب لقريب يستخدم هذا التطبيق أيضًا."
+      },
+      "json": {
+        "title": "ملف نسخة احتياطية (.json)",
+        "body": "كل شيء في ملف واحد، للحفظ أو الاستعادة لاحقًا."
+      },
+      "dot": {
+        "title": "مخطط (.dot)",
+        "body": "الأشخاص والصلات لبرنامج Graphviz وأدوات الرسم الأخرى."
+      }
+    },
+    "living": {
+      "label": "الأحياء",
+      "all": "تضمينهم بكل التفاصيل",
+      "mask": "تضمين الأسماء فقط",
+      "omit": "استبعادهم",
+      "everyone": "يضم هذا الملف الأحياء بكل تفاصيلهم."
+    },
+    "download": "تنزيل",
+    "downloaded": "نُزّل الملف",
+    "failed": "لم ينجح ذلك: {message}",
+    "nothingOpen": "افتح شجرة أو استوردها أولًا.",
+    "shared": {
+      "title": "شجرة مشتركة",
+      "body": "شاهد شجرة أرسلها لك أحدهم كرابط.",
+      "open": "فتح رابط",
+      "prompt": "ألصق الرابط الذي وصلك",
+      "invalid": "هذا ليس رابط شجرة مشتركة. ألصق الرابط كاملًا."
     }
   },
   "factsList": {
     "action": "إجراء",
     "allTypes": "جميع الأنواع",
     "date": "التاريخ",
-    "datePlaceholder": "سنة أو نص",
-    "emptyHint": "لا توجد صفوف PersonFact تطابق المرشحات الحالية.",
-    "emptyTitle": "لا توجد حقائق",
+    "datePlaceholder": "سنة، مثل 1931",
+    "emptyHint": "تُضاف الحقائق مثل لون العينين أو رقم الهاتف أو القبيلة من صفحة الشخص.",
+    "emptyTitle": "لا توجد حقائق بعد",
     "fact": "الحقيقة",
     "factType": "نوع الحقيقة",
     "loading": "جارٍ تحميل الحقائق...",
@@ -1510,18 +1601,19 @@
     "noValue": "لا توجد قيمة",
     "openPerson": "فتح الشخص",
     "person": "الشخص",
-    "personScope": "نطاق الشخص",
+    "personScope": "الأشخاص",
     "searchPlaceholder": "ابحث في الحقائق...",
     "subtitle": "حقائق الأشخاص المتوافقة مع التقارير مع تصفية بالنوع والتاريخ.",
-    "title": "قائمة الحقائق",
-    "value": "القيمة"
+    "title": "الحقائق",
+    "value": "القيمة",
+    "dateContains": "التاريخ يتضمن"
   },
   "families": {
-    "emptyHint": "تظهر صفوف العائلات بعد ربط أو استيراد سجلات الأفراد.",
-    "emptyTitle": "لا توجد عائلات",
+    "emptyHint": "تجمع العائلة بين شريكين وأبنائهما. أضف عائلة هنا، أو اربط الشريكين من صفحة أحد الأشخاص.",
+    "emptyTitle": "لا توجد عائلات بعد",
     "family": "العائلة",
     "familyId": "معرف العائلة",
-    "familyScope": "نطاق العائلات",
+    "familyScope": "تصفية ذكية",
     "loading": "جارٍ تحميل العائلات...",
     "marriageDate": "تاريخ الزواج",
     "newFamily": "عائلة جديدة",
@@ -1532,7 +1624,18 @@
     "searchPlaceholder": "ابحث في العائلات...",
     "subtitle": "قائمة عائلات مخصّصة لمعاينة الأزواج وروابط الزواج.",
     "title": "العائلات",
-    "unknown": "غير معروف"
+    "unknown": "غير معروف",
+    "children": "الأبناء",
+    "childrenCount": {
+      "zero": "بلا أبناء",
+      "one": "ابن واحد",
+      "two": "ابنان",
+      "few": "{shown} أبناء",
+      "many": "{shown} ابناً",
+      "other": "{shown} ابن"
+    },
+    "partnersUnknown": "الشريكان غير مسجّلين",
+    "marriedOn": "تزوّجا في {date}"
   },
   "familyTreeView": {
     "divorced": "طلاق في {date}",
@@ -1545,7 +1648,8 @@
     "pickPerson": "اختر شخصاً لعرض شجرة عائلته.",
     "siblings": "الإخوة والأخوات",
     "spouses": "الأزواج",
-    "subject": "الشخص المعني"
+    "subject": "الشخص المعني",
+    "noSiblings": "لا يوجد إخوة مسجلون."
   },
   "gender": {
     "female": "أنثى",
@@ -1726,8 +1830,22 @@
     "recenterAria": "إعادة التوسيط على الشخص الحالي",
     "reloadAria": "إعادة تحميل الشجرة الحالية",
     "resetRootAria": "العودة إلى الشخص الافتراضي",
-    "subtitle": "{count} أجيال",
-    "subtitleForRoot": "{count} أجيال لـ",
+    "subtitle": {
+      "zero": "{count} جيل",
+      "one": "جيل واحد",
+      "two": "جيلان",
+      "few": "{count} أجيال",
+      "many": "{count} جيلًا",
+      "other": "{count} جيل"
+    },
+    "subtitleForRoot": {
+      "zero": "{count} جيل لـ",
+      "one": "جيل واحد لـ",
+      "two": "جيلان لـ",
+      "few": "{count} أجيال لـ",
+      "many": "{count} جيلًا لـ",
+      "other": "{count} جيل لـ"
+    },
     "themeAria": "اختيار سمة الألوان",
     "themes": {
       "app": "مطابقة التطبيق",
@@ -1810,8 +1928,12 @@
     "treeUpdated": "آخر تحديث {date}",
     "yearUnknown": "سنة غير معروفة",
     "yearsAgo": {
-      "one": "قبل {count} سنة",
-      "other": "قبل {count} سنوات"
+      "zero": "قبل {count} سنة",
+      "one": "قبل سنة",
+      "two": "قبل سنتين",
+      "few": "قبل {count} سنوات",
+      "many": "قبل {count} سنة",
+      "other": "قبل {count} سنة"
     },
     "continueHint": "العرض الابتدائي لديك — غيّره من الإعدادات.",
     "continueTo": "المتابعة إلى {view}",
@@ -1823,7 +1945,7 @@
     "treeActions": "إجراءات أخرى لـ {name}"
   },
   "import": {
-    "body": "أسقط مجلد .mftpkg، أو ملف .mftsql، أو قاعدة بيانات SQLite، أو GEDCOM (.ged/.uged/.uged16)، أو GedZip .zip، أو ملف .json. تُخزَّن البيانات محلياً في IndexedDB ولن تغادر جهازك.",
+    "body": "أفلت ملفًا في أي مكان من هذه الصفحة، أو اختر ملفًا.",
     "done": "تم!",
     "encodingBody": "تعذر اكتشاف ترميز «{name}» تلقائياً. اختر الترميز الذي يجعل المعاينة مقروءة.",
     "encodingCharTag": "يصرّح الملف عن CHAR «{tag}» وهو ترميز غير معروف.",
@@ -1831,10 +1953,17 @@
     "encodingTitle": "ترميز أحرف GEDCOM",
     "extracting": "جارٍ استخراج السجلات (الخطوة {current} من {total})…",
     "failed": "فشل الاستيراد: {message}",
-    "imported": "تم استيراد {count} سجل",
+    "imported": {
+      "zero": "تم استيراد {count} سجل",
+      "one": "تم استيراد سجل واحد",
+      "two": "تم استيراد سجلين",
+      "few": "تم استيراد {count} سجلات",
+      "many": "تم استيراد {count} سجلًا",
+      "other": "تم استيراد {count} سجل"
+    },
     "loadingImporter": "جارٍ تحميل المستورد…",
     "loadingSqlite": "جارٍ تحميل محرك SQLite…",
-    "noDbOrGedcom": "لم يُعثر على قاعدة بيانات أو ملف GEDCOM في ذلك المجلد.",
+    "noDbOrGedcom": "لا يوجد ملف MacFamilyTree أو GEDCOM في هذا المجلد.",
     "parsing": "جارٍ تحليل بيانات شجرة العائلة…",
     "parsingJson": "جارٍ تحليل JSON…",
     "reading": "جارٍ قراءة الملف…",
@@ -1854,10 +1983,107 @@
       "two": "مراجعة مشكلتي استيراد GEDCOM ←",
       "zero": "لا توجد مشكلات"
     },
-    "savingDb": "جارٍ الحفظ في IndexedDB…",
-    "scanning": "جارٍ فحص مجلد الحزمة…",
-    "srHint": "يمكنك أيضاً إسقاط مجلد يحوي ملف GEDCOM وملفات الوسائط المرفقة.",
-    "title": "استيراد شجرة العائلة"
+    "savingDb": "جارٍ الحفظ…",
+    "scanning": "جارٍ قراءة المجلد…",
+    "srHint": "اختر مجلد حزمة MacFamilyTree، أو مجلدًا يحتوي على ملف GEDCOM وصوره.",
+    "title": "استيراد شجرة العائلة",
+    "target": {
+      "title": "أين تريد وضع هذا الملف؟",
+      "subtitle": {
+        "zero": "{file}: لا سجلات {formatted}",
+        "one": "{file}: سجل واحد {formatted}",
+        "two": "{file}: سجلان {formatted}",
+        "few": "{file}: {formatted} سجلات",
+        "many": "{file}: {formatted} سجلًا",
+        "other": "{file}: {formatted} سجل"
+      },
+      "new": "إضافته كشجرة جديدة",
+      "newHint": "تُحفظ «{tree}» أولًا، ويمكنك التنقل بين أشجارك في أي وقت.",
+      "merge": "دمجه في «{tree}»",
+      "mergeHint": "يضيف الجديد، وعند اختلاف التفاصيل في السجل نفسه تختار أنت ما تحتفظ به.",
+      "replace": "استبدال «{tree}»",
+      "replaceHint": {
+        "zero": "يحذف سجلاتها الحالية ({formatted}).",
+        "one": "يحذف السجل الموجود فيها الآن ({formatted}).",
+        "two": "يحذف السجلين الموجودين فيها الآن ({formatted}).",
+        "few": "يحذف {formatted} سجلات موجودة فيها الآن.",
+        "many": "يحذف {formatted} سجلًا موجودًا فيها الآن.",
+        "other": "يحذف {formatted} سجل موجود فيها الآن."
+      },
+      "nameLabel": "اسم الشجرة الجديدة",
+      "newAction": "إضافة الشجرة",
+      "mergeAction": "دمج",
+      "replaceAction": "استبدال الشجرة",
+      "replaceConfirmTitle": "استبدال هذه الشجرة؟",
+      "replaceConfirm": "سيُحذف كل ما في «{tree}» ويحل محله محتوى الملف. لا يمكن التراجع عن ذلك."
+    },
+    "error": {
+      "empty": "لا توجد شجرة عائلة في هذا الملف. لم يتغير شيء.",
+      "gedcomBlocked": "يحتوي ملف GEDCOM هذا على أخطاء، وإعداداتك لا تسمح إلا بالملفات الخالية منها. أول خطأ: {message}",
+      "quota": "نفدت مساحة التخزين في هذا المتصفح. احذف شجرة محفوظة لم تعد تحتاجها ثم حاول مجددًا.",
+      "json": "هذا الملف تالف أو ليس نسخة احتياطية.",
+      "legacyMft": "لا يمكن فتح ملفات .mft القديمة هنا. احفظ الشجرة في MacFamilyTree بصيغة .mftpkg أو صدّرها بصيغة GEDCOM ثم استورد ذلك الملف.",
+      "noTreeInZip": "لا توجد شجرة عائلة داخل ملف ZIP هذا.",
+      "unsupported": "لا يمكن استيراد هذا النوع من الملفات. استخدم ملفات MacFamilyTree ‏(.mftpkg، .mftsql) أو GEDCOM ‏(.ged) أو GedZip ‏(.zip، .gdz) أو نسخة احتياطية (.json).",
+      "remoteUnreachable": "تعذر الوصول إلى هذا العنوان. قد يكون الموقع متوقفًا أو لا يسمح لمواقع أخرى بقراءة ملفاته.",
+      "remoteStatus": "لم يُرجع الموقع الملف (الخطأ {status}).",
+      "remoteTooLarge": "الملف كبير جدًا ({size}). الحد الأقصى {limit}."
+    },
+    "importAnyway": "استيراد على أي حال",
+    "chooseFile": "اختيار ملف",
+    "chooseFolder": "اختيار مجلد",
+    "merged": {
+      "zero": "لم يُضَف أو يُحدَّث شيء ({formatted})",
+      "one": "أُضيف أو حُدّث سجل واحد ({formatted})",
+      "two": "أُضيف أو حُدّث سجلان ({formatted})",
+      "few": "أُضيف أو حُدّث {formatted} سجلات",
+      "many": "أُضيف أو حُدّث {formatted} سجلًا",
+      "other": "أُضيف أو حُدّث {formatted} سجل"
+    },
+    "canceled": "لم يُستورد شيء.",
+    "dropNow": "أفلت للاستيراد",
+    "formats": "MacFamilyTree ‏(.mftpkg، .mftsql)، أو GEDCOM ‏(.ged)، أو GedZip ‏(.zip، .gdz)، أو نسخة احتياطية (.json). تبقى الملفات في هذا المتصفح.",
+    "review": {
+      "title": "ما تعذّرت قراءته",
+      "subtitle": {
+        "zero": "لم يُقرأ أي سجل ({formatted}). راجع الأسطر أدناه.",
+        "one": "قُرئ سجل واحد ({formatted}). راجع الأسطر أدناه.",
+        "two": "قُرئ سجلان ({formatted}). راجع الأسطر أدناه.",
+        "few": "قُرئت {formatted} سجلات. راجع الأسطر أدناه.",
+        "many": "قُرئ {formatted} سجلًا. راجع الأسطر أدناه.",
+        "other": "قُرئ {formatted} سجل. راجع الأسطر أدناه."
+      },
+      "continue": "متابعة",
+      "errors": "أخطاء ({formatted})",
+      "warnings": "تنبيهات ({formatted})",
+      "line": "السطر {line}",
+      "more": "{formatted} أخرى",
+      "clean": "قُرئ كل ما في الملف.",
+      "counts": {
+        "INDI": "أشخاص",
+        "FAM": "عائلات",
+        "SOUR": "مصادر",
+        "NOTE": "ملاحظات",
+        "OBJE": "وسائط",
+        "unsupportedEvents": "أحداث غير معروفة",
+        "customTags": "وسوم من تطبيق آخر"
+      }
+    },
+    "issue": {
+      "unsupported-top-level-record": "تُخطّي سجل «{refs}»، فلا مكان له في هذا التطبيق.",
+      "duplicate-xref": "سجلان يحملان الرقم نفسه {refs}.",
+      "unsupported-event-tag": "تُخطّي حدث من نوع غير معروف «{refs}».",
+      "unresolved-xref": "يشير رابط إلى {refs} وهو غير موجود في الملف.",
+      "missing-head": "لا ترويسة للملف، وقد يكون ناقصًا.",
+      "missing-trailer": "لا علامة نهاية للملف، وقد يكون مقطوعًا.",
+      "media-resource-matching": "يذكر الملف صورًا أو مستندات. لا تُضمَّن إلا إذا كانت في ملف ZIP أو المجلد نفسه.",
+      "custom-tags": "تُخطّيت تفاصيل كتبها تطبيق آخر: {refs}",
+      "unsupported-tags-summary": "تُخطّيت هذه الأنواع من التفاصيل: {refs}",
+      "gedcom-syntax": "هذا السطر ليس GEDCOM صالحًا وتُخطّي.",
+      "excessive-level": "هذا السطر متداخل بعمق غير معتاد.",
+      "level-jump": "يقفز هذا السطر فوق مستوى، فقد يرتبط بسجل خاطئ.",
+      "orphan-continuation": "هذا النص المتابع لا يتبع أي سجل وتُخطّي."
+    }
   },
   "interactiveTree": {
     "addBrother": "إضافة أخ",
@@ -1949,7 +2175,36 @@
     "showNavigation": "إظهار التنقل",
     "showPeople": "إظهار قائمة الأشخاص",
     "treeMenu": "قائمة الشجرة",
-    "zoom": "التكبير"
+    "zoom": "التكبير",
+    "canvasLabel": "شجرة العائلة. تنقّل بين الأشخاص بمفاتيح الأسهم، واضغط Enter لجعل الشخص محور الشجرة.",
+    "moreViews": "طرق عرض أخرى",
+    "viewHint": {
+      "sun": "الذرية في حلقات",
+      "canvas": "الجميع في صفوف مع المجموعات",
+      "details": "الأقارب والأحداث كنص"
+    },
+    "jumpTo": "الانتقال إلى شخص",
+    "fullScreen": "ملء الشاشة",
+    "exitFullScreen": "إنهاء ملء الشاشة",
+    "fewer": "أقل: {name}",
+    "moreOf": "أكثر: {name}",
+    "hint": "اضغط على شخص لعرض تفاصيله، واضغط مرتين لجعله محور الشجرة.",
+    "details": "التفاصيل",
+    "isFocus": "محور الشجرة",
+    "makeFocus": "جعله محور الشجرة",
+    "addRelative": "إضافة قريب",
+    "moreActions": "إجراءات أخرى",
+    "openPerson": "فتح الملف الشخصي",
+    "openFamily": "فتح العائلة",
+    "familyLink": "العائلة",
+    "brothersAndSisters": "الإخوة والأخوات",
+    "maybeDuplicate": "تكرار محتمل",
+    "noRelatives": "لا يوجد أقارب مسجلون لهذا الشخص.",
+    "noDescendants": "لا توجد ذرية مسجلة لهذا الشخص.",
+    "deletePersonTitle": "حذف الشخص",
+    "deletePersonMessage": "هل تريد حذف {name}؟ سيُزال من عائلاته، وتبقى ذريته.",
+    "deleteFamilyTitle": "حذف العائلة",
+    "deleteFamilyMessage": "هل تريد حذف هذه العائلة؟ ستُحذف العلاقة وأحداثها، ويبقى الوالدان والأبناء."
   },
   "labels": {
     "Important": "مهم",
@@ -1995,17 +2250,17 @@
   "lists": {
     "assignLabel": "تعيين تسمية",
     "citationFootnotes": "حواشي",
-    "citationFull": "نمط اقتباس كامل",
+    "citationFull": "كامل",
     "citationPictureSize": "حجم الصور",
     "citationPictures": "الصور",
     "citationReferencedEntries": "الإدخالات المرجعية",
-    "citationShort": "نمط اقتباس مختصر",
+    "citationShort": "مختصر",
     "citationSourceCitationNotes": "ملاحظات اقتباس المصدر",
     "citationSourceNotes": "ملاحظات المصدر",
     "citationSourceRepository": "مستودع المصدر",
     "citationText": "النص",
     "citations": "الاقتباسات",
-    "citationsMode": "نمط الاقتباس",
+    "citationsMode": "نمط الاستشهاد",
     "clear": "مسح",
     "close": "إغلاق",
     "columns": "الأعمدة",
@@ -2072,7 +2327,7 @@
       "year": "السنة"
     },
     "general": "عام",
-    "hidePrivate": "إخفاء المعلومات المُعلَّمة كخاصة",
+    "hidePrivate": "استبعاد العناصر الخاصة",
     "infoBirthDate": "تاريخ الميلاد",
     "infoBirthPlace": "مكان الميلاد",
     "infoDeathDate": "تاريخ الوفاة",
@@ -2082,15 +2337,15 @@
     "infoLifespan": "العمر",
     "infoName": "الاسم",
     "infoRecordId": "رقم السجل",
-    "informationColumn": "عمود معلومات {index}",
+    "informationColumn": "العمود {index}",
     "langArabic": "العربية",
     "langEnglish": "الإنجليزية",
     "langHebrew": "العبرية",
     "langSystem": "افتراضي النظام",
     "list": "قائمة",
-    "localization": "التوطين",
+    "localization": "اللغة",
     "noLabels": "لا توجد تسميات بعد",
-    "noRows": "لا توجد صفوف",
+    "noRows": "لا يوجد شيء هنا بعد",
     "orientation": "الاتجاه",
     "orientationLandscape": "عرضي",
     "orientationPortrait": "طولي",
@@ -2099,7 +2354,7 @@
     "paperA4": "A4",
     "paperLegal": "Legal",
     "paperLetter": "Letter",
-    "personPictureColumn": "عمود منفصل لصورة الشخص",
+    "personPictureColumn": "ترك مساحة لصورة",
     "personsWithoutLastName": "أشخاص بلا اسم عائلة",
     "picture": "صورة",
     "preview": "معاينة",
@@ -2107,11 +2362,32 @@
     "reportPreview": "معاينة التقرير",
     "reportTheme": "سمة التقرير",
     "resetDefaults": "إعادة للافتراضي",
-    "rowsCount": "{count} صف · {language}",
+    "rowsCount": {
+      "zero": "{count} صف · {language}",
+      "one": "صف واحد · {language}",
+      "two": "صفان · {language}",
+      "few": "{count} صفوف · {language}",
+      "many": "{count} صفًا · {language}",
+      "other": "{count} صف · {language}"
+    },
     "rowsOfTotal": "{count} من {total} صف",
-    "rowsTotal": "{count} صف",
-    "rowsWithCitations": "{count} صف · {language} · اقتباسات {mode}",
-    "saveReport": "حفظ التقرير",
+    "rowsTotal": {
+      "zero": "{count} صف",
+      "one": "صف واحد",
+      "two": "صفان",
+      "few": "{count} صفوف",
+      "many": "{count} صفًا",
+      "other": "{count} صف"
+    },
+    "rowsWithCitations": {
+      "zero": "{count} صف · {language} · الاستشهادات: {mode}",
+      "one": "صف واحد · {language} · الاستشهادات: {mode}",
+      "two": "صفان · {language} · الاستشهادات: {mode}",
+      "few": "{count} صفوف · {language} · الاستشهادات: {mode}",
+      "many": "{count} صفًا · {language} · الاستشهادات: {mode}",
+      "other": "{count} صف · {language} · الاستشهادات: {mode}"
+    },
+    "saveReport": "صفحة ويب (HTML)",
     "selectAll": "تحديد الكل",
     "selectNone": "إلغاء تحديد الكل",
     "selectRow": "تحديد الصف",
@@ -2124,7 +2400,7 @@
       "zero": "لا تحديد"
     },
     "separateNameComponents": "أعمدة منفصلة لمكونات الاسم",
-    "separateSections": "أقسام منفصلة",
+    "separateSections": "تجميع حسب الحرف الأول",
     "share": "مشاركة",
     "sizeLarge": "كبير",
     "sizeMedium": "متوسط",
@@ -2140,7 +2416,7 @@
     "sortLastName": "حسب الاسم الأخير",
     "sortRecordId": "حسب رقم السجل",
     "sorting": "الترتيب",
-    "sourceCitations": "اقتباسات المصدر",
+    "sourceCitations": "تضمين الاستشهاد بالمصادر",
     "style": "النمط",
     "styleComfortable": "صفوف مريحة",
     "styleCompact": "صفوف مضغوطة",
@@ -2153,14 +2429,40 @@
     "themePresentation": "عرض تقديمي",
     "unknownGroup": "غير محدد",
     "filters": "المرشحات",
-    "filtersActive": "{label}، {count} مفعّلة"
+    "filtersActive": "{label}، {count} مفعّلة",
+    "entries": {
+      "zero": "لا عناصر",
+      "one": "عنصر واحد",
+      "two": "عنصران",
+      "few": "{shown} عناصر",
+      "many": "{shown} عنصراً",
+      "other": "{shown} عنصر"
+    },
+    "shownOfTotal": "{shown} من {total}",
+    "more": "إجراءات أخرى",
+    "selectMode": "تحديد عدة عناصر",
+    "selectHint": "اضغط على العناصر المطلوبة",
+    "selectDone": "تم",
+    "selectNamed": "تحديد {name}",
+    "exportHeading": "التصدير والطباعة",
+    "exportCsv": "جدول بيانات (CSV)",
+    "exportJson": "ملف بيانات (JSON)",
+    "previewReport": "عرض كتقرير",
+    "reportOptions": "خيارات التقرير",
+    "backToRows": "العودة إلى القائمة",
+    "noMatchesTitle": "لا توجد نتائج مطابقة",
+    "noMatchesHint": "جرّب كلمات أخرى، أو امسح البحث وعوامل التصفية.",
+    "clearFilters": "مسح عوامل التصفية",
+    "sortAscendingAction": "ترتيب تصاعدي",
+    "sortDescendingAction": "ترتيب تنازلي",
+    "rowDetails": "ما يظهر في كل صف"
   },
   "marriageList": {
-    "emptyHint": "تظهر صفوف العائلات هنا بعد استيراد أو إنشاء سجلات الشركاء.",
-    "emptyTitle": "لا توجد زيجات",
+    "emptyHint": "تظهر الزيجات هنا بعد ربط شريكين.",
+    "emptyTitle": "لا توجد زيجات بعد",
     "family": "العائلة",
     "familyId": "رقم العائلة",
-    "familyScope": "نطاق العائلة",
+    "familyScope": "تصفية ذكية",
     "loading": "جارٍ تحميل قائمة الزيجات...",
     "marriageDate": "تاريخ الزواج",
     "noDate": "بدون تاريخ",
@@ -2169,7 +2471,7 @@
     "partner2": "الشريك الثاني",
     "searchPlaceholder": "ابحث عن شركاء أو تواريخ...",
     "subtitle": "قائمة متوافقة مع التقارير لأزواج الشركاء وتواريخ الزواج.",
-    "title": "قائمة الزيجات",
+    "title": "الزيجات",
     "unknown": "غير معروف"
   },
   "mediaManager": {
@@ -2205,14 +2507,28 @@
       "useEntryImage": "استخدامها كصورة للسجل"
     },
     "add": {
-      "addButton": "إضافة {count} ملف",
+      "addButton": {
+        "zero": "إضافة {count} ملف",
+        "one": "إضافة ملف واحد",
+        "two": "إضافة ملفين",
+        "few": "إضافة {count} ملفات",
+        "many": "إضافة {count} ملفًا",
+        "other": "إضافة {count} ملف"
+      },
       "adding": "جارٍ الإضافة…",
       "chooseContainer": "اختر سجلًا…",
       "container": "السجل الهدف",
       "containerType": "نوع السجل",
       "dropMessage": "اسحب الملفات هنا أو انقر لاختيارها…",
       "fileTypes": "صور وPDF وصوت وفيديو",
-      "filesChosen": "تم تحديد {count} ملف",
+      "filesChosen": {
+        "zero": "تم تحديد {count} ملف",
+        "one": "تم تحديد ملف واحد",
+        "two": "تم تحديد ملفان",
+        "few": "تم تحديد {count} ملفات",
+        "many": "تم تحديد {count} ملفًا",
+        "other": "تم تحديد {count} ملف"
+      },
       "selected": "وسائط ستُضاف إلى «{name}»",
       "subtitle": "اختر السجل الذي سيحتوي الوسائط الجديدة، ثم اختر الملفات.",
       "title": "إضافة وسائط"
@@ -2294,27 +2610,69 @@
       "unknownDate": "تاريخ غير معروف"
     },
     "imageEditorTitle": "تحرير الصورة وتحسينها",
-    "itemCount": "{count} عنصر",
+    "itemCount": {
+      "zero": "{count} عنصر",
+      "one": "عنصر واحد",
+      "two": "عنصران",
+      "few": "{count} عناصر",
+      "many": "{count} عنصرًا",
+      "other": "{count} عنصر"
+    },
     "readOnlyGallery": "معرض للقراءة فقط",
     "readOnlyReport": "تقرير معرض للقراءة فقط",
     "selectItem": "تحديد {name}",
     "selectedVisible": "{visible}/{count} من المحدد ظاهر",
     "status": {
-      "added": "أُضيف {count} سجل وسائط إلى {name}.",
+      "added": {
+        "zero": "تمت إضافة {count} سجل وسائط إلى {name}.",
+        "one": "تمت إضافة سجل وسائط واحد إلى {name}.",
+        "two": "تمت إضافة سجلي وسائط إلى {name}.",
+        "few": "تمت إضافة {count} سجلات وسائط إلى {name}.",
+        "many": "تمت إضافة {count} سجل وسائط إلى {name}.",
+        "other": "تمت إضافة {count} سجل وسائط إلى {name}."
+      },
       "addedUrl": "أُضيف سجل وسائط للرابط.",
       "adding": "جارٍ إضافة ملفات الوسائط…",
       "addingUrl": "جارٍ إضافة الرابط…",
       "cropped": "تم اقتصاص الصورة.",
       "cropping": "جارٍ اقتصاص الصورة…",
-      "deleted": "حُذف {count} سجل وسائط من كل مكان.",
-      "detached": "أُزيلت {count} علاقة وسائط.",
+      "deleted": {
+        "zero": "تم حذف {count} سجل وسائط من كل مكان.",
+        "one": "تم حذف سجل وسائط واحد من كل مكان.",
+        "two": "تم حذف سجلي وسائط من كل مكان.",
+        "few": "تم حذف {count} سجلات وسائط من كل مكان.",
+        "many": "تم حذف {count} سجل وسائط من كل مكان.",
+        "other": "تم حذف {count} سجل وسائط من كل مكان."
+      },
+      "detached": {
+        "zero": "تمت إزالة {count} علاقة وسائط.",
+        "one": "تمت إزالة علاقة وسائط واحدة.",
+        "two": "تمت إزالة علاقتي وسائط.",
+        "few": "تمت إزالة {count} علاقات وسائط.",
+        "many": "تمت إزالة {count} علاقة وسائط.",
+        "other": "تمت إزالة {count} علاقة وسائط."
+      },
       "editReadFailed": "تعذّرت قراءة الصورة المحررة.",
       "entryImageSet": "تم تعيين صورة السجل لـ {name}.",
-      "exported": "تم تصدير {count} ملف.",
+      "exported": {
+        "zero": "تم تصدير {count} ملف.",
+        "one": "تم تصدير ملف واحد.",
+        "two": "تم تصدير ملفين.",
+        "few": "تم تصدير {count} ملفات.",
+        "many": "تم تصدير {count} ملفًا.",
+        "other": "تم تصدير {count} ملف."
+      },
       "exporting": "جارٍ تصدير الوسائط المحددة…",
       "imageEditFailed": "فشل تحرير الصورة: {message}",
       "imageUpdated": "تم تحديث الصورة.",
-      "matched": "تمت مطابقة {count} ملف وسائط.",
+      "matched": {
+        "zero": "تمت مطابقة {count} ملف وسائط.",
+        "one": "تمت مطابقة ملف وسائط واحد.",
+        "two": "تمت مطابقة ملفي وسائط.",
+        "few": "تمت مطابقة {count} ملفات وسائط.",
+        "many": "تمت مطابقة {count} ملف وسائط.",
+        "other": "تمت مطابقة {count} ملف وسائط."
+      },
       "matching": "جارٍ مطابقة مجلد الوسائط…",
       "noExportableFiles": "لا تحتوي السجلات المحددة على ملفات محلية أو روابط قابلة للتصدير.",
       "noLocalAsset": "لا يتوفر ملف وسائط محلي لفتحه.",
@@ -2359,23 +2717,23 @@
     }
   },
   "merge": {
-    "apply": "تطبيق الدمج",
-    "assetCollisions": "تعارضات الملفات ({count})",
+    "apply": "دمج",
+    "assetCollisions": "ملفات موجودة في الاثنين ({count})",
     "bulk": "إجراء جماعي:",
     "bulkKeepBoth": "الإبقاء على الاثنين للكل",
     "bulkKeepCurrent": "الإبقاء على الحالي للكل",
     "bulkUseIncoming": "استخدام الوارد للكل",
     "current": "الحالي",
-    "defaultWarning": "كل الصفوف أدناه مضبوطة على «الإبقاء على الحالي»، لذا فإن التطبيق الآن يحتفظ بقيمك ويتجاهل جميع التغييرات الواردة ({count}). اختر «استخدام الوارد للكل» لأخذها بدلاً من ذلك.",
+    "defaultWarning": "«الإبقاء على الحالي» مختار لكل السجلات، لذا ستُهمل كل التغييرات الواردة ({count}).",
     "deleteAll": "حذفها كلها هنا أيضاً",
     "deletedBy": "حذفه {author}",
     "deletionsFound": {
-      "few": "حُذفت {count} سجلات في النسخة الأخرى.",
-      "many": "حُذف {count} سجلاً في النسخة الأخرى.",
-      "one": "حُذف سجل واحد في النسخة الأخرى.",
-      "other": "حُذف {count} سجل في النسخة الأخرى.",
-      "two": "حُذف سجلان في النسخة الأخرى.",
-      "zero": "لم تُحذف أي سجلات في النسخة الأخرى."
+      "zero": "لم يُحذف شيء ({formatted}) في النسخة الأخرى.",
+      "one": "حُذف سجل واحد ({formatted}) في النسخة الأخرى.",
+      "two": "حُذف سجلان ({formatted}) في النسخة الأخرى.",
+      "few": "حُذفت {formatted} سجلات في النسخة الأخرى.",
+      "many": "حُذف {formatted} سجلًا في النسخة الأخرى.",
+      "other": "حُذف {formatted} سجل في النسخة الأخرى."
     },
     "deletionsHeading": "محذوف في النسخة الأخرى ({count})",
     "deletionsHint": "هذه السجلات لا تزال موجودة هنا. لن يُحذف شيء ما لم تحدّده.",
@@ -2383,34 +2741,35 @@
     "editedByOn": "عدّله {author} · {date}",
     "editedOn": "عُدّل في {date}",
     "field": "الحقل",
-    "footerCounts": "أُبقي على الحالي: {existing} · استُخدم الوارد: {incoming} · أُبقي على الاثنين: {rename}",
+    "footerCounts": "الحالي {existing} · الوارد {incoming} · الاثنان {rename}",
     "footerDeletions": "سيُحذف: {count}",
     "incoming": "الوارد",
     "incomingFrom": "الوارد (من {author})",
     "keepAll": "الإبقاء عليها كلها",
     "newRecords": {
-      "few": "ستُضاف {count} سجلات جديدة تلقائياً.",
-      "many": "سيُضاف {count} سجلاً جديداً تلقائياً.",
-      "one": "سيُضاف سجل جديد واحد تلقائياً.",
-      "other": "سيُضاف {count} سجل جديد تلقائياً.",
-      "two": "سيُضاف سجلان جديدان تلقائياً.",
-      "zero": "لن تُضاف سجلات جديدة."
+      "zero": "لن تُضاف سجلات جديدة ({formatted}).",
+      "one": "سيُضاف سجل جديد واحد ({formatted}).",
+      "two": "سيُضاف سجلان جديدان ({formatted}).",
+      "few": "ستُضاف {formatted} سجلات جديدة.",
+      "many": "سيُضاف {formatted} سجلًا جديدًا.",
+      "other": "سيُضاف {formatted} سجل جديد."
     },
     "resolution": {
-      "keepBoth": "الإبقاء على الاثنين (إعادة تسمية)",
+      "keepBoth": "الإبقاء على الاثنين",
       "keepCurrent": "الإبقاء على الحالي",
       "useIncoming": "استخدام الوارد"
     },
     "resolutionFor": "القرار بشأن {record}",
     "subtitle": {
-      "few": "{count} سجلات موجودة مسبقاً بقيم مختلفة.",
-      "many": "{count} سجلاً موجودة مسبقاً بقيم مختلفة.",
-      "one": "سجل واحد موجود مسبقاً بقيم مختلفة.",
-      "other": "{count} سجل موجود مسبقاً بقيم مختلفة.",
-      "two": "سجلان موجودان مسبقاً بقيم مختلفة.",
-      "zero": "لا توجد سجلات مختلفة."
+      "zero": "لا سجلات مختلفة ({formatted}).",
+      "one": "سجل واحد ({formatted}) موجود في الاثنين بتفاصيل مختلفة.",
+      "two": "سجلان ({formatted}) موجودان في الاثنين بتفاصيل مختلفة.",
+      "few": "{formatted} سجلات موجودة في الاثنين بتفاصيل مختلفة.",
+      "many": "{formatted} سجلًا موجودة في الاثنين بتفاصيل مختلفة.",
+      "other": "{formatted} سجل موجود في الاثنين بتفاصيل مختلفة."
     },
-    "title": "حلّ تعارضات الدمج"
+    "title": "أي التفاصيل تريد الاحتفاظ بها؟",
+    "onlyInternal": "الاختلاف في بيانات داخلية فقط."
   },
   "eventEditor": {
     "address": "العنوان",
@@ -2421,7 +2780,7 @@
     "eventFallback": "حدث",
     "familyEvent": "حدث عائلي",
     "familyEvents": "أحداث عائلية",
-    "kind": "نوع السجل",
+    "kind": "يخص",
     "personEvent": "حدث شخصي",
     "personEvents": "أحداث شخصية",
     "place": "المكان",
@@ -2440,10 +2799,25 @@
       "renameEverywhere": "إعادة تسمية المكان",
       "title": "إنشاء مكان جديد أم إعادة تسمية المكان الحالي؟"
     },
-    "subject": "صاحب الحدث",
+    "subject": "الشخص أو العائلة",
     "time": "الوقت",
     "type": "النوع",
-    "unlockBeforeSave": "افتح قفل هذا الحدث قبل الحفظ."
+    "unlockBeforeSave": "افتح قفل هذا الحدث قبل الحفظ.",
+    "events": "الأحداث",
+    "allEvents": "كل الأحداث",
+    "search": "البحث في الأحداث",
+    "newPersonEvent": "حدث جديد لشخص",
+    "newFamilyEvent": "حدث جديد لعائلة",
+    "relatedMedia": "الصور والملفات",
+    "typeHint": "اختر نوعاً أو اكتب نوعاً خاصاً بك.",
+    "placeDetail": "الموقع بالتحديد",
+    "placeDetailPlaceholder": "مبنى أو قطعة أو غرفة",
+    "private": "خاص: لا يظهر في المخططات والتقارير",
+    "linkNotFound": "الحدث الذي يشير إليه هذا الرابط غير موجود في هذه الشجرة.",
+    "deleteConfirm": "هل تريد حذف هذا الحدث؟",
+    "deleteTitle": "حذف الحدث",
+    "emptyTitle": "لا توجد أحداث بعد",
+    "emptyHint": "الولادات والانتقالات والوظائف والأعراس: كل ما له تاريخ أو مكان."
   },
   "nav": {
     "actions": "الإجراءات",
@@ -2478,7 +2852,7 @@
     "groupPeople": "الأشخاص",
     "groupPlacesEvents": "الأماكن والأحداث",
     "groupQuality": "الجودة",
-    "groupResearch": "المصادر والبحث",
+    "groupResearch": "البحث",
     "groupSettings": "الإعدادات والبيانات",
     "groupViewsReports": "العروض والتقارير",
     "heritageTree": "شجرة التراث",
@@ -2518,7 +2892,7 @@
     "sources": "المصادر",
     "statistics": "الإحصاءات",
     "stories": "القصص",
-    "subtree": "شجرة فرعية",
+    "subtree": "جزء من الشجرة",
     "templates": "القوالب",
     "todos": "المهام",
     "tree": "الشجرة",
@@ -2533,17 +2907,36 @@
     "more": "المزيد",
     "primary": "التنقل الرئيسي",
     "lightMode": "الوضع الفاتح",
-    "darkMode": "الوضع الداكن"
+    "darkMode": "الوضع الداكن",
+    "groupFamily": "العائلة",
+    "groupExplore": "استكشاف",
+    "groupManage": "الإدارة",
+    "setGroups": "المجموعات والأنساب",
+    "setMaps": "الخرائط",
+    "setOnline": "السجلات على الإنترنت",
+    "setHealth": "سلامة البيانات",
+    "setShare": "المشاركة والنسخ الاحتياطي",
+    "setCustomise": "التخصيص"
   },
   "newPerson": {
     "confirmBody": "سيؤدي ذلك إلى إنشاء سجل شخص فارغ في شجرتك جاهز للتعديل.",
     "confirmTitle": "إضافة شخص جديد؟",
-    "create": "إنشاء شخص",
+    "create": "إضافة الشخص",
     "createFailed": "تعذّر إنشاء الشخص.",
     "createFailedTitle": "تعذّر إنشاء الشخص",
     "creating": "جارٍ إنشاء شخص جديد…",
     "linking": "جارٍ الربط بالشخص المرجعي…",
-    "wait": "لحظة من فضلك…"
+    "wait": "لحظة من فضلك…",
+    "dateUnknown": "غير معروف",
+    "title": {
+      "father": "والد {name}",
+      "mother": "والدة {name}",
+      "partner": "زوج أو زوجة {name}",
+      "son": "ابن {name}",
+      "daughter": "ابنة {name}",
+      "brother": "أخو {name}",
+      "sister": "أخت {name}"
+    }
   },
   "onboarding": {
     "back": "رجوع",
@@ -2595,7 +2988,14 @@
       "unsourced": "بلا مصدر/ضعيف"
     },
     "loading": "جارٍ تحليل الأشخاص...",
-    "matrixHint": "أول {count} أشخاص في النتيجة الحالية المحددة النطاق.",
+    "matrixHint": {
+      "zero": "لا أحد في النتيجة الحالية.",
+      "one": "أول شخص في النتيجة الحالية.",
+      "two": "أول شخصين في النتيجة الحالية.",
+      "few": "أول {count} أشخاص في النتيجة الحالية.",
+      "many": "أول {count} شخصًا في النتيجة الحالية.",
+      "other": "أول {count} شخص في النتيجة الحالية."
+    },
     "matrixLoading": "جارٍ إنشاء المصفوفة...",
     "matrixTitle": "مصفوفة القرابة",
     "missingDates": "تواريخ مفقودة",
@@ -2708,7 +3108,7 @@
     "relationshipReferencePlaceholder": "اختر الشخص المرجعي...",
     "milkFather": "الأب من الرضاعة",
     "milkKinship": "الرضاعة",
-    "milkKinshipHeading": "قرابة الرضاعة / Milk Kinship",
+    "milkKinshipHeading": "الرضاعة",
     "missingBirth": "تاريخ الميلاد مفقود",
     "missingDeath": "تاريخ الوفاة مفقود",
     "newPerson": "شخص جديد",
@@ -2733,7 +3133,8 @@
     "summary": "{visible} من {total}",
     "unknownPartner": "شريك غير معروف",
     "unnamedGroup": "بلا اسم مسجّل",
-    "withPartner": "مع"
+    "withPartner": "مع",
+    "openProfile": "فتح الملف"
   },
   "plausibilityList": {
     "action": "إجراء",
@@ -2750,13 +3151,13 @@
     "loading": "جارٍ تشغيل عمليات التحقق المنطقي...",
     "low": "منخفض",
     "medium": "متوسط",
-    "message": "الرسالة",
+    "message": "ما يبدو خاطئًا",
     "open": "فتح",
-    "record": "السجل",
+    "record": "الاسم",
     "recordType": "نوع السجل",
-    "rule": "القاعدة",
+    "rule": "نوع المشكلة",
     "searchPlaceholder": "ابحث في التحذيرات...",
-    "severity": "الخطورة",
+    "severity": "مدى الخطورة",
     "severityHigh": "مرتفعة",
     "severityLow": "منخفضة",
     "severityMedium": "متوسطة",
@@ -2821,7 +3222,7 @@
     "associateDate": "تاريخ علاقة المرتبط",
     "associatePerson": "الشخص المرتبط",
     "associateType": "نوع علاقة المرتبط",
-    "attachNow": "إرفاق الآن",
+    "attachNow": "إرفاق",
     "attribution": "الإسناد",
     "certaintyAxis": {
       "evidenceQuality": "الدليل",
@@ -2847,39 +3248,53 @@
     "dateOptional": "التاريخ (اختياري)",
     "detach": "فصل",
     "detachHint": "فصل هذا الاستشهاد. لن يُحذف سجل المصدر.",
-    "entryImageRemove": "★ صورة المدخل — إزالة",
-    "entryImageRemoveHint": "التوقّف عن استخدام هذه الصورة كصورة للمدخل.",
-    "entryImageUse": "استخدامها كصورة المدخل",
-    "entryImageUseHint": "استخدام هذه الصورة كصورة الملف الشخصي/المدخل.",
+    "entryImageRemove": "الصورة الرئيسية",
+    "entryImageRemoveHint": "إيقاف استخدامها كصورة رئيسية",
+    "entryImageUse": "جعلها الصورة الرئيسية",
+    "entryImageUseHint": "عرض هذه الصورة بجانب الاسم",
     "evidenceConfidence": "درجة الثقة بالدليل",
     "lineage": {
-      "batch": "الدفعة",
+      "batch": "أُضيف عن طريق",
       "citation": "الاستشهاد",
       "event": "حدث",
-      "loading": "جارٍ تحميل المصدرية…",
+      "loading": "جارٍ التحميل…",
       "source": "المصدر",
-      "target": "الهدف",
-      "timeline": "الخط الزمني",
-      "title": "مصدرية الاستشهاد",
+      "target": "مستشهد به من أجل",
+      "timeline": "ما حدث له",
+      "title": "من أين جاء هذا الاستشهاد",
       "transcriptionPresent": "يوجد نسخ",
       "unknownOperation": "غير معروف",
-      "unknownOrigin": "أصل قديم / غير معروف"
+      "unknownOrigin": "كان موجوداً قبل بدء تتبع التغييرات.",
+      "operation": {
+        "unknown": "غير مسجّل",
+        "manualEdit": "تعديل يدوي",
+        "duplicateMerge": "دمج المكررات",
+        "mftpkgImport": "استيراد من MacFamilyTree",
+        "gedcomImport": "استيراد GEDCOM"
+      },
+      "eventType": {
+        "created": "أُضيف",
+        "edited": "عُدّل",
+        "detached": "أُزيل",
+        "imported": "استُورد",
+        "rewritten": "نُقل أثناء دمج المكررات"
+      }
     },
     "mediaRecord": "سجل الوسائط",
     "mediaType": "نوع الوسائط",
     "newAssociateDate": "تاريخ علاقة المرتبط الجديدة",
     "newAssociatePerson": "شخص مرتبط جديد",
     "newAssociateType": "نوع علاقة مرتبط جديدة",
-    "noInfluential": "لا يوجد أشخاص مؤثّرون",
-    "noInfluentialHint": "أرفق الشهود أو الأصدقاء أو الجيران أو غيرهم من الأشخاص المرتبطين.",
-    "noMedia": "لا توجد وسائط مرفقة",
-    "noMediaHint": "أرفق سجلات وسائط بهذا المدخل.",
+    "noInfluential": "لا يوجد أشخاص مرتبطون",
+    "noInfluentialHint": "أضف الشهود أو الأصدقاء أو الجيران أو أي شخص آخر له صلة.",
+    "noMedia": "لا توجد وسائط",
+    "noMediaHint": "لا توجد صور أو ملفات مرفقة بعد.",
     "noNotes": "لا توجد ملاحظات",
-    "noNotesHint": "أضف ملاحظات مباشرة من هذا المحرّر.",
-    "noReferencedEntries": "لا توجد مدخلات مرجعية",
-    "noReferencedEntriesHint": "أضف مدخلات مرتبطة بهذا المصدر.",
-    "noSourceCitations": "لا توجد استشهادات بمصادر",
-    "noSourceCitationsHint": "أرفق مصادر توثّق هذا المدخل.",
+    "noNotesHint": "لا توجد ملاحظات بعد.",
+    "noReferencedEntries": "لا شيء يستشهد بهذا المصدر",
+    "noReferencedEntriesHint": "لا شيء يستشهد بهذا المصدر بعد.",
+    "noSourceCitations": "لا توجد مصادر",
+    "noSourceCitationsHint": "لا يوجد ما يوثّق هذا بعد. أرفق المصدر الذي جاء منه.",
     "noteText": "نص الملاحظة",
     "noteTitle": "عنوان الملاحظة",
     "page": "الصفحة",
@@ -2901,7 +3316,20 @@
     "stageNote": "تهيئة ملاحظة",
     "stageRemoval": "تهيئة الحذف",
     "transcription": "النسخ / المقتطف",
-    "viewLineage": "عرض المصدرية"
+    "viewLineage": "السجل",
+    "missingRecord": "العنصر غير موجود",
+    "addNote": "إضافة ملاحظة",
+    "confidenceUnset": "لم تُحدّد درجة الثقة",
+    "evidenceDetails": "النص المنقول والجودة",
+    "certainty": {
+      "Derivative": "نسخة أو نقل",
+      "Original": "أصلي",
+      "Secondary": "غير مباشر",
+      "Primary": "مباشر من الشاهد",
+      "Negative": "غائب حيث يُتوقع",
+      "Indirect": "مستنتج",
+      "Direct": "مذكور صراحة"
+    }
   },
   "relations": {
     "Brother": "الأخ",
@@ -2950,7 +3378,8 @@
       "story-report": "تقرير القصة",
       "timeline-report": "تقرير الخط الزمني",
       "today-report": "تقرير اليوم",
-      "todo-list": "قائمة المهام"
+      "todo-list": "قائمة المهام",
+      "related-couples": "زواج الأقارب"
     },
     "categories": {
       "analysis": "التحليل",
@@ -3004,7 +3433,8 @@
       "story-report": "يطبع قصة محدَّدة مع بياناتها وأقسامها والأشخاص والعائلات والأحداث والوسائط المرتبطة بها.",
       "timeline-report": "يرتّب كل أحداث الأشخاص والعائلات حسب التاريخ.",
       "today-report": "يعرض الولادات والوفيات المسجّلة في يوم وشهر محدَّدين، مع عدد السنوات المنقضية.",
-      "todo-list": "يسرد المهام مع الحالة والأولوية وتاريخ الاستحقاق والوصف."
+      "todo-list": "يسرد المهام مع الحالة والأولوية وتاريخ الاستحقاق والوصف.",
+      "related-couples": "يسرد الأزواج الذين يجمعهم جد مشترك مسجّل، وصلة القرابة بينهم، ومعامل زواج الأقارب لأبنائهم."
     },
     "load": "تحميل...",
     "newBook": "كتاب جديد: تقارير العائلة",
@@ -3211,8 +3641,22 @@
       "block": "الكتلة {count}",
       "heading": "عنوان: {value}",
       "paragraph": "فقرة: {value}",
-      "table": "جدول: {count} صفوف",
-      "list": "قائمة: {count} عناصر",
+      "table": {
+        "zero": "جدول: {count} صف",
+        "one": "جدول: صف واحد",
+        "two": "جدول: صفان",
+        "few": "جدول: {count} صفوف",
+        "many": "جدول: {count} صفًا",
+        "other": "جدول: {count} صف"
+      },
+      "list": {
+        "zero": "قائمة: {count} عنصر",
+        "one": "قائمة: عنصر واحد",
+        "two": "قائمة: عنصران",
+        "few": "قائمة: {count} عناصر",
+        "many": "قائمة: {count} عنصرًا",
+        "other": "قائمة: {count} عنصر"
+      },
       "other": "{kind} {count}",
       "untitled": "بلا عنوان",
       "empty": "فارغ",
@@ -3278,7 +3722,20 @@
       "stillInDatabase": "ما زال في قاعدة البيانات",
       "add": "إضافة",
       "change": "تغيير",
-      "delete": "حذف"
+      "delete": "حذف",
+      "couplesExamined": "عدد الأزواج المفحوصين",
+      "relatedCouples": "عدد الأزواج الأقارب",
+      "husband": "الزوج",
+      "wife": "الزوجة",
+      "wifeRelationship": "صلة الزوجة بالزوج",
+      "commonAncestor": "الجد المشترك",
+      "commonAncestors": "الأجداد المشتركون",
+      "childrenInbreeding": "معامل زواج الأقارب للأبناء (F)",
+      "coefficientRelationship": "معامل القرابة (r)",
+      "coefficientKinship": "معامل النسب المشترك (φ)",
+      "distanceA": "البعد عن الأول",
+      "distanceB": "البعد عن الثاني",
+      "contribution": "الإسهام"
     },
     "theme": "السمة",
     "title": "العنوان",
@@ -3286,7 +3743,14 @@
     "ui": {
       "addToBook": "إضافة إلى كتاب",
       "addToBookHint": "يضيف هذا التقرير كقسم تقرير محفوظ ليتمكن قسم الكتب من تجميعه مع فصول ومخططات أخرى.",
-      "blocksCount": "{count} كتلة",
+      "blocksCount": {
+        "zero": "{count} كتلة",
+        "one": "كتلة واحدة",
+        "two": "كتلتان",
+        "few": "{count} كتل",
+        "many": "{count} كتلة",
+        "other": "{count} كتلة"
+      },
       "books": "الكتب",
       "deleteBlock": "حذف الكتلة",
       "deleteReport": "حذف تقرير…",
@@ -3310,13 +3774,29 @@
       "stop": "إيقاف",
       "stylePage": "النمط والصفحة",
       "subject": "الموضوع",
-      "tablesCount": "{count} جدول",
+      "tablesCount": {
+        "zero": "{count} جدول",
+        "one": "جدول واحد",
+        "two": "جدولان",
+        "few": "{count} جداول",
+        "many": "{count} جدولًا",
+        "other": "{count} جدول"
+      },
       "undo": "تراجع",
       "hideLibrary": "إخفاء مكتبة التقارير",
       "showLibrary": "إظهار مكتبة التقارير",
       "stopSpeaking": "إيقاف القراءة",
       "readAloud": "قراءة هذا التقرير بصوت عالٍ",
       "contentOptions": "محتوى التقرير"
+    },
+    "relatedCouples": {
+      "aboutFigures": "حول هذه الأرقام",
+      "bloodOnly": "تُحتسب صلات الدم فقط، ولا تدخل فيها روابط التبني والكفالة وأبناء الزوج أو الزوجة.",
+      "lowerBounds": "المعاملات حدود دنيا؛ فقد تكون القرابة أوثق مما يظهر إذا كان في النسب أجداد غير مسجّلين في الشجرة أو مخفيون لخصوصيتهم.",
+      "notAdvice": "يصف هذا التقرير ما هو مسجّل في الشجرة، وليس استشارة طبية ولا فتوى شرعية.",
+      "none": "لم يُعثر على أزواج يجمعهم جد مشترك مسجّل.",
+      "milkTitle": "الرضاعة بين الزوجين",
+      "milkNote": "سُجّلت قرابة رضاعة بين هؤلاء الأزواج. تُذكر هنا للعلم ولا تؤثر في المعامل."
     }
   },
   "research": {
@@ -3514,7 +3994,7 @@
   },
   "placeLookup": {
     "actions": {
-      "lookupPlace": "البحث عن المكان"
+      "lookupPlace": "البحث على الخريطة"
     },
     "batch": {
       "ariaLabel": "البحث الدفعي عن الأماكن",
@@ -3532,7 +4012,14 @@
       "open": "البحث عن الإحداثيات الناقصة…",
       "openHint": "مراجعة المرشحين للأماكن التي لا تحتوي على إحداثيات",
       "recordMissing": "سجل المكان غير موجود.",
-      "run": "مراجعة {count} أماكن",
+      "run": {
+        "zero": "مراجعة {count} مكان",
+        "one": "مراجعة مكان واحد",
+        "two": "مراجعة مكانين",
+        "few": "مراجعة {count} أماكن",
+        "many": "مراجعة {count} مكانًا",
+        "other": "مراجعة {count} مكان"
+      },
       "running": "جارٍ الاستعراض…",
       "selectAll": "تحديد الكل",
       "selectNone": "إلغاء تحديد الكل",
@@ -3581,7 +4068,14 @@
       "notAvailable": "غير متوفر",
       "population": "عدد السكان",
       "provider": "مصدر البيانات",
-      "results": "{count} مرشحين",
+      "results": {
+        "zero": "{count} مرشح",
+        "one": "مرشح واحد",
+        "two": "مرشحان",
+        "few": "{count} مرشحين",
+        "many": "{count} مرشحًا",
+        "other": "{count} مرشح"
+      },
       "subtitle": "نتائج «{query}»",
       "title": "اختر مرشحاً للمكان"
     },
@@ -3625,15 +4119,15 @@
   "simpleCrud": {
     "delete": "حذف",
     "deleteConfirm": "هل تريد حذف هذا السجل؟",
-    "deleteTitle": "حذف السجل",
-    "empty": "لا توجد سجلات من نوع {type} بعد.",
-    "new": "+ جديد",
+    "deleteTitle": "حذف",
+    "empty": "لا يوجد شيء هنا بعد",
+    "new": "جديد",
     "noSelection": "لم يتم تحديد عنصر من نوع {type}.",
     "save": "حفظ",
     "saveFailed": "تعذر حفظ السجل.",
     "saved": "تم الحفظ",
     "saving": "جارٍ الحفظ…",
-    "search": "بحث…"
+    "search": "بحث"
   },
   "templatesPage": {
     "deleteUnusedConfirm": "هل تريد حذف مفتاح القالب غير المستخدم؟",
@@ -3824,7 +4318,22 @@
       "theme": "السمة",
       "themeDark": "داكنة",
       "themeLight": "فاتحة",
-      "themeSystem": "النظام"
+      "themeSystem": "النظام",
+      "languageGroup": "اللغة",
+      "digits": "الأرقام",
+      "readingDirection": "اتجاه القراءة",
+      "workingGroup": "العمل في الشجرة",
+      "continuePage": "صفحة المتابعة",
+      "continuePageHint": "الصفحة التي ينقلك إليها زر الصفحة الرئيسية.",
+      "newPersonEvent": "حدث يُضاف إلى كل شخص جديد",
+      "newPersonEventHint": "جاهز لتملأ التاريخ والمكان.",
+      "askBeforeDelete": "اسأل قبل حذف سجل",
+      "askBeforeDeleteHint": "حذف عدة سجلات أو شجرة كاملة يسأل دائمًا.",
+      "fileGroup": "ملف الإعدادات",
+      "fileGroupHint": "انقل هذه الإعدادات إلى متصفح آخر. لا يحتوي الملف على أي بيانات عائلية.",
+      "downloadSettings": "تنزيل الإعدادات",
+      "loadSettings": "تحميل إعدادات",
+      "resetSettings": "إعادة ضبط كل الإعدادات"
     },
     "history": {
       "categories": "الفئات (مفصولة بفواصل)",
@@ -3833,7 +4342,7 @@
       "yearsAfter": "السنوات المعروضة بعد الوفاة",
       "yearsBefore": "السنوات المعروضة قبل الميلاد"
     },
-    "imported": "تم الاستيراد",
+    "imported": "تم تحميل الإعدادات",
     "integrations": {
       "customUrl": "رابط البحث المخصص",
       "defaultFsTask": "مهمة FamilySearch الافتراضية",
@@ -3920,10 +4429,10 @@
       "threshold": "حد اعتبار الشخص حياً (سنوات)"
     },
     "reset": "إعادة تعيين",
-    "resetConfirm": "إعادة تعيين تفضيلات التطبيق؟",
+    "resetConfirm": "هل تريد إعادة كل الإعدادات إلى قيمها الأصلية؟ لن تتأثر شجرة عائلتك.",
     "resetOk": "إعادة تعيين",
-    "resetStatus": "أُعيد التعيين",
-    "resetTitle": "إعادة تعيين التفضيلات",
+    "resetStatus": "عادت الإعدادات إلى قيمها الأصلية",
+    "resetTitle": "إعادة ضبط الإعدادات",
     "save": "حفظ",
     "saved": "تم الحفظ",
     "subtitle": "افتراضيات مشتركة للتحرير المحلي، والعرض، والتصدير، واختصارات الوظائف.",
@@ -3953,6 +4462,292 @@
       "footer": "تتعقب هذه التفضيلات الحالات المستوحاة من أثارا: عُقَد الأزواج الافتراضية، وضع الأزواج عبر الأجيال، تموضع الأقارب من الزواج، أطفال الوالد الواحد، والحماية من دورات العلاقات.",
       "panel": "ضمانات تخطيط الشجرة",
       "singleParentFallback": "عودة عند والد واحد"
+    },
+    "savedAsYouGo": "تُحفظ التغييرات فور إجرائها",
+    "sectionsLabel": "أقسام الإعدادات",
+    "saveFailed": "تعذّر حفظ هذا التغيير. قد تكون مساحة التخزين في متصفحك ممتلئة.",
+    "importFailed": "هذا الملف ليس ملف إعدادات من هذا التطبيق.",
+    "none": "بدون",
+    "years": "سنة",
+    "sections": {
+      "general": {
+        "name": "عام",
+        "about": "اللغة، وما يحدث عند الحذف، وملف الإعدادات"
+      },
+      "names-dates": {
+        "name": "الأسماء والتواريخ",
+        "about": "ترتيب الاسم، وأسماء العائلة، وشكل التاريخ"
+      },
+      "appearance": {
+        "name": "المظهر",
+        "about": "فاتح أو داكن، واللون، والقوائم"
+      },
+      "arabic-islamic": {
+        "name": "العربية والإسلامية",
+        "about": "التقويم، وسنوات العمر، وأسماء الأحداث بالعربية"
+      },
+      "charts-reports": {
+        "name": "المخططات والتقارير",
+        "about": "الورق، والهوامش، والخلفية"
+      },
+      "maps-media": {
+        "name": "الخرائط والوسائط",
+        "about": "شكل الخريطة، والأماكن دون اتصال، وعرض الشرائح"
+      },
+      "privacy-sharing": {
+        "name": "الخصوصية والمشاركة",
+        "about": "الأحياء والسجلات الخاصة، والملفات"
+      },
+      "data-checks": {
+        "name": "فحص البيانات",
+        "about": "الأخطاء التي يُبحث عنها"
+      },
+      "connections": {
+        "name": "الاتصالات",
+        "about": "البحث في الويب وFamilySearch"
+      }
+    },
+    "sampleName": {
+      "title": "د.",
+      "first": "سلمى",
+      "middle": "هاشم",
+      "last": "الخطيب",
+      "suffix": "الابن"
+    },
+    "names": {
+      "group": "الأسماء",
+      "display": "ترتيب الاسم",
+      "displayHint": "يُستخدم في القوائم والشجرة والمخططات والتقارير.",
+      "surnames": "أسماء العائلة",
+      "surnamesHint": "للكتابات التي لها أحرف كبيرة. لا يتغير ما كتبته.",
+      "case": {
+        "as-entered": "كما أُدخلت",
+        "upper": "أحرف كبيرة كلها",
+        "title": "الحرف الأول كبير"
+      },
+      "sort": "ترتيب القوائم حسب",
+      "additional": "أسماء أخرى بعد الاسم",
+      "additionalHint": "تظهر في الشجرة والمخططات."
+    },
+    "dates": {
+      "group": "التواريخ",
+      "style": "شكل التاريخ",
+      "styles": {
+        "auto": "مختصر، كما تكتبه لغتي",
+        "long": "اسم الشهر كاملًا",
+        "day-first": "أرقام، اليوم أولًا",
+        "month-first": "أرقام، الشهر أولًا",
+        "iso": "أرقام، السنة أولًا"
+      }
+    },
+    "look": {
+      "group": "الشكل",
+      "theme": "فاتح أو داكن",
+      "themes": {
+        "system": "مثل هذا الجهاز",
+        "light": "فاتح",
+        "dark": "داكن"
+      },
+      "accent": "اللون المميز",
+      "accentReset": "استخدام الأصلي",
+      "compact": "قوائم مضغوطة",
+      "compactHint": "صفوف أكثر على الشاشة بمسافات أقل."
+    },
+    "menu": {
+      "group": "الصفحات في القائمة",
+      "description": "أخفِ الصفحات التي لا تستخدمها أو اجعل بعضها بخط غامق. تظهر الصفحات المميزة بنجمة في المفضلة. تبقى الصفحة المخفية متاحة من عنوانها ومن البحث.",
+      "star": "تمييز {name} بنجمة",
+      "inMenu": "{name} في القائمة",
+      "states": {
+        "normal": "ظاهرة",
+        "bold": "بخط غامق",
+        "hidden": "مخفية"
+      },
+      "top": "أعلى القائمة",
+      "other": "صفحات أخرى"
+    },
+    "arabic": {
+      "calendar": "عرض التواريخ بالتقويم",
+      "calendarHint": "للتواريخ التي فيها شهر. لا تتغير التواريخ المسجلة.",
+      "lifeYears": "سنتا الميلاد والوفاة",
+      "lifeYearsHint": "بجانب الأسماء في القوائم والشجرة والمخططات والتقارير.",
+      "namesGroup": "أسماء الأحداث والحقائق",
+      "arabicTypes": "بالعربية دائمًا",
+      "arabicTypesHint": "تُكتب الأنواع مثل الميلاد والدفن وعقد الزواج بالعربية أيًا كانت لغة التطبيق."
+    },
+    "print": {
+      "pageGroup": "الورق",
+      "pageGroupHint": "ما يبدأ به كل تقرير أو كتاب أو مخطط جديد. يمكنك تغيير كل واحد منها لاحقًا.",
+      "paper": "حجم الورق",
+      "papers": {
+        "a4": "A4",
+        "letter": "Letter أمريكي",
+        "legal": "Legal أمريكي"
+      },
+      "reportsGroup": "التقارير والكتب",
+      "orientation": "اتجاه الصفحة",
+      "orientations": {
+        "portrait": "عمودي",
+        "landscape": "أفقي"
+      },
+      "margin": "الهامش",
+      "marginHint": "من 24 إلى 96 بكسل؛ 96 تساوي بوصة (2.5 سم).",
+      "background": "الخلفية",
+      "backgrounds": {
+        "none": "أبيض",
+        "soft": "رمادي ناعم",
+        "sepia": "ورق قديم"
+      },
+      "chartsGroup": "المخططات",
+      "chartTheme": "تكون المخططات",
+      "chartThemeHint": "للمخططات التي سمتها تلقائية.",
+      "chartThemes": {
+        "auto": "مثل التطبيق",
+        "light": "فاتحة دائمًا",
+        "dark": "داكنة دائمًا"
+      }
+    },
+    "mapsMedia": {
+      "mapsGroup": "الخرائط",
+      "style": "شكل الخريطة",
+      "styles": {
+        "auto": "حسب الوضع الفاتح أو الداكن",
+        "positron": "فاتح",
+        "voyager": "ملوّن",
+        "dark": "داكن"
+      },
+      "labels": "أسماء الأماكن على الخريطة",
+      "clustering": "تجميع الدبابيس المتقاربة",
+      "clusteringHint": "في الخرائط التي فيها 60 دبوسًا أو أكثر.",
+      "zoom": "تقريب المكان الواحد",
+      "zoomHint": "1 يعرض العالم و18 يعرض شارعًا.",
+      "batch": "أماكن يُبحث عنها دفعة واحدة",
+      "batchHint": "عند البحث عن إحداثيات أماكن كثيرة. تسمح خدمة الخرائط بطلب واحد في الثانية.",
+      "slideshowGroup": "عرض الشرائح",
+      "slideshowHint": "كيف يبدأ عرض الشرائح الجديد.",
+      "interval": "مدة كل صورة",
+      "seconds": "ثانية",
+      "show": "العرض",
+      "kinds": {
+        "all": "كل شيء",
+        "MediaPicture": "الصور",
+        "MediaPDF": "ملفات PDF",
+        "MediaURL": "روابط الويب",
+        "MediaAudio": "الصوتيات",
+        "MediaVideo": "الفيديو"
+      },
+      "fit": "حجم الصورة",
+      "fits": {
+        "contain": "الصورة كاملة",
+        "cover": "ملء الشاشة",
+        "actual": "الحجم الفعلي"
+      },
+      "background": "الخلفية",
+      "backgrounds": {
+        "dark": "داكنة",
+        "light": "فاتحة",
+        "soft": "ناعمة"
+      },
+      "captions": "إظهار التعليقات",
+      "details": "إظهار التواريخ والأشخاص المرتبطين",
+      "loop": "البدء من جديد عند النهاية",
+      "shuffle": "ترتيب عشوائي"
+    },
+    "offline": {
+      "group": "البحث عن الأماكن دون إنترنت",
+      "description": "يمكن حفظ قوائم أسماء الأماكن في هذا المتصفح. تأتي من خادم تديره أنت أو جمعيتك؛ ومن دونه يستخدم البحث الإنترنت.",
+      "server": "عنوان الخادم",
+      "regions": {
+        "africa": "أفريقيا",
+        "asia": "آسيا",
+        "europe": "أوروبا",
+        "north-america": "أمريكا الشمالية",
+        "south-america": "أمريكا الجنوبية",
+        "oceania": "أوقيانوسيا"
+      },
+      "size": "{size} م.ب",
+      "installed": "في هذا المتصفح، {size} م.ب",
+      "download": "تنزيل",
+      "downloading": "جارٍ التنزيل…",
+      "downloadFailed": "تعذّر تنزيل هذه القائمة. تحقق من عنوان الخادم.",
+      "loadFailed": "تعذّرت قراءة القوائم المحفوظة.",
+      "removeTitle": "إزالة أسماء الأماكن",
+      "removeConfirm": "هل تريد إزالة أسماء أماكن {name} من هذا المتصفح؟ لن تتأثر شجرة عائلتك."
+    },
+    "sharing": {
+      "screenGroup": "على هذه الشاشة",
+      "showPrivate": "إظهار الأشخاص الخاصين في الشجرة",
+      "showPrivateHint": "وكأقارب في صفحة الشخص أيضًا. تبقى المخططات والملفات المصدّرة من دونهم.",
+      "shareGroup": "فيما تشاركه",
+      "shareGroupHint": "لملفات GEDCOM وتقارير القوائم. للموقع خياره الخاص عند نشره.",
+      "living": "الأحياء",
+      "livingChoices": {
+        "include": "تضمينهم بالكامل",
+        "names": "الأسماء فقط دون تواريخ",
+        "omit": "استبعادهم"
+      },
+      "threshold": "يُعدّ حيًا حتى",
+      "thresholdHint": "سنوات بعد الميلاد إذا لم تُسجل وفاة.",
+      "omitPrivate": "استبعاد السجلات الخاصة من تقارير القوائم",
+      "omitPrivateHint": "لا تحتوي ملفات GEDCOM عليها أبدًا.",
+      "filesGroup": "الملفات",
+      "csv": "فاصل ملف الجدول (CSV)",
+      "csvHint": "اختر الفاصلة المنقوطة إذا وضع Excel كل شيء في عمود واحد.",
+      "gedcomProblems": "ملف GEDCOM فيه مشكلات",
+      "gedcomProblemsHint": "ما يحدث عند استيراده.",
+      "gedcomModes": {
+        "review": "استيراده ما لم يكن تالفًا",
+        "lenient": "استيراد ما يمكن قراءته",
+        "strict": "رفضه"
+      },
+      "gedcomText": "ترميز نص GEDCOM",
+      "gedcomTextHint": "غيّره فقط إذا ظهرت الأسماء بحروف خاطئة."
+    },
+    "checks": {
+      "group": "البحث عن هذه الأخطاء",
+      "description": "تُستخدم في صفحة فحص المعقولية وتقريرها.",
+      "open": "تشغيل الفحص",
+      "rules": {
+        "death-before-birth": "توفي قبل أن يولد",
+        "lifespan-over-120": "عمر أطول من المعقول",
+        "birth-year-suspicious": "ولد قبل سنة 1000",
+        "marriage-too-young": "تزوج صغيرًا جدًا",
+        "parent-too-young": "والد صغير جدًا",
+        "parent-too-old": "والد كبير جدًا",
+        "child-after-parent-death": "طفل ولد بعد وفاة أحد والديه",
+        "event-outside-lifespan": "حدث قبل الميلاد أو بعد الوفاة",
+        "birth-order-mismatch": "ترتيب الأبناء يخالف تواريخ ميلادهم"
+      },
+      "limits": {
+        "maxLifespan": "أطول عمر",
+        "minMarriageAge": "أصغر سن للزواج",
+        "minParentAge": "أصغر سن عند ميلاد طفل",
+        "maxParentAge": "أكبر سن عند ميلاد طفل"
+      }
+    },
+    "connections": {
+      "webGroup": "البحث في الويب",
+      "webGroupHint": "أول موقع تبحث فيه صفحة البحث في الويب.",
+      "site": "البحث في",
+      "anotherSite": "موقع آخر",
+      "address": "عنوان البحث",
+      "addressHint": "اكتب {first} أو {last} أو {name} أو {year} في مواضعها؛ وستحل بيانات الشخص محلها.",
+      "newTab": "فتح النتائج في علامة تبويب جديدة",
+      "familySearchHint": "ما تبدأ به صفحة FamilySearch.",
+      "task": "نوع المهمة",
+      "tasks": {
+        "match-review": "مطابقة الأشخاص",
+        "record-match-review": "مطابقة السجلات",
+        "picture-review": "الصور",
+        "ordinance-review": "المراسيم",
+        "sync-review": "فروق للنسخ"
+      },
+      "people": "الأشخاص المعروضون",
+      "peopleChoices": {
+        "all": "الجميع",
+        "unmatched": "غير المطابقين بعد",
+        "matched": "المطابقون"
+      }
     }
   },
   "smartScopes": {
@@ -3985,7 +4780,7 @@
     "dueDate": "تاريخ الاستحقاق",
     "duplicateRisk": "خطر التكرار",
     "id": "رقم العائلة",
-    "label": "ملف الترتيب",
+    "label": "ترتيب حسب",
     "marriageDate": "تاريخ الزواج",
     "missingDateLabel": "التواريخ المفقودة",
     "ordinance": "المرسوم",
@@ -4007,7 +4802,8 @@
     "title": "العنوان",
     "type": "النوع",
     "typeAndDate": "النوع والتاريخ",
-    "typeName": "اسم النوع"
+    "typeName": "اسم النوع",
+    "upcoming": "الأقرب"
   },
   "sourcePicker": {
     "cite": "استشهاد",
@@ -4092,7 +4888,14 @@
     "topSurnames": "أكثر ألقاب العائلة",
     "totalPersons": "إجمالي الأشخاص",
     "withDeathDate": "لديهم تاريخ وفاة",
-    "years": "{count} سنة",
+    "years": {
+      "zero": "{count} سنة",
+      "one": "سنة",
+      "two": "سنتان",
+      "few": "{count} سنوات",
+      "many": "{count} سنة",
+      "other": "{count} سنة"
+    },
     "centuryLabel": "القرن {century}",
     "basisWithReason": "{basis} — {reason}",
     "coverage": "التغطية",
@@ -4134,17 +4937,92 @@
     "title": "تعيين صلات جهات الاتصال"
   },
   "changeLogPage": {
-    "recordMissing": "لم يعد هذا السجل موجودًا",
+    "recordMissing": "لم يعد في هذه الشجرة",
     "revealObject": "إظهار العنصر",
-    "toggleDetails": "إظهار أو إخفاء تفاصيل تغييرات {name}"
+    "toggleDetails": "إظهار أو إخفاء تفاصيل تغييرات {name}",
+    "count": {
+      "zero": "لا تغييرات ({formatted})",
+      "one": "تغيير واحد ({formatted})",
+      "two": "تغييران ({formatted})",
+      "few": "{formatted} تغييرات",
+      "many": "{formatted} تغييرًا",
+      "other": "{formatted} تغيير"
+    },
+    "recordType": "نوع السجل",
+    "changeKind": "ما الذي حدث",
+    "kind": {
+      "Add": "أُضيف",
+      "Change": "تغيّر",
+      "Delete": "حُذف",
+      "ResolvedConflict": "حُلّ تعارض"
+    },
+    "search": "البحث بالاسم أو المؤلف",
+    "more": "إجراءات أخرى",
+    "unknownDate": "بلا تاريخ",
+    "unnamed": "{type} بلا اسم",
+    "noDetails": "لم تُسجَّل تفاصيل.",
+    "showMore": "عرض المزيد ({shown} من {total})",
+    "empty": {
+      "title": "لا تغييرات بعد",
+      "body": "يُدرج هنا كل تعديل تجريه على هذه الشجرة.",
+      "filteredTitle": "لا توجد تغييرات مطابقة",
+      "clear": "مسح البحث وعوامل التصفية"
+    },
+    "purge": {
+      "open": "حذف الإدخالات القديمة…",
+      "title": "حذف الإدخالات القديمة",
+      "hint": "يُختصر السجل فقط، ولا تتغير شجرتك.",
+      "older": "أقدم من {period}",
+      "deleted": "عن سجلات لم تعد موجودة",
+      "period": {
+        "hour": "ساعة",
+        "day": "يوم",
+        "week": "أسبوع",
+        "month": "شهر",
+        "year": "سنة"
+      },
+      "confirmOlder": "حذف إدخالات السجل الأقدم من {period}؟ لا يمكن التراجع عن ذلك.",
+      "confirmDeleted": "حذف إدخالات السجل عن سجلات لم تعد موجودة؟ لا يمكن التراجع عن ذلك.",
+      "done": {
+        "zero": "لم يُحذف أي إدخال ({formatted})",
+        "one": "حُذف إدخال واحد ({formatted})",
+        "two": "حُذف إدخالان ({formatted})",
+        "few": "حُذفت {formatted} إدخالات",
+        "many": "حُذف {formatted} إدخالًا",
+        "other": "حُذف {formatted} إدخال"
+      }
+    },
+    "added": "أُضيف: {name}",
+    "deleted": "حُذف: {name}",
+    "changed": "تغيّر: {name}",
+    "addedValue": "أُضيف {field}: «{value}»",
+    "deletedValue": "حُذف {field}: «{value}»",
+    "setValue": "{field}: أصبح «{value}»",
+    "clearedValue": "{field}: مُسح (كان «{value}»)",
+    "changedValue": "{field}: تغيّر من «{from}» إلى «{to}»",
+    "conflictResolved": "{field}: حُلّ التعارض"
   },
   "dictation": {
     "start": "إملاء صوتي",
     "stop": "إيقاف الإملاء"
   },
   "statisticMaps": {
-    "aggregatePopup": "{place}: {value} ({count} عينات)",
-    "averageSamples": "متوسط {count} قيم في هذا المكان",
+    "aggregatePopup": {
+      "zero": "{place}: {value} ({count} عينة)",
+      "one": "{place}: {value} (عينة واحدة)",
+      "two": "{place}: {value} (عينتان)",
+      "few": "{place}: {value} ({count} عينات)",
+      "many": "{place}: {value} ({count} عينة)",
+      "other": "{place}: {value} ({count} عينة)"
+    },
+    "averageSamples": {
+      "zero": "متوسط {count} قيمة في هذا المكان",
+      "one": "متوسط قيمة واحدة في هذا المكان",
+      "two": "متوسط قيمتين في هذا المكان",
+      "few": "متوسط {count} قيم في هذا المكان",
+      "many": "متوسط {count} قيمة في هذا المكان",
+      "other": "متوسط {count} قيمة في هذا المكان"
+    },
     "hoveredPlace": "المكان المشار إليه",
     "legend": {
       "valuesAtPlace": "القيم في هذا المكان"
@@ -4313,17 +5191,28 @@
       "analyzing": "جارٍ تحليل شجرتك…",
       "cancel": "إلغاء",
       "count": {
-        "one": "مهمة {count} للإنشاء",
-        "other": "{count} مهام للإنشاء",
-        "zero": "لا شيء لإنشائه"
+        "zero": "لا شيء لإنشائه",
+        "one": "مهمة واحدة للإنشاء",
+        "two": "مهمتان للإنشاء",
+        "few": "{count} مهام للإنشاء",
+        "many": "{count} مهمة للإنشاء",
+        "other": "{count} مهمة للإنشاء"
       },
       "create": {
-        "one": "إنشاء مهمة {count}",
-        "other": "إنشاء {count} مهام"
+        "zero": "إنشاء {count} مهمة",
+        "one": "إنشاء مهمة واحدة",
+        "two": "إنشاء مهمتين",
+        "few": "إنشاء {count} مهام",
+        "many": "إنشاء {count} مهمة",
+        "other": "إنشاء {count} مهمة"
       },
       "created": {
-        "one": "تم إنشاء مهمة {count}.",
-        "other": "تم إنشاء {count} مهام."
+        "zero": "تم إنشاء {count} مهمة.",
+        "one": "تم إنشاء مهمة واحدة.",
+        "two": "تم إنشاء مهمتين.",
+        "few": "تم إنشاء {count} مهام.",
+        "many": "تم إنشاء {count} مهمة.",
+        "other": "تم إنشاء {count} مهمة."
       },
       "creating": "جارٍ الإنشاء…",
       "emptyAll": "لم يتم العثور على أي اقتراحات مفتوحة في شجرة العائلة هذه.",
@@ -4575,27 +5464,27 @@
       "listTitle": "لا توجد تسميات بعد",
       "title": "لا توجد تسميات بعد"
     },
-    "assignedRecords": "السجلات المعيَّنة",
+    "assignedRecords": "مستخدمة في",
     "assignmentCount": {
-      "zero": "بلا تعيينات",
-      "one": "تعيين واحد",
-      "two": "تعيينان",
-      "few": "{count} تعيينات",
-      "many": "{count} تعييناً",
-      "other": "{count} تعيين"
+      "zero": "غير مستخدمة",
+      "one": "في سجل واحد",
+      "two": "في سجلين",
+      "few": "في {count} سجلات",
+      "many": "في {count} سجلًا",
+      "other": "في {count} سجل"
     },
     "deleteConfirm": "حذف هذه التسمية؟",
     "deleteTitle": "حذف التسمية",
     "deleteWithAssignmentsConfirm": {
-      "zero": "حذف هذه التسمية؟",
-      "one": "حذف هذه التسمية وإزالة تعيين واحد لها؟",
-      "two": "حذف هذه التسمية وإزالة تعيينين لها؟",
-      "few": "حذف هذه التسمية وإزالة {count} تعيينات لها؟",
-      "many": "حذف هذه التسمية وإزالة {count} تعييناً لها؟",
-      "other": "حذف هذه التسمية وإزالة {count} تعيين لها؟"
+      "zero": "هل تريد حذف هذه التسمية؟",
+      "one": "هل تريد حذف هذه التسمية؟ ستُزال من سجل واحد.",
+      "two": "هل تريد حذف هذه التسمية؟ ستُزال من سجلين.",
+      "few": "هل تريد حذف هذه التسمية؟ ستُزال من {count} سجلات.",
+      "many": "هل تريد حذف هذه التسمية؟ ستُزال من {count} سجلًا.",
+      "other": "هل تريد حذف هذه التسمية؟ ستُزال من {count} سجل."
     },
     "newName": "تسمية جديدة",
-    "noAssignments": "لا توجد سجلات تستخدم هذه التسمية حالياً.",
+    "noAssignments": "لا شيء يحمل هذه التسمية بعد. أضفها من صفحة شخص أو عائلة أو مكان أو مصدر.",
     "searchPlaceholder": "ابحث في التسميات...",
     "unlockBeforeDelete": "ألغِ قفل هذه التسمية قبل الحذف."
   },
@@ -4642,11 +5531,22 @@
     "memberSelectLabel": "عضو المجموعة",
     "membersHeading": "الأعضاء · {count}",
     "newName": "مجموعة جديدة",
-    "noMembers": "لا يوجد أعضاء.",
+    "noMembers": "لا أحد بعد. أضف أشخاصًا من الأعلى.",
     "removeNow": "إزالة الآن",
     "searchPlaceholder": "ابحث في المجموعات...",
     "unlockBeforeDelete": "ألغِ قفل هذه المجموعة قبل الحذف.",
-    "unlockBeforeEditMembers": "ألغِ قفل هذه المجموعة قبل تعديل الأعضاء."
+    "unlockBeforeEditMembers": "ألغِ قفل هذه المجموعة قبل تعديل الأعضاء.",
+    "members": "أشخاص هذه المجموعة",
+    "addPerson": "إضافة شخص",
+    "removePerson": "إخراج {name} من المجموعة",
+    "memberCount": {
+      "zero": "لا أحد",
+      "one": "شخص واحد",
+      "two": "شخصان",
+      "few": "{count} أشخاص",
+      "many": "{count} شخصًا",
+      "other": "{count} شخص"
+    }
   },
   "tribalAffiliations": {
     "empty": {
@@ -4660,10 +5560,10 @@
       "title": "لا توجد انتماءات قبلية بعد"
     },
     "affiliation": "الانتماء",
-    "createAndSave": "إنشاء وحفظ",
+    "createAndSave": "حفظ كانتماء",
     "deleteConfirm": "حذف هذا الانتماء القبلي وعضوياته؟",
     "deleteTitle": "حذف الانتماء القبلي",
-    "derivedBadge": "مشتق من حقائق مستوردة",
+    "derivedBadge": "وُجد في حقائق الأشخاص. احفظه لإضافة التفاصيل.",
     "field": {
       "arabicName": "الاسم العربي",
       "confidence": "درجة الثقة",
@@ -4673,7 +5573,7 @@
     },
     "fromDate": "من",
     "fromDateLabel": "تاريخ بداية العضوية",
-    "importSeed": "استيراد القبائل العراقية",
+    "importSeed": "إضافة قائمة العشائر العراقية",
     "importedFactBadge": "حقيقة مستوردة",
     "materializedNote": "أُنشئ من قيم حقائق الأشخاص المستوردة.",
     "membersHeading": "الأعضاء · {count}",
@@ -4699,7 +5599,7 @@
       "other": "{level} · {count} عضو · حقيقة مستوردة"
     },
     "searchPlaceholder": "ابحث في الانتماءات القبلية...",
-    "seedAlreadyImported": "القبائل العراقية مستوردة مسبقاً",
+    "seedAlreadyImported": "قائمة العشائر العراقية موجودة بالفعل",
     "seedImported": {
       "zero": "لم تُستورد أي انتماءات من القبائل العراقية",
       "one": "استُورد انتماء واحد من القبائل العراقية",
@@ -4726,7 +5626,11 @@
       "family-tradition": "رواية عائلية",
       "documented": "موثَّق",
       "conflicting": "متعارض"
-    }
+    },
+    "fromFacts": "من الحقائق",
+    "members": "الأشخاص",
+    "memberDetails": "الدور ودرجة اليقين والتواريخ",
+    "saveMember": "حفظ هذه التفاصيل"
   },
   "mapCoverage": {
     "chipHint": "ابحث عن إحداثيات الأماكن التي لا إحداثيات لها. يُعرض كل تطابق للمراجعة قبل حفظ أي شيء.",
@@ -4759,8 +5663,8 @@
   },
   "placeSelector": {
     "clearCoordinates": "مسح الإحداثيات",
-    "coordinatesMissing": "بلا إحداثيات بعد — انقر على الخريطة أدناه لوضع دبوس، أو استخدم «البحث عن المكان».",
-    "coordinatesSet": "الإحداثيات محددة: {coordinates} — اسحب الدبوس على الخريطة أو عدّل الأرقام لتصحيحها.",
+    "coordinatesMissing": "ليس على الخريطة بعد. اضغط على الخريطة لوضع دبوس، أو ابحث بالاسم.",
+    "coordinatesSet": "{coordinates}. اسحب الدبوس أو عدّل الأرقام لنقله.",
     "createPlace": "إنشاء مكان",
     "detailsToggle": "المحلة والإقليم والدولة",
     "existingHeading": "الأماكن الموجودة في هذه الشجرة",
@@ -4806,5 +5710,811 @@
     "useExisting": "استخدام هذا المكان",
     "usingExisting": "سيُستخدم المكان الموجود المحدد أدناه.",
     "willCreate": "لم يُحدد أي مكان — سيُنشأ «{name}»."
+  },
+  "dates": {
+    "hijriMonths": {
+      "1": "محرم",
+      "2": "صفر",
+      "3": "ربيع الأول",
+      "4": "ربيع الآخر",
+      "5": "جمادى الأولى",
+      "6": "جمادى الآخرة",
+      "7": "رجب",
+      "8": "شعبان",
+      "9": "رمضان",
+      "10": "شوال",
+      "11": "ذو القعدة",
+      "12": "ذو الحجة"
+    },
+    "hijriDay": "{day} {month} {year} هـ",
+    "hijriMonth": "{month} {year} هـ",
+    "hijriYear": "{year} هـ",
+    "gregorian": "{date} م",
+    "approximate": "≈ {date}",
+    "both": "{recorded} ({converted})",
+    "between": "بين {from} و{to}",
+    "fromTo": "من {from} إلى {to}",
+    "since": "منذ {date}",
+    "until": "حتى {date}",
+    "about": "حوالي {date}",
+    "calculated": "{date} (محسوب)",
+    "estimated": "{date} (تقديري)",
+    "before": "قبل {date}",
+    "after": "بعد {date}"
+  },
+  "profile": {
+    "son": "ابن",
+    "daughter": "ابنة",
+    "brother": "أخ",
+    "sister": "أخت",
+    "addRelative": "إضافة قريب",
+    "add": {
+      "father": "إضافة الأب",
+      "mother": "إضافة الأم",
+      "partner": "إضافة زوج أو زوجة",
+      "son": "إضافة ابن",
+      "daughter": "إضافة ابنة",
+      "brother": "إضافة أخ",
+      "sister": "إضافة أخت"
+    },
+    "noFamily": "لا يوجد أقارب مسجلون بعد.",
+    "fatherUnknown": "الأب غير مسجل",
+    "motherUnknown": "الأم غير مسجلة",
+    "married": "الزواج {date}",
+    "children": {
+      "zero": "لا أبناء",
+      "one": "ابن واحد",
+      "two": "ابنان",
+      "few": "{count} أبناء",
+      "many": "{count} ابنًا",
+      "other": "{count} ابن"
+    },
+    "siblings": {
+      "zero": "لا إخوة",
+      "one": "أخ أو أخت",
+      "two": "اثنان من الإخوة",
+      "few": "{count} إخوة",
+      "many": "{count} أخًا وأختًا",
+      "other": "{count} من الإخوة"
+    },
+    "timeline": "مسيرة الحياة",
+    "details": "تفاصيل",
+    "group": "مجموعة",
+    "allMedia": {
+      "zero": "فتح المعرض",
+      "one": "فتح المعرض",
+      "two": "عرض الاثنين",
+      "few": "عرض الكل ({count})",
+      "many": "عرض الكل ({count})",
+      "other": "عرض الكل ({count})"
+    },
+    "born": "الميلاد {date}",
+    "died": "الوفاة {date}",
+    "deceased": "متوفى",
+    "noDates": "لا يوجد تاريخ ميلاد أو وفاة مسجل",
+    "addKind": {
+      "event": "حدث",
+      "fact": "حقيقة",
+      "note": "ملاحظة",
+      "source": "مصدر",
+      "media": "صورة أو ملف",
+      "name": "اسم آخر"
+    },
+    "hidden": "سجل خاص مخفي",
+    "marriedOn": "تزوجا {date}",
+    "marriedUndated": "متزوجان"
+  },
+  "datePicker": {
+    "title": "اختر التاريخ",
+    "placeholder": "اختر التاريخ",
+    "qualifier": "الدقة",
+    "era": "الحقبة",
+    "eraAd": "م",
+    "eraBc": "ق.م",
+    "rangeStart": "البداية…",
+    "rangeEnd": "النهاية…",
+    "and": "و",
+    "to": "إلى",
+    "typeDate": "اكتب التاريخ",
+    "typePlaceholder": "1961 أو 12 رمضان 1380 هـ",
+    "readsAs": "يُقرأ: {date}",
+    "hijriOffer": "هل هذا تاريخ هجري؟ غيّره إلى {date}",
+    "phrase": "التفسير",
+    "phrasePlaceholder": "النص الأصلي، مثل: من سجل التعداد",
+    "calendar": "التقويم",
+    "gregorian": "ميلادي",
+    "hijri": "هجري",
+    "previousMonth": "الشهر السابق",
+    "nextMonth": "الشهر التالي",
+    "month": "الشهر",
+    "year": "السنة",
+    "wholeMonth": "الشهر كاملاً",
+    "wholeYear": "السنة كاملة",
+    "today": "اليوم",
+    "clear": "مسح",
+    "done": "تم",
+    "prefix": {
+      "EXACT": "بالضبط",
+      "ABT": "حوالي (ABT)",
+      "CAL": "محسوب (CAL)",
+      "EST": "تقديري (EST)",
+      "BEF": "قبل (BEF)",
+      "AFT": "بعد (AFT)",
+      "BET": "بين (BET … AND)",
+      "FROM": "من (FROM … TO)",
+      "INT": "مفسَّر (INT)"
+    }
+  },
+  "canvas": {
+    "percent": "{value}٪",
+    "born": "و. {year}",
+    "died": "ت. {year}",
+    "generation": {
+      "own": "الجيل نفسه",
+      "ancestor1": "الوالدان",
+      "ancestor2": "الأجداد",
+      "ancestor3": "آباء الأجداد",
+      "ancestorN": "الأسلاف، الجيل {value}",
+      "descendant1": "الأبناء",
+      "descendant2": "الأحفاد",
+      "descendant3": "أبناء الأحفاد",
+      "descendantN": "الذرية، الجيل {value}"
+    }
+  },
+  "record": {
+    "type": {
+      "Record": "سجل",
+      "Person": "شخص",
+      "Family": "عائلة",
+      "PersonEvent": "حدث",
+      "FamilyEvent": "حدث عائلي",
+      "Event": "حدث",
+      "PersonFact": "معلومة",
+      "AdditionalName": "اسم إضافي",
+      "Place": "مكان",
+      "PlaceDetail": "تفصيل مكان",
+      "Source": "مصدر",
+      "SourceRepository": "مستودع مصادر",
+      "SourceRelation": "استشهاد بمصدر",
+      "ChildRelation": "صلة ابن",
+      "AssociateRelation": "شخص مرتبط",
+      "MediaRelation": "صلة وسائط",
+      "MediaPicture": "صورة",
+      "MediaPDF": "ملف PDF",
+      "MediaURL": "رابط ويب",
+      "MediaAudio": "تسجيل صوتي",
+      "MediaVideo": "فيديو",
+      "Note": "ملاحظة",
+      "Story": "قصة",
+      "StorySection": "قسم من قصة",
+      "ToDo": "مهمة",
+      "Label": "وسم",
+      "LabelRelation": "صلة وسم",
+      "PersonGroup": "مجموعة",
+      "Coordinate": "إحداثيات",
+      "DNATestResult": "نتيجة حمض نووي",
+      "ResearchAssistantQuestionInfo": "سؤال بحث"
+    },
+    "field": {
+      "firstName": "الاسم الأول",
+      "nameMiddle": "الاسم الأوسط",
+      "lastName": "اسم العائلة",
+      "namePrefix": "اللقب",
+      "nameSuffix": "اللاحقة",
+      "name": "الاسم",
+      "gender": "الجنس",
+      "birthDate": "تاريخ الميلاد",
+      "deathDate": "تاريخ الوفاة",
+      "marriageDate": "تاريخ الزواج",
+      "date": "التاريخ",
+      "place": "المكان",
+      "country": "البلد",
+      "state": "الولاية",
+      "county": "المقاطعة",
+      "province": "المحافظة",
+      "region": "المنطقة",
+      "coordinate": "الإحداثيات",
+      "type": "النوع",
+      "description": "الوصف",
+      "value": "القيمة",
+      "cause": "السبب",
+      "title": "العنوان",
+      "text": "النص",
+      "author": "المؤلف",
+      "man": "الزوج أو الأب",
+      "woman": "الزوجة أو الأم",
+      "child": "الابن أو الابنة",
+      "family": "العائلة",
+      "person": "الشخص",
+      "source": "المصدر",
+      "media": "الوسائط",
+      "record": "السجل",
+      "isPrivate": "خاص",
+      "isDeceased": "متوفى",
+      "isBookmarked": "في الإشارات المرجعية",
+      "district": "المنطقة",
+      "department": "الدائرة",
+      "borough": "الحي الإداري",
+      "parish": "الأبرشية",
+      "territory": "الإقليم",
+      "municipality": "البلدية",
+      "prefecture": "الولاية"
+    },
+    "changedData": "بيانات متغيرة"
+  },
+  "backupPage": {
+    "records": {
+      "zero": "لا سجلات ({formatted})",
+      "one": "سجل واحد ({formatted})",
+      "two": "سجلان ({formatted})",
+      "few": "{formatted} سجلات",
+      "many": "{formatted} سجلًا",
+      "other": "{formatted} سجل"
+    },
+    "fileTitle": "ملف النسخة الاحتياطية",
+    "fileBody": "ملف واحد يضم شجرتك كاملة: {records} وكل الصور. احفظه في مكان غير هذا المتصفح.",
+    "fileEmpty": "لا توجد شجرة مفتوحة. ما زال بإمكانك استعادة شجرة من ملف نسخة احتياطية.",
+    "download": "تنزيل نسخة احتياطية",
+    "downloaded": "نُزّلت النسخة الاحتياطية",
+    "restoreFile": "الاستعادة من ملف…",
+    "restoreHint": "عند استعادة ملف تختار إضافته كشجرة جديدة أو دمجه أو استبدال الشجرة المفتوحة به.",
+    "restored": "استُعيدت النسخة الاحتياطية",
+    "autoTitle": "النسخ الاحتياطي التلقائي",
+    "autoBody": "تُحفظ في هذا المتصفح لتتمكن من الرجوع بعد خطأ. لا تشمل الصور.",
+    "interval": "عدد المرات",
+    "intervalOff": "متوقف",
+    "everyMinutes": {
+      "zero": "كل {formatted} دقيقة",
+      "one": "كل {formatted} دقيقة",
+      "two": "كل {formatted} دقيقتين",
+      "few": "كل {formatted} دقائق",
+      "many": "كل {formatted} دقيقة",
+      "other": "كل {formatted} دقيقة"
+    },
+    "everyHours": {
+      "zero": "كل {formatted} ساعة",
+      "one": "كل {formatted} ساعة",
+      "two": "كل {formatted} ساعة",
+      "few": "كل {formatted} ساعات",
+      "many": "كل {formatted} ساعة",
+      "other": "كل {formatted} ساعة"
+    },
+    "keep": "العدد المحتفظ به",
+    "onSave": "النسخ أيضًا كلما حفظتُ تغييرًا",
+    "now": "النسخ الآن",
+    "saved": "حُفظت النسخة في هذا المتصفح",
+    "none": "لا نسخ تلقائية بعد.",
+    "clear": "حذف الكل",
+    "clearConfirmTitle": "حذف كل النسخ التلقائية؟",
+    "clearConfirm": "تبقى شجرتك كما هي، لكن لن تتمكن من الرجوع إلى حالة سابقة.",
+    "deleteConfirmTitle": "حذف هذه النسخة؟",
+    "deleteConfirm": "ستُحذف النسخة المأخوذة في {date}.",
+    "restore": "الرجوع إليها",
+    "restoreConfirmTitle": "الرجوع إلى هذه النسخة؟",
+    "restoreConfirm": "تعود شجرتك إلى ما كانت عليه في {date}. تُحفظ حالتها الآن أولًا كي تتمكن من التراجع.",
+    "wentBack": "عادت شجرتك إلى {date}",
+    "reason": {
+      "manual": "أنشأتها أنت",
+      "scheduled": "تلقائية",
+      "save": "بعد تغيير",
+      "before-restore": "قبل الرجوع",
+      "before-remove": "قبل إزالة أشخاص"
+    },
+    "trees": {
+      "title": "أشجارك",
+      "body": "كل الأشجار المحفوظة في هذا المتصفح. نزّل واحدة لمشاركتها أو حفظها.",
+      "open": "مفتوحة الآن",
+      "download": "تنزيل «{name}»",
+      "saveCopy": "حفظ نسخة من الشجرة المفتوحة…",
+      "copyPrompt": "اسم النسخة",
+      "copySaved": "حُفظت باسم «{name}»"
+    }
+  },
+  "treeOptions": {
+    "title": "خيارات العرض",
+    "reset": "استعادة الإعدادات الافتراضية",
+    "off": "متوقف",
+    "degrees": "{value}°",
+    "group": {
+      "people": "الأشخاص",
+      "information": "ما يظهر مع كل شخص",
+      "generations": "الأجيال",
+      "layout": "التخطيط والمسافات",
+      "bands": "أشرطة الأجيال",
+      "connections": "الخطوط",
+      "background": "الخلفية",
+      "camera": "الكاميرا والإضاءة",
+      "movement": "الحركة"
+    },
+    "personStyle": "الشكل",
+    "personImageStyle": "الصور",
+    "personColoringMode": "تلوين الأشخاص",
+    "personCustomColor": "اللون",
+    "childSortingMode": "ترتيب الأبناء",
+    "personWidth": "عرض الأشكال",
+    "personSaturation": "شدة اللون",
+    "highlightLivingPersons": "تمييز الأحياء",
+    "desaturatePartnerAncestors": "تخفيف ألوان عائلات الأزواج",
+    "displayLabels": "الأسماء",
+    "displayBirthDate": "سنة الميلاد",
+    "displayDeathDate": "سنة الوفاة",
+    "displayKinships": "صلة القرابة بالشخص المحوري",
+    "displayPersonGroups": "المجموعة",
+    "displayEventDescription": "وصف الحدث",
+    "displayNumberingSystem": "الرقم المرجعي",
+    "numberingSystem": "نظام الترقيم",
+    "displayNotesIcon": "رمز الملاحظات",
+    "displayMediaIcon": "رمز الوسائط",
+    "displayInfluentialIcon": "رمز الأشخاص المؤثرين",
+    "displayFamilySearchIcons": "رمز FamilySearch",
+    "displayFurtherPersonsIndicators": "تمييز من لهم أقارب آخرون",
+    "ordinancesMode": "مراسم LDS",
+    "fontSize": "حجم النص",
+    "ancestorGenerations": "الأسلاف",
+    "descendantGenerations": "الذرية",
+    "siblingGenerations": "الأعمام والأخوال",
+    "ancestorScaleStartLevel": "تصغير الأسلاف ابتداءً من الجيل",
+    "descendantScaleStartLevel": "تصغير الذرية ابتداءً من الجيل",
+    "siblingMinification": "تصغير الإخوة والأخوات",
+    "otherSiblingMinification": "تصغير الأعمام والأخوال",
+    "generationDirection": "الاتجاه",
+    "boxAlignment": "الموضع داخل الشريط",
+    "adjustParentPositions": "توسيط الوالدين فوق أبنائهم",
+    "parentsChildrenSpacing": "المسافة بين الأجيال",
+    "partnerSpacing": "المسافة بين الأزواج",
+    "branchSpacing": "المسافة بين الفروع",
+    "generationBandStyle": "الشكل",
+    "generationBandColorMode": "الألوان",
+    "generationBandCustomColor": "اللون",
+    "generationBandOpacity": "التعتيم",
+    "generationBandsFullWidth": "بعرض كامل",
+    "generationBandsShowGenerations": "اسم الجيل",
+    "generationBandsShowBirthDates": "نطاق السنوات",
+    "generationBandsSegmentByPedigree": "شريط منفصل لكل عائلة",
+    "keepLabelsVisible": "إبقاء التسميات ظاهرة أثناء التنقل",
+    "connectionColorMode": "اللون",
+    "connectionCustomColor": "لون مخصص",
+    "connectionThickness": "السماكة",
+    "flatBackgroundStyle": "النمط",
+    "flatBackgroundCustomColor": "اللون",
+    "appearanceMode": "السمة",
+    "bottomPlaneMode": "الأرضية",
+    "groundColorMode": "لون الأرضية",
+    "groundCustomColor": "لون مخصص",
+    "cameraMode": "زاوية الرؤية",
+    "lightingMode": "الإضاءة",
+    "illuminationStrength": "السطوع",
+    "shadowStrength": "شدة الظل",
+    "shadowRadius": "نعومة الظل",
+    "shadowDistance": "طول الظل",
+    "shadowAngle": "زاوية الظل",
+    "animationDuration": "مدة الحركة",
+    "liftPersonsOnMouseOver": "رفع الشخص تحت المؤشر",
+    "enlargeNameBadgesOnMouseOver": "تكبير الاسم تحت المؤشر",
+    "scrollSelectedToVisible": "إظهار الشخص المحدد",
+    "personStyles": {
+      "simplified": "بسيط",
+      "cartoon": "كرتوني",
+      "gender": "رمز الجنس",
+      "flat": "مسطّح"
+    },
+    "personImageStyles": {
+      "round": "دائرية",
+      "roundRaised": "دائرية بارزة",
+      "rectangle": "مستطيلة",
+      "rectangleRaised": "مستطيلة بارزة",
+      "none": "بدون"
+    },
+    "personColors": {
+      "byGender": "حسب الجنس",
+      "byGeneration": "حسب الجيل",
+      "byPedigree": "حسب جهة العائلة",
+      "byBirthYear": "حسب سنة الميلاد",
+      "byAge": "حسب العمر عند الوفاة",
+      "byLabel": "حسب التسمية",
+      "byPersonGroup": "حسب المجموعة",
+      "customColor": "لون واحد"
+    },
+    "childSorting": {
+      "byBirthAsc": "الأكبر أولاً",
+      "byBirthDesc": "الأصغر أولاً",
+      "byName": "حسب الاسم"
+    },
+    "numbering": {
+      "ahnentafel": "Ahnentafel",
+      "daboville": "d’Aboville",
+      "henry": "Henry",
+      "generation": "الجيل"
+    },
+    "ordinances": {
+      "none": "مخفية",
+      "icon": "رمز",
+      "color": "حلقة ملونة"
+    },
+    "directions": {
+      "topToBottom": "الأسلاف في الأعلى",
+      "bottomToTop": "الأسلاف في الأسفل",
+      "leftToRight": "الأسلاف إلى اليسار",
+      "rightToLeft": "الأسلاف إلى اليمين"
+    },
+    "alignments": {
+      "centered": "الوسط",
+      "centeredUniform": "الوسط، ارتفاع موحّد",
+      "baseline": "محاذاة حسب الاسم",
+      "leading": "الحافة العليا",
+      "leadingUniform": "الحافة العليا، ارتفاع موحّد"
+    },
+    "bandStyles": {
+      "raised": "بارز",
+      "raisedProminent": "بارز، الأقارب أعلى",
+      "flat": "مسطّح",
+      "pedestal": "منصّة",
+      "pedestalProminent": "منصّة، الأقارب أعلى",
+      "smallStairs": "درجات صغيرة",
+      "smallStairsProminent": "درجات صغيرة، الأقارب أعلى",
+      "largeStairs": "درجات كبيرة",
+      "largeStairsProminent": "درجات كبيرة، الأقارب أعلى",
+      "none": "بدون"
+    },
+    "bandColors": {
+      "calm": "هادئة",
+      "macPink": "من الليلكي إلى الأصفر",
+      "byGeneration": "لون لكل جيل",
+      "gray": "رمادي",
+      "highSaturation": "لون قوي لكل جيل",
+      "blueGradient": "درجات الأزرق",
+      "greenGradient": "درجات الأخضر",
+      "blueOrange": "من الأزرق إلى البرتقالي",
+      "magentaOrange": "من الأرجواني إلى البرتقالي",
+      "customColor": "لون واحد"
+    },
+    "lineColors": {
+      "calm": "هادئ",
+      "byGenerationLight": "حسب الجيل، فاتح",
+      "byGenerationDark": "حسب الجيل، داكن",
+      "byBlood": "حسب صلة الدم",
+      "gray": "رمادي",
+      "blackOrWhite": "أسود أو أبيض",
+      "customColor": "لون واحد"
+    },
+    "flatBackgrounds": {
+      "none": "مثل التطبيق",
+      "gray": "رمادي",
+      "blue": "أزرق",
+      "whiteSpotlight": "إضاءة بيضاء",
+      "lightBlueSpotlight": "إضاءة زرقاء فاتحة",
+      "lightOrangeSpotlight": "إضاءة برتقالية فاتحة",
+      "customColor": "لون من اختيارك",
+      "customGradient": "لون من اختيارك، متدرج",
+      "customSpotlight": "لون من اختيارك، بإضاءة"
+    },
+    "appearances": {
+      "macLight": "فاتح دائماً",
+      "app": "مثل التطبيق"
+    },
+    "grounds": {
+      "plain": "بسيطة",
+      "grid": "شبكة",
+      "smallGrid": "شبكة صغيرة",
+      "largeGrid": "شبكة كبيرة",
+      "checker": "رقعة شطرنج",
+      "smallChecker": "رقعة شطرنج صغيرة",
+      "largeChecker": "رقعة شطرنج كبيرة",
+      "dots": "نقاط",
+      "smallDots": "نقاط صغيرة",
+      "largeDots": "نقاط كبيرة",
+      "smallPlaid": "مربعات متقاطعة صغيرة",
+      "largePlaid": "مربعات متقاطعة كبيرة",
+      "smallRectangles": "مستطيلات صغيرة",
+      "largeRectangles": "مستطيلات كبيرة",
+      "wood": "خشب",
+      "concrete": "خرسانة",
+      "marble": "رخام"
+    },
+    "groundColors": {
+      "auto": "مثل التطبيق",
+      "white": "أبيض",
+      "lightGray": "رمادي فاتح",
+      "gray": "رمادي",
+      "blue": "أزرق",
+      "green": "أخضر",
+      "sand": "رملي",
+      "dark": "داكن",
+      "customColor": "لون من اختيارك"
+    },
+    "cameras": {
+      "topDown": "من الأعلى",
+      "topDownSlight": "من الأعلى مع ميل خفيف",
+      "topDownTilted": "من الأعلى مع ميل",
+      "front": "من الأمام",
+      "frontLeft": "من الأمام يساراً",
+      "frontRight": "من الأمام يميناً",
+      "topLeft": "من الأعلى يساراً",
+      "topRight": "من الأعلى يميناً",
+      "isoLeft": "من الزاوية اليسرى",
+      "isoRight": "من الزاوية اليمنى"
+    },
+    "lights": {
+      "normal": "عادية",
+      "flat": "متساوية",
+      "sunset": "غروب",
+      "blue": "أزرق فاتح",
+      "green": "أخضر فاتح",
+      "violet": "بنفسجي فاتح"
+    }
+  },
+  "vital": {
+    "bornShort": "و. {date}",
+    "diedShort": "ت. {date}"
+  },
+  "subtreePage": {
+    "people": {
+      "zero": "لا أحد ({formatted})",
+      "one": "شخص واحد ({formatted})",
+      "two": "شخصان ({formatted})",
+      "few": "{formatted} أشخاص",
+      "many": "{formatted} شخصًا",
+      "other": "{formatted} شخص"
+    },
+    "chosen": "اختير {chosen} من {total}",
+    "save": "حفظ كملف",
+    "fileSuffix": "جزء",
+    "saved": "حُفظ ملف يضم: {people}",
+    "slice": "حفظ كملف ثم إزالة",
+    "sliceConfirm": "سيُحفظ في ملف ثم يُزال من هذه الشجرة: {people}. تُحفظ نسخة في صفحة النسخ الاحتياطي.",
+    "remove": "إزالة من هذه الشجرة",
+    "removeTitle": "إزالة هؤلاء الأشخاص؟",
+    "removeConfirm": "سيُزال من هذه الشجرة: {people}، مع الأحداث والمعلومات والملاحظات. تُحفظ نسخة في صفحة النسخ الاحتياطي.",
+    "removed": "أُزيل: {people}",
+    "failed": "لم ينجح ذلك: {message}",
+    "search": "البحث عن أشخاص",
+    "show": "عرض",
+    "everyone": "الجميع",
+    "chosenOnly": "المختارون",
+    "addRelatives": "إضافة أقارب…",
+    "noMatch": "لا أحد يطابق البحث",
+    "empty": {
+      "title": "لم يُختر أحد بعد",
+      "body": "حدّد أشخاصًا في القائمة، أو أضف كل أسلاف شخص أو نسله."
+    }
+  },
+  "recordPane": {
+    "locked": "مقفل",
+    "lock": "قفل ضد التعديل",
+    "unlock": "فتح القفل",
+    "unnamed": "بلا اسم",
+    "showAll": "عرض الكل ({total})"
+  },
+  "lineages": {
+    "new": "سلالة جديدة",
+    "notSaved": "لم تُحفظ بعد",
+    "search": "البحث في السلالات",
+    "emptyTitle": "لا سلالات بعد",
+    "emptyBody": "السلالة هي شخص واحد وكل من تحدّر منه، عن طريق أي من الوالدين أو عن طريق الآباء فقط أو الأمهات فقط. وتكبر مع نمو شجرتك.",
+    "types": {
+      "all": "كلا الوالدين",
+      "patrilineal": "الآباء فقط",
+      "matrilineal": "الأمهات فقط"
+    },
+    "startsWith": "تبدأ من",
+    "through": "النسب عن طريق",
+    "descendantsOf": "ذرية {name}",
+    "people": {
+      "zero": "لا أحد",
+      "one": "شخص واحد",
+      "two": "شخصان",
+      "few": "{total} أشخاص",
+      "many": "{total} شخصًا",
+      "other": "{total} شخص"
+    },
+    "nobody": "اختر الشخص الذي تبدأ منه هذه السلالة.",
+    "first": "الجد الأول",
+    "generation": "الجيل {number}",
+    "makeGroup": "حفظ وإنشاء مجموعة أشخاص",
+    "groupDescription": "ذرية {name}",
+    "groupMade": {
+      "zero": "لا أحد في مجموعة «{name}»",
+      "one": "في مجموعة «{name}» الآن شخص واحد",
+      "two": "في مجموعة «{name}» الآن شخصان",
+      "few": "في مجموعة «{name}» الآن {count} أشخاص",
+      "many": "في مجموعة «{name}» الآن {count} شخصًا",
+      "other": "في مجموعة «{name}» الآن {count} شخص"
+    },
+    "deleteTitle": "حذف السلالة",
+    "deleteConfirm": "هل تريد حذف هذه السلالة؟ يبقى أشخاصها وأي مجموعة أُنشئت منها."
+  },
+  "plausibility": {
+    "count": {
+      "zero": "لا شيء للتحقق منه ({formatted})",
+      "one": "أمر واحد للتحقق منه ({formatted})",
+      "two": "أمران للتحقق منهما ({formatted})",
+      "few": "{formatted} أمور للتحقق منها",
+      "many": "{formatted} أمرًا للتحقق منه",
+      "other": "{formatted} أمر للتحقق منه"
+    },
+    "checking": "يجري التحقق من التواريخ والأعمار…",
+    "severityLabel": "مدى الخطورة",
+    "ruleLabel": "نوع المشكلة",
+    "severity": {
+      "high": "خطأ شبه مؤكد",
+      "medium": "غير مرجّح",
+      "low": "يستحق النظر"
+    },
+    "rule": {
+      "death-before-birth": "الوفاة قبل الميلاد",
+      "lifespan-over-120": "عمر طويل جدًا",
+      "birth-year-suspicious": "سنة ميلاد مبكرة جدًا",
+      "marriage-too-young": "زواج في سن صغيرة جدًا",
+      "parent-too-young": "والد أو والدة في سن صغيرة جدًا",
+      "parent-too-old": "والد أو والدة في سن كبيرة جدًا",
+      "child-after-parent-death": "ميلاد بعد وفاة أحد الوالدين",
+      "event-outside-lifespan": "حدث خارج سنوات العمر",
+      "birth-order-mismatch": "ترتيب الأبناء غير صحيح"
+    },
+    "message": {
+      "deathBeforeBirth": "الوفاة في {death} قبل الميلاد في {birth}.",
+      "lifespan": "عاش {age} سنة.",
+      "birthYear": "الميلاد في {birth}، وهو مبكر على غير المعتاد.",
+      "eventBeforeBirth": "يوجد حدث في {year} قبل الميلاد في {birth}.",
+      "eventAfterDeath": "يوجد حدث في {year} بعد الوفاة في {death}.",
+      "marriedYoung": "الزواج في عمر {age}.",
+      "marriedBeforeBirth": "الزواج في {year} قبل الميلاد في {birth}.",
+      "birthOrder": "الميلاد في {birth}، لكن الترتيب بعد أخ أو أخت من مواليد {sibling}.",
+      "parentAge": "كان العمر {age} عند ميلاد {child}.",
+      "childBeforeParent": "الميلاد بعد ميلاد الابن أو الابنة {child}.",
+      "childAfterDeath": "وُلد {child} بعد {years} سنة من وفاة هذا الشخص."
+    },
+    "empty": {
+      "title": "التواريخ والأعمار تبدو صحيحة",
+      "body": "لا شيء في هذه الشجرة يبدو مستحيلًا أو غير مرجّح.",
+      "checkAll": "التحقق من الشجرة كلها",
+      "filtered": "لا شيء من هذا النوع"
+    }
+  },
+  "maintenancePage": {
+    "intro": "ابحث عن المشكلة أولًا. لا يتغير شيء حتى ترى القائمة وتوافق.",
+    "check": "تحقّق",
+    "checking": "جارٍ التحقق…",
+    "found": {
+      "zero": "لم يُعثر على شيء ({formatted})",
+      "one": "عُثر على واحد ({formatted})",
+      "two": "عُثر على اثنين ({formatted})",
+      "few": "عُثر على {formatted}",
+      "many": "عُثر على {formatted}",
+      "other": "عُثر على {formatted}"
+    },
+    "nothing": "لا شيء يحتاج إلى إصلاح هنا",
+    "applied": "حُفظت التغييرات",
+    "failed": "لم ينجح ذلك: {message}",
+    "becomes": "{before} تصبح {after}",
+    "megabytes": "{size} م.ب",
+    "group": {
+      "dates": "التواريخ",
+      "records": "الأسماء والسجلات",
+      "placesMedia": "الأماكن والصور",
+      "more": "المزيد"
+    },
+    "unreadable": {
+      "title": "تواريخ تتعذر قراءتها",
+      "body": "أحداث لا يفهم التطبيق تاريخها، فلا تدخل في الأعمار والخطوط الزمنية."
+    },
+    "dates": {
+      "title": "توحيد كتابة التواريخ",
+      "body": "يعيد كتابة التواريخ الكاملة. تبقى «قبل» و«حوالي» والفترات كما هي.",
+      "format": "طريقة كتابة التواريخ",
+      "iso": "سنة-شهر-يوم",
+      "dayFirst": "يوم شهر سنة",
+      "apply": "إعادة كتابة التواريخ",
+      "confirm": "ستُعاد كتابة التواريخ: {count}."
+    },
+    "names": {
+      "title": "ترتيب الأسماء",
+      "body": "يغيّر أحرف جزء واحد من كل اسم.",
+      "field": "جزء الاسم",
+      "mode": "الطريقة",
+      "modes": {
+        "TITLE": "حرف أول كبير",
+        "UPPER": "كل الأحرف كبيرة",
+        "LOWER": "كل الأحرف صغيرة",
+        "TRIM": "إزالة المسافات الزائدة"
+      },
+      "apply": "تغيير الأسماء",
+      "confirm": "ستتغير الأسماء: {count}."
+    },
+    "empty": {
+      "title": "سجلات فارغة",
+      "body": "أشخاص بلا اسم وعائلات لا أحد فيها، حين لا يعتمد عليها شيء آخر.",
+      "apply": "حذف كل هذه",
+      "confirm": "ستُحذف السجلات الفارغة: {count}."
+    },
+    "gender": {
+      "title": "تبديل بين الزوج والزوجة",
+      "body": "عائلات أُدخلت فيها امرأة كزوج أو رجل كزوجة.",
+      "man": "{name} امرأة أُدخلت كزوج",
+      "woman": "{name} رجل أُدخل كزوجة"
+    },
+    "places": {
+      "title": "أماكن بلا موقع",
+      "body": "لا يمكن أن تظهر على الخرائط. يستعلم البحث من OpenStreetMap بمعدل مكان في الثانية تقريبًا، وتراجع كل نتيجة قبل حفظها.",
+      "unnamed": "مكان بلا اسم",
+      "coverage": "{plotted} من {total} مكانًا لها موقع.",
+      "nameless": "{count} منها بلا اسم للبحث عنه.",
+      "apply": "البحث عن الأماكن…"
+    },
+    "mediaSize": {
+      "title": "المساحة التي تشغلها الوسائط",
+      "body": "يجمع الأحجام المسجلة للصور والملفات الأخرى.",
+      "result": "الملفات: {count}، {size}"
+    },
+    "shrink": {
+      "title": "تصغير الصور الكبيرة",
+      "body": "يوفّر مساحة في هذا المتصفح. الصور التي يزيد عرضها أو ارتفاعها على 2048 بكسل تفقد بعض التفاصيل.",
+      "result": "يمكن تصغير الصور: {count}، وتوفير {size}",
+      "apply": "تصغير",
+      "confirm": "ستُستبدل بصور أصغر: {count}. لا يمكن التراجع عن ذلك."
+    },
+    "otherTools": "أدوات أخرى",
+    "help": {
+      "title": "المساعدة",
+      "body": "يتبع هذا التطبيق برنامج MacFamilyTree عن قرب، لذا يشرح دليله معظم الميزات.",
+      "manual": "الدليل",
+      "tutorials": "مقاطع فيديو",
+      "faq": "أسئلة شائعة",
+      "feedback": "الاتصال",
+      "website": "الموقع"
+    },
+    "erase": {
+      "title": "محو كل شيء في هذا المتصفح",
+      "body": "يحذف كل الأشجار والصور والنسخ المحفوظة هنا.",
+      "open": "محو كل شيء…",
+      "action": "محو كل شيء",
+      "confirm": "ستُحذف كل أشجارك وصورك ونسخك التلقائية في هذا المتصفح. نزّل نسخة احتياطية أولًا إن أردت الاحتفاظ بشيء. لا يمكن التراجع عن ذلك.",
+      "done": "مُحي كل شيء"
+    }
+  },
+  "placesPage": {
+    "title": "الأماكن",
+    "newName": "مكان جديد",
+    "linkNotFound": "المكان الذي يشير إليه هذا الرابط غير موجود في هذه الشجرة.",
+    "geoNameLookup": "ملء البيانات من رقم GeoNames",
+    "geoNamePrompt": "رقم المكان في GeoNames",
+    "matchGeoNames": "البحث عن أرقام GeoNames…",
+    "matchGeoNamesConfirm": "هل تريد البحث عن رقم GeoNames لما يصل إلى {count} من الأماكن التي ليس لها رقم؟",
+    "matchGeoNamesOk": "بحث",
+    "matchedGeoNames": {
+      "zero": "لم يُعثر على أي رقم.",
+      "one": "عُثر على رقم GeoNames لمكان واحد.",
+      "two": "عُثر على رقم GeoNames لمكانين.",
+      "few": "عُثر على رقم GeoNames لـ{count} أماكن.",
+      "many": "عُثر على رقم GeoNames لـ{count} مكاناً.",
+      "other": "عُثر على رقم GeoNames لـ{count} مكان."
+    },
+    "moveIntoPlace": "نقله إلى داخل مكان آخر…",
+    "template": "التنسيق",
+    "templateHint": "الأجزاء التي يتكوّن منها اسم المكان: القضاء، المحافظة، الإقليم…",
+    "noTemplate": "الافتراضي",
+    "nameType": {
+      "standard": "عادي",
+      "official": "رسمي",
+      "historical": "تاريخي",
+      "native": "محلي",
+      "abbreviation": "اختصار",
+      "alternate": "بديل"
+    },
+    "details": "مواقع داخل هذا المكان",
+    "detailsHint": "كنيسة أو شارع أو قطعة في مقبرة.",
+    "detailName": "اسم الموقع",
+    "addDetail": "إضافة موقع",
+    "detailsFromName": "إضافة أجزاء الاسم",
+    "detailsAdded": {
+      "zero": "لم يُضف أي موقع.",
+      "one": "أُضيف موقع واحد.",
+      "two": "أُضيف موقعان.",
+      "few": "أُضيفت {count} مواقع.",
+      "many": "أُضيف {count} موقعاً.",
+      "other": "أُضيف {count} موقع."
+    },
+    "emptyTitle": "لا توجد أماكن بعد",
+    "emptyHint": "الأماكن مشتركة: سمِّ المكان مرة واحدة واستخدمه لكل حدث جرى فيه."
   }
 }

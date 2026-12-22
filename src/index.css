@@ -122,6 +122,16 @@
   pointer-events: none;
 }
 
+/* Settings > Appearance > Compact lists. Unlayered, so it wins over the row's
+   own padding utilities. */
+[data-compact-lists] [data-list-viewport] [role='listitem'] > * {
+  padding-block: 0.125rem;
+}
+
+[data-compact-lists] main :is(tbody td, tbody th) {
+  padding-block: 0.125rem;
+}
+
 @layer base {
   :root {
     color-scheme: light;

@@ -63,7 +63,6 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         main: 'index.html',
-        explorer: 'explorer.html',
       },
       output: {
         manualChunks(id) {

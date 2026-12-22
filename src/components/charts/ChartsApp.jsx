@@ -12,6 +12,7 @@ import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router';
 import { useActivePerson } from '../../contexts/ActivePersonContext.jsx';
 import { useTheme } from '../../contexts/ThemeContext.jsx';
+import { chartsUseDark } from '../../lib/appPreferences.js';
 import { matchesSearchText } from '../../lib/i18n.js';
 import { PageSetupSheet } from '../PageSetupSheet.jsx';
 import { Select } from '../ui/Select.jsx';
@@ -245,7 +246,7 @@ export function ChartsApp() {
     updateObjectStyle,
     updateConnectionStyle,
   } = overlayCommands;
-  const theme = getTheme(themeId, appTheme === 'dark');
+  const theme = getTheme(themeId, chartsUseDark(appTheme));
   const needsSecond = CHART_TYPES.find((t) => t.id === chartType)?.needsSecond;
   const chartPage = {
     title: chartTitle,

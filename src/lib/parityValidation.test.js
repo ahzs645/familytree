@@ -7,17 +7,17 @@ import { createParitySnapshot, validateParitySnapshot } from './parityValidation
 
 // Private data, so it is never in the repo: point this at a .mftpkg's `database`.
 const SAMPLE_DB = process.env.FAMILYTREE_SAMPLE_DB || '';
-const SNAPSHOT = 'fixtures/mft-parity/ahmad-s-family-arabic.snapshot.json';
+const SNAPSHOT = 'fixtures/mft-parity/reference-tree.snapshot.json';
 
 describe.skipIf(!existsSync(SAMPLE_DB) || !existsSync(SNAPSHOT))('MacFamilyTree parity snapshot', () => {
-  it('matches the Ahmad sample extraction guardrail snapshot', async () => {
+  it('extracts the reference tree the way it did before', async () => {
     const db = new Database(SAMPLE_DB, { readonly: true });
     try {
       const dataset = extractMFTPKGDataset({
-        sourceName: "Ahmad's Family (Arabic).mftpkg",
+        sourceName: 'reference-tree.mftpkg',
         query: (sql) => db.prepare(sql).all(),
       });
-      const actual = createParitySnapshot(dataset, { sourceName: "Ahmad's Family (Arabic).mftpkg" });
+      const actual = createParitySnapshot(dataset, { sourceName: 'reference-tree.mftpkg' });
       const expected = JSON.parse(await readFile(SNAPSHOT, 'utf8'));
       const result = validateParitySnapshot(actual, expected);
       expect(result.ok, JSON.stringify(result.diffs.slice(0, 5), null, 2)).toBe(true);

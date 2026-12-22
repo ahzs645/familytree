@@ -12,15 +12,15 @@ import { House, Menu, Moon, Search, Sun, TreePine, Users, X } from 'lucide-react
 import { useTheme } from '../contexts/ThemeContext.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { routeLabelKey } from '../lib/navigationLabels.js';
-import { NAV_GROUPS, NAV_PINNED, isLinkActive } from '../lib/navigationConfig.js';
+import { NAV_GROUPS, NAV_PINNED, isLinkActive, visibleNavLinks } from '../lib/navigationConfig.js';
 import { cn } from '../lib/utils.js';
 import { LanguageSelect } from './LanguageSelect.jsx';
 
 const TABS = [
   { to: '/', end: true, icon: House, matches: (path) => path === '/' },
   { to: '/persons', icon: Users, matches: (path) => /^\/(persons|person)(\/|$)/.test(path) },
-  { to: '/tree', icon: TreePine, matches: (path) => path === '/tree' },
-  { to: '/search', icon: Search, matches: (path) => /^\/search/.test(path) },
+  { to: '/tree', icon: TreePine, matches: (path) => /^\/(tree|heritage-tree)$/.test(path) },
+  { to: '/search', icon: Search, matches: (path) => /^\/(search|smart-filters)/.test(path) },
 ];
 const TAB_ROUTES = new Set(TABS.map((tab) => tab.to));
 
@@ -110,7 +110,7 @@ function MoreMenu({ hiddenRoutes, pathname, localization, onChangeLocale, onOpen
   }, []);
 
   const sections = useMemo(() => {
-    const visible = (links) => links.filter((link) => !TAB_ROUTES.has(link.to) && !hiddenRoutes.has(link.to));
+    const visible = (links) => visibleNavLinks(links, hiddenRoutes).filter((link) => !TAB_ROUTES.has(link.to));
     return [
       { id: 'pinned', links: visible(NAV_PINNED) },
       ...NAV_GROUPS.map((group) => ({
@@ -165,7 +165,7 @@ function MoreMenu({ hiddenRoutes, pathname, localization, onChangeLocale, onOpen
                 return (
                   <li key={link.to} className="min-w-0">
                     <NavLink
-                      to={link.to}
+                      to={link.target}
                       end={link.end}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
@@ -174,7 +174,7 @@ function MoreMenu({ hiddenRoutes, pathname, localization, onChangeLocale, onOpen
                       )}
                     >
                       {Icon ? <Icon size={18} className={cn('shrink-0', !active && 'text-muted-foreground')} aria-hidden="true" /> : null}
-                      <span className="min-w-0 break-words">{t(routeLabelKey(link.to) || link.label, { defaultValue: link.label })}</span>
+                      <span className="min-w-0 break-words">{t(link.labelKey || routeLabelKey(link.to), { defaultValue: link.label })}</span>
                     </NavLink>
                   </li>
                 );

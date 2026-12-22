@@ -8,29 +8,28 @@ import { refToRecordName } from './recordRef.js';
 import { Gender } from '../models/index.js';
 import { makeValidationIssue, compareIssues } from './validationIssues.js';
 import { findTextHygieneIssues } from './textHygiene.js';
+import { hasQualifier } from './dateQualifiers.js';
+import { isHijriDate } from './genealogyDate.js';
+import { parseEventDate } from '../utils/formatDate.js';
 
-function parseAnyDate(s) {
-  if (!s) return null;
-  const trimmed = String(s).trim();
-  // YYYY, YYYY-MM, YYYY-MM-DD
-  let m = trimmed.match(/^(\d{4})(?:[-/](\d{1,2}))?(?:[-/](\d{1,2}))?$/);
-  if (m) return { y: +m[1], m: +(m[2] || 0) || null, d: +(m[3] || 0) || null };
-  // DD/MM/YYYY or MM/DD/YYYY
-  m = trimmed.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
-  if (m) {
-    const a = +m[1], b = +m[2], y = +m[3];
-    if (a > 12) return { y, m: b, d: a }; // unambiguous DD/MM/YYYY
-    return { y, m: a, d: b }; // assume MM/DD/YYYY
-  }
-  // Month name
-  m = trimmed.match(/(\d{1,2})?\s*([A-Za-z]+)\s*(\d{4})/);
-  if (m) {
-    const monthNames = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
-    const idx = monthNames.indexOf(m[2].slice(0, 3).toLowerCase());
-    if (idx >= 0) return { y: +m[3], m: idx + 1, d: m[1] ? +m[1] : null };
-  }
-  return null;
+/**
+ * A date that can be rewritten without changing what it says, as
+ * `{ y, m, d }`; null for everything else ("before 5 Mar 1900", a range, a
+ * Hijri date, free text). Reads day and month the way the rest of the app does.
+ */
+function rewritableDate(value) {
+  const text = String(value || '').trim();
+  if (!text || hasQualifier(text) || isHijriDate(text)) return null;
+  const parsed = parseEventDate(text);
+  if (!parsed?.year) return null;
+  let { month, day } = parsed;
+  if (month > 12 && day && day <= 12) [month, day] = [day, month];
+  if (month > 12 || day > 31) return null;
+  // A lone year found inside longer text is a guess, not a reading.
+  if (!month && !/^\d{4}$/.test(text)) return null;
+  return { y: parsed.year, m: month || null, d: day || null };
 }
+
 function formatDate(p, format) {
   if (!p) return '';
   switch (format) {
@@ -38,8 +37,6 @@ function formatDate(p, format) {
       return [p.y, p.m, p.d].filter((x) => x != null).map((x, i) => i === 0 ? String(x) : String(x).padStart(2, '0')).join('-');
     case 'DD MM YYYY':
       return [p.d, p.m, p.y].filter((x) => x != null).map((x, i) => i === 2 ? String(x) : String(x).padStart(2, '0')).join(' ');
-    case 'MM/DD/YYYY':
-      return [p.m, p.d, p.y].filter((x) => x != null).map((x, i) => i === 2 ? String(x) : String(x).padStart(2, '0')).join('/');
     default:
       return [p.y, p.m, p.d].filter((x) => x != null).join('-');
   }
@@ -52,7 +49,7 @@ export async function auditUnreadableDates() {
     const { records } = await db.query(type, { limit: 100000 });
     for (const r of records) {
       const v = r.fields?.date?.value;
-      if (v && !parseAnyDate(v)) out.push({ recordType: type, recordName: r.recordName, value: v });
+      if (v && !parseEventDate(v)) out.push({ recordType: type, recordName: r.recordName, value: v });
     }
   }
   return out;
@@ -66,7 +63,7 @@ export async function reformatAllDates(format = 'YYYY-MM-DD', { dryRun = true } 
     for (const r of records) {
       const v = r.fields?.date?.value;
       if (!v) continue;
-      const parsed = parseAnyDate(v);
+      const parsed = rewritableDate(v);
       if (!parsed) continue;
       const formatted = formatDate(parsed, format);
       if (formatted && formatted !== v) {
@@ -80,17 +77,31 @@ export async function reformatAllDates(format = 'YYYY-MM-DD', { dryRun = true } 
   return changes;
 }
 
+/**
+ * People without a name and families without partners — only those nothing
+ * depends on. A nameless person who is someone's mother holds the tree
+ * together; deleting them as "empty" would cut the branch.
+ */
 export async function auditEmptyEntries() {
   const db = getAppDataClient().records;
+  const childLinks = (await db.query('ChildRelation', { limit: 100000 })).records;
+  const events = (await db.query('PersonEvent', { limit: 100000 })).records;
   const persons = (await db.query('Person', { limit: 100000 })).records;
   const families = (await db.query('Family', { limit: 100000 })).records;
+  const inUse = new Set([
+    ...childLinks.flatMap((link) => [refToRecordName(link.fields?.child?.value), refToRecordName(link.fields?.family?.value)]),
+    ...families.flatMap((family) => [refToRecordName(family.fields?.man?.value), refToRecordName(family.fields?.woman?.value)]),
+    ...events.map((event) => refToRecordName(event.fields?.person?.value)),
+  ]);
   const out = [];
   for (const p of persons) {
+    if (inUse.has(p.recordName)) continue;
     const f = p.fields || {};
     const hasContent = f.firstName?.value || f.lastName?.value || f.cached_fullName?.value || f.nameMiddle?.value;
     if (!hasContent) out.push({ recordType: 'Person', recordName: p.recordName });
   }
   for (const fam of families) {
+    if (inUse.has(fam.recordName)) continue;
     if (!fam.fields?.man?.value && !fam.fields?.woman?.value) {
       out.push({ recordType: 'Family', recordName: fam.recordName });
     }
@@ -123,10 +134,10 @@ export async function auditFamilyGenderMismatch() {
     const man = persons.get(manId);
     const woman = persons.get(womanId);
     if (man && man.fields?.gender?.value === Gender.Female) {
-      out.push({ familyRecordName: fam.recordName, issue: 'Man slot has a female-gendered person', personRecordName: man.recordName });
+      out.push({ familyRecordName: fam.recordName, role: 'man', personRecordName: man.recordName });
     }
     if (woman && woman.fields?.gender?.value === Gender.Male) {
-      out.push({ familyRecordName: fam.recordName, issue: 'Woman slot has a male-gendered person', personRecordName: woman.recordName });
+      out.push({ familyRecordName: fam.recordName, role: 'woman', personRecordName: woman.recordName });
     }
   }
   return out;
@@ -135,7 +146,7 @@ export async function auditFamilyGenderMismatch() {
 function reformatName(name, mode) {
   if (!name) return name;
   switch (mode) {
-    case 'TITLE': return name.replace(/\w\S*/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+    case 'TITLE': return name.replace(/[\p{L}\p{N}]\S*/gu, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
     case 'UPPER': return name.toUpperCase();
     case 'LOWER': return name.toLowerCase();
     case 'TRIM': return name.replace(/\s+/g, ' ').trim();
@@ -155,10 +166,10 @@ export async function reformatNames({ field = 'lastName', mode = 'TITLE', dryRun
       changes.push({ recordName: p.recordName, before: v, after: next });
       if (!dryRun) {
         const updated = { ...p, fields: { ...p.fields, [field]: { value: next, type: 'STRING' } } };
-        if (field === 'firstName' || field === 'lastName') {
-          const fn = updated.fields.firstName?.value || '';
-          const ln = updated.fields.lastName?.value || '';
-          updated.fields.cached_fullName = { value: `${fn} ${ln}`.trim(), type: 'STRING' };
+        // The stored full names are built from these parts, and hold more than them.
+        for (const cached of ['cached_fullName', 'cached_fullNameForSorting']) {
+          const full = updated.fields[cached]?.value;
+          if (typeof full === 'string' && full.includes(v)) updated.fields[cached] = { ...updated.fields[cached], value: full.replace(v, next) };
         }
         await saveWithChangeLog(updated);
       }
@@ -488,9 +499,9 @@ function findMissingChildFamilyLinks(records = []) {
 }
 
 function eventDateSortKey(record) {
-  const parsed = parseAnyDate(record?.fields?.date?.value || record?.fields?.cached_birthDate?.value || '');
+  const parsed = parseEventDate(record?.fields?.date?.value || record?.fields?.cached_birthDate?.value || '');
   if (!parsed) return Number.POSITIVE_INFINITY;
-  return (parsed.y * 10000) + ((parsed.m || 0) * 100) + (parsed.d || 0);
+  return (parsed.year * 10000) + ((parsed.month || 0) * 100) + (parsed.day || 0);
 }
 
 function firstEventByType(events, types) {

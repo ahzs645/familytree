@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
-import { listToolbarSelectTriggerClass } from './listToolbarClasses.js';
+import { cn } from '../../lib/utils.js';
 
 export function ScopeFilterSelect({
   value,
@@ -14,13 +14,16 @@ export function ScopeFilterSelect({
   const { t } = useTranslation();
   const resolvedLabel = label || t('smartScopes.smartFilter');
   return (
-    <label className={`flex items-center gap-2 ${className}`}>
-      <span className="text-xs text-muted-foreground whitespace-nowrap">{resolvedLabel}</span>
+    // min-w-0 / max-w-full / w-full: a select is as wide as its longest option
+    // unless told otherwise, and smart filters have long names. Without them it
+    // ran under the next pane on desktop and off the edge of a phone.
+    <label className={cn('flex min-w-0 max-w-full items-center gap-2', className)}>
+      <span className="shrink-0 text-xs text-muted-foreground">{resolvedLabel}</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={loading}
-        className={`${listToolbarSelectTriggerClass} min-w-0`}
+        className="h-10 w-full min-w-0 max-w-full truncate rounded-md border border-transparent bg-secondary px-3 text-sm text-foreground outline-none hover:bg-accent focus:border-primary disabled:opacity-60"
       >
         <option value="">{loading ? t('smartScopes.loading') : t('smartScopes.allRecords')}</option>
         {(scopes || []).map((scope) => {

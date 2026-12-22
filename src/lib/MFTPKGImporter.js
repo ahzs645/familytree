@@ -6,7 +6,7 @@
  *   1. parseSource()  — classify bytes as JSON / SQLite / GEDCOM / ZIP
  *      and hand back the right payload.
  *   2. extract        — for SQLite payloads, run extractMFTPKGDataset
- *      (lib/mftpkgExtractor.js); for GEDCOM, run importGedcomText
+ *      (lib/mftpkgExtractor.js); for GEDCOM, run buildGedcomDataset
  *      (lib/gedcomImport.js); for JSON, the dataset is the payload.
  *   3. persistDataset — write the normalized dataset to IndexedDB.
  *
@@ -17,13 +17,16 @@
  *   const importer = new MFTPKGImporter();
  *   importer.onProgress = (stage, current, total) => ...;
  *   const result = await importer.importFromFile(file);
+ *
+ * Every path ends in one `persist(dataset)` call, which replaces the open
+ * tree. lib/treeImport.js passes its own, so a file can be read and the person
+ * asked where it should go before anything is written.
  */
 import { extractMFTPKGDataset } from './mftpkgExtractor.js';
 import {
   analyzeGedcomText,
+  buildGedcomDataset,
   canImportGedcomAnalysis,
-  gedcomImportModeLabel,
-  importGedcomText,
 } from './gedcomImport.js';
 import {
   decodeGedcomBytes,
@@ -35,8 +38,19 @@ import { getPreferredGedcomEncoding, getPreferredGedcomMode } from './import/imp
 import { parseSource, SOURCE_KIND } from './import/parseSource.js';
 import { persistDataset } from './import/persistDataset.js';
 
+/** The file has GEDCOM errors that the "strict" import setting refuses. */
+export class GedcomBlockedError extends Error {
+  constructor(analysis) {
+    const first = analysis.issues.find((item) => item.severity === 'error');
+    super(first?.message || 'GEDCOM import blocked');
+    this.name = 'GedcomBlockedError';
+    this.analysis = analysis;
+  }
+}
+
 export class MFTPKGImporter {
-  constructor() {
+  constructor({ persist = persistDataset } = {}) {
+    this.persist = persist;
     this.onProgress = null; // callback(stage, current, total)
   }
 
@@ -74,7 +88,7 @@ export class MFTPKGImporter {
         return this.importFromJSON(parsed.data);
 
       case SOURCE_KIND.GEDCOM:
-        return this._importGedcomBytes(parsed.bytes, sourceName, { format: parsed.format, encoding: options.encoding });
+        return this._importGedcomBytes(parsed.bytes, sourceName, { ...options, format: parsed.format });
 
       case SOURCE_KIND.ZIP_DATABASE: {
         this._progress('extracting', 0, 1);
@@ -89,6 +103,7 @@ export class MFTPKGImporter {
 
       case SOURCE_KIND.ZIP_GEDCOM:
         return this._importGedcomBytes(parsed.gedBytes, parsed.sourceName, {
+          gedcomMode: options.gedcomMode,
           format: parsed.format,
           resourceFiles: parsed.resourceFiles,
         });
@@ -105,9 +120,9 @@ export class MFTPKGImporter {
    */
   async importFromJSON(jsonData) {
     this._progress('importing', 0, 1);
-    const count = await persistDataset(jsonData);
+    const count = await this.persist(jsonData);
     this._progress('done', count, count);
-    return { total: count, source: 'json' };
+    return { total: count, source: 'json', treeName: jsonData?.treeName || '' };
   }
 
   /**
@@ -134,21 +149,20 @@ export class MFTPKGImporter {
     }
   }
 
-  async _importGedcomBytes(uint8Array, sourceName, { format = null, resourceFiles = [], encoding } = {}) {
+  async _importGedcomBytes(uint8Array, sourceName, { format = null, resourceFiles = [], encoding, gedcomMode } = {}) {
     this._progress('parsing', 0, 1);
     const resolvedEncoding = encoding || await getPreferredGedcomEncoding();
     const text = decodeGedcomBytes(uint8Array, sourceName, { encoding: resolvedEncoding });
     const analysis = analyzeGedcomText(text);
-    const mode = await getPreferredGedcomMode();
-    if (!canImportGedcomAnalysis(analysis, mode)) {
-      const firstError = analysis.issues.find((item) => item.severity === 'error');
-      throw new Error(`GEDCOM import blocked in ${gedcomImportModeLabel(mode)} mode${firstError ? `: ${firstError.message}` : ''}`);
-    }
+    const mode = gedcomMode || await getPreferredGedcomMode();
+    if (!canImportGedcomAnalysis(analysis, mode)) throw new GedcomBlockedError(analysis);
     this._progress('importing', 0, 1);
-    const total = await importGedcomText(text, { replace: true, sourceName, resourceFiles });
+    const dataset = buildGedcomDataset(text, { sourceName, resourceFiles });
+    const total = await this.persist(dataset);
     this._progress('done', total, total);
     return {
       total,
+      treeName: dataset.treeName,
       source: 'gedcom',
       format: format || fileExtension(sourceName).replace('.', '') || 'gedcom',
       mode,
@@ -168,7 +182,7 @@ export class MFTPKGImporter {
 
     const dataset = extractMFTPKGDataset({ query, sourceName, resourceFiles });
     this._progress('importing', 0, 1);
-    const total = await persistDataset(dataset);
+    const total = await this.persist(dataset);
     this._progress('done', total, total);
     return {
       total,

@@ -6,10 +6,10 @@ import { getAppDataClient } from './data/AppDataClient.js';
 import { isPublicRecord } from './privacy.js';
 import { personSummary } from '../models/index.js';
 import { evidenceStateForRecord, loadResearchCompleteness } from './researchCompleteness.js';
-import { getCurrentLocalization, languageCode } from './i18n.js';
-import { Gender } from '../models/constants.js';
+import { getCurrentLocalization } from './i18n.js';
 import { isPrimaryChildRelation } from './childRelationshipTypes.js';
 import { refToRecordName } from './recordRef.js';
+import { buildKinshipGraph, childLinkNature, createKinshipCalculator, kinshipName, siblingKindFromParents } from './kinship/index.js';
 
 export async function findRelationshipPath(startRecordName, endRecordName) {
   const result = await findRelationshipPaths(startRecordName, endRecordName, { maxPaths: 1 });
@@ -38,38 +38,53 @@ export async function findRelationshipPaths(startRecordName, endRecordName, opti
     return { paths: [path], selectedPathId: path.id };
   }
 
-  const queue = [[{ recordName: startRecordName, edgeFromPrev: null }]];
-  const found = [];
-  const seenPathIds = new Set();
   const recordCache = new Map([
     [startRecordName, start],
     [endRecordName, end],
   ]);
-  let cursor = 0;
+  const neighborOptions = { includeSpouses, excludeNonBiological };
+  const neighborCache = new Map();
+  const neighborsOf = (recordName) => {
+    if (!neighborCache.has(recordName)) neighborCache.set(recordName, getNeighbors(db, recordName, neighborOptions));
+    return neighborCache.get(recordName);
+  };
+  const found = [];
+  const seenPathIds = new Set();
+  const collect = async (path) => {
+    await markSiblingKind(db, path);
+    const hydrated = hydratePath(path, recordCache, analysis, localization);
+    if (seenPathIds.has(hydrated.id)) return;
+    seenPathIds.add(hydrated.id);
+    found.push(hydrated);
+  };
 
+  const queue = [[{ recordName: startRecordName, edgeFromPrev: null }]];
+  let cursor = 0;
   while (cursor < queue.length && found.length < maxPaths && cursor < maxQueue) {
     const path = queue[cursor++];
     const current = path[path.length - 1]?.recordName;
-    const traversedEdges = path.length - 1;
-    if (!current || traversedEdges >= maxDepth) continue;
+    if (!current || path.length - 1 >= maxDepth) continue;
 
     const visitedInPath = new Set(path.map((step) => step.recordName));
-    const neighbors = await getNeighbors(db, current, { includeSpouses, excludeNonBiological });
-    for (const { neighbor, edge, record, evidenceRecordName } of neighbors) {
+    for (const next of await neighborsOf(current)) {
+      const { neighbor, record } = next;
       if (!neighbor || visitedInPath.has(neighbor)) continue;
+      if (await isDetour(path, next, neighborsOf, includeSpouses)) continue;
       if (record) recordCache.set(neighbor, record);
-      const nextPath = [...path, { recordName: neighbor, edgeFromPrev: edge, evidenceRecordName }];
+      const nextPath = [...path, pathStep(next)];
       if (neighbor === endRecordName) {
-        const hydrated = hydratePath(nextPath, recordCache, analysis, localization);
-        if (!seenPathIds.has(hydrated.id)) {
-          seenPathIds.add(hydrated.id);
-          found.push(hydrated);
-          if (found.length >= maxPaths) break;
-        }
+        await collect(nextPath);
+        if (found.length >= maxPaths) break;
         continue;
       }
       if (nextPath.length - 1 < maxDepth && queue.length < maxQueue) queue.push(nextPath);
     }
+  }
+  if (!found.length && queue.length >= maxQueue) {
+    // Every route was being kept until the queue filled up. For people this
+    // far apart settle for one: the shortest, visiting each person once.
+    const path = await shortestPath(startRecordName, endRecordName, { neighborsOf, recordCache, maxDepth, includeSpouses });
+    if (path) await collect(path);
   }
 
   const paths = found.sort(comparePaths);
@@ -122,9 +137,18 @@ export async function buildRelationshipMatrix(personIds = [], options = {}) {
   };
 }
 
+/**
+ * How closely two people are related by blood, in both usual measures:
+ * `kinshipCoefficient` is φ (1/4 for full siblings) and
+ * `relationshipCoefficient` is Wright's r (1/2 for full siblings).
+ *
+ * `contributions` lists the separate lines of descent behind the figure, each
+ * meeting at one common ancestor; their `kinship` values add up to φ. Adoptive,
+ * step and foster links do not count.
+ */
 export async function computeKinshipCoefficient(recordA, recordB, options = {}) {
   const {
-    maxGenerations = 8,
+    maxGenerations = 12,
     includePrivate = false,
   } = options;
   if (!recordA || !recordB) return null;
@@ -136,53 +160,23 @@ export async function computeKinshipCoefficient(recordA, recordB, options = {}) 
     db.query('ChildRelation', { limit: 100000 }),
     db.query('Person', { limit: 100000 }),
   ]);
+  if (!personA || !personB) return null;
   if (!includePrivate && (!isPublicRecord(personA) || !isPublicRecord(personB))) return null;
-  const personsById = new Map((personsResult.records || []).filter((person) => includePrivate || isPublicRecord(person)).map((person) => [person.recordName, person]));
-  const familiesById = new Map((familiesResult.records || []).filter((family) => includePrivate || isPublicRecord(family)).map((family) => [family.recordName, family]));
-  const parentFamiliesByChild = new Map();
-  for (const relation of relationsResult.records || []) {
-    const childId = refToRecordName(relation.fields?.child?.value);
-    const familyId = refToRecordName(relation.fields?.family?.value);
-    if (!childId || !familyId || !familiesById.has(familyId)) continue;
-    if (!parentFamiliesByChild.has(childId)) parentFamiliesByChild.set(childId, []);
-    parentFamiliesByChild.get(childId).push(familyId);
-  }
-  const ancestorsA = collectAncestorDistances(recordA, { personsById, familiesById, parentFamiliesByChild }, maxGenerations);
-  const ancestorsB = collectAncestorDistances(recordB, { personsById, familiesById, parentFamiliesByChild }, maxGenerations);
-  const contributions = [];
-  let relationshipCoefficient = 0;
-  let kinshipCoefficient = 0;
-  for (const [ancestorId, pathsA] of ancestorsA.entries()) {
-    const pathsB = ancestorsB.get(ancestorId);
-    if (!pathsB) continue;
-    for (const pathA of pathsA) {
-      for (const pathB of pathsB) {
-        const meioses = pathA.distance + pathB.distance;
-        const relationship = Math.pow(0.5, meioses);
-        const kinship = Math.pow(0.5, meioses + 1);
-        relationshipCoefficient += relationship;
-        kinshipCoefficient += kinship;
-        contributions.push({
-          ancestorId,
-          ancestor: personSummary(personsById.get(ancestorId)),
-          distanceA: pathA.distance,
-          distanceB: pathB.distance,
-          pathA: pathA.path,
-          pathB: pathB.path,
-          relationship,
-          kinship,
-        });
-      }
-    }
-  }
-  contributions.sort((a, b) => b.relationship - a.relationship || String(a.ancestorId).localeCompare(String(b.ancestorId)));
+  const persons = personsResult.records || [];
+  const personsById = new Map(persons.map((person) => [person.recordName, person]));
+  const graph = buildKinshipGraph(
+    { persons, families: familiesResult.records || [], childRelations: relationsResult.records || [] },
+    includePrivate ? { isVisible: Boolean } : {},
+  );
+  const calculator = createKinshipCalculator(graph.parents);
+  const { entries, truncated } = calculator.contributions(recordA, recordB, { maxGenerations });
   return {
     personA: personSummary(personA),
     personB: personSummary(personB),
-    relationshipCoefficient,
-    kinshipCoefficient,
-    contributions,
-    truncated: contributions.some((entry) => entry.distanceA >= maxGenerations || entry.distanceB >= maxGenerations),
+    relationshipCoefficient: calculator.relationship(recordA, recordB),
+    kinshipCoefficient: calculator.kinship(recordA, recordB),
+    contributions: entries.map((entry) => ({ ...entry, ancestor: personSummary(personsById.get(entry.ancestorId)) })),
+    truncated,
   };
 }
 
@@ -207,7 +201,8 @@ export async function collectRelatives(rootId, { maxDepth = 12, includeSpouses =
       for (const n of neighbors) {
         if (visited.has(n.neighbor)) continue;
         visited.add(n.neighbor);
-        const nextSteps = [...steps, { recordName: n.neighbor, edgeFromPrev: n.edge, person: personSummary(n.record) }];
+        const nextSteps = [...steps, { ...pathStep(n), person: personSummary(n.record) }];
+        await markSiblingKind(db, nextSteps);
         best.set(n.neighbor, nextSteps);
         next.push({ id: n.neighbor, steps: nextSteps });
       }
@@ -221,10 +216,10 @@ async function getNeighbors(db, recordName, options = {}) {
   const { includeSpouses = true, excludeNonBiological = false } = options;
   const out = [];
   const seen = new Set();
-  const push = (record, edge, evidenceRecordName) => {
+  const push = (record, edge, evidenceRecordName, nature = 'blood') => {
     if (!isPublicRecord(record) || seen.has(record.recordName)) return;
     seen.add(record.recordName);
-    out.push({ neighbor: record.recordName, edge, record, evidenceRecordName });
+    out.push({ neighbor: record.recordName, edge, record, evidenceRecordName, nature });
   };
 
   // Parents (up)
@@ -232,8 +227,8 @@ async function getNeighbors(db, recordName, options = {}) {
   for (const fam of parents) {
     if (!isPublicRecord(fam.family)) continue;
     if (excludeNonBiological && !isBiologicalChildLink(fam)) continue;
-    push(fam.man, 'parent', fam.family?.recordName);
-    push(fam.woman, 'parent', fam.family?.recordName);
+    push(fam.man, 'parent', fam.family?.recordName, childLinkNature(fam.childRelation, 'father'));
+    push(fam.woman, 'parent', fam.family?.recordName, childLinkNature(fam.childRelation, 'mother'));
   }
   // Children + spouses (down + sideways)
   const families = await db.childrenInformation(recordName);
@@ -241,9 +236,11 @@ async function getNeighbors(db, recordName, options = {}) {
     if (!isPublicRecord(fam.family)) continue;
     if (includeSpouses) push(fam.partner, 'spouse', fam.family?.recordName);
     const relationByChild = new Map((fam.childRelations || []).map(({ child, relation }) => [child?.recordName, relation]));
+    const role = refToRecordName(fam.family?.fields?.woman?.value) === recordName ? 'mother' : 'father';
     for (const child of fam.children) {
-      if (excludeNonBiological && !isPrimaryChildRelation(relationByChild.get(child.recordName))) continue;
-      push(child, 'child', fam.family?.recordName);
+      const relation = relationByChild.get(child.recordName);
+      if (excludeNonBiological && !isPrimaryChildRelation(relation)) continue;
+      push(child, 'child', fam.family?.recordName, childLinkNature(relation, role));
     }
   }
   return out;
@@ -256,23 +253,70 @@ function isBiologicalChildLink(fam) {
   return isPrimaryChildRelation(fam?.childRelation || fam?.relation || fam);
 }
 
-function collectAncestorDistances(rootId, indexes, maxGenerations) {
-  const out = new Map();
-  const visit = (personId, distance, path, seen) => {
-    if (!personId || distance > maxGenerations || seen.has(personId)) return;
-    if (!out.has(personId)) out.set(personId, []);
-    out.get(personId).push({ distance, path });
-    const nextSeen = new Set([...seen, personId]);
-    for (const familyId of indexes.parentFamiliesByChild.get(personId) || []) {
-      const family = indexes.familiesById.get(familyId);
-      const fatherId = refToRecordName(family?.fields?.man?.value);
-      const motherId = refToRecordName(family?.fields?.woman?.value);
-      if (fatherId && indexes.personsById.has(fatherId)) visit(fatherId, distance + 1, `${path}F`, nextSeen);
-      if (motherId && indexes.personsById.has(motherId)) visit(motherId, distance + 1, `${path}M`, nextSeen);
+function pathStep({ neighbor, edge, evidenceRecordName, nature }) {
+  const step = { recordName: neighbor, edgeFromPrev: edge, evidenceRecordName };
+  if (nature && nature !== 'blood') step.nature = nature;
+  return step;
+}
+
+/**
+ * Is this step a roundabout way to someone the person before already links to?
+ * My father's wife is my mother when I am listed as her child, my wife's son is
+ * my son, and my son's mother is my wife. Following those as paths of their own
+ * renamed a mother «زوجة الأب». And without marriages in play, going down to a
+ * child and up again reaches a co-parent, who is not a blood relative at all.
+ */
+async function isDetour(path, next, neighborsOf, includeSpouses) {
+  if (path.length < 2) return false;
+  const lastEdge = path[path.length - 1].edgeFromPrev;
+  const downAndUp = lastEdge === 'child' && next.edge === 'parent';
+  if (downAndUp && !includeSpouses) return true;
+  const throughSpouse = (lastEdge === 'spouse' && next.edge === 'child')
+    || (lastEdge === 'parent' && next.edge === 'spouse');
+  if (!downAndUp && !throughSpouse) return false;
+  const before = await neighborsOf(path[path.length - 2].recordName);
+  return before.some((entry) => entry.neighbor === next.neighbor);
+}
+
+async function shortestPath(startId, endId, { neighborsOf, recordCache, maxDepth, includeSpouses }) {
+  const visited = new Set([startId]);
+  let frontier = [[{ recordName: startId, edgeFromPrev: null }]];
+  for (let depth = 0; depth < maxDepth && frontier.length; depth += 1) {
+    const nextFrontier = [];
+    for (const path of frontier) {
+      for (const next of await neighborsOf(path[path.length - 1].recordName)) {
+        if (visited.has(next.neighbor)) continue;
+        if (await isDetour(path, next, neighborsOf, includeSpouses)) continue;
+        visited.add(next.neighbor);
+        if (next.record) recordCache.set(next.neighbor, next.record);
+        const nextPath = [...path, pathStep(next)];
+        if (next.neighbor === endId) return nextPath;
+        nextFrontier.push(nextPath);
+      }
     }
-  };
-  visit(rootId, 0, '', new Set());
-  return out;
+    frontier = nextFrontier;
+  }
+  return null;
+}
+
+/** Tell full from half siblings when both people's parents are recorded. */
+async function markSiblingKind(db, path) {
+  if (path.length !== 3 || path[1].edgeFromPrev !== 'parent' || path[2].edgeFromPrev !== 'child') return;
+  const [own, theirs] = await Promise.all([path[0], path[2]].map((step) => bloodParents(db, step.recordName)));
+  const kind = siblingKindFromParents(own, theirs);
+  if (kind) path[2].siblingKind = kind;
+}
+
+async function bloodParents(db, recordName) {
+  const parents = { father: null, mother: null };
+  for (const fam of await db.personsParents(recordName)) {
+    if (!isPublicRecord(fam.family)) continue;
+    for (const [role, person] of [['father', fam.man], ['mother', fam.woman]]) {
+      if (parents[role] || !isPublicRecord(person) || childLinkNature(fam.childRelation, role) !== 'blood') continue;
+      parents[role] = person.recordName;
+    }
+  }
+  return parents;
 }
 
 function hydratePath(steps, recordCache, analysis, localization = getCurrentLocalization()) {
@@ -312,169 +356,9 @@ function comparePaths(a, b) {
 }
 
 /**
- * Heuristic relationship label. Counts ups (parents) and downs (children) and
- * names common cases; falls back to "Nth cousin" or generic descriptor.
+ * What the last person on the path is to the first, in the reader's language.
+ * The wording lives in ./kinship/.
  */
 export function relationshipLabel(steps, localization = getCurrentLocalization()) {
-  const locale = typeof localization === 'string' ? localization : localization?.locale;
-  const lang = languageCode(locale || 'en');
-  if (lang === 'ar') return arabicRelationshipLabel(steps);
-  if (lang === 'vi') return vietnameseRelationshipLabel(steps);
-  if (!steps || steps.length === 0) return '';
-  if (steps.length === 1) return 'Same person';
-  let ups = 0;
-  let downs = 0;
-  let spouses = 0;
-  for (let i = 1; i < steps.length; i++) {
-    const e = steps[i].edgeFromPrev;
-    if (e === 'parent') ups++;
-    else if (e === 'child') downs++;
-    else if (e === 'spouse') spouses++;
-  }
-  // Gender of the *target* (last step) drives the gendered English term.
-  const gender = steps[steps.length - 1]?.person?.gender;
-  const pick = (male, female, neutral) => (gender === Gender.Male ? male : gender === Gender.Female ? female : neutral);
-  const greatPrefix = (n) => (n === 1 ? 'Great-' : n > 1 ? `${n}×-Great-` : '');
-
-  if (spouses === 1 && ups === 0 && downs === 0) return 'Spouse';
-
-  if (spouses === 0) {
-    if (ups === 1 && downs === 0) return pick('Father', 'Mother', 'Parent');
-    if (ups === 0 && downs === 1) return pick('Son', 'Daughter', 'Child');
-    if (ups === 1 && downs === 1) return pick('Brother', 'Sister', 'Sibling');
-    if (ups >= 2 && downs === 0) return `${greatPrefix(ups - 2)}${pick('Grandfather', 'Grandmother', 'Grandparent')}`;
-    if (ups === 0 && downs >= 2) return `${greatPrefix(downs - 2)}${pick('Grandson', 'Granddaughter', 'Grandchild')}`;
-    if (ups >= 2 && downs === 1) return `${greatPrefix(ups - 2)}${pick('Uncle', 'Aunt', 'Aunt/Uncle')}`;
-    if (ups === 1 && downs >= 2) return `${greatPrefix(downs - 2)}${pick('Nephew', 'Niece', 'Niece/Nephew')}`;
-    if (ups >= 2 && downs >= 2) return englishCousinLabel(ups, downs);
-  } else if (spouses === 1) {
-    // One marriage edge → in-law relation on the underlying blood path.
-    if (ups === 0 && downs === 0) return 'Spouse';
-    if (ups === 1 && downs === 0) return pick('Father-in-law', 'Mother-in-law', 'Parent-in-law');
-    if (ups === 0 && downs === 1) return pick('Son-in-law', 'Daughter-in-law', 'Child-in-law');
-    if (ups === 1 && downs === 1) return pick('Brother-in-law', 'Sister-in-law', 'Sibling-in-law');
-    return 'In-law relative';
-  }
-  return `Relative (${ups}↑ / ${downs}↓${spouses ? ` / ${spouses} spouse` : ''})`;
-}
-
-function englishCousinLabel(ups, downs) {
-  const degree = Math.min(ups, downs) - 1;
-  const removed = Math.abs(ups - downs);
-  const base = `${ordinal(degree)} Cousin`;
-  if (!removed) return base;
-  if (removed === 1) return `${base} Once Removed`;
-  if (removed === 2) return `${base} Twice Removed`;
-  return `${base} ${removed} Times Removed`;
-}
-
-function vietnameseRelationshipLabel(steps) {
-  if (!steps || steps.length === 0) return '';
-  if (steps.length === 1) return 'Cùng một người';
-  let ups = 0;
-  let downs = 0;
-  let spouses = 0;
-  for (let i = 1; i < steps.length; i++) {
-    const e = steps[i].edgeFromPrev;
-    if (e === 'parent') ups++;
-    else if (e === 'child') downs++;
-    else if (e === 'spouse') spouses++;
-  }
-  const target = steps[steps.length - 1]?.person;
-  const targetIsFemale = target?.gender === Gender.Female || target?.gender === 'female';
-  const targetIsMale = target?.gender === Gender.Male || target?.gender === 'male';
-  const gendered = (male, female, unknown) => (targetIsFemale ? female : targetIsMale ? male : unknown);
-  if (spouses === 1 && ups === 0 && downs === 0) return gendered('chồng', 'vợ', 'vợ/chồng');
-  if (ups === 1 && downs === 0) return gendered('cha', 'mẹ', 'cha/mẹ');
-  if (ups === 0 && downs === 1) return gendered('con trai', 'con gái', 'con');
-  if (ups === 1 && downs === 1) return gendered('anh/em trai', 'chị/em gái', 'anh/chị/em');
-  if (ups === 2 && downs === 0) return gendered('ông', 'bà', 'ông/bà');
-  if (ups === 0 && downs === 2) return gendered('cháu trai', 'cháu gái', 'cháu');
-  if (ups === 2 && downs === 1) return vietnameseUncleAuntLabel(steps, targetIsFemale, targetIsMale);
-  if (ups === 1 && downs === 2) return gendered('cháu trai', 'cháu gái', 'cháu');
-  if (ups >= 2 && downs >= 2) return vietnameseCousinLabel(ups, downs);
-  return `Họ hàng (${ups}↑ / ${downs}↓${spouses ? ` / ${spouses} hôn phối` : ''})`;
-}
-
-function vietnameseUncleAuntLabel(steps, targetIsFemale, targetIsMale) {
-  const connector = steps[1]?.person;
-  const paternal = connector?.gender === Gender.Male || connector?.gender === 'male';
-  if (paternal) {
-    if (targetIsFemale) return 'cô';
-    if (targetIsMale) return 'chú/bác';
-    return 'cô/chú/bác';
-  }
-  if (targetIsFemale) return 'dì';
-  if (targetIsMale) return 'cậu';
-  return 'cậu/dì';
-}
-
-function vietnameseCousinLabel(ups, downs) {
-  const degree = Math.min(ups, downs) - 1;
-  const removed = Math.abs(ups - downs);
-  if (degree <= 1 && removed === 0) return 'anh/chị/em họ';
-  if (!removed) return `anh/chị/em họ bậc ${degree}`;
-  return `anh/chị/em họ bậc ${degree} (${removed} đời lệch)`;
-}
-
-function arabicRelationshipLabel(steps) {
-  if (!steps || steps.length === 0) return '';
-  if (steps.length === 1) return 'نفس الشخص';
-  let ups = 0;
-  let downs = 0;
-  let spouses = 0;
-  for (let i = 1; i < steps.length; i++) {
-    const e = steps[i].edgeFromPrev;
-    if (e === 'parent') ups++;
-    else if (e === 'child') downs++;
-    else if (e === 'spouse') spouses++;
-  }
-  const target = steps[steps.length - 1]?.person;
-  const targetIsFemale = target?.gender === Gender.Female || target?.gender === 'female';
-  const gendered = (male, female) => (targetIsFemale ? female : male);
-  if (spouses === 1 && ups === 0 && downs === 0) return gendered('زوج', 'زوجة');
-  if (ups === 1 && downs === 0) return gendered('أب', 'أم');
-  if (ups === 0 && downs === 1) return gendered('ابن', 'ابنة');
-  if (ups === 1 && downs === 1) return gendered('أخ', 'أخت');
-  if (ups === 2 && downs === 0) return gendered('جد', 'جدة');
-  if (ups === 0 && downs === 2) return gendered('حفيد', 'حفيدة');
-  if (ups === 2 && downs === 1) return uncleAuntLabel(steps, targetIsFemale);
-  if (ups === 1 && downs === 2) return nephewNieceLabel(steps, targetIsFemale);
-  if (ups >= 2 && downs >= 2) return cousinLabel(steps, ups, downs, targetIsFemale);
-  return `قريب (${ups}↑ / ${downs}↓${spouses ? ` / ${spouses} زواج` : ''})`;
-}
-
-function uncleAuntLabel(steps, targetIsFemale) {
-  const connector = steps[1]?.person;
-  const paternal = connector?.gender === Gender.Male || connector?.gender === 'male';
-  if (paternal) return targetIsFemale ? 'عمة' : 'عم';
-  return targetIsFemale ? 'خالة' : 'خال';
-}
-
-function nephewNieceLabel(steps, targetIsFemale) {
-  const sibling = steps[2]?.person;
-  const siblingMale = sibling?.gender === Gender.Male || sibling?.gender === 'male';
-  if (targetIsFemale) return siblingMale ? 'ابنة أخ' : 'ابنة أخت';
-  return siblingMale ? 'ابن أخ' : 'ابن أخت';
-}
-
-function cousinLabel(steps, ups, downs, targetIsFemale) {
-  const startBranch = steps[ups - 1]?.person;
-  const targetBranch = steps[steps.length - 2]?.person;
-  const paternal = startBranch?.gender === Gender.Male || startBranch?.gender === 'male';
-  const branchMale = targetBranch?.gender === Gender.Male || targetBranch?.gender === 'male';
-  const side = paternal ? (branchMale ? 'عم' : 'عمة') : (branchMale ? 'خال' : 'خالة');
-  const base = targetIsFemale ? `ابنة ${side}` : `ابن ${side}`;
-  const degree = Math.min(ups, downs) - 1;
-  const removed = Math.abs(ups - downs);
-  if (degree <= 1 && removed === 0) return base;
-  const degreeText = degree === 2 ? 'الدرجة الثانية' : degree === 3 ? 'الدرجة الثالثة' : `الدرجة ${degree}`;
-  if (!removed) return `${base} من ${degreeText}`;
-  return `${base} من ${degreeText} (${removed} جيل فارق)`;
-}
-
-function ordinal(n) {
-  const s = ['th', 'st', 'nd', 'rd'];
-  const v = n % 100;
-  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  return kinshipName(steps, localization);
 }

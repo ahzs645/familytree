@@ -19,7 +19,7 @@ import { useModal } from '../contexts/ModalContext.jsx';
 import { ImportDropZone } from '../components/ImportDropZone.jsx';
 import { generateId } from '../lib/ids.js';
 import { createWithChangeLog } from '../lib/recordWrite.js';
-import { saveActiveTree, startNewTree, upsertActiveTreeSnapshot } from '../lib/treeLibrary.js';
+import { saveActiveTree, startNewTree } from '../lib/treeLibrary.js';
 import { Gender } from '../models/index.js';
 
 function uuid(prefix) {
@@ -86,11 +86,8 @@ export default function Welcome() {
     }
   };
 
-  const onImported = async (result) => {
-    await upsertActiveTreeSnapshot({ name: result?.treeName || treeName.trim() || t('onboarding.defaultTreeName', { defaultValue: 'My family tree' }) });
-    await refresh();
-    navigate('/tree', { replace: true });
-  };
+  // ImportDropZone stored the file already, and asked first if a tree is open.
+  const onImported = () => navigate('/tree', { replace: true });
 
   return (
     <div className="px-4 sm:px-6 py-8 sm:py-12 pb-16 h-full overflow-auto">

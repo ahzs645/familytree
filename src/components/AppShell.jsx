@@ -2,7 +2,7 @@
  * AppShell — navigation + routed outlet. Desktop puts the drawer beside the
  * page; a phone gets a title bar and a tab bar (MobileNavigation.jsx).
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
 import { useModal } from '../contexts/ModalContext.jsx';
@@ -14,6 +14,7 @@ import { downloadBackup } from '../lib/backup.js';
 import { useIsMobile } from '../lib/useIsMobile.js';
 import { MobileTabBar } from './MobileNavigation.jsx';
 import { NavigationDrawer } from './NavigationDrawer.jsx';
+import { RouteTabs, visibleTabs } from './RouteTabs.jsx';
 import { TreeSwitcher } from './TreeSwitcher.jsx';
 import { useKeyboardShortcuts } from '../lib/useKeyboardShortcuts.js';
 import { usePageMeta } from '../contexts/PageMetaContext.jsx';
@@ -84,6 +85,7 @@ export function AppShell() {
   const isMobile = useIsMobile();
   const { title: pageTitle, isHome } = usePageTitle();
   const pageMeta = usePageMeta();
+  const pathname = useLocation().pathname.replace(/\/+$/, '') || '/';
   const navigate = useNavigate();
   const [preferences, setPreferences] = useState(null);
   const [collapsed, setCollapsed] = useState(() => {
@@ -197,7 +199,8 @@ export function AppShell() {
       ? t('common.records', { count: summary?.total || 0 })
       : t('common.noData');
   const statusState = loading ? 'loading' : hasData ? 'ok' : 'empty';
-  const hiddenRoutes = new Set(preferences?.functions?.hidden || []);
+  const hiddenRoutes = useMemo(() => new Set(preferences?.functions?.hidden || []), [preferences]);
+  const routeTabs = useMemo(() => visibleTabs(pathname, hiddenRoutes), [pathname, hiddenRoutes]);
   const emphasizedRoutes = new Set(preferences?.functions?.emphasized || []);
 
   const palette = paletteOpen ? (
@@ -221,6 +224,11 @@ export function AppShell() {
             <>
               <h1 className="sr-only">{pageTitle}</h1>
               <TreeSwitcher />
+            </>
+          ) : routeTabs.length ? (
+            <>
+              <h1 className="sr-only">{pageTitle}</h1>
+              <RouteTabs tabs={routeTabs} label={pageTitle} className="-mx-3 flex-1" />
             </>
           ) : (
             <div className="min-w-0 flex-1 py-1.5">
@@ -257,9 +265,12 @@ export function AppShell() {
         onOpenPalette={() => setPaletteOpen(true)}
       />
       )}
-      <main className="flex-1 relative overflow-hidden min-w-0">
+      <main className="flex min-w-0 flex-1 flex-col">
         <PageHeading />
-        <Outlet />
+        {routeTabs.length && !navigationHidden ? (
+          <RouteTabs tabs={routeTabs} label={pageTitle} className="px-4 pt-3" />
+        ) : null}
+        <div className="relative min-h-0 flex-1 overflow-hidden"><Outlet /></div>
       </main>
     </div>
   );

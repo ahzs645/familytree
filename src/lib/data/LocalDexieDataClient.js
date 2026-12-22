@@ -36,6 +36,8 @@ export class LocalDexieDataClient {
     this.meta = {
       get: (key) => this.database.getMeta(key),
       set: (key, value) => this.database.setMeta(key, value),
+      all: () => this.database.getAllMeta(),
+      setMany: (entries) => this.database.setManyMeta(entries),
     };
   }
 }

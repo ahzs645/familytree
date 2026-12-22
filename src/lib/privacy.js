@@ -82,6 +82,22 @@ export function isPublicRecord(record) {
   return !!record && !isMarkedPrivate(record);
 }
 
+let showPrivateRecords = false;
+
+/** Mirrors Settings > Privacy & sharing > "Show private people in the tree". */
+export function setShowPrivateRecords(value) {
+  showPrivateRecords = !!value;
+}
+
+/**
+ * Whether a record appears on screen in this browser. Never use it for
+ * anything that leaves the app — charts, reports, books and exports go through
+ * `isPublicRecord` / `isVisibleRecord`, which this preference does not touch.
+ */
+export function isShownRecord(record) {
+  return !!record && (showPrivateRecords || !isMarkedPrivate(record));
+}
+
 /**
  * Policy-aware visibility check. Returns false when a record should be hidden
  * entirely (omitted from exports/charts). When only the sensitive fields

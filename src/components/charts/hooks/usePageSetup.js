@@ -8,13 +8,14 @@
  * booleans logically belong with this group rather than with chart layout.
  */
 import { useState } from 'react';
+import { getDefaultPageStyle } from '../../../lib/presentationSettings.js';
 
 const DEFAULT_MARGINS = { top: 36, right: 36, bottom: 36, left: 36 };
 
 export function usePageSetup() {
   const [chartTitle, setChartTitle] = useState('');
   const [chartNote, setChartNote] = useState('');
-  const [pageSize, setPageSize] = useState('letter');
+  const [pageSize, setPageSize] = useState(() => getDefaultPageStyle().pageSize);
   const [pageOrientation, setPageOrientation] = useState('landscape');
   const [chartBackground, setChartBackground] = useState('');
   const [backgroundSheetOpen, setBackgroundSheetOpen] = useState(false);

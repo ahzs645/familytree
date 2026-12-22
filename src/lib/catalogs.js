@@ -8,6 +8,7 @@
  */
 
 import { humanizeType } from '../utils/humanizeType.js';
+import { VIETNAMESE_CATALOG_LABELS } from './catalogLabels.vi.js';
 
 export const ADDITIONAL_NAME_TYPES = [
   { id: 'AdoptiveName', label: 'Adoptive Name' },
@@ -15,6 +16,8 @@ export const ADDITIONAL_NAME_TYPES = [
   { id: 'DoubleBarrelledName', label: 'Double-barrelled Name' },
   { id: 'FormalName', label: 'Formal Name' },
   { id: 'FamilyName', label: 'Family Name' },
+  { id: 'Kunya', label: 'Kunya' },
+  { id: 'Laqab', label: 'Laqab' },
   { id: 'Other', label: 'Other Name' },
   { id: 'MaidenName', label: 'Name at Birth' },
   { id: 'MarriedName', label: 'Married Name' },
@@ -29,6 +32,8 @@ const ARABIC_CATALOG_LABELS = {
   AdoptiveName: 'اسم بالتبني',
   ArtistsName: 'اسم فني',
   FamilyName: 'اسم العائلة',
+  Kunya: 'الكنية',
+  Laqab: 'لقب تشريفي',
   MaidenName: 'اسم الميلاد',
   NameVariation: 'صيغة أخرى للاسم',
   Nickname: 'اللقب',
@@ -166,30 +171,30 @@ export function setCatalogLabelPreferences(value = {}) {
   };
 }
 
+const ENGLISH = Object.freeze({});
+
 /**
- * Arabic catalog labels apply when the interface itself is Arabic, not only
- * when the Arabic/Islamic preference is ticked. Without this an Arabic
- * interface offered "Birth / Death / Nationality" in its Add Event menu and
- * then displayed the saved value as "ميلاد" — the same field, two languages.
+ * Type names in the interface language, keyed by type id; empty for English,
+ * whose names are the catalog's own. The Arabic/Islamic preference asks for
+ * Arabic names whatever the interface language is.
  */
-function arabicCatalogLabels() {
-  if (catalogLabelPreferences.preferArabicCatalogLabels) return true;
-  return String(catalogLabelPreferences.locale).toLowerCase().split(/[-_]/)[0] === 'ar';
+function localizedLabels() {
+  if (catalogLabelPreferences.preferArabicCatalogLabels) return ARABIC_CATALOG_LABELS;
+  const language = catalogLabelPreferences.locale.toLowerCase().split(/[-_]/)[0];
+  if (language === 'ar') return ARABIC_CATALOG_LABELS;
+  return language === 'vi' ? VIETNAMESE_CATALOG_LABELS : ENGLISH;
 }
 
 /** Localized label for one catalog entry (`{ id, label }`). */
 export function catalogTypeLabel(type, fallback = '') {
   if (!type) return fallback;
-  if (arabicCatalogLabels() && ARABIC_CATALOG_LABELS[type.id]) return ARABIC_CATALOG_LABELS[type.id];
-  return type.label || fallback || type.id || '';
+  return localizedLabels()[type.id] || type.label || fallback || type.id || '';
 }
 
 /** Same list with `label` swapped for the localized label — for dropdowns. */
 export function localizeTypeOptions(types) {
-  if (!arabicCatalogLabels()) return types || [];
-  return (types || []).map((type) => (
-    ARABIC_CATALOG_LABELS[type.id] ? { ...type, label: ARABIC_CATALOG_LABELS[type.id] } : type
-  ));
+  const labels = localizedLabels();
+  return (types || []).map((type) => (labels[type.id] ? { ...type, label: labels[type.id] } : type));
 }
 
 export const PERSON_EVENT_TYPES = [
@@ -399,16 +404,13 @@ export function normalizeConclusionTypeId(raw) {
 
 export function labelForCatalogType(types, raw, fallback = '') {
   const id = normalizeConclusionTypeId(raw);
-  if (arabicCatalogLabels() && ARABIC_CATALOG_LABELS[id]) {
-    return ARABIC_CATALOG_LABELS[id];
-  }
-  return types.find((t) => t.id === id)?.label || fallback || id;
+  return localizedLabels()[id] || types.find((t) => t.id === id)?.label || fallback || id;
 }
 
 /**
  * Canonical human label for any event/fact type identifier, regardless of
  * whether it's a person or family event. Resolves, in order:
- *   1. Arabic catalog label (when that preference is on)
+ *   1. the interface language's label
  *   2. PERSON_EVENT_TYPES / FAMILY_EVENT_TYPES catalog label
  *   3. humanizeType() fallback (strips "UniqueID_…---ConclusionType", splits camelCase)
  *
@@ -417,10 +419,8 @@ export function labelForCatalogType(types, raw, fallback = '') {
  */
 export function eventTypeLabel(raw, fallback = 'Event') {
   const id = normalizeConclusionTypeId(raw);
-  if (arabicCatalogLabels() && ARABIC_CATALOG_LABELS[id]) {
-    return ARABIC_CATALOG_LABELS[id];
-  }
-  const catalogLabel = PERSON_EVENT_TYPES.find((t) => t.id === id)?.label
+  const catalogLabel = localizedLabels()[id]
+    || PERSON_EVENT_TYPES.find((t) => t.id === id)?.label
     || FAMILY_EVENT_TYPES.find((t) => t.id === id)?.label;
   if (catalogLabel) return catalogLabel;
   return humanizeType(raw) || fallback;
