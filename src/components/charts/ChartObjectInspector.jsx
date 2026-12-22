@@ -14,16 +14,15 @@ import { Input } from '../ui/Input.jsx';
 import { Button } from '../ui/Button.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 
-const ROW_CLASSES = 'block mb-2';
-const LABEL_CLASSES = 'mb-1 text-xs text-muted-foreground';
-const NOTICE_CLASSES = 'm-2 rounded-md border border-dashed border-border bg-muted/20 p-3 text-xs text-muted-foreground';
+const ROW_CLASSES = 'block mb-3';
+const LABEL_CLASSES = 'mb-1.5 text-sm';
+const NOTICE_CLASSES = 'text-sm text-muted-foreground';
 
 function NumberField({ value, onChange, label: labelText, min, step = 1 }) {
   return (
     <label className={ROW_CLASSES}>
       <div className={LABEL_CLASSES}>{labelText}</div>
       <Input
-        compact
         type="number"
         value={Number.isFinite(value) ? value : 0}
         min={min}
@@ -39,7 +38,6 @@ function TextField({ value, onChange, label: labelText, type = 'text', placehold
     <label className={ROW_CLASSES}>
       <div className={LABEL_CLASSES}>{labelText}</div>
       <Input
-        compact
         type={type}
         value={value ?? ''}
         placeholder={placeholder}
@@ -53,21 +51,20 @@ function ColorField({ value, onChange, label: labelText }) {
   return (
     <label className={ROW_CLASSES}>
       <div className={LABEL_CLASSES}>{labelText}</div>
-      <div className="flex gap-1.5">
+      <div className="flex items-center gap-1.5">
         <input
           type="color"
           aria-label={labelText}
           value={value || '#000000'}
           onChange={(event) => onChange(event.target.value)}
-          className="h-7 w-9 rounded-md border border-border bg-transparent p-0"
+          className="h-9 w-12 shrink-0 cursor-pointer rounded-md border border-border bg-transparent p-0"
         />
         <Input
-          compact
-          type="text"
+            type="text"
           aria-label={labelText}
           value={value || ''}
           onChange={(event) => onChange(event.target.value)}
-          className="flex-1"
+          className="min-w-0 flex-1"
         />
       </div>
     </label>
@@ -83,7 +80,6 @@ function SelectField({ value, onChange, label: labelText, options }) {
         value={value ?? ''}
         onChange={onChange}
         options={options}
-        triggerClassName="h-8 ps-2 text-xs"
       />
     </label>
   );
@@ -220,8 +216,8 @@ export function ChartObjectInspector({
   if (selectedObject?.kind === 'person') {
     const style = objectStyles[selectedObject.id] || {};
     return (
-      <div className="p-3 text-xs">
-        <div className="mb-2 text-xs tracking-wide text-muted-foreground">
+      <div className="text-sm">
+        <div className="mb-3 text-sm">
           {t('charts.objectInspector.titlePerson', { name: selectedObject.label || selectedObject.id })}
         </div>
         <PersonFields
@@ -237,8 +233,8 @@ export function ChartObjectInspector({
   if (selectedObject?.kind === 'connection') {
     const style = connectionStyles[selectedObject.id] || {};
     return (
-      <div className="p-3 text-xs">
-        <div className="mb-2 text-xs tracking-wide text-muted-foreground">
+      <div className="text-sm">
+        <div className="mb-3 text-sm">
           {t('charts.objectInspector.titleConnection')}
         </div>
         <ConnectionFields
@@ -258,7 +254,7 @@ export function ChartObjectInspector({
 
   if (!selection.length) {
     return (
-      <div className="p-3 text-xs text-muted-foreground">
+      <div className="text-sm text-muted-foreground">
         {t('charts.objectInspector.selectPrompt')}
       </div>
     );
@@ -303,9 +299,9 @@ export function ChartObjectInspector({
   }
 
   return (
-    <div className="p-3 text-xs">
-      <div className="mb-2 text-xs tracking-wide text-muted-foreground">
-        {t('charts.objectInspector.titleOverlay', { type: (type || '').toUpperCase() })}
+    <div className="text-sm">
+      <div className="mb-3 text-sm">
+        {t('charts.objectInspector.titleOverlay', { type: t(`chartDraw.${type}`) })}
         {isMulti ? ` ${t('charts.objectInspector.selectedCount', { count: selection.length })}` : ''}
       </div>
       {type === 'text' && <TextFields subject={subject} patch={patch} includeGeometry={!isMulti} t={t} />}

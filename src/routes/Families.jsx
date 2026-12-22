@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Users } from 'lucide-react';
+import { Plus, Users } from 'lucide-react';
 import { ConfigurableListTable } from '../components/lists/ConfigurableListTable.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
@@ -154,7 +154,7 @@ export default function Families() {
 
   if (!rows) return <div className="p-10 text-muted-foreground">{t('families.loading')}</div>;
 
-  const createAction = { label: t('families.newFamily'), icon: Users, onClick: newFamily };
+  const createAction = { label: t('families.newFamily'), icon: Plus, onClick: newFamily };
 
   return (
     <ConfigurableListTable

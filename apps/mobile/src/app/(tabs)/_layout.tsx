@@ -1,14 +1,14 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { useWide } from '@/components/layout';
+import { useRail } from '@/components/layout';
 import { BottomBar } from '@/components/navigation';
 import { useApp } from '@/state/preferences';
 
 export default function TabsLayout() {
   const { colors, rtl } = useApp();
-  const wide = useWide();
+  const rail = useRail();
   return (
     <Tabs
-      tabBar={(props) => (wide ? null : <BottomBar {...props} />)}
+      tabBar={(props) => (rail ? null : <BottomBar {...props} />)}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg, direction: rtl ? 'rtl' : 'ltr' } }}
     >
       <Tabs.Screen name="index" />

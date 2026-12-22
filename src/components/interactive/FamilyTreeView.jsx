@@ -26,17 +26,17 @@ export function FamilyTreeView({ model, selectedId, actions, menu }) {
 
   return (
     <div className="@container h-full overflow-y-auto">
-      <div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center gap-6 px-4 pb-8 pt-4 @4xl:gap-0 md:px-6">
+      <div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center gap-6 px-4 pb-8 pt-4 @3xl:gap-0 md:px-6">
         <Group title={t('interactiveTree.navSection.parents')} empty={t('editor.person.noParents')} center>
           {model.parents.map((person) => tile(person, { className: '@md:w-60' }))}
         </Group>
         <Line show={model.parents.length > 0} />
-        <div className="grid items-center gap-6 @4xl:grid-cols-[minmax(0,1fr)_17rem_minmax(0,1fr)]">
-          <Group title={t('familyTreeView.siblings')} empty={t('familyTreeView.noSiblings')} className="max-@4xl:order-2">
+        <div className="grid items-center gap-6 @3xl:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)]">
+          <Group title={t('familyTreeView.siblings')} empty={t('familyTreeView.noSiblings')} className="max-@3xl:order-2">
             {siblings.map((person) => tile(person, { className: '@md:w-56' }))}
           </Group>
-          {tile(model.subject, { emphasis: true, className: 'min-h-20 max-@4xl:order-1' })}
-          <Group title={t('familyTreeView.spouses')} empty={t('familyTreeView.noSpouses')} className="max-@4xl:order-3">
+          {tile(model.subject, { emphasis: true, className: 'min-h-20 max-@3xl:order-1' })}
+          <Group title={t('familyTreeView.spouses')} empty={t('familyTreeView.noSpouses')} className="max-@3xl:order-3">
             {model.spouses.map((person) => (
               <div key={`${person.familyRecordName}:${person.recordName}`} className="flex w-full min-w-0 flex-col gap-1">
                 {tile(person)}
@@ -66,11 +66,11 @@ function Group({ title, empty, center = false, className, children }) {
   const people = React.Children.toArray(children);
   return (
     <section className={className}>
-      <h2 className={cn('mb-2 text-sm text-muted-foreground', center && '@4xl:text-center')}>{title}</h2>
+      <h2 className={cn('mb-2 text-sm text-muted-foreground', center && '@3xl:text-center')}>{title}</h2>
       {people.length ? (
-        <div className={cn('grid gap-2 @md:flex @md:flex-wrap', center && '@4xl:justify-center')}>{people}</div>
+        <div className={cn('grid gap-2 @md:flex @md:flex-wrap', center && '@3xl:justify-center')}>{people}</div>
       ) : (
-        <p className={cn('text-sm text-muted-foreground', center && '@4xl:text-center')}>{empty}</p>
+        <p className={cn('text-sm text-muted-foreground', center && '@3xl:text-center')}>{empty}</p>
       )}
     </section>
   );
@@ -78,7 +78,7 @@ function Group({ title, empty, center = false, className, children }) {
 
 /** The line from one generation to the next, where they are drawn one above the other. */
 function Line({ show }) {
-  return <div aria-hidden="true" className={cn('mx-auto hidden h-8 w-px @4xl:my-2 @4xl:block', show && 'bg-input')} />;
+  return <div aria-hidden="true" className={cn('mx-auto hidden h-8 w-px @3xl:my-2 @3xl:block', show && 'bg-input')} />;
 }
 
 export default FamilyTreeView;

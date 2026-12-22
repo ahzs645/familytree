@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * /map, /globe and /maps-diagram share the Map/Globe/Statistics switch, so they
+ * /map, /globe and /maps-diagram are three tabs of one set, so they
  * have to share this too: one control saying how many places cannot be drawn
  * and opening the one tool that fixes them. Three routes growing three slightly
  * different versions of the same idea is the failure this pins shut.
@@ -33,8 +33,8 @@ vi.mock('../lib/data/useRecords.js', () => ({
 }));
 
 vi.mock('../components/ui/Map.jsx', () => ({
-  Map: ({ markers = [], emptyMessage }) => (
-    <div data-testid="basemap" data-markers={markers.length}>{emptyMessage || ''}</div>
+  Map: ({ markers = [], bounds, emptyMessage }) => (
+    <div data-testid="basemap" data-markers={markers.length} data-bounds={JSON.stringify(bounds ?? null)}>{emptyMessage || ''}</div>
   ),
 }));
 
@@ -146,7 +146,7 @@ describe('the event-based maps only blame coordinates when coordinates are to bl
     // coordinates are why the globe is empty.
     expect(view.queryByRole('heading', { name: 'Nothing to plot yet' })).toBeNull();
     expect(view.getByRole('button', { name: '3 places have no coordinates' })).toBeTruthy();
-    expect(view.getByTestId('basemap').textContent).toMatch(/cannot display any person or family events/);
+    expect(view.getByTestId('basemap').textContent).toMatch(/No event has a place with coordinates yet/);
   });
 
   it('does the same on the statistic map', async () => {
@@ -158,6 +158,14 @@ describe('the event-based maps only blame coordinates when coordinates are to bl
     store.PersonEvent = [personEvent('e1', null)];
     const withoutPlaces = await renderRoute(MapsDiagram);
     expect(withoutPlaces.queryByRole('heading', { name: 'Nothing to plot yet' })).toBeNull();
-    expect(withoutPlaces.getByTestId('basemap').textContent).toMatch(/Not enough information to display this map/);
+    expect(withoutPlaces.getByTestId('basemap').textContent).toMatch(/No event has a place with coordinates yet/);
+  });
+});
+
+describe('the statistic map', () => {
+  it('opens on its events, not on the empty sea between them', async () => {
+    store.Coordinate = [coordinate('c1', 'p1', 48.85, 2.35), coordinate('c2', 'p2', 33.89, 35.5)];
+    const view = await renderRoute(MapsDiagram);
+    expect(JSON.parse(view.getByTestId('basemap').dataset.bounds)).toEqual([[2.35, 33.89], [35.5, 48.85]]);
   });
 });

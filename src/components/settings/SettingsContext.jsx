@@ -18,6 +18,7 @@ import {
   resetAppPreferences,
   saveAppPreferences,
 } from '../../lib/appPreferences.js';
+import { readAlwaysEditPreference, writeAlwaysEditPreference } from '../../lib/editorMode.js';
 import { getMapPreferences, saveMapPreferences } from '../../lib/placeGeocoding.js';
 
 const SettingsContext = createContext(null);
@@ -34,6 +35,8 @@ export function SettingsProvider({ children }) {
   const { themePreference, setTheme } = useTheme();
   const [prefs, setPrefs] = useState(null);
   const [mapPrefs, setMapPrefs] = useState(null);
+  // Kept outside the app preferences: the editors read it before those load.
+  const [alwaysEdit, setAlwaysEditState] = useState(readAlwaysEditPreference);
   const mapWrites = useRef(Promise.resolve());
 
   useEffect(() => {
@@ -68,6 +71,11 @@ export function SettingsProvider({ children }) {
     mapWrites.current = mapWrites.current.then(() => saveMapPreferences({ [key]: value })).catch(reportFailure);
   }, [reportFailure]);
 
+  const setAlwaysEdit = useCallback((value) => {
+    setAlwaysEditState(value);
+    writeAlwaysEditPreference(value);
+  }, []);
+
   const reset = useCallback(async () => {
     const confirmed = await modal.confirm(t('settingsPage.resetConfirm'), {
       title: t('settingsPage.resetTitle'),
@@ -76,8 +84,9 @@ export function SettingsProvider({ children }) {
     });
     if (!confirmed) return;
     setPrefs(await resetAppPreferences());
+    setAlwaysEdit(false);
     modal.toast(t('settingsPage.resetStatus'), { kind: 'success' });
-  }, [modal, t]);
+  }, [modal, setAlwaysEdit, t]);
 
   const exportPrefs = useCallback(() => {
     const blob = new Blob([JSON.stringify(preferenceDownloadPayload(prefs), null, 2)], { type: 'application/json' });
@@ -105,8 +114,8 @@ export function SettingsProvider({ children }) {
   }, [modal, t]);
 
   const value = useMemo(() => ({
-    prefs, mapPrefs, update, updateMap, theme: themePreference, setTheme, reset, exportPrefs, importPrefs, t,
-  }), [exportPrefs, importPrefs, mapPrefs, prefs, reset, setTheme, t, themePreference, update, updateMap]);
+    prefs, mapPrefs, update, updateMap, theme: themePreference, setTheme, alwaysEdit, setAlwaysEdit, reset, exportPrefs, importPrefs, t,
+  }), [alwaysEdit, setAlwaysEdit, exportPrefs, importPrefs, mapPrefs, prefs, reset, setTheme, t, themePreference, update, updateMap]);
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

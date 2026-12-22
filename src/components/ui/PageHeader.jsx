@@ -32,10 +32,12 @@ export function PageHeader({ title, summary, actions, children, className }) {
         className,
       )}
     >
-      <div className="hidden min-w-0 items-baseline gap-2.5 md:flex">
-        {inTabSet ? null : <PageTitle className="truncate text-xl font-semibold">{title}</PageTitle>}
-        {summary ? <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{summary}</span> : null}
-      </div>
+      {inTabSet && !summary ? null : (
+        <div className="hidden min-w-0 items-baseline gap-2.5 md:flex">
+          {inTabSet ? null : <PageTitle className="truncate text-xl font-semibold">{title}</PageTitle>}
+          {summary ? <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{summary}</span> : null}
+        </div>
+      )}
       {children ? <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div> : null}
       {actions ? <div className="ms-auto flex shrink-0 items-center gap-2">{actions}</div> : null}
     </header>

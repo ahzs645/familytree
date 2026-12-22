@@ -13,6 +13,7 @@ import { ModalProvider } from '../contexts/ModalContext.jsx';
 import { DatabaseStatusProvider } from '../contexts/DatabaseStatusContext.jsx';
 import { getAppDataClient } from '../lib/data/index.js';
 import { clearTreeSnapshots, getActiveTreeId, listTreeSnapshots } from '../lib/treeLibrary.js';
+import { lockFile } from '../lib/lockedFile.js';
 import { ImportDropZone } from './ImportDropZone.jsx';
 
 function gedcomFile(name, person) {
@@ -100,6 +101,43 @@ describe('ImportDropZone', () => {
     press('Replace tree');
     await waitFor(() => expect(onImported).toHaveBeenCalledTimes(2));
     expect(await people()).toEqual(['Cy Elm']);
+  });
+
+  it('asks for the password of a locked file, again when it is wrong', async () => {
+    await openOak();
+    const plain = new Uint8Array(await gedcomFile('elm.ged', 'Cy /Elm/').arrayBuffer());
+    const locked = await lockFile(plain, 'olive press 7', { name: 'elm.ged', iterations: 1000 });
+    pick(new File([locked], 'from-a-cousin.locked'));
+    const field = await screen.findByLabelText('Password');
+    expect(field.type).toBe('password');
+    press('Show password');
+    expect(field.type).toBe('text');
+
+    fireEvent.change(field, { target: { value: 'olive press 8' } });
+    press('Open');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/does not open this file/);
+    expect(await people()).toEqual(['Ada Oak']);
+
+    fireEvent.change(field, { target: { value: 'olive press 7' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    press('Open');
+    await screen.findByRole('dialog', { name: 'Where should this file go?' });
+    expect(screen.getByLabelText('Name of the new tree').value).toBe('elm');
+    press('Add tree');
+    await waitFor(() => expect(onImported).toHaveBeenCalledTimes(2));
+    expect(await people()).toEqual(['Cy Elm']);
+  });
+
+  it('changes nothing when the password question is canceled', async () => {
+    await openOak();
+    const locked = await lockFile(new TextEncoder().encode('0 HEAD'), 'olive press 7', { name: 'elm.ged', iterations: 1000 });
+    pick(new File([locked], 'elm.ged'));
+    await screen.findByRole('dialog', { name: 'This file is locked' });
+    press('Cancel');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await people()).toEqual(['Ada Oak']);
+    expect((await listTreeSnapshots()).length).toBe(1);
+    expect(onImported).toHaveBeenCalledTimes(1);
   });
 
   it('accepts a file dropped anywhere on the page', async () => {

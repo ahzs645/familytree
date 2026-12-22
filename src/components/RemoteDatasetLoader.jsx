@@ -69,6 +69,7 @@ export function RemoteDatasetProvider({ children }) {
           },
         }),
         onAsk: () => setState((s) => ({ ...s, status: 'choosing' })),
+        onAnswered: () => setState((s) => ({ ...s, status: 'loading', stage: 'importing' })),
         onStoring: () => setState((s) => ({ ...s, status: 'loading', stage: 'importing' })),
       });
       if (!outcome) {

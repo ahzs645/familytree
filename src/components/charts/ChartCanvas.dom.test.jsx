@@ -11,7 +11,7 @@ vi.mock('../../lib/chartExport.js', () => ({
   printChart: vi.fn(),
 }));
 vi.mock('../../contexts/LocalizationContext.jsx', () => ({
-  useTranslation: () => ({ t: (key, params = {}) => params.defaultValue || key }),
+  useTranslation: () => ({ t: (key, params = {}) => params.defaultValue || key, localization: { locale: 'en', direction: 'ltr' } }),
 }));
 vi.mock('../../contexts/ModalContext.jsx', () => ({
   useModal: () => ({ alert: vi.fn() }),
@@ -76,14 +76,27 @@ describe('ChartCanvas automatic framing', () => {
   });
 
   it('keeps a manual zoom once the content has been framed', async () => {
-    const { container, getByText } = render(<ChartCanvas><circle r={90} /></ChartCanvas>);
+    const { container, getByLabelText } = render(<ChartCanvas><circle r={90} /></ChartCanvas>);
     await waitForFraming(container);
 
-    fireEvent.click(getByText('＋'));
+    fireEvent.click(getByLabelText('interactiveTree.zoomIn'));
     const zoomed = parseTransform(contentTransform(container));
     expect(zoomed.k).toBeCloseTo(1.2, 5);
+    // Zoomed about the middle of the pane, so the disc is still centred.
+    expect(zoomed.x + (LONE_DISC.x + LONE_DISC.width / 2) * zoomed.k).toBeCloseTo(PANE.width / 2, 3);
 
     // Several frames later the view is still the user's, not a refit.
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(parseTransform(contentTransform(container)).k).toBeCloseTo(1.2, 5);
+  });
+
+  it('keeps a manual zoom when a panel beside the chart changes its width', async () => {
+    const { container, getByLabelText, rerender } = render(<ChartCanvas><circle r={90} /></ChartCanvas>);
+    await waitForFraming(container);
+    fireEvent.click(getByLabelText('interactiveTree.zoomIn'));
+
+    window.Element.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, top: 0, left: 0, right: 880, bottom: 800, width: 880, height: 800 });
+    rerender(<ChartCanvas filename="changed"><circle r={90} /></ChartCanvas>);
     await new Promise((resolve) => setTimeout(resolve, 40));
     expect(parseTransform(contentTransform(container)).k).toBeCloseTo(1.2, 5);
   });

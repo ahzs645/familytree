@@ -1,7 +1,8 @@
 /**
- * The positioned people of the 3D and the flat view: the family graph laid out
- * with the chosen options, plus the details that are looked up only when an
- * option asks for them (kinship, reference numbers, LDS ordinances).
+ * The positioned people of the flat view: the family graph laid out with the
+ * chosen options, plus the details that are looked up only when an option asks
+ * for them (kinship, reference numbers, LDS ordinances). The 3D view has a
+ * layout of its own (src/lib/tree3d) and takes only the details from here.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { calculateReferenceNumbers } from '../../lib/referenceNumbering.js';
@@ -13,29 +14,31 @@ const LAYOUT_OPTIONS = [
   'ancestorGenerations', 'descendantGenerations', 'siblingGenerations', 'childSortingMode',
   'parentsChildrenSpacing', 'branchSpacing',
 ];
-const STAGE_OPTIONS = [
-  ...LAYOUT_OPTIONS,
-  'generationDirection', 'partnerSpacing', 'ancestorScaleStartLevel', 'descendantScaleStartLevel',
-  'siblingMinification', 'otherSiblingMinification', 'adjustParentPositions', 'generationBandsSegmentByPedigree',
-];
 
-export function useTreeLayout({ familyGraph, activeId, options, flat = false }) {
-  const names = flat ? LAYOUT_OPTIONS : STAGE_OPTIONS;
+/** The details somebody asked to see: { kinshipOf, numbers, ordinanceOwners }. */
+export function usePersonDetails(activeId, options) {
+  const kinshipOf = useKinshipTo(activeId, options.displayKinships);
+  const numbers = useReferenceNumbers(activeId, options.displayNumberingSystem ? options.numberingSystem : null);
+  const ordinanceOwners = useOrdinanceOwners(options.ordinancesMode !== 'none');
+  return useMemo(() => ({ kinshipOf, numbers, ordinanceOwners }), [kinshipOf, numbers, ordinanceOwners]);
+}
+
+export function useTreeLayout({ familyGraph, activeId, options }) {
   const detailRows = labelDetailRows(options);
-  const key = JSON.stringify([names.map((name) => options[name]), detailRows, flat]);
+  const key = JSON.stringify([LAYOUT_OPTIONS.map((name) => options[name]), detailRows]);
   const layout = useMemo(
     () => buildInteractiveLayout(null, null, activeId, familyGraph, {
-      ...Object.fromEntries(names.map((name) => [name, options[name]])),
-      ...(flat ? { ancestorScaleStartLevel: 0, descendantScaleStartLevel: 0, uniformPeople: true } : null),
+      ...Object.fromEntries(LAYOUT_OPTIONS.map((name) => [name, options[name]])),
+      ancestorScaleStartLevel: 0,
+      descendantScaleStartLevel: 0,
+      uniformPeople: true,
       labelDetailRows: detailRows,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [familyGraph, activeId, key]
   );
 
-  const kinshipOf = useKinshipTo(activeId, options.displayKinships);
-  const numbers = useReferenceNumbers(activeId, options.displayNumberingSystem ? options.numberingSystem : null);
-  const ordinanceOwners = useOrdinanceOwners(options.ordinancesMode !== 'none');
+  const { kinshipOf, numbers, ordinanceOwners } = usePersonDetails(activeId, options);
 
   return useMemo(() => {
     if (!kinshipOf && !numbers && !ordinanceOwners) return layout;

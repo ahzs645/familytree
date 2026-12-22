@@ -1,5 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { formatName, NAME_FORMAT, namePartsFromRecord } from './nameFormat.js';
+import { afterEach, describe, it, expect } from 'vitest';
+import {
+  DEFAULT_DISPLAY_FORMAT, DEFAULT_SORT_FORMAT, NAME_FORMAT, formatName, namePartsFromRecord, setActiveNameFormats, sortNameOf,
+} from './nameFormat.js';
+import { personSummary } from '../models/index.js';
 
 const FULL = { title: 'Dr.', first: 'Ada', middle: 'King', last: 'Lovelace', suffix: 'III' };
 
@@ -40,5 +43,37 @@ describe('namePartsFromRecord', () => {
       },
     };
     expect(namePartsFromRecord(record)).toEqual(FULL);
+  });
+});
+
+describe('the chosen formats', () => {
+  const person = (firstName, lastName) => ({
+    recordName: firstName,
+    recordType: 'Person',
+    fields: { firstName: { value: firstName }, lastName: { value: lastName }, cached_fullName: { value: `${firstName} ${lastName}` } },
+  });
+  const order = () => [person('Bea', 'Abel'), person('Ada', 'Zane')].map(personSummary)
+    .sort((a, b) => sortNameOf(a).localeCompare(sortNameOf(b))).map((summary) => summary.firstName);
+
+  afterEach(() => setActiveNameFormats({ display: DEFAULT_DISPLAY_FORMAT, sort: DEFAULT_SORT_FORMAT, surnameCase: 'as-entered' }));
+
+  it('files people by the sort format, which used to change nothing', () => {
+    setActiveNameFormats({ sort: NAME_FORMAT.LAST_COMMA_FIRST_MIDDLE });
+    expect(order()).toEqual(['Bea', 'Ada']);
+    setActiveNameFormats({ sort: NAME_FORMAT.FIRST_MIDDLE_LAST });
+    expect(order()).toEqual(['Ada', 'Bea']);
+  });
+
+  it('files someone without a name under what they are shown as', () => {
+    expect(sortNameOf({ fullNameForSorting: '', fullName: 'No name recorded' })).toBe('No name recorded');
+  });
+
+  it('writes surnames in capitals without touching the record', () => {
+    setActiveNameFormats({ surnameCase: 'upper' });
+    const record = person('Ada', 'de la Zane');
+    expect(personSummary(record).fullName).toBe('Ada DE LA ZANE');
+    expect(record.fields.lastName.value).toBe('de la Zane');
+    setActiveNameFormats({ surnameCase: 'title' });
+    expect(personSummary(person('Ada', 'ZANE-ORR')).fullName).toBe('Ada Zane-Orr');
   });
 });

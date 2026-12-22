@@ -33,6 +33,7 @@ import {
   personSummary,
   placeLabel,
   placeSummary,
+  readField,
   readRef,
   relationNameAt,
   spanAnnotated,
@@ -125,18 +126,22 @@ export async function buildAncestorNarrative(recordName, generations = 5) {
     return `${p.fullName}${years.length ? ' (' + years.join(', ') + ')' : ''}`;
   }
 
+  function life(node) {
+    return { id: 'life', name: nameOf(node?.person), birth: node?.person?.birthDate, death: node?.person?.deathDate };
+  }
+
   function visit(node, gen, prefix) {
     if (!node || gen >= generations) return;
     if (gen > 0) {
       const relation = relationNameAt(gen, prefix);
-      report.blocks.push(block.paragraph(`${relation}: ${line(node)}`));
+      report.blocks.push(block.sentence(`${relation}: ${line(node)}`, { ...life(node), relation }));
     }
     if (node.father) visit(node.father, gen + 1, prefix + 'F');
     if (node.mother) visit(node.mother, gen + 1, prefix + 'M');
   }
 
   report.blocks.push(block.title('Proband', 2));
-  report.blocks.push(block.paragraph(line(tree)));
+  report.blocks.push(block.sentence(line(tree), life(tree)));
   report.blocks.push(block.spacer(8));
   report.blocks.push(block.title('Ancestors', 2));
   visit(tree, 0, '');
@@ -533,11 +538,20 @@ export async function buildNarrativeReport(recordName, generations = 4, options 
   const report = emptyReport(`Narrative Report — ${nameOf(ctx.selfSummary)}`);
   report.blocks.push(block.title(report.title, 1));
   const self = ctx.selfSummary;
+  const who = { name: nameOf(self), gender: self.gender };
   const facts = [];
   const dateSpan = [];
 
-  const birth = describeBirth(self);
-  if (birth) report.blocks.push(block.paragraph(birth));
+  // Say only what is recorded: no date and no place says nothing about a
+  // birth, and nothing about a death unless the person is marked deceased.
+  const birthEvent = await firstEventOfType(db, ctx.events, /^birth$/i);
+  const deathEvent = await firstEventOfType(db, ctx.events, /death|deceased/i);
+  const birthPlace = birthEvent?.place || '';
+  const deathPlace = deathEvent?.place || '';
+  const hasDied = self.deathDate || deathEvent || readField(await db.get(recordName), ['isDeceased'], false);
+
+  const birth = describeBirth({ ...self, birthPlace });
+  if (self.birthDate || birthPlace) report.blocks.push(block.sentence(birth, { id: 'born', ...who, date: self.birthDate, place: birthPlace }));
   if (self.birthDate) dateSpan.push(self.birthDate);
 
   // Christening / baptism.
@@ -547,20 +561,23 @@ export async function buildNarrativeReport(recordName, generations = 4, options 
       facts.push(christening.date);
       const where = christening.place ? ` in ${christening.place}` : '';
       const when = christening.date ? ` on ${christening.date}` : '';
-      if (where || when) report.blocks.push(block.paragraph(`${nameOf(self)} was christened${when}${where}.`));
+      if (where || when) report.blocks.push(block.sentence(`${nameOf(self)} was christened${when}${where}.`, { id: 'christened', ...who, date: christening.date, place: christening.place }));
     }
   }
 
   for (const parentFamily of ctx.parents) {
-    const parents = [parentFamily.man, parentFamily.woman].filter(Boolean).map(nameOf).join(' and ');
-    if (parents) report.blocks.push(block.paragraph(`${nameOf(self)} was a child of ${parents}.`));
+    const parents = [parentFamily.man, parentFamily.woman].filter(Boolean).map(nameOf);
+    if (parents.length) report.blocks.push(block.sentence(`${nameOf(self)} was a child of ${parents.join(' and ')}.`, { id: 'childOf', ...who, names: parents }));
   }
 
   // Siblings.
   if (options.includeSiblings) {
     const siblings = await getSiblings(recordName);
     if (siblings.length) {
-      report.blocks.push(block.paragraph(`${nameOf(self)} had ${siblings.length === 1 ? 'one sibling' : `${siblings.length} siblings`}: ${siblings.map(nameOf).join(', ')}.`));
+      report.blocks.push(block.sentence(
+        `${nameOf(self)} had ${siblings.length === 1 ? 'one sibling' : `${siblings.length} siblings`}: ${siblings.map(nameOf).join(', ')}.`,
+        { id: 'siblings', ...who, names: siblings.map(nameOf) },
+      ));
     }
   }
 
@@ -571,7 +588,7 @@ export async function buildNarrativeReport(recordName, generations = 4, options 
       facts.push(education.date);
       const detail = education.description ? ` (${education.description})` : '';
       const where = education.place ? ` in ${education.place}` : '';
-      report.blocks.push(block.paragraph(`${nameOf(self)} was educated${where}${detail}.`));
+      report.blocks.push(block.sentence(`${nameOf(self)} was educated${where}${detail}.`, { id: 'educated', ...who, place: education.place, detail: education.description }));
     }
   }
 
@@ -581,7 +598,7 @@ export async function buildNarrativeReport(recordName, generations = 4, options 
     if (residence) {
       facts.push(residence.date);
       const sentence = describeResidence(self, residence.place, residence.date);
-      if (sentence) report.blocks.push(block.paragraph(sentence));
+      if (sentence) report.blocks.push(block.sentence(sentence, { id: 'lived', ...who, date: residence.date, place: residence.place }));
     }
   }
 
@@ -591,7 +608,7 @@ export async function buildNarrativeReport(recordName, generations = 4, options 
     if (occupation) {
       facts.push(occupation.date);
       const sentence = describeOccupation(self, occupation.description, occupation.date);
-      if (sentence) report.blocks.push(block.paragraph(sentence));
+      if (sentence) report.blocks.push(block.sentence(sentence, { id: 'worked', ...who, date: occupation.date, detail: occupation.description }));
     }
   }
 
@@ -599,9 +616,15 @@ export async function buildNarrativeReport(recordName, generations = 4, options 
     if (family.partner) {
       const marriageDate = family.familySummary?.marriageDate || '';
       if (marriageDate) dateSpan.push(marriageDate);
-      report.blocks.push(block.paragraph(describeMarriage(self, family.partner, marriageDate, '')));
+      report.blocks.push(block.sentence(
+        describeMarriage(self, family.partner, marriageDate, ''),
+        { id: 'married', ...who, partner: nameOf(family.partner), date: marriageDate },
+      ));
     }
-    if (family.children.length) report.blocks.push(block.paragraph(`Their recorded children are ${family.children.map(nameOf).join(', ')}.`));
+    if (family.children.length) report.blocks.push(block.sentence(
+      `Their recorded children are ${family.children.map(nameOf).join(', ')}.`,
+      { id: 'children', names: family.children.map(nameOf) },
+    ));
   }
 
   // Burial.
@@ -611,7 +634,7 @@ export async function buildNarrativeReport(recordName, generations = 4, options 
       facts.push(burial.date);
       const where = burial.place ? ` in ${burial.place}` : '';
       const when = burial.date ? ` on ${burial.date}` : '';
-      if (where || when) report.blocks.push(block.paragraph(`${nameOf(self)} was buried${when}${where}.`));
+      if (where || when) report.blocks.push(block.sentence(`${nameOf(self)} was buried${when}${where}.`, { id: 'buried', ...who, date: burial.date, place: burial.place }));
     }
   }
 
@@ -626,14 +649,15 @@ export async function buildNarrativeReport(recordName, generations = 4, options 
       agency ? `recorded by ${agency}` : '',
       cause ? `cause: ${cause}` : '',
     ].filter(Boolean);
-    if (details.length) report.blocks.push(block.paragraph(`${label}: ${details.join(' · ')}.`));
+    if (details.length) report.blocks.push(block.sentence(`${label}: ${details.join(' · ')}.`, { id: 'record', type: label, agency, cause }));
   }
 
-  const death = describeDeath(self);
-  if (death) report.blocks.push(block.paragraph(death));
-  const deathEvent = await firstEventOfType(db, ctx.events, /death|deceased/i);
-  if (deathEvent?.cause) report.blocks.push(block.paragraph(`The recorded cause of death was ${deathEvent.cause}.`));
-  if (deathEvent?.agency) report.blocks.push(block.paragraph(`The death was recorded by ${deathEvent.agency}.`));
+  const death = describeDeath({ ...self, deathPlace });
+  if (hasDied) report.blocks.push(block.sentence(death, {
+    id: 'died', ...who, date: self.deathDate, place: deathPlace, birth: self.birthDate,
+  }));
+  if (deathEvent?.cause) report.blocks.push(block.sentence(`The recorded cause of death was ${deathEvent.cause}.`, { id: 'cause', cause: deathEvent.cause }));
+  if (deathEvent?.agency) report.blocks.push(block.sentence(`The death was recorded by ${deathEvent.agency}.`, { id: 'deathAgency', agency: deathEvent.agency }));
   if (self.deathDate) dateSpan.push(self.deathDate);
 
   // World-history injection over the subject's life span.
@@ -648,7 +672,8 @@ export async function buildNarrativeReport(recordName, generations = 4, options 
   }
 
   const descendants = await buildDescendantNarrative(recordName, generations);
-  report.blocks.push(...descendants.blocks.slice(1));
+  // A person without descendants would leave a heading with nothing under it.
+  if (descendants.blocks.length > 2) report.blocks.push(...descendants.blocks.slice(1));
 
   if (options.appendCitations) {
     await appendCitationsSection(report, citationTargetsForContext(ctx));

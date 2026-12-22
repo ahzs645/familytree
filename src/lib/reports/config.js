@@ -172,7 +172,7 @@ export const REPORT_BUILDERS = [
     { key: 'includeCompleted', label: 'Completed', type: 'boolean', default: true, checkboxLabel: 'Include completed ToDos' },
     { key: 'showText', label: 'Description', type: 'boolean', default: true, checkboxLabel: 'Show description column' },
   ], helpText: 'Lists ToDo records with status, priority, due date, and description.', run: (rn, o) => buildToDoListReport(o) },
-  { id: 'plausibility-list', category: 'Analysis', label: 'Plausibility List', needsSubject: false, includeHeader: true, defaultOptions: {}, helpText: 'Runs plausibility checks and lists resulting warnings.', run: () => buildPlausibilityReport() },
+  { id: 'plausibility-list', category: 'Analysis', label: 'Plausibility List', needsSubject: false, includeHeader: true, defaultOptions: {}, helpText: 'Runs plausibility checks and lists resulting warnings.', run: (rn, o) => buildPlausibilityReport(o) },
 ];
 
 export function getReportBuilderCategories(builders = REPORT_BUILDERS) {

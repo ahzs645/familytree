@@ -1,293 +1,313 @@
 /**
- * Floating options panel that pops up over the chart canvas.
- * Tabs: General (generations, privacy, kinships, duplicate collapsing),
- * Spacing (Family Chart only), Coloring, Content, and Person Groups.
+ * How the open chart is drawn: what belongs to its type, its colours, what is
+ * written with each person, and what pressing a person does.
+ *
+ * `selection`, `theming`, `virtualOptions` and `relationship` are the results
+ * of the hooks that own that state.
  */
 import React from 'react';
-import { RangeField, CheckOption, SelectOption } from './FormFields.jsx';
-import { Button } from '../../ui/Button.jsx';
-import { Input } from '../../ui/Input.jsx';
-import { cn } from '../../../lib/utils.js';
-import { CHART_COLORING_MODES } from '../coloring.js';
-import { DISTRIBUTION_TYPES } from '../../../lib/chartData/distributionBuilder.js';
 import { useTranslation } from '../../../contexts/LocalizationContext.jsx';
+import { DISTRIBUTION_TYPES } from '../../../lib/chartData/distributionBuilder.js';
+import { formatInteger } from '../../../lib/i18n.js';
+import { COMPLETENESS_COLOR_MODES, COMPLETENESS_LEGEND } from '../../../lib/researchCompleteness.js';
+import { SidePanel } from '../../ui/SidePanel.jsx';
+import { chartTypeInfo } from '../chartCatalog.js';
+import { CHART_COLORING_MODES } from '../coloring.js';
+import { THEMES } from '../theme.js';
+import { CheckOption, RangeField, Section, SelectOption, TextOption } from './FormFields.jsx';
+import { GenerationFields } from './GenerationFields.jsx';
+import { RelationshipPathControls } from './RelationshipPathControls.jsx';
+import { VirtualTreeOptionsPanel } from './VirtualTreeOptionsPanel.jsx';
 
-// Chart types that have dedicated options on the "Chart" tab.
-const CHART_TAB_TYPES = new Set(['ancestor', 'descendant', 'tree', 'fan', 'hourglass', 'genogram', 'distribution', 'sociogram', 'timeline']);
+const BRANCHES = ['both', 'paternal', 'maternal', 'paternal-from-start', 'maternal-from-start'];
+const TIMELINE_GROUPINGS = ['none', 'lastName', 'gender', 'birthPlace', 'birthCountry', 'deathPlace', 'deathCountry'];
+const SOCIOGRAM_TOGGLES = [
+  ['showParents', true],
+  ['showGrandparents', false],
+  ['showPartners', true],
+  ['showChildren', true],
+  ['showAssociateRelationsOfStartPerson', true],
+  ['showAssociateRelationsOfPartners', false],
+  ['showAssociateRelationsOfChildren', false],
+];
+// These draw figures, not people.
+const WITHOUT_PEOPLE = new Set(['statistics', 'distribution']);
+// The legend's labels are identifiers of the research module.
+const LEGEND_KEYS = {
+  'Missing birth': 'missingBirth',
+  'Birth recorded': 'birthRecorded',
+  'Missing death': 'missingDeath',
+  'Death recorded': 'deathRecorded',
+  Unsourced: 'unsourced',
+  Weak: 'weak',
+  Supported: 'supported',
+  'Has placed events': 'hasPlaces',
+  'No placed events': 'noPlaces',
+  Private: 'private',
+  'Likely living': 'living',
+  'Public/deceased': 'public',
+  High: 'high',
+  Medium: 'medium',
+  Low: 'low',
+};
 
 export function ChartOptionsPanel({
-  tab,
-  onTabChange,
   onClose,
-  generations,
-  onGenerationsChange,
-  descendantGenerations,
-  onDescendantGenerationsChange,
-  hidePrivateChartInfo,
-  onHidePrivateChartInfoChange,
+  depths = [],
+  selection,
+  theming,
+  virtualOptions,
+  relationship,
+  spacing,
+  onSpacingChange,
   showKinships,
   onShowKinshipsChange,
   collapseDuplicates,
   onCollapseDuplicatesChange,
-  spacing,
-  onSpacingChange,
-  personGroupMode,
-  onPersonGroupModeChange,
-  coloringMode,
-  onColoringModeChange,
-  chartContent,
-  onChartContentChange,
-  chartType,
-  ancestorConfig,
-  onAncestorConfigChange,
-  descendantConfig,
-  onDescendantConfigChange,
-  treeConfig,
-  onTreeConfigChange,
-  fanConfig,
-  onFanConfigChange,
-  fanArcDegrees,
-  onFanArcDegreesChange,
-  hourglassConfig,
-  onHourglassConfigChange,
-  genogramConfig,
-  onGenogramConfigChange,
-  distributionType,
-  onDistributionTypeChange,
-  distributionRelativeValues,
-  onDistributionRelativeValuesChange,
-  distributionGraphType,
-  onDistributionGraphTypeChange,
-  distributionFromYear,
-  onDistributionFromYearChange,
-  distributionToYear,
-  onDistributionToYearChange,
-  sociogramConfig,
-  onSociogramConfigChange,
-  timelineGrouping,
-  onTimelineGroupingChange,
-  timelineCollapse,
-  onTimelineCollapseChange,
-  timelineMarkerMode,
-  onTimelineMarkerModeChange,
+  hidePrivateChartInfo,
+  onHidePrivateChartInfoChange,
 }) {
   const { t } = useTranslation();
-  const content = chartContent || { showPortraits: false, showLifespan: true, showIds: false };
-  const setContent = (key, value) => onChartContentChange?.({ ...content, [key]: value });
-  const socio = sociogramConfig || {};
-  const setSocio = (key, value) => onSociogramConfigChange?.({ ...socio, [key]: value });
-  const setModeOption = (config, setter, key, value) => setter?.({ ...config, [key]: value });
-  const showChartTab = CHART_TAB_TYPES.has(chartType);
-  // The spacing controls only affect the Family Chart layout, so hide the tab
-  // for every other chart type.
-  const showSpacingTab = chartType === 'family-chart';
-  const tabs = [
-    ['general', 'General'],
-    ...(showChartTab ? [['chart', 'Chart']] : []),
-    ...(showSpacingTab ? [['spacing', 'Spacing']] : []),
-    ['coloring', 'Coloring'],
-    ['content', 'Content'],
-    ['groups', 'Person Groups'],
-  ];
+  const { chartType, chartClickAction, setChartClickAction } = selection;
+  const {
+    themeId, setThemeId, coloringMode, setColoringMode, chartContent, setChartContent,
+    completenessColorMode, setCompletenessColorMode,
+  } = theming;
+  const content = (key) => ({ checked: chartContent[key], onChange: (value) => setChartContent({ ...chartContent, [key]: value }) });
+  const legend = COMPLETENESS_LEGEND[completenessColorMode];
+  const drawsPeople = !WITHOUT_PEOPLE.has(chartType);
+  const layout = (
+    <LayoutOptions
+      selection={selection}
+      spacing={spacing}
+      onSpacingChange={onSpacingChange}
+      collapseDuplicates={collapseDuplicates}
+      onCollapseDuplicatesChange={onCollapseDuplicatesChange}
+      virtualOptions={virtualOptions}
+      relationship={relationship}
+    />
+  );
+
   return (
-    <aside className="absolute bottom-[58px] end-[18px] z-30 w-[360px] max-w-[calc(100vw-2rem)] max-h-[min(620px,calc(100vh-8rem))] overflow-auto rounded-md border border-border bg-card p-3.5 text-card-foreground shadow-xl">
-      <div className="mb-2.5 flex items-center gap-2">
-        <strong className="text-sm">Chart Options</strong>
-        <Button onClick={onClose} className="ms-auto">Close</Button>
-      </div>
-      <div className="mb-3 flex flex-wrap gap-1.5">
-        {tabs.map(([id, label]) => (
-          <Button key={id} onClick={() => onTabChange(id)} className={cn(tab === id && 'bg-accent')}>{label}</Button>
-        ))}
-      </div>
-      {tab === 'general' && (
-        <div className="grid gap-2.5">
-          <RangeField label="Parent Generations" value={generations} min={1} max={10} onChange={onGenerationsChange} />
-          <RangeField label="Children Generations" value={descendantGenerations} min={1} max={10} onChange={onDescendantGenerationsChange} />
-          <CheckOption label="Hide Information marked as Private" checked={hidePrivateChartInfo} onChange={onHidePrivateChartInfoChange} />
-          <CheckOption label="Show Kinships" checked={showKinships} onChange={onShowKinshipsChange} />
-          <CheckOption label="Collapse duplicates" checked={collapseDuplicates !== false} onChange={onCollapseDuplicatesChange} />
-        </div>
-      )}
-      {tab === 'chart' && showChartTab && (
-        <div className="grid gap-2.5">
-          {chartType === 'ancestor' && (
-            <>
-              <CheckOption label={t('charts.modeOptions.ancestor.showRootSiblings')} checked={Boolean(ancestorConfig?.showRootSiblings)} onChange={(value) => setModeOption(ancestorConfig, onAncestorConfigChange, 'showRootSiblings', value)} />
-              <CheckOption label={t('charts.modeOptions.ancestor.showAncestorSiblings')} checked={Boolean(ancestorConfig?.showAncestorSiblings)} onChange={(value) => setModeOption(ancestorConfig, onAncestorConfigChange, 'showAncestorSiblings', value)} />
-              <RangeField label={t('charts.modeOptions.ancestor.siblingScale')} value={Math.round((ancestorConfig?.siblingScale ?? 0.5) * 100)} min={25} max={100} onChange={(value) => setModeOption(ancestorConfig, onAncestorConfigChange, 'siblingScale', value / 100)} />
-            </>
-          )}
-          {chartType === 'descendant' && (
-            <>
-              <CheckOption label={t('charts.modeOptions.descendant.showPartners')} checked={descendantConfig?.showPartners !== false} onChange={(value) => setModeOption(descendantConfig, onDescendantConfigChange, 'showPartners', value)} />
-              <CheckOption label={t('charts.modeOptions.descendant.indentPartners')} checked={Boolean(descendantConfig?.indentPartners)} onChange={(value) => setModeOption(descendantConfig, onDescendantConfigChange, 'indentPartners', value)} />
-              {descendantConfig?.indentPartners && <RangeField label={t('charts.modeOptions.descendant.partnerIndention')} value={descendantConfig?.partnerIndent ?? 32} min={0} max={160} onChange={(value) => setModeOption(descendantConfig, onDescendantConfigChange, 'partnerIndent', value)} />}
-            </>
-          )}
-          {chartType === 'tree' && (
-            <SelectOption label={t('charts.modeOptions.tree.subtreeAlignment')} value={treeConfig?.subtreeAlignment || 'top'} onChange={(value) => setModeOption(treeConfig, onTreeConfigChange, 'subtreeAlignment', value)} options={[
-              ['top', t('charts.modeOptions.alignment.top')], ['center', t('charts.modeOptions.alignment.center')],
-            ]} />
-          )}
-          {chartType === 'fan' && (
-            <>
-              <SelectOption label={t('charts.modeOptions.fan.mode')} value={fanConfig?.mode || 'ancestor'} onChange={(value) => setModeOption(fanConfig, onFanConfigChange, 'mode', value)} options={[
-                ['ancestor', t('charts.modeOptions.fan.ancestors')], ['descendant', t('charts.modeOptions.fan.descendants')],
-              ]} />
-              <RangeField label={t('charts.modeOptions.fan.startAngle')} value={fanConfig?.startAngle ?? -90} min={-180} max={180} onChange={(value) => setModeOption(fanConfig, onFanConfigChange, 'startAngle', value)} />
-              <RangeField label={t('charts.modeOptions.fan.arc')} value={fanArcDegrees} min={90} max={360} onChange={onFanArcDegreesChange} />
-              <CheckOption label={t('charts.modeOptions.fan.expandSmallSlices')} checked={Boolean(fanConfig?.expandSmallSlices)} onChange={(value) => setModeOption(fanConfig, onFanConfigChange, 'expandSmallSlices', value)} />
-            </>
-          )}
-          {chartType === 'hourglass' && (
-            <>
-              <RangeField label={t('charts.modeOptions.hourglass.partnerAncestorGenerations')} value={hourglassConfig?.partnerAncestorGenerations ?? 0} min={0} max={8} onChange={(value) => setModeOption(hourglassConfig, onHourglassConfigChange, 'partnerAncestorGenerations', value)} />
-              <SelectOption label={t('charts.modeOptions.hourglass.alignment')} value={hourglassConfig?.alignment || 'center'} onChange={(value) => setModeOption(hourglassConfig, onHourglassConfigChange, 'alignment', value)} options={[
-                ['start', t('charts.modeOptions.alignment.start')], ['center', t('charts.modeOptions.alignment.center')], ['end', t('charts.modeOptions.alignment.end')],
-              ]} />
-              <RangeField label={t('charts.modeOptions.hourglass.connectionWidth')} value={hourglassConfig?.connectionWidth ?? 2} min={1} max={8} onChange={(value) => setModeOption(hourglassConfig, onHourglassConfigChange, 'connectionWidth', value)} />
-              <SelectOption label={t('charts.modeOptions.hourglass.connectionCorners')} value={hourglassConfig?.connectionCorners || 'rounded'} onChange={(value) => setModeOption(hourglassConfig, onHourglassConfigChange, 'connectionCorners', value)} options={[
-                ['rounded', t('charts.modeOptions.hourglass.rounded')], ['square', t('charts.modeOptions.hourglass.square')],
-              ]} />
-            </>
-          )}
-          {chartType === 'genogram' && (
-            <>
-              <SelectOption label={t('charts.modeOptions.genogram.eventPosition')} value={genogramConfig?.eventPosition || 'right'} onChange={(value) => setModeOption(genogramConfig, onGenogramConfigChange, 'eventPosition', value)} options={[
-                ['right', t('charts.modeOptions.genogram.right')], ['below', t('charts.modeOptions.genogram.below')],
-              ]} />
-              <SelectOption label={t('charts.modeOptions.genogram.eventBackground')} value={genogramConfig?.eventBackground || 'none'} onChange={(value) => setModeOption(genogramConfig, onGenogramConfigChange, 'eventBackground', value)} options={[
-                ['none', t('charts.modeOptions.genogram.none')], ['filled', t('charts.modeOptions.genogram.filled')],
-              ]} />
-            </>
-          )}
-          {chartType === 'distribution' && (
-            <>
-              <SelectOption
-                label="Distribution Type"
-                value={distributionType || 'gender'}
-                onChange={onDistributionTypeChange}
-                options={DISTRIBUTION_TYPES.map((type) => [type.id, type.label])}
-              />
-              <SelectOption
-                label="Graph Type"
-                value={distributionGraphType || 'bar'}
-                onChange={onDistributionGraphTypeChange}
-                options={[['bar', 'Bars'], ['line', 'Lines']]}
-              />
-              <CheckOption
-                label="Show Relative Values (%)"
-                checked={Boolean(distributionRelativeValues)}
-                onChange={onDistributionRelativeValuesChange}
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <label className="grid gap-1 text-xs text-muted-foreground">
-                  <span>From Year</span>
-                  <Input
-                    compact
-                    type="number"
-                    value={distributionFromYear ?? ''}
-                    onChange={(event) => onDistributionFromYearChange?.(event.target.value)}
-                    placeholder="any"
-                  />
-                </label>
-                <label className="grid gap-1 text-xs text-muted-foreground">
-                  <span>To Year</span>
-                  <Input
-                    compact
-                    type="number"
-                    value={distributionToYear ?? ''}
-                    onChange={(event) => onDistributionToYearChange?.(event.target.value)}
-                    placeholder="any"
-                  />
-                </label>
-              </div>
-            </>
-          )}
-          {chartType === 'sociogram' && (
-            <>
-              <CheckOption label="Show Parents" checked={socio.showParents !== false} onChange={(v) => setSocio('showParents', v)} />
-              <CheckOption label="Show Grandparents" checked={Boolean(socio.showGrandparents)} onChange={(v) => setSocio('showGrandparents', v)} />
-              <CheckOption label="Show Partners" checked={socio.showPartners !== false} onChange={(v) => setSocio('showPartners', v)} />
-              <CheckOption label="Show Children" checked={socio.showChildren !== false} onChange={(v) => setSocio('showChildren', v)} />
-              <CheckOption label="Associate Relations of Start Person" checked={socio.showAssociateRelationsOfStartPerson !== false} onChange={(v) => setSocio('showAssociateRelationsOfStartPerson', v)} />
-              <CheckOption label="Associate Relations of Partners" checked={Boolean(socio.showAssociateRelationsOfPartners)} onChange={(v) => setSocio('showAssociateRelationsOfPartners', v)} />
-              <CheckOption label="Associate Relations of Children" checked={Boolean(socio.showAssociateRelationsOfChildren)} onChange={(v) => setSocio('showAssociateRelationsOfChildren', v)} />
-              <RangeField
-                label="Associated Persons Spacing"
-                value={Number.isFinite(socio.associatedPersonsSpacing) ? socio.associatedPersonsSpacing : 80}
-                min={10}
-                max={400}
-                onChange={(v) => setSocio('associatedPersonsSpacing', v)}
-              />
-            </>
-          )}
-          {chartType === 'timeline' && (
-            <>
-              <SelectOption
-                label="Grouping"
-                value={timelineGrouping || 'none'}
-                onChange={onTimelineGroupingChange}
-                options={[
-                  ['none', 'No Grouping'],
-                  ['lastName', 'Last Name'],
-                  ['gender', 'Gender'],
-                  ['birthPlace', 'Birth Place'],
-                  ['birthCountry', 'Birth Country'],
-                  ['deathPlace', 'Death Place'],
-                  ['deathCountry', 'Death Country'],
-                ]}
-              />
-              <SelectOption
-                label="Event Markers"
-                value={timelineMarkerMode || 'bar'}
-                onChange={onTimelineMarkerModeChange}
-                options={[['bar', 'Dots'], ['event', 'Lines']]}
-              />
-              <CheckOption
-                label="Collapse for Best Fit"
-                checked={timelineCollapse !== false}
-                onChange={onTimelineCollapseChange}
-              />
-            </>
-          )}
-        </div>
-      )}
-      {tab === 'spacing' && showSpacingTab && (
-        <div className="grid gap-2.5">
-          <RangeField label="Horizontal Spacing" value={spacing.horizontal} min={8} max={120} onChange={(value) => onSpacingChange({ ...spacing, horizontal: value })} />
-          <RangeField label="Vertical Spacing" value={spacing.vertical} min={50} max={220} onChange={(value) => onSpacingChange({ ...spacing, vertical: value })} />
-          <RangeField label="Branch Spacing" value={spacing.branch} min={8} max={120} onChange={(value) => onSpacingChange({ ...spacing, branch: value })} />
-        </div>
-      )}
-      {tab === 'coloring' && (
-        <div className="grid gap-2.5">
-          <SelectOption
-            label="Coloring Mode"
-            value={coloringMode || 'gender'}
-            onChange={onColoringModeChange}
-            options={CHART_COLORING_MODES.map((mode) => [mode.id, mode.label])}
-          />
-          <p className="m-0 text-xs text-muted-foreground">
-            Color person boxes by generation, paternal/maternal side, birth year, age at death, or a flat color. By Gender uses the chart theme.
-          </p>
-        </div>
-      )}
-      {tab === 'content' && (
-        <div className="grid gap-2.5">
-          <CheckOption label="Show portraits" checked={content.showPortraits} onChange={(v) => setContent('showPortraits', v)} />
-          <CheckOption label="Show birth/death dates" checked={content.showLifespan} onChange={(v) => setContent('showLifespan', v)} />
-          <CheckOption label="Show reference / GEDCOM / FS ID" checked={content.showIds} onChange={(v) => setContent('showIds', v)} />
-          <p className="m-0 text-xs text-muted-foreground">Portraits load from each person's attached pictures.</p>
-        </div>
-      )}
-      {tab === 'groups' && (
-        <SelectOption label="Person Browser Filter" value={personGroupMode} onChange={onPersonGroupModeChange} options={[
-          ['all', 'All Persons'],
-          ['bookmarked', 'Bookmarked'],
-        ]} />
-      )}
-    </aside>
+    <SidePanel title={t('chartOptions.title')} onClose={onClose}>
+      {depths.length ? (
+        // In the toolbar where there is room for it.
+        <div className="md:hidden"><Section label={t('charts.generationsLabel')}><GenerationFields depths={depths} /></Section></div>
+      ) : null}
+      {hasLayoutOptions(chartType) ? <Section label={t(`charts.chartType.${chartType}`)}>{layout}</Section> : null}
+
+      <Section label={t('chartOptions.colours')}>
+        <SelectOption
+          label={t('chartOptions.theme')}
+          value={themeId}
+          onChange={setThemeId}
+          options={THEMES.map((theme) => [theme.id, t(`chartOptions.themes.${theme.id}`)])}
+        />
+        {drawsPeople ? (
+          <>
+            <SelectOption
+              label={t('chartOptions.personColors')}
+              value={coloringMode || 'gender'}
+              onChange={setColoringMode}
+              options={CHART_COLORING_MODES.map((mode) => [mode.id, t(`chartOptions.coloring.${mode.id}`)])}
+            />
+            <SelectOption
+              label={t('chartOptions.research')}
+              value={completenessColorMode}
+              onChange={setCompletenessColorMode}
+              options={COMPLETENESS_COLOR_MODES.map((mode) => [mode.id, t(`chartOptions.gaps.${mode.id}`)])}
+            />
+            {legend ? (
+              <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                {legend.map(([color, label]) => (
+                  <li key={label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} />
+                    {t(`chartOptions.gapLegend.${LEGEND_KEYS[label]}`)}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        ) : null}
+      </Section>
+
+      {drawsPeople ? (
+        <>
+          <Section label={t('chartOptions.shown')}>
+            <CheckOption label={t('chartOptions.portraits')} {...content('showPortraits')} />
+            <CheckOption label={t('chartOptions.dates')} {...content('showLifespan')} />
+            <CheckOption label={t('chartOptions.ids')} {...content('showIds')} />
+            {chartType === 'family-chart' ? (
+              <CheckOption label={t('chartOptions.kinships')} checked={showKinships} onChange={onShowKinshipsChange} />
+            ) : null}
+            <CheckOption label={t('chartOptions.hidePrivate')} checked={hidePrivateChartInfo} onChange={onHidePrivateChartInfoChange} />
+          </Section>
+          <Section>
+            <SelectOption
+              label={t('chartOptions.interaction')}
+              value={chartClickAction}
+              onChange={setChartClickAction}
+              options={['panel', 'reroot'].map((id) => [id, t(`chartOptions.clickAction.${id}`)])}
+            />
+          </Section>
+        </>
+      ) : null}
+    </SidePanel>
   );
 }
+
+function hasLayoutOptions(chartType) {
+  const { compact, branch } = chartTypeInfo(chartType);
+  return compact || branch || ['descendant', 'tree', 'genogram', 'distribution', 'sociogram', 'timeline', 'family-chart', 'relationship', 'virtual'].includes(chartType);
+}
+
+function LayoutOptions({
+  selection, spacing, onSpacingChange, collapseDuplicates, onCollapseDuplicatesChange, virtualOptions, relationship,
+}) {
+  const { t, localization } = useTranslation();
+  const {
+    chartType, ancestorConfig, setAncestorConfig, ancestorBranch, setAncestorBranch,
+    descendantConfig, setDescendantConfig, treeConfig, setTreeConfig, fanConfig, setFanConfig,
+    fanArcDegrees, setFanArcDegrees, hourglassConfig, setHourglassConfig, genogramConfig, setGenogramConfig,
+    distributionType, setDistributionType, distributionRelativeValues, setDistributionRelativeValues,
+    distributionGraphType, setDistributionGraphType, distributionFromYear, setDistributionFromYear,
+    distributionToYear, setDistributionToYear, sociogramConfig, setSociogramConfig,
+    timelineGrouping, setTimelineGrouping, timelineCollapse, setTimelineCollapse,
+    timelineMarkerMode, setTimelineMarkerMode,
+  } = selection;
+  const mode = (key, params) => t(`charts.modeOptions.${key}`, params);
+  const set = (config, setter, key) => (value) => setter({ ...config, [key]: value });
+  const percent = (value) => t('canvas.percent', { value: formatInteger(value, localization) });
+  const degrees = (value) => t('treeOptions.degrees', { value: formatInteger(value, localization) });
+  const { compact, branch } = chartTypeInfo(chartType);
+
+  return (
+    <>
+      {chartType === 'fan' ? (
+        <SelectOption label={mode('fan.mode')} value={fanConfig.mode || 'ancestor'} onChange={set(fanConfig, setFanConfig, 'mode')} options={[
+          ['ancestor', mode('fan.ancestors')], ['descendant', mode('fan.descendants')],
+        ]} />
+      ) : null}
+      {branch && !(chartType === 'fan' && fanConfig.mode === 'descendant') ? (
+        <SelectOption
+          label={t('chartOptions.branches')}
+          value={ancestorBranch}
+          onChange={setAncestorBranch}
+          options={BRANCHES.map((id) => [id, t(`chartOptions.branch.${id}`)])}
+        />
+      ) : null}
+      {compact ? (
+        <CheckOption
+          label={t('chartOptions.emptyPlaces')}
+          checked={!ancestorConfig.compact}
+          onChange={(value) => setAncestorConfig({ ...ancestorConfig, compact: !value })}
+        />
+      ) : null}
+
+      {chartType === 'ancestor' ? (
+        <>
+          <CheckOption label={mode('ancestor.showRootSiblings')} checked={ancestorConfig.showRootSiblings} onChange={set(ancestorConfig, setAncestorConfig, 'showRootSiblings')} />
+          <CheckOption label={mode('ancestor.showAncestorSiblings')} checked={ancestorConfig.showAncestorSiblings} onChange={set(ancestorConfig, setAncestorConfig, 'showAncestorSiblings')} />
+          {ancestorConfig.showRootSiblings || ancestorConfig.showAncestorSiblings ? (
+            <RangeField label={mode('ancestor.siblingScale')} value={Math.round((ancestorConfig.siblingScale ?? 0.5) * 100)} min={25} max={100} format={percent} onChange={(value) => setAncestorConfig({ ...ancestorConfig, siblingScale: value / 100 })} />
+          ) : null}
+        </>
+      ) : null}
+
+      {chartType === 'descendant' ? (
+        <>
+          <CheckOption label={mode('descendant.showPartners')} checked={descendantConfig.showPartners !== false} onChange={set(descendantConfig, setDescendantConfig, 'showPartners')} />
+          <CheckOption label={mode('descendant.indentPartners')} checked={descendantConfig.indentPartners} onChange={set(descendantConfig, setDescendantConfig, 'indentPartners')} />
+          {descendantConfig.indentPartners ? <RangeField label={mode('descendant.partnerIndention')} value={descendantConfig.partnerIndent ?? 32} min={0} max={160} onChange={set(descendantConfig, setDescendantConfig, 'partnerIndent')} /> : null}
+        </>
+      ) : null}
+
+      {chartType === 'tree' ? (
+        <SelectOption label={mode('tree.subtreeAlignment')} value={treeConfig.subtreeAlignment || 'top'} onChange={set(treeConfig, setTreeConfig, 'subtreeAlignment')} options={[
+          ['top', mode('alignment.top')], ['center', mode('alignment.center')],
+        ]} />
+      ) : null}
+
+      {chartType === 'fan' ? (
+        <>
+          <RangeField label={mode('fan.arc')} value={fanArcDegrees} min={90} max={360} step={15} format={degrees} onChange={setFanArcDegrees} />
+          <RangeField label={mode('fan.startAngle')} value={fanConfig.startAngle ?? -90} min={-180} max={180} step={5} format={degrees} onChange={set(fanConfig, setFanConfig, 'startAngle')} />
+          <CheckOption label={mode('fan.expandSmallSlices')} checked={fanConfig.expandSmallSlices} onChange={set(fanConfig, setFanConfig, 'expandSmallSlices')} />
+        </>
+      ) : null}
+
+      {chartType === 'hourglass' ? (
+        <>
+          <RangeField label={mode('hourglass.partnerAncestorGenerations')} value={hourglassConfig.partnerAncestorGenerations ?? 0} min={0} max={8} onChange={set(hourglassConfig, setHourglassConfig, 'partnerAncestorGenerations')} />
+          <SelectOption label={mode('hourglass.alignment')} value={hourglassConfig.alignment || 'center'} onChange={set(hourglassConfig, setHourglassConfig, 'alignment')} options={[
+            ['start', mode('alignment.start')], ['center', mode('alignment.center')], ['end', mode('alignment.end')],
+          ]} />
+          <RangeField label={mode('hourglass.connectionWidth')} value={hourglassConfig.connectionWidth ?? 2} min={1} max={8} onChange={set(hourglassConfig, setHourglassConfig, 'connectionWidth')} />
+          <SelectOption label={mode('hourglass.connectionCorners')} value={hourglassConfig.connectionCorners || 'rounded'} onChange={set(hourglassConfig, setHourglassConfig, 'connectionCorners')} options={[
+            ['rounded', mode('hourglass.rounded')], ['square', mode('hourglass.square')],
+          ]} />
+        </>
+      ) : null}
+
+      {chartType === 'genogram' ? (
+        <>
+          <SelectOption label={mode('genogram.eventPosition')} value={genogramConfig.eventPosition || 'right'} onChange={set(genogramConfig, setGenogramConfig, 'eventPosition')} options={[
+            ['right', mode('genogram.right')], ['below', mode('genogram.below')],
+          ]} />
+          <SelectOption label={mode('genogram.eventBackground')} value={genogramConfig.eventBackground || 'none'} onChange={set(genogramConfig, setGenogramConfig, 'eventBackground')} options={[
+            ['none', mode('genogram.none')], ['filled', mode('genogram.filled')],
+          ]} />
+        </>
+      ) : null}
+
+      {chartType === 'distribution' ? (
+        <>
+          <SelectOption label={t('chartOptions.distributionType')} value={distributionType || 'gender'} onChange={setDistributionType} options={DISTRIBUTION_TYPES.map((type) => [type.id, t(`chartOptions.distribution.${type.id}`)])} />
+          <SelectOption label={t('chartOptions.graphType')} value={distributionGraphType || 'bar'} onChange={setDistributionGraphType} options={['bar', 'line'].map((id) => [id, t(`chartOptions.graph.${id}`)])} />
+          <CheckOption label={t('chartOptions.relative')} checked={distributionRelativeValues} onChange={setDistributionRelativeValues} />
+          <div className="grid grid-cols-2 gap-2">
+            <TextOption label={t('chartOptions.fromYear')} type="number" value={distributionFromYear} onChange={setDistributionFromYear} placeholder={t('chartOptions.anyYear')} />
+            <TextOption label={t('chartOptions.toYear')} type="number" value={distributionToYear} onChange={setDistributionToYear} placeholder={t('chartOptions.anyYear')} />
+          </div>
+        </>
+      ) : null}
+
+      {chartType === 'sociogram' ? (
+        <>
+          {SOCIOGRAM_TOGGLES.map(([key, fallback]) => (
+            <CheckOption key={key} label={t(`chartOptions.socio.${key}`)} checked={sociogramConfig[key] ?? fallback} onChange={set(sociogramConfig, setSociogramConfig, key)} />
+          ))}
+          <RangeField
+            label={t('chartOptions.socio.associatedPersonsSpacing')}
+            value={Number.isFinite(sociogramConfig.associatedPersonsSpacing) ? sociogramConfig.associatedPersonsSpacing : 80}
+            min={10}
+            max={400}
+            onChange={set(sociogramConfig, setSociogramConfig, 'associatedPersonsSpacing')}
+          />
+        </>
+      ) : null}
+
+      {chartType === 'timeline' ? (
+        <>
+          <SelectOption label={t('chartOptions.grouping')} value={timelineGrouping || 'none'} onChange={setTimelineGrouping} options={TIMELINE_GROUPINGS.map((id) => [id, t(`chartOptions.timelineGrouping.${id}`)])} />
+          <SelectOption label={t('chartOptions.markers')} value={timelineMarkerMode || 'bar'} onChange={setTimelineMarkerMode} options={['bar', 'event'].map((id) => [id, t(`chartOptions.marker.${id}`)])} />
+          <CheckOption label={t('chartOptions.bestFit')} checked={timelineCollapse !== false} onChange={setTimelineCollapse} />
+        </>
+      ) : null}
+
+      {chartType === 'family-chart' ? (
+        <>
+          <CheckOption label={t('chartOptions.foldRepeated')} checked={collapseDuplicates !== false} onChange={onCollapseDuplicatesChange} />
+          <RangeField label={t('chartOptions.horizontal')} value={spacing.horizontal} min={8} max={120} onChange={(horizontal) => onSpacingChange({ ...spacing, horizontal })} />
+          <RangeField label={t('chartOptions.vertical')} value={spacing.vertical} min={50} max={220} onChange={(vertical) => onSpacingChange({ ...spacing, vertical })} />
+          <RangeField label={t('chartOptions.branchSpace')} value={spacing.branch} min={8} max={120} onChange={(branchSpace) => onSpacingChange({ ...spacing, branch: branchSpace })} />
+        </>
+      ) : null}
+
+      {chartType === 'relationship' ? <RelationshipPathControls secondId={selection.secondId} setSecondId={selection.setSecondId} {...relationship} /> : null}
+      {chartType === 'virtual' ? <VirtualTreeOptionsPanel {...virtualOptions} /> : null}
+    </>
+  );
+}
+
+export default ChartOptionsPanel;

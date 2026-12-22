@@ -1,28 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, IconButton, Segmented } from '@/components/controls';
 import { ChevronBack, ChevronDown, ChevronUp, Close, Filter, Locate, Minus, Plus, Search, Shrink, Tree, UserPlus } from '@/components/icons';
-import { Empty, Loading, Sheet, SheetScroll, useWide } from '@/components/layout';
+import { Empty, Loading, Sheet, SheetScroll, useRail } from '@/components/layout';
 import { Avatar, personSpan } from '@/components/person';
 import { Text } from '@/components/Text';
 import { readPreference, writePreference } from '@/data/treeLibrary';
 import { PersonPicker } from '@/features/edit/pickers';
 import { layoutTree, type TreeMode, type TreeNode, type TreeOrientation } from '@/features/tree/layout';
-import { TreeCanvas, type TreeCanvasHandle } from '@/features/tree/TreeCanvas';
+import { TREE_VIEWS, type TreeSelection, type TreeViewHandle, type TreeViewKind } from '@/features/tree/views';
+import { useShortcuts } from '@/platform/shortcuts';
 import { useApp } from '@/state/preferences';
 import { useTree } from '@/state/tree';
 import { radius, space } from '@/theme/type';
 
 interface TreeSettings {
+  view: TreeViewKind;
   mode: TreeMode;
   orientation: TreeOrientation;
   up: number;
   down: number;
 }
 
-const DEFAULTS: TreeSettings = { mode: 'hourglass', orientation: 'vertical', up: 3, down: 2 };
+const DEFAULTS: TreeSettings = { view: '2d', mode: 'hourglass', orientation: 'vertical', up: 3, down: 2 };
 const NOTHING: ReadonlySet<string> = new Set();
 
 export default function TreeScreen() {
@@ -32,14 +34,15 @@ export default function TreeScreen() {
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const wide = useWide();
-  const canvas = useRef<TreeCanvasHandle>(null);
+  const rail = useRail();
+  const showing = useIsFocused();
+  const canvas = useRef<TreeViewHandle>(null);
 
   const [settings, setSettings] = useState(DEFAULTS);
   const [chosen, setChosen] = useState<string | null>(focus ?? null);
   const [history, setHistory] = useState<string[]>([]);
   const [open, setOpen] = useState<{ expanded: ReadonlySet<string>; collapsed: ReadonlySet<string> }>({ expanded: NOTHING, collapsed: NOTHING });
-  const [selected, setSelected] = useState<TreeNode | null>(null);
+  const [selected, setSelected] = useState<TreeSelection | null>(null);
   const [sheet, setSheet] = useState(false);
   const [picking, setPicking] = useState(false);
   const [topHeight, setTopHeight] = useState(110);
@@ -103,14 +106,22 @@ export default function TreeScreen() {
       }
       return { expanded, collapsed };
     });
-    setSelected(node);
+    setSelected({ personId: node.personId, key: node.key });
   }, []);
 
-  const select = useCallback((node: TreeNode | null) => {
-    setSelected(node);
-    if (node) canvas.current?.centre(node.key);
+  const select = useCallback((next: TreeSelection | null) => {
+    setSelected(next && { personId: next.personId, key: next.key });
+    if (next) canvas.current?.centre(next.key ?? next.personId);
   }, []);
-  const focusNode = useCallback((node: TreeNode) => focusOn(node.personId), [focusOn]);
+  const refocus = useCallback((personId: string) => focusOn(personId), [focusOn]);
+
+  useShortcuts({
+    Escape: () => setSelected(null),
+    '+': () => canvas.current?.zoomBy(1.35),
+    '=': () => canvas.current?.zoomBy(1.35),
+    '-': () => canvas.current?.zoomBy(1 / 1.35),
+    0: () => canvas.current?.fit(),
+  }, { enabled: showing });
 
   if (!ready) return <View style={[styles.fill, { backgroundColor: colors.bg }]}><Loading /></View>;
   if (!root || !layout) {
@@ -121,8 +132,9 @@ export default function TreeScreen() {
     );
   }
 
-  const node = selected ? layout.nodes.find((entry) => entry.key === selected.key) ?? null : null;
-  const person = node ? model.person(node.personId) : undefined;
+  const node = selected ? layout.nodes.find((entry) => (selected.key ? entry.key === selected.key : entry.personId === selected.personId)) ?? null : null;
+  const person = model.person(selected?.personId);
+  const View2D3D = TREE_VIEWS[settings.view] ?? TREE_VIEWS['2d']!;
   const describe = (id: string) => {
     const descendants = model.descendantCount(id);
     return descendants ? t('home.descendants', { count: descendants }) : t('home.ancestors', { count: model.ancestorCount(id) });
@@ -131,24 +143,25 @@ export default function TreeScreen() {
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]}>
-      <TreeCanvas
+      <View2D3D
         ref={canvas}
         layout={layout}
         model={model}
-        selectedKey={node?.key ?? null}
+        focusId={root.id}
+        selected={selected}
         insets={canvasInsets}
         frame={`${tree?.id}:${root.id}:${settings.mode}:${settings.orientation}:${settings.up}:${settings.down}:${rtl}`}
         onSelect={select}
-        onFocus={focusNode}
+        onRefocus={refocus}
         onToggle={toggle}
       />
 
       <View
         pointerEvents="box-none"
-        style={[styles.top, { paddingTop: insets.top + space.sm }]}
+        style={[styles.top, rail && styles.topRail, { paddingTop: insets.top + space.sm }]}
         onLayout={(event) => setTopHeight(event.nativeEvent.layout.height + space.sm)}
       >
-        <View style={[styles.bar, { backgroundColor: colors.surface }, wide && styles.barWide]}>
+        <View style={[styles.bar, { backgroundColor: colors.surface }, rail && styles.barRail]}>
           {history.length ? (
             <IconButton
               icon={ChevronBack}
@@ -164,7 +177,7 @@ export default function TreeScreen() {
           <IconButton icon={Search} label={t('tree.find')} onPress={() => setPicking(true)} />
           <IconButton icon={Filter} label={t('tree.options')} onPress={() => setSheet(true)} />
         </View>
-        <View style={[styles.modes, wide && styles.modesWide]}>
+        <View style={[styles.modes, rail && styles.modesRail]}>
           <Segmented
             label={t('tree.mode')}
             value={settings.mode}
@@ -174,16 +187,16 @@ export default function TreeScreen() {
         </View>
       </View>
 
-      <View pointerEvents="box-none" style={[styles.zoom, { bottom: (person && !wide ? panelHeight : 0) + space.lg + (wide ? insets.bottom : 0) }]}>
-        {wide ? <IconButton filled icon={Plus} label={t('tree.zoomIn')} onPress={() => canvas.current?.zoomBy(1.35)} /> : null}
-        {wide ? <IconButton filled icon={Minus} label={t('tree.zoomOut')} onPress={() => canvas.current?.zoomBy(1 / 1.35)} /> : null}
+      <View pointerEvents="box-none" style={[styles.zoom, { bottom: (person && !rail ? panelHeight : 0) + space.lg + (rail ? insets.bottom : 0) }]}>
+        {rail ? <IconButton filled icon={Plus} label={t('tree.zoomIn')} onPress={() => canvas.current?.zoomBy(1.35)} /> : null}
+        {rail ? <IconButton filled icon={Minus} label={t('tree.zoomOut')} onPress={() => canvas.current?.zoomBy(1 / 1.35)} /> : null}
         <IconButton filled icon={Shrink} label={t('tree.fit')} onPress={() => canvas.current?.fit()} />
-        <IconButton filled icon={Locate} label={t('tree.toRoot')} onPress={() => canvas.current?.centre(layout.nodes.find((entry) => entry.role === 'root')!.key, 0.9)} />
+        <IconButton filled icon={Locate} label={t('tree.toRoot')} onPress={() => canvas.current?.centre(undefined, 0.9)} />
       </View>
 
-      {node && person ? (
+      {person ? (
         <View
-          style={[styles.panel, wide && styles.panelWide, { backgroundColor: colors.surface }]}
+          style={[styles.panel, rail && styles.panelRail, { backgroundColor: colors.surface }]}
           onLayout={(event) => setPanelHeight(event.nativeEvent.layout.height)}
         >
           <View style={styles.panelHead}>
@@ -200,7 +213,7 @@ export default function TreeScreen() {
             <Button label={t('tree.openPerson')} onPress={() => router.push({ pathname: '/person/[id]', params: { id: person.id } })} style={styles.fill} />
             {person.id !== root.id ? <Button kind="secondary" icon={Locate} label={t('tree.focus')} onPress={() => focusOn(person.id)} style={styles.fill} /> : null}
           </View>
-          {node.up || node.down ? (
+          {node && (node.up || node.down) ? (
             <View style={styles.panelActions}>
               {node.up ? <Button kind="secondary" icon={node.up.open ? ChevronDown : ChevronUp} label={t(node.up.open ? 'tree.hideParents' : 'tree.showParents')} onPress={() => toggle(node, 'up')} style={styles.fill} /> : null}
               {node.down ? <Button kind="secondary" icon={node.down.open ? ChevronUp : ChevronDown} label={t(node.down.open ? 'tree.hideChildren' : 'tree.showChildren', { count: node.down.count })} onPress={() => toggle(node, 'down')} style={styles.fill} /> : null}
@@ -212,6 +225,14 @@ export default function TreeScreen() {
       <PersonPicker visible={picking} onClose={() => setPicking(false)} title={t('tree.find')} onPick={(choice) => focusOn(choice.id)} />
       <Sheet visible={sheet} onClose={() => setSheet(false)} title={t('tree.options')}>
         <SheetScroll>
+          {TREE_VIEWS['3d'] ? (
+            <Segmented
+              label={t('tree.view')}
+              value={settings.view}
+              onChange={(view) => change({ view })}
+              options={[{ value: '2d', label: t('tree.flat') }, { value: '3d', label: t('tree.space') }]}
+            />
+          ) : null}
           <View style={styles.group}>
             <Text variant="label" tone="secondary">{t('tree.orientation')}</Text>
             <Segmented
@@ -249,13 +270,14 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   top: { position: 'absolute', top: 0, start: 0, end: 0, paddingHorizontal: space.md, gap: space.sm },
   bar: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, minHeight: 52, paddingHorizontal: 2 },
-  barWide: { maxWidth: 440 },
+  topRail: { flexDirection: 'row', alignItems: 'center' },
+  barRail: { flex: 1, maxWidth: 380 },
   title: { flex: 1 },
   modes: { alignSelf: 'stretch' },
-  modesWide: { width: 440 },
+  modesRail: { flex: 1, maxWidth: 380, alignSelf: 'center' },
   zoom: { position: 'absolute', end: space.md, gap: space.sm },
   panel: { position: 'absolute', start: space.md, end: space.md, bottom: space.md, borderRadius: radius.lg, padding: space.lg, gap: space.md },
-  panelWide: { end: undefined, width: 440 },
+  panelRail: { end: undefined, width: 400 },
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginEnd: -space.sm },
   panelActions: { flexDirection: 'row', gap: space.sm },
   group: { gap: space.sm },

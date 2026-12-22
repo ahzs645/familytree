@@ -1,20 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import { Sheet } from '../ui/Sheet.jsx';
-import { Button } from '../ui/Button.jsx';
+import { CircleAlert, TriangleAlert } from 'lucide-react';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { Button } from '../ui/Button.jsx';
+import { Sheet } from '../ui/Sheet.jsx';
 
 /**
- * BookHasErrorsSheet — modal listing a book's validation issues.
- *
- * Mac reference: BookHasErrorsSheet.nib.
- * Shown before export when validateBook() returns errors or warnings.
- *
- * Props:
- *   errors: [{ sectionIndex, message }]
- *   warnings: [{ sectionIndex, message }]
- *   onProceedAnyway() — only offered when there are warnings but no errors
- *   onJumpToSection(index)
- *   onClose()
+ * What needs attention in the book before it is exported. Errors stop the
+ * export; with warnings only, `onProceedAnyway` exports as it is.
  */
 export function BookHasErrorsSheet({ errors = [], warnings = [], onProceedAnyway, onJumpToSection, onClose }) {
   const { t } = useTranslation();
@@ -32,69 +24,36 @@ export function BookHasErrorsSheet({ errors = [], warnings = [], onProceedAnyway
     };
   }, [onClose]);
   const hasErrors = errors.length > 0;
+  const issues = [...errors.map((item) => ({ ...item, error: true })), ...warnings];
   return (
     <Sheet
       title={hasErrors ? t('books.errors.title') : t('books.errors.warningTitle')}
-      subtitle={hasErrors
-        ? t('books.errors.fixBeforeExport')
-        : t('books.errors.warningHelp')}
-      bodyClassName="p-4 space-y-3 text-xs"
-      scroll="body"
-      maxHeight="max-h-[60vh]"
+      subtitle={hasErrors ? t('books.errors.fixBeforeExport') : t('books.errors.warningHelp')}
+      ariaLabel={hasErrors ? t('books.errors.title') : t('books.errors.warningTitle')}
+      bodyClassName="p-2"
+      scroll="card"
       footer={(
         <>
-          <button ref={closeRef} type="button" onClick={onClose} className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-accent">{t('common.close')}</button>
-          {!hasErrors && warnings.length > 0 && onProceedAnyway && (
-            <Button variant="primary" size="sm" onClick={onProceedAnyway}>
-              {t('books.errors.exportAnyway')}
-            </Button>
-          )}
+          <Button ref={closeRef} size="md" onClick={onClose}>{t('common.close')}</Button>
+          {!hasErrors && onProceedAnyway ? <Button variant="primary" size="md" onClick={onProceedAnyway}>{t('books.errors.exportAnyway')}</Button> : null}
         </>
       )}
     >
-      {hasErrors && (
-            <div>
-              <div className="mb-1 font-semibold text-destructive-text">{t('books.errors.errorCount', { count: errors.length })}</div>
-              <ul className="space-y-1">
-                {errors.map((item, i) => (
-                  <li key={`err-${i}`} className="flex items-start gap-2">
-                    <span className="text-destructive-text">•</span>
-                    <div className="flex-1">
-                      <div>{item.message}</div>
-                      {item.sectionIndex >= 0 && onJumpToSection && (
-                        <button type="button" onClick={() => onJumpToSection(item.sectionIndex)} className="text-interactive hover:underline">
-                          {t('books.errors.jumpToSection', { number: item.sectionIndex + 1 })}
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {warnings.length > 0 && (
-            <div>
-              <div className="mb-1 font-semibold text-warning-text">{t('books.errors.warningCount', { count: warnings.length })}</div>
-              <ul className="space-y-1">
-                {warnings.map((item, i) => (
-                  <li key={`warn-${i}`} className="flex items-start gap-2">
-                    <span className="text-warning-text">•</span>
-                    <div className="flex-1">
-                      <div>{item.message}</div>
-                      {item.sectionIndex >= 0 && onJumpToSection && (
-                        <button type="button" onClick={() => onJumpToSection(item.sectionIndex)} className="text-interactive hover:underline">
-                          {t('books.errors.jumpToSection', { number: item.sectionIndex + 1 })}
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {!hasErrors && warnings.length === 0 && (
-            <div className="text-muted-foreground">{t('books.errors.none')}</div>
-          )}
+      <ul>
+        {issues.map((item, index) => {
+          const Icon = item.error ? CircleAlert : TriangleAlert;
+          return (
+            // The same message can appear for two sections.
+            <li key={`${index}-${item.message}`} className="flex items-center gap-3 px-2 py-1.5 text-sm">
+              <Icon size={16} aria-hidden="true" className={item.error ? 'shrink-0 text-destructive-text' : 'shrink-0 text-warning-text'} />
+              <span className="min-w-0 flex-1">{item.message}</span>
+              {item.sectionIndex >= 0 && onJumpToSection ? (
+                <Button size="md" variant="ghost" onClick={() => onJumpToSection(item.sectionIndex)}>{t('books.errors.show')}</Button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
     </Sheet>
   );
 }

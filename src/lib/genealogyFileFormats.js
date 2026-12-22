@@ -10,6 +10,7 @@ const SUPPORTED_IMPORT_EXTENSIONS = [
   '.gw',
   '.zip',
   '.json',
+  '.locked',
 ];
 
 export const IMPORT_ACCEPT = SUPPORTED_IMPORT_EXTENSIONS.join(',');

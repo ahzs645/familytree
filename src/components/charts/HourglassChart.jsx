@@ -11,14 +11,15 @@ import { ChartConnection } from './ChartConnection.jsx';
 import { DEFAULT_THEME } from './theme.js';
 import { layoutDescendants } from './layouts/descendantLayout.js';
 import { layoutAncestorsUpward } from './layouts/ancestorUpwardLayout.js';
-import { translateSvgPath } from './layouts/pathUtils.js';
+import { mirrorLayout, translateSvgPath } from './layouts/pathUtils.js';
 
 const PADDING = 40;
 
 export function layoutHourglass(ancestorTree, descendantTree, partnerAncestorTree, generations, theme, options = {}) {
-    const upper = layoutAncestorsUpward(ancestorTree, generations, theme);
+    const { compact } = options;
+    const upper = layoutAncestorsUpward(ancestorTree, generations, theme, { compact });
     const partnerUpper = partnerAncestorTree
-      ? layoutAncestorsUpward(partnerAncestorTree, Math.max(1, options.partnerAncestorGenerations || 1), theme)
+      ? layoutAncestorsUpward(partnerAncestorTree, Math.max(1, options.partnerAncestorGenerations || 1), theme, { compact })
       : null;
     const partnerDx = upper.width + 60;
     const partnerDy = partnerUpper ? upper.probandY - partnerUpper.probandY : 0;
@@ -43,11 +44,13 @@ export function layoutHourglass(ancestorTree, descendantTree, partnerAncestorTre
     const rootNode = descendants.nodes[0];
     const rootId = rootNode?.id;
     const combinedWidth = partnerUpper ? partnerDx + partnerUpper.width : upper.width;
+    // Under the couple, which is not the middle once empty branches are left out.
+    const coupleX = partnerUpper ? (upper.probandX + partnerDx + partnerUpper.probandX) / 2 : upper.probandX;
     const targetX = options.alignment === 'start'
       ? upper.probandX - theme.nodeWidth / 2
       : options.alignment === 'end'
         ? combinedWidth - theme.nodeWidth
-        : combinedWidth / 2 - theme.nodeWidth / 2;
+        : (compact ? coupleX : combinedWidth / 2) - theme.nodeWidth / 2;
     const dx = rootNode ? targetX - rootNode.x : 0;
     const dy = rootNode ? upper.probandY - rootNode.y : upper.probandY;
     const lowerNodes = descendants.nodes
@@ -66,10 +69,11 @@ export function layoutHourglass(ancestorTree, descendantTree, partnerAncestorTre
     };
 }
 
-export function HourglassChart({ ancestorTree, descendantTree, partnerAncestorTree, generations = 4, options = {}, onPersonClick, theme = DEFAULT_THEME, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
+export function HourglassChart({ ancestorTree, descendantTree, partnerAncestorTree, generations = 4, options = {}, onPersonClick, theme = DEFAULT_THEME, compact = false, mirrored = false, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
   const layout = useMemo(() => {
-    return layoutHourglass(ancestorTree, descendantTree, partnerAncestorTree, generations, theme, options);
-  }, [ancestorTree, descendantTree, partnerAncestorTree, generations, theme, options]);
+    const hourglass = layoutHourglass(ancestorTree, descendantTree, partnerAncestorTree, generations, theme, { ...options, compact });
+    return mirrored ? mirrorLayout(hourglass, theme) : hourglass;
+  }, [ancestorTree, descendantTree, partnerAncestorTree, generations, theme, options, compact, mirrored]);
 
   if (!ancestorTree) return <ChartEmptyState theme={theme} />;
 

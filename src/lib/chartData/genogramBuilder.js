@@ -15,11 +15,11 @@ import {
   loadPersonIndex,
   loadPlaceIndex,
   readEventYear,
-  readEventType,
   readEventPlaceRef,
   readPlaceName,
 } from './recordQueries.js';
-import { readField, readRef } from '../schema.js';
+import { eventTypeLabel } from '../catalogs.js';
+import { readConclusionType, readField, readRef } from '../schema.js';
 import { getAppDataClient } from '../data/AppDataClient.js';
 import { isPublicRecord } from '../privacy.js';
 
@@ -36,6 +36,18 @@ export function normalizeGenogramConfig(raw = {}) {
     eventBackground: EVENT_BACKGROUNDS.has(raw.eventBackground) ? raw.eventBackground : 'none',
     generations: Number.isFinite(raw.generations) ? Math.max(1, Math.min(12, raw.generations)) : 3,
   };
+}
+
+/**
+ * The lines written beside a person: "Birth 1931", "Occupation: Farmer". The
+ * stored type is an identifier, so it is named in the interface language here.
+ * An event with neither a year nor a place, or a fact with no value, says nothing.
+ */
+export function genogramAnnotations(node, limit = 3) {
+  return [
+    ...(node?.events || []).filter((event) => event.year || event.placeName).map((event) => [eventTypeLabel(event.type), event.year || event.placeName].filter(Boolean).join(' ')),
+    ...(node?.facts || []).filter((fact) => fact.value).map((fact) => [eventTypeLabel(fact.type), fact.value].filter(Boolean).join(': ')),
+  ].filter(Boolean).slice(0, limit);
 }
 
 async function collectDescendantIds(rootId, generations, db) {
@@ -90,13 +102,13 @@ export async function buildGenogramData(config = {}) {
       gender: person.fields?.gender?.value ?? null,
       events: events.map((event) => ({
         id: event.recordName,
-        type: readEventType(event) || 'event',
+        type: readConclusionType(event) || 'event',
         year: readEventYear(event),
         placeName: readPlaceName(placeIndex.get(readEventPlaceRef(event))) || null,
       })),
       facts: facts.map((fact) => ({
         id: fact.recordName,
-        type: readField(fact, ['factType', 'type']) || 'fact',
+        type: readConclusionType(fact) || 'fact',
         value: readField(fact, ['value', 'text', 'name']) || '',
       })),
       associateRelations: associates.map((rel) => ({

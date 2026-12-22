@@ -25,6 +25,14 @@ export class EmptyImportError extends Error {
   }
 }
 
+/** The person closed the password sheet. Nothing was read, nothing to report. */
+export class ImportCanceledError extends Error {
+  constructor() {
+    super('The import was canceled.');
+    this.name = 'ImportCanceledError';
+  }
+}
+
 function recordsOf(dataset) {
   return Object.values(dataset?.records || dataset || {}).filter((record) => record?.recordName);
 }
@@ -34,9 +42,10 @@ function recordsOf(dataset) {
  *
  * `run` receives an MFTPKGImporter and calls whichever `importFrom…` fits the
  * source. Resolves to `{ dataset, result }`, `result` being what the importer
- * reports (counts, GEDCOM issues, tree name).
+ * reports (counts, GEDCOM issues, tree name). `askPassword` opens locked files;
+ * see MFTPKGImporter.
  */
-export async function readTreeImport(run, { onProgress } = {}) {
+export async function readTreeImport(run, { onProgress, askPassword } = {}) {
   const { MFTPKGImporter } = await import('./MFTPKGImporter.js');
   let dataset = null;
   const importer = new MFTPKGImporter({
@@ -44,6 +53,11 @@ export async function readTreeImport(run, { onProgress } = {}) {
       dataset = read;
       return recordsOf(read).length;
     },
+    askPassword: askPassword && (async (question) => {
+      const opened = await askPassword(question);
+      if (!opened) throw new ImportCanceledError();
+      return opened;
+    }),
   });
   importer.onProgress = onProgress || null;
   const result = await run(importer);
@@ -71,6 +85,7 @@ export function treeImportToMergeJSON({ dataset, result }, fallbackName = '') {
 /** Tree name for a file that does not carry one: its own name, minus extensions. */
 export function treeNameFromFileName(fileName) {
   return String(fileName || '')
+    .replace(/\.locked$/i, '')
     .replace(/(-backup)?\.(mftpkg\.zip|mftpkg|mftsql|zip|gdz|ged|uged|uged16|gedcom|json|sqlite|db)$/i, '')
     .trim();
 }

@@ -27,6 +27,8 @@ describe('sosa helpers', () => {
     expect(sosaRelation(1)).toBe('Self');
     expect(sosaRelation(2)).toBe('Father');
     expect(sosaRelation(7)).toBe("Mother's Mother");
+    expect(sosaRelation(5)).toBe("Father's Mother");
+    expect(sosaRelation(6)).toBe("Mother's Father");
   });
 
   it('supports sequential navigation', () => {

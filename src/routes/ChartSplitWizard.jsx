@@ -1,13 +1,28 @@
+/** Chart split — saves several smaller charts made from one large tree. */
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { listAllPersons } from '../lib/treeQuery.js';
-import { createSplitChartDocuments, previewChartSplit, SPLIT_METHODS } from '../lib/chartSplitWizard.js';
-import { PageTitle } from '../components/ui/PageTitle.jsx';
+import { Users } from 'lucide-react';
+import { BdiText } from '../components/BdiText.jsx';
+import { RangeField, SelectOption, TextOption } from '../components/charts/parts/FormFields.jsx';
+import { PersonPicker } from '../components/charts/PersonPicker.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { useActivePerson } from '../contexts/ActivePersonContext.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { useModal } from '../contexts/ModalContext.jsx';
+import { createSplitChartDocuments, defaultSplitPerson, previewChartSplit, SPLIT_METHODS, splitChartName } from '../lib/chartSplitWizard.js';
+import { findStartPerson, listAllPersons } from '../lib/treeQuery.js';
 
 export default function ChartSplitWizard() {
+  const { t } = useTranslation();
+  const modal = useModal();
   const navigate = useNavigate();
-  const [persons, setPersons] = useState([]);
-  const [options, setOptions] = useState({
+  const { recordName: activeId } = useActivePerson();
+  const [persons, setPersons] = useState(null);
+  const [previews, setPreviews] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [options, setOptions] = useState(() => ({
     method: 'generation',
     rootPersonId: '',
     startPersonId: '',
@@ -15,80 +30,100 @@ export default function ChartSplitWizard() {
     generations: 6,
     generationsPerChart: 3,
     surnames: '',
-    namePrefix: 'Split chart',
-  });
-  const [previews, setPreviews] = useState([]);
-  const [status, setStatus] = useState('');
+    namePrefix: t('chartSplit.prefixDefault'),
+  }));
 
   useEffect(() => {
-    (async () => {
-      const list = await listAllPersons();
+    let cancelled = false;
+    Promise.all([listAllPersons(), findStartPerson()]).then(([list, start]) => {
+      if (cancelled) return;
+      const id = defaultSplitPerson(list, activeId, start?.recordName);
       setPersons(list);
-      const first = list[0]?.recordName || '';
-      setOptions((current) => ({ ...current, rootPersonId: first, startPersonId: first, endPersonId: first }));
-    })();
+      setOptions((current) => ({ ...current, rootPersonId: id, startPersonId: id, endPersonId: id }));
+    });
+    return () => { cancelled = true; };
+    // Only when the page opens: a person chosen here stays chosen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (!options.rootPersonId) return;
-    (async () => setPreviews(await previewChartSplit(options)))();
-  }, [options]);
+    if (!options.rootPersonId) return undefined;
+    let cancelled = false;
+    previewChartSplit(options).then((result) => { if (!cancelled) setPreviews(result); });
+    return () => { cancelled = true; };
+    // The names follow the language.
+  }, [options, t]);
 
-  const update = (key, value) => setOptions((current) => ({ ...current, [key]: value }));
+  const update = (key) => (value) => setOptions((current) => ({ ...current, [key]: value }));
 
   const create = async () => {
-    const docs = await createSplitChartDocuments(options);
-    setStatus(`Created ${docs.length} saved chart document${docs.length === 1 ? '' : 's'}.`);
-    if (docs[0]) navigate('/saved-charts');
+    setSaving(true);
+    try {
+      await createSplitChartDocuments(options);
+      navigate('/saved-charts');
+    } catch {
+      setSaving(false);
+      modal.alert(t('chartSplit.failed'));
+    }
   };
 
-  return (
-    <div className="h-full overflow-auto bg-background">
-      <div className="max-w-6xl mx-auto p-5">
-        <header className="mb-5">
-          <PageTitle className="text-xl font-bold">Chart Split Wizard</PageTitle>
-          <p className="text-sm text-muted-foreground mt-1">Plan and create focused saved chart documents from one large tree.</p>
-        </header>
-
-        <section className="rounded-md border border-border bg-card p-4 mb-4">
-          <div className="grid grid-cols-1 wide:grid-cols-3 gap-3">
-            <label className="text-xs font-semibold text-muted-foreground">Split method<select value={options.method} onChange={(e) => update('method', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal">{SPLIT_METHODS.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}</select></label>
-            <PersonSelect label="Root person" value={options.rootPersonId} persons={persons} onChange={(value) => update('rootPersonId', value)} />
-            <label className="text-xs font-semibold text-muted-foreground">Name prefix<input value={options.namePrefix} onChange={(e) => update('namePrefix', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label>
-            <label className="text-xs font-semibold text-muted-foreground">Generations<input type="number" min="1" max="12" value={options.generations} onChange={(e) => update('generations', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label>
-            {options.method === 'generation' ? <label className="text-xs font-semibold text-muted-foreground">Generations per chart<input type="number" min="1" max="6" value={options.generationsPerChart} onChange={(e) => update('generationsPerChart', e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label> : null}
-            {options.method === 'lineage' ? <><PersonSelect label="Start person" value={options.startPersonId} persons={persons} onChange={(value) => update('startPersonId', value)} /><PersonSelect label="End person" value={options.endPersonId} persons={persons} onChange={(value) => update('endPersonId', value)} /></> : null}
-            {options.method === 'surname' ? <label className="md:col-span-2 text-xs font-semibold text-muted-foreground">Surnames<input value={options.surnames} onChange={(e) => update('surnames', e.target.value)} placeholder="Leave blank for every surname, or comma-separate selected surnames" className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label> : null}
-          </div>
-          <div className="mt-4 flex items-center gap-2">
-            <button onClick={create} disabled={previews.length === 0} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">Create saved charts</button>
-            {status ? <span className="text-xs text-muted-foreground">{status}</span> : null}
-          </div>
-        </section>
-
-        <section className="rounded-md border border-border bg-card overflow-hidden">
-          <header className="p-3 border-b border-border text-sm font-semibold">Preview · {previews.length} chart{previews.length === 1 ? '' : 's'}</header>
-          {previews.map((preview) => (
-            <div key={preview.id} className="grid grid-cols-1 gap-1 border-b border-border px-3 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_100px_90px] sm:gap-3">
-              <span className="min-w-0 break-words">{preview.name}</span>
-              <span className="text-muted-foreground">{preview.chartType}</span>
-              <span className="text-muted-foreground">{preview.generations} gen.</span>
-            </div>
-          ))}
-          {previews.length === 0 ? <div className="p-8 text-center text-muted-foreground">No chart documents planned for this selection.</div> : null}
-        </section>
-      </div>
+  const personField = (key, label) => (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm">{label}</span>
+      <PersonPicker persons={persons} value={options[key]} onChange={update(key)} ariaLabel={label} className="max-w-none" />
     </div>
   );
-}
+  const { method } = options;
 
-function PersonSelect({ label, value, persons, onChange }) {
   return (
-    <label className="text-xs font-semibold text-muted-foreground">
-      {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal">
-        {persons.map((person) => <option key={person.recordName} value={person.recordName}>{person.fullName}</option>)}
-      </select>
-    </label>
+    <div className="flex h-full flex-col">
+      <PageHeader title={t('nav.chartSplit')} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {persons?.length === 0 ? <EmptyState icon={Users} title={t('chartSplit.noPeople')} /> : null}
+        {persons?.length ? (
+          <div className="mx-auto max-w-5xl px-4 pb-10 pt-2 md:px-6">
+            <p className="mb-4 text-sm text-muted-foreground">{t('chartSplit.intro')}</p>
+            <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+              <div className="flex flex-col gap-4 rounded-xl bg-card p-4">
+                <SelectOption label={t('chartSplit.method')} value={method} onChange={update('method')} options={SPLIT_METHODS.map((id) => [id, t(`chartSplit.methods.${id}`)])} />
+                {method === 'lineage' ? (
+                  <>
+                    {personField('startPersonId', t('chartSplit.from'))}
+                    {personField('endPersonId', t('chartSplit.to'))}
+                  </>
+                ) : null}
+                {method === 'surname' ? (
+                  <TextOption label={t('chartSplit.surnames')} hint={t('chartSplit.surnamesHint')} value={options.surnames} onChange={update('surnames')} dir="auto" />
+                ) : null}
+                {method === 'lineage' || method === 'surname' ? null : personField('rootPersonId', t('chartSplit.person'))}
+                <RangeField label={t('chartSplit.generations')} min={1} max={12} value={options.generations} onChange={update('generations')} />
+                {method === 'generation' ? (
+                  <RangeField label={t('chartSplit.perChart')} min={1} max={6} value={options.generationsPerChart} onChange={update('generationsPerChart')} />
+                ) : null}
+                <TextOption label={t('chartSplit.prefix')} value={options.namePrefix} onChange={update('namePrefix')} dir="auto" />
+                <Button variant="primary" className="max-md:h-11" onClick={create} disabled={saving || previews.length === 0}>{t('chartSplit.create')}</Button>
+              </div>
+              <section>
+                <h2 className="mb-2.5 text-base font-semibold">{t('chartSplit.preview')}</h2>
+                {previews.length ? (
+                  <ul className="divide-y divide-border rounded-xl bg-card px-4">
+                    {previews.map((preview) => (
+                      <li key={preview.id} className="py-3">
+                        <div className="text-sm"><BdiText>{splitChartName(options.namePrefix, preview.name)}</BdiText></div>
+                        <div className="text-xs text-muted-foreground">
+                          {t(`charts.chartType.${preview.chartType}`)} · {t('savedCharts.generationCount', { count: preview.generations })}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground">{t(method === 'lineage' ? 'chartSplit.noLineage' : 'chartSplit.none')}</p>
+                )}
+              </section>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }

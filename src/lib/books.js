@@ -328,7 +328,7 @@ export async function validateBook(book) {
       if (!section.targetRecordName) {
         errors.push({ sectionIndex: i, message: t('books.validation.noPerson', { section: sectionLabel }) });
       } else if (!(await exists(section.targetRecordName))) {
-        errors.push({ sectionIndex: i, message: t('books.validation.personMissing', { section: sectionLabel, person: section.targetRecordName }) });
+        errors.push({ sectionIndex: i, message: t('books.validation.personMissing', { section: sectionLabel }) });
       }
     }
     if (def.needsGenerations) {
@@ -432,7 +432,7 @@ export async function compileBook(book) {
     // Record TOC entry for the first title in the section
     const firstTitle = sectionBlocks.find((b) => b.kind === 'title');
     if (firstTitle && s.kind !== 'toc') {
-      tocEntries.push({ text: firstTitle.text, index: i + 1 });
+      tocEntries.push({ text: firstTitle.text, index: tocEntries.length + 1 });
     }
     if (i > 0 && paginateSections) compiled.blocks.push(block.pageBreak());
     compiled.blocks.push(...sectionBlocks);
@@ -554,7 +554,7 @@ async function resolveBookSectionPersonIds(section) {
 }
 
 function localizedReportBlocks(report, t) {
-  return localizeReportAst(report, t).blocks || [];
+  return localizeReportAst(report, t, getCurrentLocalization()).blocks || [];
 }
 
 async function sectionToBlocks(section, author = null, t = null) {

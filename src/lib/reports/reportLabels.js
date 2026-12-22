@@ -19,43 +19,6 @@ const CATEGORY_KEYS = {
   Reports: 'reports.categories.default',
 };
 
-// Keyed by the option's `key` in optionsSchema — stable across label rewording.
-const OPTION_KEYS = {
-  showParents: 'reports.options.showParents',
-  showFamilies: 'reports.options.showFamilies',
-  showEvents: 'reports.options.showEvents',
-  appendCitations: 'reports.options.appendCitations',
-  includeFamilyEvents: 'reports.options.includeFamilyEvents',
-  showWorldHistory: 'reports.options.showWorldHistory',
-  includeChristening: 'reports.options.includeChristening',
-  includeBurial: 'reports.options.includeBurial',
-  includeEducation: 'reports.options.includeEducation',
-  includeResidence: 'reports.options.includeResidence',
-  includeOccupation: 'reports.options.includeOccupation',
-  includeSiblings: 'reports.options.includeSiblings',
-  lineType: 'reports.options.lineType',
-  maxDepth: 'reports.options.maxDepth',
-  showLifeSpan: 'reports.options.showLifeSpan',
-  showCoefficients: 'reports.options.showCoefficients',
-  groupByEventType: 'reports.options.groupByEventType',
-  includeBirth: 'reports.options.includeBirth',
-  todayIncludeChristening: 'reports.options.todayIncludeChristening',
-  includeDeath: 'reports.options.includeDeath',
-  todayIncludeBurial: 'reports.options.todayIncludeBurial',
-  includeMarriage: 'reports.options.includeMarriage',
-  includeEngagement: 'reports.options.includeEngagement',
-  includeDivorce: 'reports.options.includeDivorce',
-  includeOtherEvents: 'reports.options.includeOtherEvents',
-  includePersons: 'reports.options.includePersons',
-  includeFamilies: 'reports.options.includeFamilies',
-  includeSources: 'reports.options.includeSources',
-  includePlaces: 'reports.options.includePlaces',
-  includeMedia: 'reports.options.includeMedia',
-  includeOtherObjects: 'reports.options.includeOtherObjects',
-  showAuthor: 'reports.options.showAuthor',
-  showStillExists: 'reports.options.showStillExists',
-};
-
 const EXPORT_KEYS = {
   html: 'reports.exportAs.html',
   csv: 'reports.exportAs.csv',
@@ -72,14 +35,12 @@ export function reportCategoryLabel(t, name) {
 }
 
 export function reportOptionLabel(t, option) {
-  const key = OPTION_KEYS[option?.key];
-  return key ? t(`${key}.label`, { defaultValue: option.label }) : option?.label;
+  return option?.key ? t(`reports.options.${option.key}.label`, { defaultValue: option.label }) : option?.label;
 }
 
 export function reportOptionCheckbox(t, option) {
-  const key = OPTION_KEYS[option?.key];
   const fallback = option?.checkboxLabel || t('reports.options.enabled', { defaultValue: 'Enabled' });
-  return key ? t(`${key}.checkbox`, { defaultValue: fallback }) : fallback;
+  return option?.key ? t(`reports.options.${option.key}.checkbox`, { defaultValue: fallback }) : fallback;
 }
 
 const SUBJECT_KEYS = {

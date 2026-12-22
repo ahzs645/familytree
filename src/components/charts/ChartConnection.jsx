@@ -44,7 +44,7 @@ export function ChartConnection({
       tabIndex={0}
       aria-label={accessibleLabel}
       fill="none"
-      stroke={selected ? '#1e88e5' : stroke}
+      stroke={selected ? 'hsl(var(--ring))' : stroke}
       strokeWidth={selected ? strokeWidth + 1 : strokeWidth}
       strokeLinejoin={lineJoin}
       strokeLinecap={lineCap}

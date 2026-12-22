@@ -22,10 +22,6 @@
  */
 
 .heritage-tree-view {
-  /* Measured from the real toolbar by HeritageTree.jsx; this is the
-     first-paint fallback. Everything below the toolbar offsets by it. */
-  --ht-header-h: 57px;
-
   /* Canvas defaults, overridden per theme below. */
   --ht-font-display: inherit;
   --ht-card-radius: var(--radius);
@@ -127,7 +123,6 @@
 
 .heritage-tree-view {
   position: relative;
-  height: 100%;
   overflow: hidden;
   background: var(--ht-bg);
   color: var(--ht-ink);
@@ -151,7 +146,7 @@
 
 .heritage-tree-view #canvas {
   position: absolute;
-  top: var(--ht-header-h);
+  top: 0;
   /* Explicitly left, not inline-start: the layout gives every card an absolute
      `left`, and the pan maths in HeritageTree.jsx assumes the same origin. In
      RTL an unpositioned absolute box anchors right instead, which put the whole
@@ -188,6 +183,8 @@
   position: absolute;
   inset-inline-start: 0;
   z-index: 20;
+  /* In the gap above the row, so that it does not cover a card. */
+  transform: translateY(calc(-100% - 4px));
   pointer-events: none;
   font-size: 0.6875rem;
   font-weight: 500;

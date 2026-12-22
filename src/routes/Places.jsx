@@ -12,6 +12,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { saveWithChangeLog } from '../lib/changeLog.js';
 import { createWithChangeLog, deleteWithChangeLog } from '../lib/recordWrite.js';
 import { refToRecordName, refValue } from '../lib/recordRef.js';
+import { placeTemplateName } from '../lib/placeTemplateNames.js';
 import { placeSummary } from '../models/index.js';
 import {
   PLACE_TEMPLATE_FIELDS,
@@ -166,7 +167,7 @@ async function reconcilePlaceSideRecords(placeId, vals, coordPlan, setCoordinate
 }
 
 export default function Places() {
-  const { t } = useTranslation();
+  const { t, localization } = useTranslation();
   const navigate = useNavigate();
   const modal = useModal();
   const [searchParams] = useSearchParams();
@@ -189,12 +190,13 @@ export default function Places() {
   const { records: templateRecords } = useRecords('PlaceTemplate');
   const templates = useMemo(
     () => templateRecords
-      .map((t) => ({
-        recordName: t.recordName,
-        name: t.fields?.name?.value || t.fields?.title?.value || t.recordName,
+      .map((record) => ({
+        recordName: record.recordName,
+        name: record.fields?.name?.value || record.fields?.title?.value || record.recordName,
+        label: placeTemplateName(record, { t, language: localization.locale }),
       }))
-      .sort((a, b) => compareStrings(a.name, b.name)),
-    [templateRecords],
+      .sort((a, b) => compareStrings(a.label, b.label)),
+    [templateRecords, t, localization],
   );
 
   const toValues = useCallback((record) => {
@@ -298,12 +300,12 @@ export default function Places() {
     // reload never reads them mid-reconcile.
     sideSave.current = sideSave.current
       .then(() => reconcilePlaceSideRecords(record.recordName, vals, coordPlan, setCoordinate))
-      .catch((error) => statusRef.current?.(error?.message || String(error)));
+      .catch(() => statusRef.current?.(t('editor.detailsNotSaved')));
     return { ...record, fields: nextFields };
-  }, [templates, coordinate]);
+  }, [templates, coordinate, t]);
 
   const {
-    rows: places, active, activeId, setActiveId, values, setValues,
+    rows: places, active, activeId, setActiveId, values, setValues, hydrate,
     dirty, saving, status, setStatus, loadSeq, loading, onSave, onDelete, onToggleLock,
   } = useRecordEditor({
     recordType: 'Place',
@@ -443,16 +445,15 @@ export default function Places() {
       // readCoordinateValues prefers the decimal pair and falls back to the DMS
       // columns, so a record imported without decimals still shows a position.
       const point = readCoordinateValues(coord);
-      setValues((current) => ({
-        ...current,
+      hydrate({
         details,
         labels,
         latitude: point ? String(point.latitude) : '',
         longitude: point ? String(point.longitude) : '',
-      }));
+      });
     })();
     return () => { cancelled = true; };
-  }, [activeId, loadSeq, setValues]);
+  }, [activeId, hydrate, loadSeq]);
 
   const templateFields = useMemo(() => templateFieldsFor(values.templateId, templates), [values.templateId, templates]);
 
@@ -606,7 +607,7 @@ export default function Places() {
                 value={values.templateId || ''}
                 onChange={(templateId) => set({ templateId })}
                 ariaLabel={t('placesPage.template')}
-                options={[{ value: '', label: t('placesPage.noTemplate') }, ...templates.map((template) => ({ value: template.recordName, label: template.name }))]}
+                options={[{ value: '', label: t('placesPage.noTemplate') }, ...templates.map((template) => ({ value: template.recordName, label: template.label }))]}
               />
             </PaneField>
             <PaneField label={t('lists.columnLabels.nameType')}>

@@ -25,6 +25,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { compareStrings, formatInteger } from '../lib/i18n.js';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import { saveWithChangeLog } from '../lib/changeLog.js';
 import { createWithChangeLog } from '../lib/recordWrite.js';
@@ -55,17 +56,6 @@ const STATUS = {
 // second from a single source. 1100ms leaves room for clock skew rather than
 // sitting exactly on the limit.
 export const LOOKUP_INTERVAL_MS = 1100;
-
-// The catalog carries the statuses that existed before progress and pacing were
-// added; the new ones ship their English here (locale files are not edited).
-const STATUS_FALLBACK = {
-  [STATUS.WAITING]: 'Waiting',
-  [STATUS.RUNNING]: 'Looking up',
-  [STATUS.MATCHED]: 'Matched',
-  [STATUS.NO_MATCH]: 'No match',
-  [STATUS.SKIPPED]: 'Skipped',
-  [STATUS.ERROR]: 'Error',
-};
 
 /**
  * A failed `fetch` — offline, blocked CDN, DNS — rejects with a TypeError and
@@ -161,7 +151,7 @@ export function BatchPlaceLookupSheet({ onClose, onDone, lookupIntervalMs = LOOK
         const missing = coverage.missingPlaces
           .filter((place) => place.label)
           .map((place) => ({ recordName: place.recordName, label: place.label, status: STATUS.PENDING, message: '' }));
-        missing.sort((a, b) => a.label.localeCompare(b.label));
+        missing.sort((a, b) => compareStrings(a.label, b.label));
         if (cancelled) return;
         setRows(missing);
         setUnnamed(coverage.missing - coverage.lookupable);
@@ -239,9 +229,7 @@ export function BatchPlaceLookupSheet({ onClose, onDone, lookupIntervalMs = LOOK
       if (wait > 0) {
         setRows((current) => updateRow(current, row.recordName, {
           status: STATUS.WAITING,
-          message: t('placeLookup.batch.paced', {
-            defaultValue: 'Waiting a moment — the lookup service allows about one place per second.',
-          }),
+          message: t('placeLookup.batch.paced'),
         }));
         await pause(wait, cancelRef);
         if (cancelRef.current) { stoppedEarly = true; break; }
@@ -263,12 +251,8 @@ export function BatchPlaceLookupSheet({ onClose, onDone, lookupIntervalMs = LOOK
           // Put the row back the way it was so a retry is a single click.
           setRows((current) => updateRow(current, row.recordName, { status: STATUS.PENDING, message: '' }));
           setError(unreachable
-            ? t('placeLookup.batch.unreachable', {
-              defaultValue: 'Could not reach the place lookup service. Check your connection — the same block that stops map tiles loading also stops lookups — then try again. Nothing was changed.',
-            })
-            : t('placeLookup.batch.rateLimited', {
-              defaultValue: 'The place lookup service is rate limiting this app and the run has stopped. Wait a few minutes before trying the rest — the places already reviewed are saved.',
-            }));
+            ? t('placeLookup.batch.unreachable')
+            : t('placeLookup.batch.rateLimited'));
           stoppedEarly = true;
           break;
         }
@@ -332,10 +316,7 @@ export function BatchPlaceLookupSheet({ onClose, onDone, lookupIntervalMs = LOOK
     }
 
     if (stoppedEarly && cancelRef.current) {
-      setNotice(t('placeLookup.batch.stopped', {
-        done,
-        defaultValue: 'Stopped after {done} places. The rest are untouched and still selected.',
-      }));
+      setNotice(t('placeLookup.batch.stopped', { count: done }));
     }
     cancelRef.current = false;
     setRunning(false);
@@ -346,7 +327,7 @@ export function BatchPlaceLookupSheet({ onClose, onDone, lookupIntervalMs = LOOK
   const runLabel = running
     ? t('placeLookup.batch.running')
     : summary.matched + summary.skipped + summary.noMatch + summary.errors > 0
-      ? t('placeLookup.batch.resume', { count: summary.selected, defaultValue: 'Continue with {count} places' })
+      ? t('placeLookup.batch.resume', { count: summary.selected, })
       : t('placeLookup.batch.run', { count: summary.selected });
 
   return (
@@ -358,50 +339,49 @@ export function BatchPlaceLookupSheet({ onClose, onDone, lookupIntervalMs = LOOK
         maxWidth="max-w-3xl"
         scroll="card"
         maxHeight="max-h-[85vh]"
-        bodyClassName="p-3"
+        bodyClassName="p-4"
         title={t('placeLookup.batch.title')}
         subtitle={t('placeLookup.batch.subtitle')}
         headerExtra={rows && (
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-muted-foreground">{t('placeLookup.batch.summary', { total: summary.total, selected: summary.selected })}</span>
-            {summary.matched > 0 && <span className="text-success-text">{t('placeLookup.batch.matchedCount', { count: summary.matched })}</span>}
-            {summary.noMatch > 0 && <span className="text-muted-foreground">{t('placeLookup.batch.noMatchCount', { count: summary.noMatch })}</span>}
-            {summary.skipped > 0 && <span className="text-muted-foreground">{t('placeLookup.batch.skippedCount', { count: summary.skipped })}</span>}
-            {summary.errors > 0 && <span className="text-destructive-text">{t('placeLookup.batch.errorCount', { count: summary.errors })}</span>}
+            <span className="text-muted-foreground">{t('placeLookup.batch.summary', { total: formatInteger(summary.total), selected: formatInteger(summary.selected) })}</span>
+            {summary.matched > 0 && <span className="text-success-text">{t('placeLookup.batch.matchedCount', { count: formatInteger(summary.matched) })}</span>}
+            {summary.noMatch > 0 && <span className="text-muted-foreground">{t('placeLookup.batch.noMatchCount', { count: formatInteger(summary.noMatch) })}</span>}
+            {summary.skipped > 0 && <span className="text-muted-foreground">{t('placeLookup.batch.skippedCount', { count: formatInteger(summary.skipped) })}</span>}
+            {summary.errors > 0 && <span className="text-destructive-text">{t('placeLookup.batch.errorCount', { count: formatInteger(summary.errors) })}</span>}
             <div className="ms-auto flex gap-1">
-              <button type="button" onClick={() => toggleAll(true)} disabled={running} className="rounded-md border border-border px-2 py-0.5 hover:bg-accent disabled:opacity-50">{t('placeLookup.batch.selectAll')}</button>
-              <button type="button" onClick={() => toggleAll(false)} disabled={running} className="rounded-md border border-border px-2 py-0.5 hover:bg-accent disabled:opacity-50">{t('placeLookup.batch.selectNone')}</button>
+              <Button variant="ghost" onClick={() => toggleAll(true)} disabled={running}>{t('lists.selectAll')}</Button>
+              <Button variant="ghost" onClick={() => toggleAll(false)} disabled={running}>{t('lists.selectNone')}</Button>
             </div>
           </div>
         )}
         footerClassName="flex flex-wrap items-center gap-2"
         footer={(
           <>
-            <button type="button" onClick={onClose} disabled={running} className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-accent disabled:opacity-50">{t('placeLookup.batch.close')}</button>
+            <Button size="md" onClick={onClose} disabled={running}>{t('common.close')}</Button>
             {running && (
-              <Button variant="secondary" size="sm" onClick={requestCancel}>
-                {t('placeLookup.batch.stop', { defaultValue: 'Stop' })}
+              <Button size="md" onClick={requestCancel}>
+                {t('placeLookup.batch.stop')}
               </Button>
             )}
-            <Button variant="primary" size="sm" onClick={run} disabled={running || !rows || summary.selected === 0} className="ms-auto">
+            <Button variant="primary" size="md" onClick={run} disabled={running || !rows || summary.selected === 0} className="ms-auto">
               {runLabel}
             </Button>
           </>
         )}
       >
-        {error && <div className="mb-3 rounded-md border border-border px-3 py-2 text-sm text-destructive-text" role="alert">{error}</div>}
+        {error && <div className="mb-3 text-sm text-destructive-text" role="alert">{error}</div>}
         {notice && <div className="mb-3 text-sm text-muted-foreground" role="status">{notice}</div>}
 
         {/* A geocoder guesses, so a run has to leave a trail: what each place
             was called, what it was matched to, which service said so — and a
             way to go and look at the new points. */}
         {applied.length > 0 && (
-          <section className="mb-3 rounded-md border border-border p-3">
-            <h3 className="text-xs font-semibold">
+          <section className="mb-4 rounded-lg bg-secondary p-3">
+            <h3 className="text-sm font-medium">
               {t('placeLookup.batch.appliedTitle', {
                 count: applied.length,
-                defaultValue: 'Coordinates written for {count} places',
-              })}
+                })}
             </h3>
             <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
               {applied.map((item) => (
@@ -411,8 +391,7 @@ export function BatchPlaceLookupSheet({ onClose, onDone, lookupIntervalMs = LOOK
                     name: item.name,
                     coordinates: item.coordinates,
                     provider: item.provider,
-                    defaultValue: '{label} → {name} ({coordinates}) from {provider}',
-                  })}
+                    })}
                 </li>
               ))}
             </ul>
@@ -420,9 +399,9 @@ export function BatchPlaceLookupSheet({ onClose, onDone, lookupIntervalMs = LOOK
               <Link
                 to="/map?source=lookup"
                 onClick={onClose}
-                className={buttonClasses({ variant: 'secondary', size: 'sm', className: 'mt-2' })}
+                className={buttonClasses({ variant: 'secondary', size: 'sm', className: 'mt-2 bg-card' })}
               >
-                {t('placeLookup.batch.showOnMap', { defaultValue: 'Show looked-up places on the map' })}
+                {t('placeLookup.batch.showOnMap')}
               </Link>
             )}
           </section>
@@ -430,24 +409,19 @@ export function BatchPlaceLookupSheet({ onClose, onDone, lookupIntervalMs = LOOK
 
         {rows && rows.length > 0 && (
           <p className="mb-3 text-xs text-muted-foreground">
-            {t('placeLookup.batch.remoteNote', {
-              defaultValue: 'Online lookups go to OpenStreetMap’s Nominatim service at about one place per second, and a match is a guess about a name — check each one before you accept it.',
-            })}
+            {t('placeLookup.batch.remoteNote')}
           </p>
         )}
         {offline && rows && rows.length > 0 && (
           <p className="mb-3 text-xs text-muted-foreground" role="status">
-            {t('placeLookup.batch.offlineHint', {
-              defaultValue: 'This browser reports no network connection. Only installed geographic packages can be searched; anything not in them will fail until you are back online.',
-            })}
+            {t('placeLookup.batch.offlineHint')}
           </p>
         )}
         {unnamed > 0 && (
           <p className="mb-3 text-xs text-muted-foreground">
             {t('placeLookup.batch.unnamed', {
               count: unnamed,
-              defaultValue: '{count} more places have no coordinates and no name to search for. Give them a name in Places first.',
-            })}
+              })}
           </p>
         )}
         {progress && (
@@ -455,12 +429,10 @@ export function BatchPlaceLookupSheet({ onClose, onDone, lookupIntervalMs = LOOK
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span role="status" aria-live="polite">
                 {t('placeLookup.batch.progress', {
-                  done: progress.done,
-                  total: progress.total,
-                  defaultValue: 'Reviewed {done} of {total}',
-                })}
+                  done: formatInteger(progress.done),
+                  total: formatInteger(progress.total),
+                  })}
               </span>
-              <span>{Math.round((progress.done / Math.max(1, progress.total)) * 100)}%</span>
             </div>
             <div
               className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
@@ -479,14 +451,14 @@ export function BatchPlaceLookupSheet({ onClose, onDone, lookupIntervalMs = LOOK
         ) : rows.length === 0 ? (
           <div className="text-sm text-muted-foreground">
             {unnamed > 0
-              ? t('placeLookup.batch.noneNamed', { defaultValue: 'No place with a name is missing coordinates.' })
+              ? t('placeLookup.batch.noneNamed')
               : t('placeLookup.batch.complete')}
           </div>
         ) : (
-          <ul className="divide-y divide-border">
+          <ul>
             {rows.map((row) => (
-              <li key={row.recordName} className="flex items-start gap-2 py-2">
-                <label className="mt-0.5 inline-flex">
+              <li key={row.recordName} className="flex min-h-11 items-center gap-3 py-1.5">
+                <label className="inline-flex p-1">
                   <span className="sr-only">{t('placeLookup.batch.selectPlace', { name: row.label })}</span>
                   <input
                     type="checkbox"
@@ -496,10 +468,10 @@ export function BatchPlaceLookupSheet({ onClose, onDone, lookupIntervalMs = LOOK
                   />
                 </label>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm" dir="auto">{row.label}</div>
+                  <div className="truncate text-sm"><bdi>{row.label}</bdi></div>
                   {row.message && <div className={`truncate text-xs ${statusTone(row.status)}`}>{row.message}</div>}
                 </div>
-                <div className={`text-2xs ${statusTone(row.status)}`}>{statusLabel(row.status, t)}</div>
+                <div className={`shrink-0 text-xs ${statusTone(row.status)}`}>{statusLabel(row.status, t)}</div>
               </li>
             ))}
           </ul>
@@ -523,7 +495,7 @@ function updateRow(list, recordName, patch) {
 
 function statusLabel(status, t) {
   if (status === STATUS.PENDING) return '';
-  return t(`placeLookup.batch.status.${status}`, { defaultValue: STATUS_FALLBACK[status] || '' });
+  return t(`placeLookup.batch.status.${status}`);
 }
 
 function statusTone(status) {

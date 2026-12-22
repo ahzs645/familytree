@@ -10,6 +10,7 @@ import {
   labelForCatalogType,
   normalizeConclusionTypeId,
 } from './catalogs.js';
+import { compareStrings } from './i18n.js';
 import { readRef } from './schema.js';
 import { humanizeType } from '../utils/humanizeType.js';
 
@@ -39,13 +40,11 @@ const SOURCE_RELATION_FIELDS = [
     id: 'template',
     label: 'Source template record',
     referenceType: 'SourceTemplate',
-    hint: 'Record id of the SourceTemplate this field belongs to.',
   },
   {
     id: 'templateKey',
     label: 'Source template key record',
     referenceType: 'SourceTemplateKey',
-    hint: 'Record id of the SourceTemplateKey used for this ordered field.',
   },
   { id: 'order', label: 'Field order', type: 'number' },
   { id: 'isTitleComponent', label: 'Title component', kind: 'select', type: 'number', options: yesNoOptions() },
@@ -61,13 +60,11 @@ const PLACE_RELATION_FIELDS = [
     id: 'template',
     label: 'Place template record',
     referenceType: 'PlaceTemplate',
-    hint: 'Record id of the PlaceTemplate this field belongs to.',
   },
   {
     id: 'templateKey',
     label: 'Place template key record',
     referenceType: 'PlaceTemplateKey',
-    hint: 'Record id of the PlaceTemplateKey used for this ordered field.',
   },
   { id: 'order', label: 'Field order', type: 'number' },
   { id: 'citationMode', label: 'Citation mode', kind: 'select', type: 'number', options: enumOptions(PlaceCitationMode) },
@@ -121,6 +118,33 @@ const TEMPLATE_FIELDS_BY_TYPE = {
 
 export function templateFieldsForType(recordType) {
   return TEMPLATE_FIELDS_BY_TYPE[recordType] || BASE_TEMPLATE_FIELDS;
+}
+
+/**
+ * The fields of one record type ready to edit: captions and choices in the
+ * interface language, and a choice of records where another record is named.
+ * `records` is every template and key.
+ */
+export function templateFormFields(recordType, t, records = []) {
+  return templateFieldsForType(recordType).map((field) => {
+    const label = t(`templatesPage.fields.${field.id}`);
+    if (field.referenceType) {
+      const options = records
+        .filter((record) => record.recordType === field.referenceType)
+        .map((record) => ({ value: record.recordName, label: templateRecordLabel(record) }))
+        .sort((a, b) => compareStrings(a.label, b.label));
+      return { ...field, label, kind: 'select', options: [{ value: '', label: t('templatesPage.notChosen') }, ...options] };
+    }
+    if (!field.options) return { ...field, label };
+    return {
+      ...field,
+      label,
+      options: field.options.map(({ value, key }) => ({
+        value,
+        label: value === '' ? t('templatesPage.notChosen') : key ? t(`templatesPage.choices.${key}`) : t(value ? 'common.yes' : 'common.no'),
+      })),
+    };
+  });
 }
 
 /**
@@ -184,20 +208,11 @@ function relationLabel(record, records) {
     .join(' / ');
 }
 
+/** A choice without a `key` is a plain yes or no. */
 function yesNoOptions() {
-  return [
-    { value: '', label: '-' },
-    { value: 0, label: 'No' },
-    { value: 1, label: 'Yes' },
-  ];
+  return [{ value: '' }, { value: 0 }, { value: 1 }];
 }
 
 function enumOptions(definition) {
-  return [
-    { value: '', label: '-' },
-    ...Object.entries(definition).map(([label, value]) => ({
-      value,
-      label: label.replace(/([a-z])([A-Z])/g, '$1 $2'),
-    })),
-  ];
+  return [{ value: '' }, ...Object.entries(definition).map(([key, value]) => ({ value, key }))];
 }

@@ -8,7 +8,7 @@ import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 
 export function TypePicker({ placeholder, options, onPick, ariaLabel }) {
   const { t } = useTranslation();
-  const label = placeholder || t('common.add', { defaultValue: 'Add' });
+  const label = placeholder || t('common.add');
   const { common, rest } = groupedTypeOptions(localizeTypeOptions(options));
   return (
     <select
@@ -20,11 +20,11 @@ export function TypePicker({ placeholder, options, onPick, ariaLabel }) {
           e.target.value = '';
         }
       }}
-      className="bg-secondary text-foreground rounded-md px-2.5 py-1.5 text-xs cursor-pointer outline-none"
+      className="h-11 max-w-full cursor-pointer rounded-md bg-secondary px-3 text-sm text-foreground outline-none hover:bg-accent fine:h-8 md:h-9"
     >
       <option value="" disabled>{label}</option>
       {common.length > 0 && (
-        <optgroup label={t('editor.commonTypes', { defaultValue: 'Common' })}>
+        <optgroup label={t('editor.commonTypes')}>
           {common.map((o) => (
             <option key={o.id} value={o.id}>{o.label}</option>
           ))}

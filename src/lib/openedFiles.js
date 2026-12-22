@@ -5,13 +5,18 @@
  */
 let waiting = null;
 let receive = null;
+let announce = null;
 
 export function listenForOpenedFiles(target = globalThis) {
   target.launchQueue?.setConsumer(async ({ files = [] }) => {
     if (!files.length) return;
     const file = await files[0].getFile();
-    if (receive) receive(file);
-    else waiting = file;
+    if (receive) {
+      receive(file);
+      return;
+    }
+    waiting = file;
+    announce?.();
   });
 }
 
@@ -24,4 +29,14 @@ export function onOpenedFile(handler) {
     handler(file);
   }
   return () => { if (receive === handler) receive = null; };
+}
+
+/**
+ * Hear that a file is waiting and no page on screen can take it, one that
+ * came earlier included. Returns a stop function.
+ */
+export function onFileWaiting(handler) {
+  announce = handler;
+  if (waiting) handler();
+  return () => { if (announce === handler) announce = null; };
 }

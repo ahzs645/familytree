@@ -55,7 +55,7 @@ export function PersonNode({
   const handleClick = (event) => {
     if (!person) return;
     event?.stopPropagation?.();
-    selectObject?.({ id: resolvedObjectId, kind: 'person', label: display });
+    selectObject?.({ id: resolvedObjectId, personId: person.recordName, kind: 'person', label: display });
   };
 
   const handleOpen = (event) => {
@@ -148,7 +148,7 @@ export function PersonNode({
           height={theme.nodeHeight + 6}
           rx={theme.nodeRadius + 2}
           fill="none"
-          stroke="#1e88e5"
+          stroke="hsl(var(--ring))"
           strokeWidth={2}
           strokeDasharray="5 3"
           pointerEvents="none"

@@ -1,235 +1,150 @@
 /**
- * Custom Types — editor for user-defined event, fact, additional-name,
- * and ToDo type catalogs.
- *
- * Mac reference: `DatabaseMaintenance.strings` exposes one such editor per
- * category. This route collapses them into a single tabbed page so callers
- * don't need four routes.
+ * Types of your own for events, facts, names and to-dos. They are offered next
+ * to the built-in ones wherever a type is chosen.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { buttonClasses } from '../components/ui/Button.jsx';
-import {
-  CUSTOM_TYPE_CATEGORIES,
-  listCustomTypes,
-  saveCustomType,
-  deleteCustomType,
-  reorderCustomTypes,
-} from '../lib/customTypes.js';
-import {
-  PERSON_EVENT_TYPES,
-  FAMILY_EVENT_TYPES,
-  PERSON_FACT_TYPES,
-  ADDITIONAL_NAME_TYPES,
-} from '../lib/catalogs.js';
-import { useModal } from '../contexts/ModalContext.jsx';
+import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import { PaneCard, PaneField } from '../components/editors/RecordPane.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { Disclosure } from '../components/ui/Disclosure.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { Select } from '../components/ui/Select.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
-import { PageTitle } from '../components/ui/PageTitle.jsx';
+import { useModal } from '../contexts/ModalContext.jsx';
+import {
+  ADDITIONAL_NAME_TYPES,
+  FAMILY_EVENT_TYPES,
+  PERSON_EVENT_TYPES,
+  PERSON_FACT_TYPES,
+  catalogTypeLabel,
+} from '../lib/catalogs.js';
+import { confirmDelete } from '../lib/confirmDelete.js';
+import { CUSTOM_TYPE_CATEGORIES, deleteCustomType, listCustomTypes, reorderCustomTypes, saveCustomType } from '../lib/customTypes.js';
 
-// Built-in catalogs that back each custom-type category, so the page can show
-// the full set (built-ins + user additions) the pickers actually offer. The
-// 'event' category feeds both PersonEvent and FamilyEvent pickers, so it lists
-// both catalogs. Categories whose defaults live on the category meta
-// (todoStatus / todoPriority) fall back to that list; 'todo' has no exported
-// catalog, so it shows user entries only.
+// Event types serve people and families alike, so both catalogs count.
 const BUILTIN_CATALOGS = {
   event: [...PERSON_EVENT_TYPES, ...FAMILY_EVENT_TYPES],
   fact: PERSON_FACT_TYPES,
   additionalName: ADDITIONAL_NAME_TYPES,
 };
+const TODO_LABELS = { todoStatus: 'todosPage.status', todoPriority: 'todosPage.priority' };
 
-function builtinsForCategory(category) {
-  if (!category) return [];
-  const list = BUILTIN_CATALOGS[category.id] || category.defaults || [];
-  // The 'event' category merges two catalogs that share some ids (e.g. Census),
-  // so de-duplicate by id to keep React keys unique and the listing clean.
-  const seen = new Set();
-  return list.filter((entry) => {
-    if (seen.has(entry.id)) return false;
-    seen.add(entry.id);
-    return true;
-  });
-}
-
-const input = 'w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm';
-const button = 'rounded-md bg-secondary px-3 py-1.5 text-sm font-medium hover:bg-accent';
-const buttonPrimary = buttonClasses({ variant: 'primary', size: 'md' });
+const EMPTY_DRAFT = { label: '', hint: '' };
 
 export default function CustomTypes() {
-  const modal = useModal();
   const { t } = useTranslation();
-  const [activeCategory, setActiveCategory] = useState(CUSTOM_TYPE_CATEGORIES[0].id);
+  const modal = useModal();
+  const [category, setCategory] = useState(CUSTOM_TYPE_CATEGORIES[0].id);
   const [entries, setEntries] = useState([]);
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState({ label: '', hint: '' });
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
 
-  const refresh = useCallback(async (categoryId = activeCategory) => {
-    setEntries(await listCustomTypes(categoryId));
-  }, [activeCategory]);
+  const refresh = useCallback(async () => setEntries(await listCustomTypes(category)), [category]);
+  useEffect(() => {
+    let cancelled = false;
+    listCustomTypes(category).then((next) => { if (!cancelled) setEntries(next); });
+    return () => { cancelled = true; };
+  }, [category]);
 
-  useEffect(() => { refresh(activeCategory); }, [activeCategory, refresh]);
+  /** Every change is saved as it is made. */
+  const change = async (action) => {
+    setBusy(true);
+    try {
+      await action();
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  const onAdd = useCallback(async () => {
+  const add = (event) => {
+    event.preventDefault();
     if (!draft.label.trim()) return;
-    setBusy(true);
-    try {
-      await saveCustomType(activeCategory, draft);
-      setDraft({ label: '', hint: '' });
-      await refresh();
-    } finally {
-      setBusy(false);
+    change(async () => {
+      await saveCustomType(category, draft);
+      setDraft(EMPTY_DRAFT);
+    });
+  };
+  const rename = (entry, label) => {
+    if (label && label !== entry.label) change(() => saveCustomType(category, { ...entry, label }));
+  };
+  const move = (index, delta) => {
+    const ids = entries.map((entry) => entry.id);
+    [ids[index], ids[index + delta]] = [ids[index + delta], ids[index]];
+    change(() => reorderCustomTypes(category, ids));
+  };
+  const remove = async (entry) => {
+    if (await confirmDelete(modal, t('customTypes.deleteConfirm', { name: entry.label }), { title: t('customTypes.deleteTitle'), okLabel: t('common.delete') })) {
+      change(() => deleteCustomType(category, entry.id));
     }
-  }, [activeCategory, draft, refresh]);
+  };
 
-  const onDelete = useCallback(async (id) => {
-    if (!(await modal.confirm('Delete this custom type?', { title: 'Delete type', okLabel: 'Delete', destructive: true }))) return;
-    await deleteCustomType(activeCategory, id);
-    await refresh();
-  }, [activeCategory, refresh, modal]);
+  const builtins = useMemo(() => {
+    const list = BUILTIN_CATALOGS[category] || CUSTOM_TYPE_CATEGORIES.find((item) => item.id === category)?.defaults || [];
+    const prefix = TODO_LABELS[category];
+    const label = (entry) => (prefix ? t(`${prefix}.${entry.id}`, { defaultValue: entry.label }) : catalogTypeLabel(entry));
+    return [...new Map(list.map((entry) => [entry.id, label(entry)])).values()];
+  }, [category, t]);
 
-  const onEditLabel = useCallback(async (entry, label) => {
-    if (label === entry.label) return;
-    await saveCustomType(activeCategory, { ...entry, label });
-    await refresh();
-  }, [activeCategory, refresh]);
-
-  // Move a user entry up/down by swapping it with its neighbour, then persist
-  // the new order via reorderCustomTypes(categoryId, orderedIds) and refresh.
-  const onMove = useCallback(async (index, delta) => {
-    const target = index + delta;
-    if (target < 0 || target >= entries.length) return;
-    const orderedIds = entries.map((entry) => entry.id);
-    [orderedIds[index], orderedIds[target]] = [orderedIds[target], orderedIds[index]];
-    setBusy(true);
-    try {
-      await reorderCustomTypes(activeCategory, orderedIds);
-      await refresh();
-    } finally {
-      setBusy(false);
-    }
-  }, [activeCategory, entries, refresh]);
-
-  const activeCategoryMeta = CUSTOM_TYPE_CATEGORIES.find((category) => category.id === activeCategory);
-  const builtins = useMemo(() => builtinsForCategory(activeCategoryMeta), [activeCategoryMeta]);
+  const iconButton = (label, Icon, props) => (
+    <Button variant="ghost" size="icon" className="shrink-0 text-muted-foreground max-md:h-11 max-md:w-9" aria-label={label} title={label} {...props}>
+      <Icon size={17} aria-hidden="true" />
+    </Button>
+  );
 
   return (
-    <div className="h-full overflow-auto bg-background">
-      <div className="max-w-3xl mx-auto p-5">
-        <PageTitle className="text-xl font-bold mb-1">Custom Types</PageTitle>
-        <p className="text-sm text-muted-foreground mb-5">
-          Add project-specific type labels that show up in event, fact, alias, and ToDo pickers.
-        </p>
-
-        <nav className="flex flex-wrap gap-2 mb-4">
-          {CUSTOM_TYPE_CATEGORIES.map((category) => (
-            <button
-              key={category.id}
-              onClick={() => setActiveCategory(category.id)}
-              className={activeCategory === category.id
-                ? buttonPrimary
-                : button}
-            >
-              {category.label}
-            </button>
-          ))}
-        </nav>
-
-        {activeCategoryMeta && (
-          <p className="text-xs text-muted-foreground mb-3">{activeCategoryMeta.description}</p>
-        )}
-
-        <div className="rounded-lg border border-border bg-card p-4 mb-4">
-          <h2 className="text-sm font-semibold mb-2">Add new</h2>
-          <div className="flex flex-wrap gap-2">
-            <input
-              value={draft.label}
-              onChange={(e) => setDraft({ ...draft, label: e.target.value })}
-              placeholder="Label (e.g. Confirmation)"
-              className={`${input} flex-1 min-w-[200px]`}
-            />
-            <input
-              value={draft.hint}
-              onChange={(e) => setDraft({ ...draft, hint: e.target.value })}
-              placeholder="Hint / description (optional)"
-              className={`${input} flex-1 min-w-[200px]`}
-            />
-            <button onClick={onAdd} disabled={busy || !draft.label.trim()} className={buttonPrimary}>
-              Add
-            </button>
-          </div>
-        </div>
-
-        <h2 className="text-sm font-semibold mb-2">
-          {t('customTypes.yourTypesHeading', { defaultValue: 'Your types' })}
-        </h2>
-        <div className="rounded-lg border border-border bg-card">
-          {entries.length === 0 ? (
-            <div className="p-4 text-sm text-muted-foreground">No custom entries yet for this category.</div>
-          ) : (
-            <ul className="divide-y divide-border">
-              {entries.map((entry, index) => (
-                <li key={entry.id} className="flex items-center gap-3 p-3">
-                  <div className="flex flex-col">
-                    <button
-                      type="button"
-                      onClick={() => onMove(index, -1)}
-                      disabled={busy || index === 0}
-                      aria-label={t('customTypes.moveUp', { defaultValue: 'Move up' })}
-                      title={t('customTypes.moveUp', { defaultValue: 'Move up' })}
-                      className="px-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-30"
-                    >
-                      ▲
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onMove(index, 1)}
-                      disabled={busy || index === entries.length - 1}
-                      aria-label={t('customTypes.moveDown', { defaultValue: 'Move down' })}
-                      title={t('customTypes.moveDown', { defaultValue: 'Move down' })}
-                      className="px-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-30"
-                    >
-                      ▼
-                    </button>
-                  </div>
-                  <input
-                    defaultValue={entry.label}
-                    onBlur={(e) => onEditLabel(entry, e.target.value.trim())}
-                    className={`${input} flex-1`}
-                  />
-                  {entry.hint && (
-                    <span className="text-xs text-muted-foreground">{entry.hint}</span>
-                  )}
-                  <button onClick={() => onDelete(entry.id)} className={button}>
-                    Delete
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <h2 className="text-sm font-semibold mt-6 mb-1">
-          {t('customTypes.builtinHeading', { defaultValue: 'Built-in types' })}
-        </h2>
-        <p className="text-xs text-muted-foreground mb-2">
-          {t('customTypes.builtinDescription', {
-            defaultValue: 'Shipped with the app and always available in the pickers. These cannot be edited or removed.',
-          })}
-        </p>
-        <div className="rounded-lg border border-border bg-card">
-          {builtins.length === 0 ? (
-            <div className="p-4 text-sm text-muted-foreground">
-              {t('customTypes.builtinEmpty', { defaultValue: 'No built-in types for this category.' })}
-            </div>
-          ) : (
-            <ul className="divide-y divide-border">
-              {builtins.map((entry) => (
-                <li key={entry.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <span className="text-sm">{entry.label}</span>
-                  <code className="text-xs text-muted-foreground">{entry.id}</code>
-                </li>
-              ))}
-            </ul>
-          )}
+    <div className="flex h-full flex-col">
+      <PageHeader title={t('nav.customTypes')}>
+        <Select
+          className="w-full sm:w-72"
+          ariaLabel={t('customTypes.kind')}
+          value={category}
+          onChange={setCategory}
+          options={CUSTOM_TYPE_CATEGORIES.map(({ id }) => ({ value: id, label: t(`customTypes.kinds.${id}`) }))}
+        />
+      </PageHeader>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <div className="flex max-w-3xl flex-col gap-4 px-4 pb-8 pt-1 md:px-6">
+          <PaneCard title={t('customTypes.yourTypesHeading')}>
+            {entries.length ? (
+              <ul className="flex flex-col gap-2">
+                {entries.map((entry, index) => (
+                  <li key={entry.id}>
+                    <div className="flex items-center gap-1">
+                      <Input dir="auto" className="min-w-0 flex-1" defaultValue={entry.label} aria-label={t('reports.terms.name')} onBlur={(event) => rename(entry, event.target.value.trim())} />
+                      {entries.length > 1 ? (
+                        <>
+                          {iconButton(t('customTypes.moveUp'), ChevronUp, { disabled: busy || index === 0, onClick: () => move(index, -1) })}
+                          {iconButton(t('customTypes.moveDown'), ChevronDown, { disabled: busy || index === entries.length - 1, onClick: () => move(index, 1) })}
+                        </>
+                      ) : null}
+                      {iconButton(t('common.delete'), Trash2, { disabled: busy, onClick: () => remove(entry) })}
+                    </div>
+                    {entry.hint ? <p className="mt-1 text-xs text-muted-foreground"><bdi>{entry.hint}</bdi></p> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-muted-foreground">{t('customTypes.none')}</p>}
+            <form onSubmit={add} className="flex flex-wrap items-end gap-3">
+              <PaneField label={t('customTypes.newName')} className="flex-[1_1_12rem]">
+                <Input dir="auto" value={draft.label} onChange={(event) => setDraft({ ...draft, label: event.target.value })} />
+              </PaneField>
+              <PaneField label={t('customTypes.newHint')} className="flex-[1_1_12rem]">
+                <Input dir="auto" value={draft.hint} onChange={(event) => setDraft({ ...draft, hint: event.target.value })} />
+              </PaneField>
+              <Button type="submit" variant="primary" size="md" className="max-md:min-h-11" disabled={busy || !draft.label.trim()}>
+                <Plus size={16} aria-hidden="true" />{t('common.add')}
+              </Button>
+            </form>
+          </PaneCard>
+          {builtins.length ? (
+            <Disclosure title={t('customTypes.builtinHeading')}>
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+                {builtins.map((label) => <li key={label}><bdi>{label}</bdi></li>)}
+              </ul>
+            </Disclosure>
+          ) : null}
         </div>
       </div>
     </div>

@@ -1,7 +1,6 @@
 /**
- * AncestorChart — pedigree layout. Root on the left, ancestors fan out to the right.
- * Generation N has 2^N slots stacked vertically; each slot is a fixed pixel height
- * so connector lines stay clean.
+ * AncestorChart — pedigree layout. The person at the side reading starts from,
+ * their ancestors in columns after them.
  */
 import React, { useMemo } from 'react';
 import { ChartCanvas } from './ChartCanvas.jsx';
@@ -10,11 +9,15 @@ import { PersonNode } from './PersonNode.jsx';
 import { ChartConnection } from './ChartConnection.jsx';
 import { DEFAULT_THEME } from './theme.js';
 import { layoutAncestors } from './layouts/ancestorLayout.js';
+import { mirrorLayout } from './layouts/pathUtils.js';
 
 const PADDING = 30;
 
-export function AncestorChart({ tree, generations = 5, options, onPersonClick, theme = DEFAULT_THEME, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
-  const { nodes, links } = useMemo(() => layoutAncestors(tree, generations, theme, options), [tree, generations, theme, options]);
+export function AncestorChart({ tree, generations = 5, options, onPersonClick, theme = DEFAULT_THEME, compact = false, mirrored = false, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
+  const { nodes, links } = useMemo(() => {
+    const layout = layoutAncestors(tree, generations, theme, { ...options, compact });
+    return mirrored ? mirrorLayout(layout, theme) : layout;
+  }, [tree, generations, theme, options, compact, mirrored]);
   if (!tree) return <ChartEmptyState theme={theme} />;
 
   return (
@@ -32,7 +35,7 @@ export function AncestorChart({ tree, generations = 5, options, onPersonClick, t
           return (
             <ChartConnection
               key={i}
-              id={`ancestor-${i}`}
+              id={`ancestor-${l.id || i}`}
               paths={[
                 `M ${l.from.x} ${l.from.y} H ${midX}`,
                 `M ${midX} ${l.toFather.y} H ${l.toFather.x}`,

@@ -88,7 +88,6 @@ const { mapInstances, maplibreStub } = vi.hoisted(() => {
     maplibreStub: {
       setWorkerUrl: () => {},
       Map: FakeMap,
-      NavigationControl: class { onAdd() { return document.createElement('div'); } onRemove() {} },
       Marker: FakeMarker,
       Popup: FakePopup,
       setRTLTextPlugin: () => Promise.resolve(),
@@ -280,49 +279,38 @@ describe('Map basemap failure state', () => {
 });
 
 /**
- * MapLibre owns the bottom-right corner of the canvas: its attribution lives
- * there permanently (a licence requirement, so covering it is not a style
- * choice) and on phones the +/- cluster joins it. This component's own chrome
- * used to dock to `bottom-3` across the full width on phones, i.e. exactly on
- * top of both.
- *
- * jsdom computes no layout, so this asserts the property that actually broke:
- * the class contract that anchors our chrome to the top. A layout measurement
- * across real viewports lives in the review harness; this is the part that can
- * regress from a one-word edit to a class string.
+ * MapLibre's attribution lives permanently in the bottom-right corner (a
+ * licence requirement, so covering it is not a style choice). jsdom computes no
+ * layout, so this asserts the class contract that lifts our controls above it.
  */
 describe('Map chrome placement', () => {
-  // `renderMap` returns testing-library queries scoped to the container, not
-  // the container itself; these assertions are about structure, so they walk
-  // up from the one control with a stable id.
-  const basemapSelect = () => document.querySelector('#map-basemap');
-  const chromeStack = () => basemapSelect()?.closest('div.absolute');
-
-  it('anchors its own controls to the top, leaving the bottom corner to MapLibre', async () => {
+  it('keeps its controls clear of the attribution', async () => {
     await renderMap({ showControls: true });
-    const stack = chromeStack();
-    expect(stack).toBeTruthy();
-    expect(stack.className).toContain('top-3');
-    // Any bottom docking here would land on the attribution and the zoom cluster.
-    expect(stack.className).not.toMatch(/(^|\s|:)bottom-/);
+    const controls = document.querySelector('[data-canvas-controls]');
+    // Bottom inline-end: the attribution's corner except right to left.
+    expect(controls.className).toContain('bottom-9');
+    expect(controls.className).toContain('rtl:bottom-3');
   });
 
-  it('keeps the basemap failure banner in that same top stack', async () => {
+  it('draws the failure banner at the top, away from the controls', async () => {
     const { view, map } = await renderMap({ showControls: true });
     await emit(map, 'error', { error: new Error('Failed to fetch') });
     await advance(2000);
     const banner = view.getByRole('status');
-    expect(chromeStack().contains(banner)).toBe(true);
+    expect(banner.closest('div.absolute').className).toContain('top-3');
+    expect(document.querySelector('[data-canvas-controls]').contains(banner)).toBe(false);
   });
 
-  it('lets the control bar scroll sideways rather than grow a second row', async () => {
-    // A sideways scroller saved a row of map height but left the last control
-    // cut down the middle at the bar's edge, which reads as broken rather than
-    // as scrollable. Wrapping keeps every control whole.
-    await renderMap({ showControls: true });
-    const bar = basemapSelect().closest('div.flex');
-    expect(bar.className).toMatch(/(^|\s)flex-wrap/);
-    expect(bar.className).not.toContain('overflow-x-auto');
-    expect(basemapSelect().className).toContain('shrink-0');
+  it('keeps the basemap and label settings one press away', async () => {
+    const { view } = await renderMap({ showControls: true });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Map settings' })); });
+    const menu = within(document.body).getByRole('dialog', { name: 'Map settings' });
+    expect(within(menu).getByRole('button', { name: 'Auto' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(menu).getByRole('button', { name: 'Labels' })).toBeTruthy();
+  });
+
+  it('leaves the controls out when asked to', async () => {
+    await renderMap({ showControls: false });
+    expect(document.querySelector('[data-canvas-controls]')).toBeNull();
   });
 });

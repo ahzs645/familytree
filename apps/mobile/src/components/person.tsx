@@ -8,7 +8,7 @@ import type { Formatter } from '@/i18n/format';
 import type { Palette } from '@/theme/colors';
 import { space } from '@/theme/type';
 import { ChevronForward, Star } from './icons';
-import { Icon } from './controls';
+import { Icon, type Touch } from './controls';
 import { Text } from './Text';
 
 export const sexColor = (colors: Palette, sex: Sex) => colors[sex];
@@ -54,7 +54,7 @@ export const PersonRow = memo(function PersonRow({ person, onPress, subtitle, se
       accessibilityLabel={[person.name, t(`sex.${person.sex}`), subtitle, span].filter(Boolean).join(t('list.separator'))}
       accessibilityState={{ selected }}
       onPress={() => onPress(person.id)}
-      style={({ pressed }) => [styles.row, selected && { backgroundColor: colors.accentTint }, pressed && { backgroundColor: colors.sunken }]}
+      style={({ pressed, hovered }: Touch) => [styles.row, hovered && { backgroundColor: colors.hover }, selected && { backgroundColor: colors.accentTint }, pressed && { backgroundColor: colors.sunken }]}
     >
       <Avatar person={person} />
       <View style={styles.text}>

@@ -3773,8 +3773,9 @@ export const WORLD_EVENTS = [
   },
   {
     year: 2001,
+    end: 2021,
     date: "2001-10-07",
-    endDate: "NOW",
+    endDate: "2021-08-30",
     title: "Afghanistan War",
     region: "Wars & Military Conflicts",
     kind: "Wars & Military Conflicts",
@@ -3944,8 +3945,9 @@ export const WORLD_EVENTS = [
   },
   {
     year: 2018,
+    end: 2025,
     date: "2018-01-14",
-    endDate: "NOW",
+    endDate: "2025-09-27",
     title: "President of The Church of Jesus Christ of Latter-day Saints: Russell M. Nelson",
     region: "Mormon History",
     kind: "Mormon History",
@@ -3962,8 +3964,9 @@ export const WORLD_EVENTS = [
   },
   {
     year: 2021,
+    end: 2025,
     date: "2021-12-08",
-    endDate: "NOW",
+    endDate: "2025-05-06",
     title: "Chancellor of the Federal Republic of Germany: Olaf Scholz",
     region: "Germany - Chancellors",
     kind: "Germany - Chancellors",
@@ -3971,8 +3974,9 @@ export const WORLD_EVENTS = [
   },
   {
     year: 2021,
+    end: 2025,
     date: "2021-01-20",
-    endDate: "NOW",
+    endDate: "2025-01-20",
     title: "President of the United States of America: Joe Biden",
     region: "USA - Presidents",
     kind: "USA - Presidents",

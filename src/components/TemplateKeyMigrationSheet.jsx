@@ -3,7 +3,11 @@ import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { TEMPLATE_KEY_MIGRATION_STRATEGIES } from '../lib/templateKeyMigration.js';
 import { templateRecordLabel } from '../lib/templateDefinitions.js';
 import { Button } from './ui/Button.jsx';
+import { Select } from './ui/Select.jsx';
 import { Sheet } from './ui/Sheet.jsx';
+import { PaneField } from './editors/RecordPane.jsx';
+import { formatInteger } from '../lib/i18n.js';
+import { cn } from '../lib/utils.js';
 
 export function TemplateKeyMigrationSheet({ mode, keyRecord, nextRecord, usage, onMigrate, onCancel }) {
   const { t } = useTranslation();
@@ -50,12 +54,10 @@ export function TemplateKeyMigrationSheet({ mode, keyRecord, nextRecord, usage, 
       scroll="body"
       footer={(
         <>
-          <button type="button" onClick={onCancel} disabled={saving} className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-accent">
-            {t('templatesPage.migration.cancel')}
-          </button>
+          <Button size="md" onClick={onCancel} disabled={saving}>{t('templatesPage.migration.cancel')}</Button>
           <Button
             variant={strategy === TEMPLATE_KEY_MIGRATION_STRATEGIES.ABANDON ? 'destructive' : 'primary'}
-            size="sm"
+            size="md"
             disabled={saving || (strategy === TEMPLATE_KEY_MIGRATION_STRATEGIES.MAP && !targetKeyId)}
             onClick={submit}
           >
@@ -66,7 +68,7 @@ export function TemplateKeyMigrationSheet({ mode, keyRecord, nextRecord, usage, 
     >
       <UsageCounts summary={usage.summary} />
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-xs font-semibold text-muted-foreground">{t('templatesPage.migration.chooseAction')}</legend>
+        <legend className="mb-2 text-sm font-medium">{t('templatesPage.migration.chooseAction')}</legend>
         {mode === 'rename' && (
           <MigrationOption
             checked={strategy === TEMPLATE_KEY_MIGRATION_STRATEGIES.PRESERVE}
@@ -82,14 +84,20 @@ export function TemplateKeyMigrationSheet({ mode, keyRecord, nextRecord, usage, 
           description={t('templatesPage.migration.mapDescription')}
         />
         {strategy === TEMPLATE_KEY_MIGRATION_STRATEGIES.MAP && (
-          <label className="block ps-7">
-            <span className="mb-1 block text-xs text-muted-foreground">{t('templatesPage.migration.targetKey')}</span>
-            <select value={targetKeyId} onChange={(event) => setTargetKeyId(event.target.value)} className="h-10 w-full rounded-md bg-secondary px-3 text-sm">
-              <option value="">{t('templatesPage.migration.chooseTarget')}</option>
-              {usage.keys.map((record) => <option key={record.recordName} value={record.recordName}>{templateRecordLabel(record)}</option>)}
-            </select>
-            <span className="mt-1 block text-2xs text-muted-foreground">{t('templatesPage.migration.collisionHint')}</span>
-          </label>
+          <div className="ps-7">
+            <PaneField label={t('templatesPage.migration.targetKey')} hint={t('templatesPage.migration.collisionHint')}>
+              <Select
+                className="w-full"
+                ariaLabel={t('templatesPage.migration.targetKey')}
+                value={targetKeyId}
+                onChange={setTargetKeyId}
+                options={[
+                  { value: '', label: t('templatesPage.migration.chooseTarget') },
+                  ...usage.keys.map((record) => ({ value: record.recordName, label: templateRecordLabel(record) })),
+                ]}
+              />
+            </PaneField>
+          </div>
         )}
         <MigrationOption
           checked={strategy === TEMPLATE_KEY_MIGRATION_STRATEGIES.ABANDON}
@@ -105,32 +113,31 @@ export function TemplateKeyMigrationSheet({ mode, keyRecord, nextRecord, usage, 
 }
 
 export function UsageCounts({ summary }) {
-  const { t } = useTranslation();
+  const { t, localization } = useTranslation();
+  const counts = [
+    [summary.recordCount, 'records'],
+    [summary.valueCount, 'values'],
+    [summary.templateCount, 'templates'],
+    [summary.relationCount, 'relations'],
+  ];
   return (
-    <div className="grid grid-cols-2 gap-2 rounded-lg bg-secondary/40 p-3 sm:grid-cols-4">
-      <UsageCount value={summary.recordCount} label={t('templatesPage.usage.records')} />
-      <UsageCount value={summary.valueCount} label={t('templatesPage.usage.values')} />
-      <UsageCount value={summary.templateCount} label={t('templatesPage.usage.templates')} />
-      <UsageCount value={summary.relationCount} label={t('templatesPage.usage.relations')} />
-    </div>
-  );
-}
-
-function UsageCount({ value, label }) {
-  return (
-    <div>
-      <div className="text-lg font-semibold">{value}</div>
-      <div className="text-2xs text-muted-foreground">{label}</div>
-    </div>
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+      {counts.map(([value, key]) => (
+        <div key={key} className="flex flex-col-reverse">
+          <dt className="text-xs text-muted-foreground">{t(`templatesPage.usage.${key}`)}</dt>
+          <dd className="text-base font-semibold tabular-nums">{formatInteger(value, localization)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
 function MigrationOption({ checked, onChange, title, description, destructive = false }) {
   return (
-    <label className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${checked ? destructive ? 'border-destructive bg-destructive/10' : 'border-primary bg-primary/10' : 'border-border hover:bg-accent'}`}>
+    <label className={cn('flex cursor-pointer gap-3 rounded-lg p-3', checked ? 'bg-secondary' : 'hover:bg-accent')}>
       <input type="radio" name="template-key-migration" checked={checked} onChange={onChange} className="mt-1" />
       <span>
-        <span className={`block text-sm font-semibold ${destructive ? 'text-destructive-text' : ''}`}>{title}</span>
+        <span className={cn('block text-sm font-medium', destructive && 'text-destructive-text')}>{title}</span>
         <span className="mt-0.5 block text-xs text-muted-foreground">{description}</span>
       </span>
     </label>

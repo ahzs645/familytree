@@ -2,7 +2,7 @@
  * Whole-tree health and analysis reports — plausibility warnings,
  * "today" anniversaries, status counters, and the geocoded-place map.
  */
-import { runPlausibilityChecks } from '../../plausibility.js';
+import { plausibilityText, runPlausibilityChecks } from '../../plausibility.js';
 import { computeRichStatistics, loadGenealogyMetricRecords } from '../../genealogyMetrics.js';
 import { compareStrings, formatInteger } from '../../i18n.js';
 import { block, emptyReport } from '../ast.js';
@@ -23,12 +23,17 @@ import {
 } from './_helpers.js';
 import { gregorianDateText } from '../../genealogyDate.js';
 
-export async function buildPlausibilityReport() {
+export async function buildPlausibilityReport(options = {}) {
   const warnings = await runPlausibilityChecks();
   const report = emptyReport('Plausibility List');
   report.blocks.push(block.title(report.title, 1));
   report.blocks.push(block.paragraph(`${formatInteger(warnings.length)} warnings`));
-  report.blocks.push(block.table(['Severity', 'Rule', 'Record', 'Message'], warnings.map((w) => [w.severity, w.rule, w.recordName, w.message])));
+  report.blocks.push(block.table(['Severity', 'Rule', 'Record', 'Message'], warnings.map((w) => [
+    w.severity,
+    w.code || w.rule,
+    w.details?.name || w.recordName,
+    w.details ? plausibilityText(w, options.localization) : w.message,
+  ])));
   return report;
 }
 

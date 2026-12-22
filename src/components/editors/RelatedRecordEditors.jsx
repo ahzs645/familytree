@@ -31,7 +31,6 @@ import { localizeNoName } from '../../lib/personDisplayName.js';
 import { recordTypeName } from '../../lib/recordText.js';
 import { formatEventDate } from '../../utils/formatDate.js';
 import { Sheet } from '../ui/Sheet.jsx';
-import { useEditorReadMode } from './EditorMode.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { generateId } from '../../lib/ids.js';
 import { formClasses } from '../ui/formClasses.js';
@@ -102,8 +101,7 @@ async function loadRecordPool(types) {
 }
 
 function Empty({ title, hint }) {
-  const readMode = useEditorReadMode();
-  return <p className="mb-3 text-sm text-muted-foreground">{readMode || !hint ? title : hint}</p>;
+  return <p className="mb-3 text-sm text-muted-foreground">{hint || title}</p>;
 }
 
 /** Attached records, separated by a hairline: they sit inside a section card already. */
@@ -124,20 +122,6 @@ function RelationRow({ rel, target, label, typeLabel, children, onRemove, onLine
       {children}
     </div>
   );
-}
-
-/**
- * The "attach a new one" row at the foot of every related-record editor.
- *
- * Read mode strips form chrome and hides buttons (`.record-editor-read`), which
- * leaves these rows as a line of orphaned select text — "Picture", "Select
- * media…" — under an empty state, with nothing to operate. There is nothing to
- * read in a composer, so it is not rendered at all in read mode.
- */
-function Composer({ className, children }) {
-  const readMode = useEditorReadMode();
-  if (readMode) return null;
-  return <div className={className}>{children}</div>;
 }
 
 function mediaPictureIdentifier(record) {
@@ -250,7 +234,7 @@ export function MediaRelationsEditor({ ownerRecordName, ownerRecordType, onChang
           })}
         </div>
       )}
-      <Composer className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr_auto]">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr_auto]">
         <select value={mediaType} onChange={(e) => { setMediaType(e.target.value); setMediaId(''); }} className={inputClass} aria-label={t('related.mediaType')}>
           {MEDIA_TYPES.map((type) => <option key={type} value={type}>{recordTypeName(t, type)}</option>)}
         </select>
@@ -263,7 +247,7 @@ export function MediaRelationsEditor({ ownerRecordName, ownerRecordType, onChang
           ))}
         </select>
         <Button className="h-10" onClick={addRelation} disabled={!mediaId || attachedIds.has(mediaId)}>{t('related.attachNow')}</Button>
-      </Composer>
+      </div>
     </div>
   );
 }
@@ -516,7 +500,7 @@ export function SourceCitationsEditor({ ownerRecordName, ownerRecordType, ownerR
           </div>
         </>
       )}
-      <Composer className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr_auto]">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[150px_1fr_auto]">
         <select value={selectedType} onChange={(e) => { setSelectedType(e.target.value); setSelectedId(''); }} className={inputClass} aria-label={ownerRole === 'source'
           ? t('related.citationTargetType')
           : t('related.citationSourceType')}>
@@ -535,7 +519,7 @@ export function SourceCitationsEditor({ ownerRecordName, ownerRecordType, ownerR
           ))}
         </select>
         <Button className="h-10" onClick={addRelation} disabled={!selectedId || attachedIds.has(selectedId)}>{t('related.attachNow')}</Button>
-      </Composer>
+      </div>
       {lineage && (
         <LineageDrawer lineage={lineage} onClose={() => setLineage(null)} />
       )}
@@ -742,7 +726,7 @@ export function AssociateRelationsEditor({ ownerRecordName, ownerRecordType, rel
           })}
         </div>
       )}
-      <Composer className="grid grid-cols-1 gap-2 md:grid-cols-[160px_1fr_140px_auto]">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-[160px_1fr_140px_auto]">
         <select value={typeId} onChange={(e) => setTypeId(e.target.value)} className={inputClass} aria-label={t('related.newAssociateType')}>
           {localizeTypeOptions(relationTypes).map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
         </select>
@@ -752,7 +736,7 @@ export function AssociateRelationsEditor({ ownerRecordName, ownerRecordType, rel
         </select>
         <input value={newDate} onChange={(e) => setNewDate(e.target.value)} className={inputClass} placeholder={t('related.dateOptional')} aria-label={t('related.newAssociateDate')} />
         <Button className="h-10" onClick={addRelation} disabled={!personId || !typeId}>{t('related.attachNow')}</Button>
-      </Composer>
+      </div>
     </div>
   );
 }
@@ -851,12 +835,12 @@ export function NotesEditor({ ownerRecordName, ownerRecordType, onChanged }) {
           ))}
         </div>
       )}
-      <Composer className="flex gap-2">
+      <div className="flex gap-2">
         <Button className="h-10 fine:h-8" onClick={() => setNotes((items) => [...items, { title: '', text: '' }])}>{t('related.addNote')}</Button>
         {notes.length || storedCount ? <Button className="h-10 fine:h-8" onClick={saveNotes} disabled={saving}>
           {saving ? t('common.saving') : t('related.saveNotes')}
         </Button> : null}
-      </Composer>
+      </div>
     </div>
   );
 }

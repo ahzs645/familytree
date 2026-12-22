@@ -9,11 +9,15 @@ import { PersonNode } from './PersonNode.jsx';
 import { ChartConnection } from './ChartConnection.jsx';
 import { DEFAULT_THEME } from './theme.js';
 import { layoutDescendants } from './layouts/descendantLayout.js';
+import { mirrorLayout } from './layouts/pathUtils.js';
 
 const PADDING = 30;
 
-export function DescendantChart({ tree, options, onPersonClick, theme = DEFAULT_THEME, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
-  const { nodes, links } = useMemo(() => layoutDescendants(tree, theme, options), [tree, theme, options]);
+export function DescendantChart({ tree, options, onPersonClick, theme = DEFAULT_THEME, mirrored = false, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
+  const { nodes, links } = useMemo(() => {
+    const layout = layoutDescendants(tree, theme, options);
+    return mirrored && layout.nodes.length ? mirrorLayout(layout, theme) : layout;
+  }, [tree, theme, options, mirrored]);
   if (!tree) return <ChartEmptyState theme={theme} />;
 
   return (

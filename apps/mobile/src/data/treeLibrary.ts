@@ -7,7 +7,7 @@ import { resetChangeLogAuthor } from '@core/changeLog.js';
 import { generateId } from '@core/ids.js';
 import type { DriverFactory, SqlDriver } from './driver';
 import { getLocalDatabase, LocalDatabase } from './LocalDatabase';
-import { drivers as platformDrivers } from './platform';
+import { drivers as platformDrivers } from '../platform/database';
 import type { TreeDataset } from './records';
 
 export interface TreeEntry {

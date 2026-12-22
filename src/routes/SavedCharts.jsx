@@ -1,40 +1,19 @@
-/**
- * Saved Charts gallery — every chart template the user has saved.
- * Click a card to open /charts pre-configured with that template.
- */
-import { confirmDelete } from '../lib/confirmDelete.js';
-import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router';
-import { Button } from '../components/ui/Button.jsx';
-import { listChartTemplates, deleteChartTemplate, saveChartTemplate, newTemplateId } from '../lib/chartTemplates.js';
-import { listChartDocuments, deleteChartDocument, saveChartDocument } from '../lib/chartDocuments.js';
-import { useRecords } from '../lib/data/useRecords.js';
-import { useModal } from '../contexts/ModalContext.jsx';
-import { PageTitle } from '../components/ui/PageTitle.jsx';
+/** Saved charts — charts with their people, saved layouts, and charts that came with an imported file. */
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { ChartNetwork, Copy, Pencil, Trash2 } from 'lucide-react';
+import { BdiText } from '../components/BdiText.jsx';
+import { ChartThumbnail, THUMBNAIL_TYPES } from '../components/charts/ChartThumbnail.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { PopoverItem, PopoverMenu } from '../components/ui/PopoverMenu.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
-
-const ACCENT = {
-  ancestor: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
-  descendant: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  hourglass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  tree: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
-  'family-chart': 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300',
-  'double-ancestor': 'bg-pink-500/15 text-pink-700 dark:text-pink-300',
-  fan: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
-  circular: 'bg-lime-500/15 text-lime-700 dark:text-lime-300',
-  'radial-descendant': 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  symmetrical: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
-  distribution: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',
-  lifespan: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
-  timeline: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
-  genogram: 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300',
-  sociogram: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
-  'fractal-h-tree': 'bg-yellow-500/15 text-yellow-700 dark:text-yellow-300',
-  'square-tree': 'bg-green-500/15 text-green-700 dark:text-green-300',
-  'fractal-tree': 'bg-purple-500/15 text-purple-700 dark:text-purple-300',
-  relationship: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300',
-  virtual: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
-};
+import { useModal } from '../contexts/ModalContext.jsx';
+import { deleteChartDocument, listChartDocuments, saveChartDocument } from '../lib/chartDocuments.js';
+import { deleteChartTemplate, listChartTemplates, newTemplateId, saveChartTemplate } from '../lib/chartTemplates.js';
+import { confirmDelete } from '../lib/confirmDelete.js';
+import { useRecords } from '../lib/data/useRecords.js';
+import { formatDateTime } from '../lib/i18n.js';
 
 function importedLayoutStatus(view, t) {
   const decodedRaw = view.fields?.chartObjectsContainerDataDecoded?.value;
@@ -56,12 +35,12 @@ export default function SavedCharts() {
   const modal = useModal();
   const [templates, setTemplates] = useState(null);
   const [documents, setDocuments] = useState([]);
-  const navigate = useNavigate();
 
   const { records: importedViews } = useRecords('SavedChart');
   const reloadAll = useCallback(async () => {
-    setTemplates(await listChartTemplates());
-    setDocuments(await listChartDocuments());
+    const [savedTemplates, savedDocuments] = await Promise.all([listChartTemplates(), listChartDocuments()]);
+    setDocuments(savedDocuments);
+    setTemplates(savedTemplates);
   }, []);
   useEffect(() => { reloadAll(); }, [reloadAll]);
 
@@ -98,114 +77,106 @@ export default function SavedCharts() {
     reloadAll();
   };
 
-  if (templates == null) return <div className="p-10 text-muted-foreground">{t('savedCharts.loading')}</div>;
+  if (templates == null) return <div className="p-6 text-sm text-muted-foreground">{t('savedCharts.loading')}</div>;
+
+  const about = (chart) => [
+    THUMBNAIL_TYPES.includes(chart.chartType) ? t(`charts.chartType.${chart.chartType}`) : null,
+    chart.savedAt ? formatDateTime(new Date(chart.savedAt), localization, { dateStyle: 'medium' }) : null,
+  ].filter(Boolean).join(' · ');
+  const total = templates.length + documents.length + importedViews.length;
 
   return (
-    <div className="h-full overflow-auto bg-background">
-      <div className="max-w-5xl mx-auto p-5">
-        <header className="mb-5">
-          <PageTitle className="text-xl font-bold">{t('savedCharts.title')}</PageTitle>
-          <p className="text-sm text-muted-foreground mt-1">
-            {templates.length + documents.length + importedViews.length === 0
-              ? t('savedCharts.empty')
-              : t('savedCharts.count', { count: templates.length + documents.length + importedViews.length })}
-          </p>
-        </header>
-
-        {documents.length > 0 && (
-          <section className="mb-6">
-            <h2 className="text-sm font-semibold mb-3">{t('savedCharts.documentsTitle')}</h2>
-            <div className="grid grid-cols-1 wide:grid-cols-2 lg:grid-cols-3 gap-3">
-              {documents.map((doc) => (
-                <div key={doc.id} className="rounded-lg border border-border bg-card p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className={`text-2xs font-bold rounded px-2 py-0.5 ${ACCENT[doc.chartType] || 'bg-muted text-muted-foreground'}`}>
-                      {t(`charts.chartType.${doc.chartType}`, { defaultValue: doc.chartType })}
-                    </span>
-                    <span className="text-2xs text-muted-foreground">{t('savedCharts.overlayCount', { count: doc.overlays?.length || 0 })}</span>
-                  </div>
-                  <div className="text-sm font-semibold mb-1 truncate">{doc.name}</div>
-                  <div className="text-xs text-muted-foreground mb-3">
-                    {doc.generations ? t('savedCharts.generationCount', { count: doc.generations }) : ''}
-                    {doc.savedAt && ` · ${t('savedCharts.savedDate', { date: new Date(doc.savedAt).toLocaleDateString(localization.locale) })}`}
-                  </div>
-                  <div className="flex gap-2">
-                    <Button variant="primary" size="sm" onClick={() => navigate(`/charts?document=${doc.id}`)} className="flex-1">
-                      {t('savedCharts.open')}
-                    </Button>
-                    <Button size="sm" onClick={() => onRenameDocument(doc)}>{t('savedCharts.rename')}</Button>
-                    <Button onClick={() => onDeleteDocument(doc.id)}
-                      variant="destructiveOutline"
-                      size="sm"
-                      aria-label={t('savedCharts.deleteNamed', { name: doc.name })}
-                    >
-                      ×
-                    </Button>
-                  </div>
-                </div>
+    <div className="flex h-full flex-col">
+      <PageHeader title={t('savedCharts.title')} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {total === 0 ? (
+          <EmptyState
+            icon={ChartNetwork}
+            title={t('savedCharts.emptyTitle')}
+            description={t('savedCharts.emptyHint')}
+            action={{ label: t('charts.allCharts'), to: '/charts' }}
+          />
+        ) : (
+          <div className="mx-auto flex max-w-6xl flex-col gap-7 px-4 pb-10 pt-2 md:px-6">
+            <Shelf title={t('savedCharts.charts')}>
+              {documents.map((chart) => (
+                <ChartCard
+                  key={chart.id}
+                  name={chart.name}
+                  type={chart.chartType}
+                  about={about(chart)}
+                  to={`/charts?document=${encodeURIComponent(chart.id)}`}
+                  onRename={() => onRenameDocument(chart)}
+                  onDelete={() => onDeleteDocument(chart.id)}
+                />
               ))}
-            </div>
-          </section>
-        )}
-
-        {templates.length > 0 && (
-          <div className="grid grid-cols-1 wide:grid-cols-2 lg:grid-cols-3 gap-3">
-            {templates.map((template) => (
-              <div key={template.id} className="rounded-lg border border-border bg-card p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className={`text-2xs font-bold rounded px-2 py-0.5 ${ACCENT[template.chartType] || 'bg-muted text-muted-foreground'}`}>
-                    {t(`charts.chartType.${template.chartType}`, { defaultValue: template.chartType })}
-                  </span>
-                  {template.themeId && template.themeId !== 'auto' && (
-                    <span className="text-2xs text-muted-foreground">{template.themeId}</span>
-                  )}
-                </div>
-                <div className="text-sm font-semibold mb-1 truncate">{template.name}</div>
-                <div className="text-xs text-muted-foreground mb-3">
-                  {template.generations ? t('savedCharts.generationCount', { count: template.generations }) : ''}
-                  {template.savedAt && ` · ${t('savedCharts.savedDate', { date: new Date(template.savedAt).toLocaleDateString(localization.locale) })}`}
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="primary" size="sm" onClick={() => navigate(`/charts?type=${template.chartType}&template=${template.id}`)} className="flex-1">
-                    {t('savedCharts.open')}
-                  </Button>
-                  <Button size="sm" onClick={() => onRenameTemplate(template)}>{t('savedCharts.rename')}</Button>
-                  <Button size="sm" onClick={() => onDuplicate(template)}>
-                    {t('savedCharts.copy')}
-                  </Button>
-                  <Button onClick={() => onDelete(template.id)}
-                    variant="destructiveOutline"
-                    size="sm"
-                    aria-label={t('savedCharts.deleteNamed', { name: template.name })}
-                  >
-                    ×
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        {importedViews.length > 0 && (
-          <section className="mt-6">
-            <h2 className="text-sm font-semibold mb-3">{t('savedCharts.importedTitle')}</h2>
-            <div className="grid grid-cols-1 wide:grid-cols-2 lg:grid-cols-3 gap-3">
+            </Shelf>
+            <Shelf title={t('savedCharts.layouts')}>
+              {templates.map((chart) => (
+                <ChartCard
+                  key={chart.id}
+                  name={chart.name}
+                  type={chart.chartType}
+                  about={about(chart)}
+                  to={`/charts?type=${encodeURIComponent(chart.chartType)}&template=${encodeURIComponent(chart.id)}`}
+                  onRename={() => onRenameTemplate(chart)}
+                  onDuplicate={() => onDuplicate(chart)}
+                  onDelete={() => onDelete(chart.id)}
+                />
+              ))}
+            </Shelf>
+            <Shelf title={t('savedCharts.imported')}>
               {importedViews.map((view) => (
-                <div key={view.recordName} className="rounded-lg border border-border bg-card p-4">
-                  <span className="text-2xs font-bold rounded px-2 py-0.5 bg-secondary text-muted-foreground">{t('savedCharts.importedBadge')}</span>
-                  <div className="text-sm font-semibold mt-2 mb-1 truncate">{view.fields?.title?.value || view.fields?.name?.value || view.recordName}</div>
-                  <div className="text-xs text-muted-foreground mb-3">
-                    {view.fields?.author?.value || t('savedCharts.macImport')}
-                    {' · '}{importedLayoutStatus(view, t)}
-                  </div>
-                  <Button variant="primary" size="sm" onClick={() => navigate(`/charts?imported=${encodeURIComponent(view.recordName)}`)}>
-                    {t('savedCharts.openWebChart')}
-                  </Button>
-                </div>
+                <ChartCard
+                  key={view.recordName}
+                  name={view.fields?.title?.value || view.fields?.name?.value || t('chartFile.untitled')}
+                  about={importedLayoutStatus(view, t)}
+                  to={`/charts?imported=${encodeURIComponent(view.recordName)}`}
+                />
               ))}
-            </div>
-          </section>
+            </Shelf>
+          </div>
         )}
       </div>
     </div>
+  );
+}
+
+function Shelf({ title, children }) {
+  if (!React.Children.count(children)) return null;
+  return (
+    <section>
+      <h2 className="mb-2.5 text-base font-semibold">{title}</h2>
+      <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] md:gap-3">{children}</ul>
+    </section>
+  );
+}
+
+function ChartCard({ name, type, about, to, onRename, onDuplicate, onDelete }) {
+  const { t } = useTranslation();
+  const actions = [
+    onRename && [Pencil, t('savedCharts.renameAction'), onRename],
+    onDuplicate && [Copy, t('savedCharts.duplicate'), onDuplicate],
+    onDelete && [Trash2, t('savedCharts.delete'), onDelete, true],
+  ].filter(Boolean);
+  return (
+    <li className="flex items-center rounded-xl bg-card pe-2 hover:bg-accent">
+      <Link to={to} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-xl p-3">
+        {THUMBNAIL_TYPES.includes(type)
+          ? <ChartThumbnail type={type} className="h-10 w-14 shrink-0" />
+          : <ChartNetwork size={22} aria-hidden="true" className="mx-4 shrink-0 text-muted-foreground" />}
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium"><BdiText>{name}</BdiText></span>
+          <span className="block text-xs text-muted-foreground">{about}</span>
+        </span>
+      </Link>
+      {actions.length ? (
+        <PopoverMenu label={t('savedCharts.actionsFor', { name })} variant="ghost" className="max-md:h-11 max-md:w-11">
+          {({ close }) => actions.map(([icon, label, run, destructive]) => (
+            <PopoverItem key={label} icon={icon} destructive={Boolean(destructive)} onClick={() => { close(); run(); }}>{label}</PopoverItem>
+          ))}
+        </PopoverMenu>
+      ) : null}
+    </li>
   );
 }

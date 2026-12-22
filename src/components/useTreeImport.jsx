@@ -6,6 +6,7 @@ import { mergeBackupJSONWithResolutions, planMerge } from '../lib/mergeImport.js
 import {
   EmptyImportError,
   IMPORT_TARGET,
+  ImportCanceledError,
   readTreeImport,
   storeTreeImport,
   treeImportToMergeJSON,
@@ -14,6 +15,7 @@ import {
 import { getOpenTree } from '../lib/treeLibrary.js';
 import { ImportTargetSheet } from './ImportTargetSheet.jsx';
 import { MergeConflictSheet } from './MergeConflictSheet.jsx';
+import { UnlockFileSheet } from './UnlockFileSheet.jsx';
 
 /**
  * The one way a file becomes a tree. Every entry point (drop zone, shared
@@ -31,7 +33,7 @@ export function useTreeImport() {
   const { t } = useTranslation();
   const modal = useModal();
   const { refresh } = useDatabaseStatus();
-  // { kind: 'target' | 'conflicts', props, resolve }
+  // { kind: 'password' | 'target' | 'conflicts', props, resolve }
   const [question, setQuestion] = useState(null);
 
   const ask = useCallback((kind, props) => new Promise((resolve) => {
@@ -42,8 +44,24 @@ export function useTreeImport() {
     });
   }), []);
 
-  const importTree = useCallback(async ({ fileName = '', run, onProgress, onAsk, onStoring }) => {
-    const read = await readTreeImport(run, { onProgress });
+  const importTree = useCallback(async ({ fileName: pickedName = '', run, onProgress, onAsk, onAnswered, onStoring }) => {
+    let read;
+    try {
+      read = await readTreeImport(run, {
+        onProgress,
+        askPassword: async (locked) => {
+          onAsk?.();
+          const opened = await ask('password', locked);
+          if (opened) onAnswered?.();
+          return opened;
+        },
+      });
+    } catch (error) {
+      if (error instanceof ImportCanceledError) return null;
+      throw error;
+    }
+    // A locked file goes by the name it had before it was locked.
+    const fileName = read.result?.fileName || pickedName;
     // A GEDCOM names no tree; its importer reports the archive path instead.
     const named = read.result?.source === 'gedcom' ? '' : read.result?.treeName;
     const suggestedName = named || treeNameFromFileName(fileName);
@@ -92,7 +110,9 @@ export function useTreeImport() {
   }, [ask, modal, refresh, t]);
 
   let sheets = null;
-  if (question?.kind === 'target') {
+  if (question?.kind === 'password') {
+    sheets = <UnlockFileSheet {...question.props} onUnlocked={question.resolve} onCancel={() => question.resolve(null)} />;
+  } else if (question?.kind === 'target') {
     sheets = <ImportTargetSheet {...question.props} onChoose={question.resolve} onCancel={() => question.resolve(null)} />;
   } else if (question?.kind === 'conflicts') {
     sheets = <MergeConflictSheet {...question.props} onApply={question.resolve} onCancel={() => question.resolve(null)} />;
@@ -110,6 +130,7 @@ export function importErrorMessage(error, t) {
   if (error?.code === 'remoteUnreachable') return t('import.error.remoteUnreachable');
   if (error?.code === 'remoteStatus') return t('import.error.remoteStatus', { status: error.status });
   if (error?.code === 'remoteTooLarge') return t('import.error.remoteTooLarge', { size: error.size, limit: error.limit });
+  if (error?.code === 'locked') return t('lockedFile.unavailable');
   if (error?.code === 'legacyMft') return t('import.error.legacyMft');
   if (error?.code === 'noTreeInZip') return t('import.error.noTreeInZip');
   if (error?.code === 'unsupported') return t('import.error.unsupported');

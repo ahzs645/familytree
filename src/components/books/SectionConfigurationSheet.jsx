@@ -6,9 +6,10 @@ import { FamilyPicker } from '../editors/FamilyPickerSheet.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
 import { Button } from '../ui/Button.jsx';
 import { Input, Textarea } from '../ui/Input.jsx';
+import { Select } from '../ui/Select.jsx';
 
-const selectClass = 'mt-1 h-10 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus:border-primary';
-const labelClass = 'block text-xs font-medium text-foreground';
+const labelClass = 'block text-sm';
+const groupClass = 'text-sm text-muted-foreground';
 
 export function SectionConfigurationSheet({
   section,
@@ -19,18 +20,19 @@ export function SectionConfigurationSheet({
   media = [],
   savedReports = [],
   savedCharts = [],
+  sectionOfKind,
   onApply,
   onCancel,
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(() => ({ ...section }));
-  const firstFieldRef = useRef(null);
+  const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
   const def = SECTION_KINDS.find((entry) => entry.id === draft.kind) || SECTION_KINDS[0];
 
   useEffect(() => {
     previousFocusRef.current = document.activeElement;
-    requestAnimationFrame(() => firstFieldRef.current?.focus?.());
+    requestAnimationFrame(() => dialogRef.current?.querySelector('button, input')?.focus());
     const onKeyDown = (event) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
@@ -44,29 +46,29 @@ export function SectionConfigurationSheet({
   }, [onCancel]);
 
   const set = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
-  const title = t(`books.config.sheetTitles.${def.configKind}`);
 
   return (
     <Sheet
-      title={title}
-      subtitle={t(def.labelKey)}
+      dialogRef={dialogRef}
+      title={t('books.configureSection')}
+      ariaLabel={t('books.configureSection')}
       maxWidth="max-w-2xl"
       scroll="card"
       maxHeight="max-h-[88vh]"
       bodyClassName="space-y-4 p-4"
       footer={(
         <>
-          <Button variant="outline" size="sm" onClick={onCancel}>{t('common.cancel')}</Button>
-          <Button variant="primary" size="sm" onClick={() => onApply(draft)}>{t('common.apply')}</Button>
+          <Button size="md" onClick={onCancel}>{t('common.cancel')}</Button>
+          <Button variant="primary" size="md" onClick={() => onApply(draft)}>{t('common.apply')}</Button>
         </>
       )}
     >
-      <label className={labelClass}>
-        {t('books.config.sectionType')}
-        <select ref={firstFieldRef} value={draft.kind} onChange={(event) => setDraft({ kind: event.target.value })} className={selectClass}>
-          {SECTION_KINDS.map((entry) => <option key={entry.id} value={entry.id}>{t(entry.labelKey)}</option>)}
-        </select>
-      </label>
+      <SelectField
+        label={t('books.config.sectionType')}
+        value={draft.kind}
+        onChange={(kind) => setDraft((current) => sectionOfKind(kind, current))}
+        options={SECTION_KINDS.map((entry) => [entry.id, t(entry.labelKey)])}
+      />
 
       {def.configKind === 'text' && <TextSectionForm draft={draft} set={set} t={t} />}
       {def.configKind === 'person' && <PersonSectionForm draft={draft} set={set} def={def} persons={persons} t={t} />}
@@ -167,8 +169,8 @@ function ChartSectionForm({ draft, set, savedCharts, t }) {
         ['', t('books.config.selectSavedChart')], ...savedCharts.map((chart) => [chart.id, chart.name || chart.chartType || chart.id]),
       ]} />
       <TextField label={t('books.config.caption')} value={draft.caption || ''} onChange={(value) => set('caption', value)} />
-      <fieldset className="rounded-md border border-border p-3">
-        <legend className="px-1 text-xs font-medium text-muted-foreground">{t('books.config.include')}</legend>
+      <fieldset>
+        <legend className={groupClass}>{t('books.config.include')}</legend>
         <CheckField label={t('books.config.chartTitle')} checked={draft.includeTitle !== false} onChange={(value) => set('includeTitle', value)} />
         <CheckField label={t('books.config.legend')} checked={draft.includeLegend !== false} onChange={(value) => set('includeLegend', value)} />
         <CheckField label={t('books.config.notes')} checked={draft.includeNotes !== false} onChange={(value) => set('includeNotes', value)} />
@@ -213,9 +215,9 @@ function ScopeAndSort({ draft, set, t, person = false }) {
 
 function IncludeOptions({ draft, set, t }) {
   return (
-    <fieldset className="rounded-md border border-border p-3">
-      <legend className="px-1 text-xs font-medium text-muted-foreground">{t('books.config.include')}</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
+    <fieldset>
+      <legend className={groupClass}>{t('books.config.include')}</legend>
+      <div className="grid sm:grid-cols-2">
         <CheckField label={t('books.config.sources')} checked={draft.includeSources !== false} onChange={(value) => set('includeSources', value)} />
         <CheckField label={t('books.config.media')} checked={draft.includeMedia !== false} onChange={(value) => set('includeMedia', value)} />
         <CheckField label={t('books.config.notes')} checked={draft.includeNotes !== false} onChange={(value) => set('includeNotes', value)} />
@@ -230,19 +232,24 @@ function TextField({ label, value, onChange, className = '' }) {
 }
 
 function NumberField({ label, value, onChange }) {
-  return <label className={labelClass}>{label}<Input className="mt-1 max-w-28" type="number" min={1} max={12} value={value} onChange={(event) => onChange(Math.max(1, Math.min(12, Number(event.target.value) || 1)))} /></label>;
+  return <label className={labelClass}>{label}<Input className="mt-1 block max-w-28" type="number" min={1} max={12} value={value} onChange={(event) => onChange(Math.max(1, Math.min(12, Number(event.target.value) || 1)))} /></label>;
 }
 
 function SelectField({ label, value, onChange, options }) {
-  return <label className={labelClass}>{label}<select value={value} onChange={(event) => onChange(event.target.value)} className={selectClass}>{options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}</select></label>;
+  return (
+    <div>
+      <div className={`${labelClass} mb-1`}>{label}</div>
+      <Select value={value} onChange={onChange} ariaLabel={label} options={options.map(([id, text]) => ({ value: id, label: text }))} />
+    </div>
+  );
 }
 
 function PickerField({ label, children }) {
-  return <div><div className="mb-1 text-xs font-medium text-foreground">{label}</div>{children}</div>;
+  return <div><div className={`${labelClass} mb-1`}>{label}</div>{children}</div>;
 }
 
 function CheckField({ label, checked, onChange }) {
-  return <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />{label}</label>;
+  return <label className="flex min-h-9 items-center gap-2.5 text-sm max-md:min-h-11"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />{label}</label>;
 }
 
 export default SectionConfigurationSheet;

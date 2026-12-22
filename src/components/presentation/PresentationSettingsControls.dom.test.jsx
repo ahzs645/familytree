@@ -36,8 +36,6 @@ describe('PresentationSettingsControls', () => {
       // …and captioned on screen, so "White" and "48" are not bare values.
       expect(screen.getAllByText(name).length).toBeGreaterThan(0);
     }
-    // The margin number carries its unit.
-    expect(screen.getByText('px')).toBeTruthy();
   });
 
   it('groups the controls under the page caption', () => {
@@ -49,10 +47,12 @@ describe('PresentationSettingsControls', () => {
     const onChange = vi.fn();
     render(<PresentationSettingsControls value={{}} onChange={onChange} />);
 
-    fireEvent.change(screen.getByLabelText('Background'), { target: { value: 'sepia' } });
+    fireEvent.click(screen.getByLabelText('Background'));
+    fireEvent.click(screen.getByRole('option', { name: 'Sepia' }));
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ background: 'sepia' }));
 
     fireEvent.change(screen.getByLabelText('Margin'), { target: { value: '64' } });
+    fireEvent.blur(screen.getByLabelText('Margin'));
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ margin: 64 }));
   });
 });

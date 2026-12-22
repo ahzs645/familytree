@@ -55,7 +55,7 @@ export default function PeopleScreen() {
   ];
 
   const list = (
-    <View style={[styles.list, wide && styles.pane]}>
+    <View style={wide ? styles.pane : styles.list}>
       <Header
         title={t('tabs.people')}
         back={false}
@@ -150,7 +150,7 @@ export default function PeopleScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, flexDirection: 'row' },
   list: { flex: 1 },
-  pane: { flex: 0, width: 400 },
+  pane: { width: 400 },
   detail: { flex: 1 },
   search: { paddingHorizontal: space.lg, paddingBottom: 4 },
   group: { gap: space.sm },

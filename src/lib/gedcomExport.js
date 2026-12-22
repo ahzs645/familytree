@@ -17,6 +17,7 @@ import { buildGedcomTree } from './gedcom/exportTree.js';
 import { textLines } from './gedcom/lines.js';
 import { serializeGedcom551 } from './gedcom/serialize551.js';
 import { serializeGedcom70 } from './gedcom/serialize70.js';
+import { saveFile } from './saveFile.js';
 
 export const GEDCOM_VERSIONS = Object.freeze(['5.5.1', '7.0']);
 export const DEFAULT_GEDCOM_VERSION = '5.5.1';
@@ -221,7 +222,7 @@ function exportFileName(extension) {
 
 export async function downloadGedcom(overrides = {}) {
   const text = await buildGedcom(withPrivacyPreference(overrides));
-  triggerDownload(new Blob([text], { type: 'text/plain;charset=utf-8' }), exportFileName('ged'));
+  await saveFile(new Blob([text], { type: 'text/plain;charset=utf-8' }), exportFileName('ged'), overrides);
 }
 
 /**
@@ -241,16 +242,5 @@ export async function buildGedcomPackage(overrides = {}) {
 
 export async function downloadGedZip(overrides = {}) {
   const { zip, extension } = await buildGedcomPackage(overrides);
-  triggerDownload(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), exportFileName(extension));
-}
-
-function triggerDownload(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 200);
+  await saveFile(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), exportFileName(extension), overrides);
 }

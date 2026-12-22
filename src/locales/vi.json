@@ -88,7 +88,7 @@
     "openPerson": "Mở người",
     "person": "Người",
     "personScope": "Người",
-    "searchPlaceholder": "Tìm ngày kỷ niệm...",
+    "searchPlaceholder": "Tìm ngày kỷ niệm",
     "subtitle": "Ngày kỷ niệm sinh và mất, lọc theo tháng/ngày, hiển thị năm dễ đọc.",
     "title": "Ngày kỷ niệm",
     "type": "Loại",
@@ -175,27 +175,27 @@
     "/websites": "Trang web"
   },
   "books": {
-    "addElements": "Thêm thành phần sách…",
+    "addElements": "Thêm phần",
     "assistant": {
-      "chooseType": "Chọn loại sách cây gia phả cần tạo",
+      "chooseType": "Sách viết về gì?",
       "create": "Tạo sách",
       "creating": "Đang tạo…",
       "emptyHelp": "Sách trống bắt đầu với trang bìa và mục lục. Thêm và cấu hình các phần trong trình soạn thảo.",
       "generationCount": {
-        "one": "{count} thế hệ",
-        "other": "{count} thế hệ"
+        "one": "{formatted} đời",
+        "other": "{formatted} đời"
       },
-      "generationsDown": "Số đời xuống",
-      "generationsUp": "Số đời lên",
-      "outputLanguage": "Ngôn ngữ đầu ra",
+      "generationsDown": "Bao nhiêu đời về sau",
+      "generationsUp": "Bao nhiêu đời về trước",
+      "outputLanguage": "Ngôn ngữ của sách",
       "progress": "Tiến trình trợ lý tạo sách mới",
       "stepOf": "Bước {current}/{total}: {name}",
       "steps": {
-        "type": "Loại sách",
-        "subject": "Đối tượng",
-        "scope": "Phạm vi",
-        "presentation": "Trình bày",
-        "plan": "Kế hoạch"
+        "type": "Chủ đề",
+        "subject": "Ai",
+        "scope": "Bao nhiêu",
+        "presentation": "Giao diện",
+        "plan": "Nội dung"
       },
       "subjectHelp": {
         "ancestor": "Chọn người có tổ tiên sẽ tạo nên cuốn sách.",
@@ -204,25 +204,25 @@
         "family": "Chọn gia đình sẽ tạo nên cuốn sách.",
         "person": "Chọn người ở trung tâm cuốn sách."
       },
-      "title": "Tạo sách cây gia phả mới",
+      "title": "Sách mới",
       "typeDescriptions": {
-        "ancestor": "Các chương Ahnentafel và tường thuật về tổ tiên của một người.",
-        "descendant": "Các chương sổ đăng ký và tường thuật về hậu duệ của một người.",
-        "empty": "Trang bìa và mục lục sẵn sàng cho các phần của riêng bạn.",
-        "family": "Một chương nhóm gia đình với các phần người, tư liệu và nguồn.",
-        "person": "Sách tiểu sử xoay quanh một người và gia đình gần."
+        "ancestor": "Cha mẹ, ông bà và xa hơn nữa",
+        "descendant": "Con, cháu và các đời sau",
+        "empty": "Trang bìa và mục lục, sẵn sàng cho các phần của bạn",
+        "family": "Một cặp vợ chồng, các con, hình ảnh và nguồn",
+        "person": "Cuộc đời và gia đình gần của họ"
       },
       "types": {
-        "ancestor": "Sách tổ tiên",
-        "descendant": "Sách hậu duệ",
-        "empty": "Sách trống",
-        "family": "Sách gia đình",
-        "person": "Sách cá nhân"
+        "ancestor": "Tổ tiên",
+        "descendant": "Hậu duệ",
+        "empty": "Bắt đầu trống",
+        "family": "Một gia đình",
+        "person": "Một người"
       }
     },
     "bookBundle": "Gói sách",
     "bookSettings": "Cài đặt sách",
-    "bookTheme": "Chủ đề sách",
+    "bookTheme": "Chủ đề màu",
     "bookTitle": "Tên sách",
     "bundleBook": "Đóng gói sách",
     "chaptersAndSections": "Chương và phần",
@@ -291,16 +291,16 @@
       "sources": "Nguồn",
       "startPerson": "Người bắt đầu",
       "subtitle": "Phụ đề",
-      "targetFamily": "Gia đình đích",
-      "targetMedia": "Tư liệu đích",
-      "targetPerson": "Người đích",
+      "targetFamily": "Gia đình",
+      "targetMedia": "Ảnh hoặc tệp",
+      "targetPerson": "Người",
       "title": "Tiêu đề",
       "titleImage": "Ảnh trang tiêu đề",
       "titlePageContents": "Nội dung trang tiêu đề",
       "tocStyle": "Kiểu mục lục"
     },
     "configure": "Cấu hình",
-    "configureSection": "Cấu hình phần",
+    "configureSection": "Thiết lập phần",
     "defaultTitle": "Sách gia đình của tôi",
     "deleteAction": "Xoá…",
     "deleteBook": "Xoá sách",
@@ -318,16 +318,17 @@
         "other": "Lỗi ({count})"
       },
       "exportAnyway": "Vẫn xuất",
-      "fixBeforeExport": "Sửa các lỗi bên dưới trước khi xuất.",
+      "fixBeforeExport": "Hoàn thành các mục này trước khi xuất sách.",
       "jumpToSection": "Đến phần {number}",
       "none": "Không tìm thấy vấn đề nào.",
-      "title": "Sách có lỗi",
+      "title": "Một số phần chưa hoàn thành",
       "warningCount": {
         "one": "Cảnh báo ({count})",
         "other": "Cảnh báo ({count})"
       },
-      "warningHelp": "Sách vẫn xuất được, nhưng bạn nên xem lại các mục này.",
-      "warningTitle": "Sách có cảnh báo"
+      "warningHelp": "Có thể xuất sách như hiện tại.",
+      "warningTitle": "Nên xem lại trước",
+      "show": "Hiện"
     },
     "export": "Xuất",
     "exportAs": "Xuất dạng {format}",
@@ -338,12 +339,12 @@
       "rtf": "RTF",
       "text": "Văn bản thuần"
     },
-    "includeWebsite": "Kèm trang web",
+    "includeWebsite": "Thêm cả trang web của cây vào tệp ZIP",
     "loadSaved": "Mở bản đã lưu…",
     "loadSavedAria": "Mở một sách đã lưu",
     "moveDown": "Chuyển phần xuống",
     "moveUp": "Chuyển phần lên",
-    "newBook": "Sách mới…",
+    "newBook": "Sách mới",
     "newFromTemplate": "Tạo từ mẫu…",
     "newFromTemplateAria": "Bắt đầu sách mới từ mẫu",
     "newSection": "Phần mới",
@@ -368,27 +369,27 @@
     },
     "sectionNumber": "PHẦN {number}",
     "sections": {
-      "ahnentafelReport": "Báo cáo Ahnentafel",
-      "ancestorNarrative": "Tường thuật về tổ tiên",
+      "ahnentafelReport": "Tổ tiên đánh số (Ahnentafel)",
+      "ancestorNarrative": "Câu chuyện về tổ tiên",
       "bibliography": "Tài liệu tham khảo (trích dẫn đầy đủ)",
       "chapter": "Chương",
       "cover": "Trang bìa",
-      "customPage": "Văn bản / Trang tuỳ chỉnh",
-      "descendancyReport": "Báo cáo hậu duệ",
-      "descendantNarrative": "Tường thuật về hậu duệ",
-      "familyGroupSheet": "Phiếu nhóm gia đình",
+      "customPage": "Văn bản của bạn",
+      "descendancyReport": "Danh sách hậu duệ",
+      "descendantNarrative": "Câu chuyện về hậu duệ",
+      "familyGroupSheet": "Phiếu gia đình",
       "footnotes": "Cước chú (trích dẫn ngắn)",
-      "mediaGallery": "Thư viện tư liệu",
-      "mediaPage": "Trang tư liệu (một ảnh)",
-      "narrativeReport": "Báo cáo tường thuật",
-      "personGroup": "Chèn nhóm người",
+      "mediaGallery": "Thư viện ảnh",
+      "mediaPage": "Một ảnh",
+      "narrativeReport": "Câu chuyện cuộc đời",
+      "personGroup": "Nhóm người",
       "personSummary": "Tóm tắt cá nhân",
       "personsList": "Danh sách người",
       "placesList": "Danh sách địa điểm",
-      "registerReport": "Báo cáo sổ đăng ký",
-      "savedChart": "Nhúng biểu đồ đã lưu",
-      "savedReport": "Nhúng báo cáo đã lưu",
-      "sourceInsert": "Chèn nguồn",
+      "registerReport": "Sổ đăng ký hậu duệ",
+      "savedChart": "Biểu đồ đã lưu",
+      "savedReport": "Báo cáo đã lưu",
+      "sourceInsert": "Một nguồn",
       "sourcesList": "Danh sách nguồn",
       "title": "Trang tiêu đề",
       "toc": "Mục lục"
@@ -419,7 +420,7 @@
       "largePicture": "Ảnh lớn",
       "magenta": "Đỏ tươi",
       "modern": "Hiện đại",
-      "pure": "Tinh giản"
+      "pure": "Đơn giản"
     },
     "titlePresets": {
       "crestTitleSubtitleAuthorDate": "Gia huy · Tiêu đề · Phụ đề · Tác giả · Ngày",
@@ -439,28 +440,64 @@
       "noGroup": "{section}: chưa chọn nhóm.",
       "noMedia": "{section}: chưa chọn tư liệu.",
       "noPerson": "{section}: chưa chọn người.",
-      "noSavedChart": "Nhúng biểu đồ đã lưu: chưa chọn biểu đồ đã lưu.",
-      "noSavedReport": "Nhúng báo cáo đã lưu: chưa chọn báo cáo đã lưu.",
+      "noSavedChart": "Biểu đồ đã lưu: chưa chọn.",
+      "noSavedReport": "Báo cáo đã lưu: chưa chọn.",
       "noSections": "Sách không có phần nào.",
       "noSource": "{section}: chưa chọn nguồn.",
-      "personMissing": "{section}: người {person} không còn tồn tại.",
-      "savedChartMissing": "Nhúng biểu đồ đã lưu: biểu đồ đã lưu không còn tồn tại.",
-      "savedReportMissing": "Nhúng báo cáo đã lưu: báo cáo đã lưu không còn tồn tại.",
+      "personMissing": "{section}: người này không còn trong cây.",
+      "savedChartMissing": "Biểu đồ đã lưu: không còn tồn tại.",
+      "savedReportMissing": "Báo cáo đã lưu: không còn tồn tại.",
       "sourceMissing": "{section}: thiếu nguồn.",
       "unknownKind": "Loại phần không xác định: {kind}",
       "verifySections": {
-        "one": "Vui lòng kiểm tra {count} phần",
-        "other": "Vui lòng kiểm tra {count} phần"
+        "one": "{formatted} phần chưa hoàn thành",
+        "other": "{formatted} phần chưa hoàn thành"
       },
       "warningCount": {
-        "one": "{count} cảnh báo",
-        "other": "{count} cảnh báo"
+        "one": "{formatted} điều cần xem lại",
+        "other": "{formatted} điều cần xem lại"
       }
     },
     "webHtml": "HTML cho web",
     "webHtmlExport": "Xuất HTML cho web",
     "websiteBundle": "Gói trang web/sách",
-    "yourBook": "SÁCH CỦA BẠN"
+    "yourBook": "SÁCH CỦA BẠN",
+    "closeSetup": "Xong",
+    "openBook": "Mở sách đã lưu",
+    "pageSetup": "Thiết lập trang",
+    "outline": "Dàn ý",
+    "show": "Hiển thị gì",
+    "saved": "Đã lưu sách",
+    "deleteNamed": "Xóa {title}",
+    "exportTitle": "Xuất sách",
+    "exporting": "Đang chuẩn bị tệp…",
+    "exportFailed": "Không thể xuất sách: {message}",
+    "formats": {
+      "pdf": {
+        "label": "PDF hoặc in",
+        "hint": "Mở cửa sổ in, tại đó bạn cũng có thể lưu PDF"
+      },
+      "html": {
+        "label": "Trang web",
+        "hint": "Một tệp mở được trong mọi trình duyệt"
+      },
+      "rtf": {
+        "label": "Trình soạn thảo văn bản (RTF)",
+        "hint": "Để chỉnh sửa trong Word, Pages hoặc LibreOffice"
+      },
+      "text": {
+        "label": "Văn bản thuần",
+        "hint": "Chỉ có chữ"
+      },
+      "csv": {
+        "label": "Bảng tính (CSV)",
+        "hint": "Chỉ các bảng"
+      },
+      "bundle": {
+        "label": "Tất cả trong một tệp ZIP",
+        "hint": "Sách dưới dạng trang web và văn bản"
+      }
+    }
   },
   "bookmarks": {
     "count": {
@@ -479,7 +516,7 @@
     "sources": "Nguồn",
     "title": "Dấu trang",
     "emptyAction": "Duyệt danh sách người",
-    "emptyBody": "Dấu trang là số ít bản ghi bạn hay quay lại xem. Bật công tắc Dấu trang trong trình sửa người, gia đình, địa điểm hoặc nguồn bất kỳ, bản ghi đó sẽ hiện ở đây, sẵn sàng để mở ngay.",
+    "emptyBody": "Đánh dấu một người, gia đình, địa điểm hoặc nguồn để thấy ở đây.",
     "emptyTitle": "Chưa đánh dấu gì"
   },
   "categories": {
@@ -519,8 +556,8 @@
       "statistics": "Thống kê",
       "symmetrical": "Cây đối xứng",
       "timeline": "Dòng thời gian",
-      "tree": "Cây (ngang)",
-      "virtual": "Cây ảo (tuỳ chỉnh được)"
+      "tree": "Toàn bộ cây",
+      "virtual": "Cây ảo"
     },
     "find": "Tìm",
     "exportFailed": "Không thể xuất biểu đồ.",
@@ -537,8 +574,8 @@
       },
       "ancestor": {
         "showAncestorSiblings": "Hiện anh chị em của tổ tiên",
-        "showRootSiblings": "Hiện anh chị em của người được chọn",
-        "siblingScale": "Tỷ lệ kích thước anh chị em (%)"
+        "showRootSiblings": "Hiện anh chị em của người này",
+        "siblingScale": "Kích thước của anh chị em (%)"
       },
       "descendant": {
         "indentPartners": "Thụt lề bạn đời",
@@ -609,10 +646,10 @@
       "text": "Văn bản",
       "textColor": "Màu chữ",
       "themeDefault": "Mặc định theo chủ đề",
-      "title": "Trình kiểm tra đối tượng",
-      "titleConnection": "KIỂM TRA ĐỐI TƯỢNG — ĐƯỜNG NỐI",
-      "titleOverlay": "KIỂM TRA ĐỐI TƯỢNG — {type}",
-      "titlePerson": "KIỂM TRA ĐỐI TƯỢNG — {name}",
+      "title": "Mục đã chọn",
+      "titleConnection": "Đường nối giữa người",
+      "titleOverlay": "{type}",
+      "titlePerson": "{name}",
       "weight": "Độ đậm",
       "width": "Chiều rộng",
       "x": "X",
@@ -623,10 +660,10 @@
       "y2": "Y2"
     },
     "overlays": {
-      "moveAway": "Dời đối tượng khỏi chỗ ngắt trang",
+      "moveAway": "Tránh chỗ ngắt trang",
       "moveAwayHint": "Dịch các ô người và lớp phủ nằm vắt qua ranh giới trang để chúng vừa trên một trang nếu được.",
-      "readOnlyTitle": "Lớp phủ (chỉ đọc)",
-      "title": "Lớp phủ"
+      "readOnlyTitle": "Biểu đồ này đang khoá",
+      "title": "Hình vẽ"
     },
     "pageSetup": {
       "backgroundColor": "Màu nền",
@@ -699,7 +736,63 @@
       "title": "Chưa ghi nhận tổ tiên"
     },
     "zoomIn": "Phóng to",
-    "zoomOut": "Thu nhỏ"
+    "zoomOut": "Thu nhỏ",
+    "group": {
+      "ancestors": "Tổ tiên",
+      "descendants": "Hậu duệ",
+      "both": "Tổ tiên và hậu duệ",
+      "relationships": "Quan hệ",
+      "time": "Thời gian",
+      "other": "Số liệu"
+    },
+    "lastUsed": "Dùng gần đây",
+    "allCharts": "Tất cả biểu đồ",
+    "about": {
+      "ancestor": "Cha mẹ, ông bà và xa hơn, theo cột",
+      "fan": "Tổ tiên theo vòng quanh một người",
+      "circular": "Tổ tiên theo vòng tròn đầy đủ",
+      "double-ancestor": "Tổ tiên của hai người, cạnh nhau",
+      "square-tree": "Tổ tiên xếp trong hình vuông",
+      "fractal-tree": "Tổ tiên như cành cây",
+      "fractal-h-tree": "Nhiều thế hệ trong ít diện tích",
+      "descendant": "Con, cháu và vợ chồng của họ",
+      "radial-descendant": "Hậu duệ quanh một người",
+      "hourglass": "Tổ tiên ở trên, hậu duệ ở dưới",
+      "symmetrical": "Một người ở giữa gia đình",
+      "family-chart": "Vợ chồng và con cái, cả hai bên",
+      "tree": "Mọi người trong cây trên một trang",
+      "virtual": "Cây có thể xoay trong không gian",
+      "relationship": "Hai người có quan hệ thế nào",
+      "genogram": "Hậu duệ kèm sự kiện và dữ kiện",
+      "sociogram": "Người thân và người quen của một người",
+      "lifespan": "Hậu duệ sống bao lâu, trên một thang",
+      "timeline": "Cuộc đời và sự kiện theo năm",
+      "statistics": "Tên, tuổi, nơi chốn và hơn nữa",
+      "distribution": "Mỗi giá trị xuất hiện bao nhiêu lần"
+    },
+    "changeType": "Đổi biểu đồ",
+    "secondPerson": "Người thứ hai",
+    "partner": "Bạn đời",
+    "generationsLabel": "Thế hệ",
+    "generationsValue": "{count} thế hệ",
+    "ancestorGenerations": "Tổ tiên",
+    "descendantGenerations": "Hậu duệ",
+    "firstPersonGenerations": "Người thứ nhất",
+    "secondPersonGenerations": "Người thứ hai",
+    "exportAs": "Lưu dạng {format}",
+    "exportSettings": "Cài đặt xuất",
+    "savedPanel": "Lưu và chia sẻ",
+    "pagePanel": "Tiêu đề và trang",
+    "drawPanel": "Vẽ lên biểu đồ",
+    "loading": "Đang tải biểu đồ",
+    "useThisPerson": "Vẽ cho người này",
+    "styleBox": "Đổi kiểu ô này",
+    "born": "Sinh",
+    "died": "Mất",
+    "gender": "Giới tính",
+    "facts": "Dữ kiện",
+    "onlyBookmarked": "Chỉ người đã đánh dấu",
+    "missingParent": "Chưa ghi nhận"
   },
   "savedCharts": {
     "copy": "Sao chép",
@@ -723,10 +816,10 @@
       "other": "{count} đời"
     },
     "importStatus": {
-      "archived": "đã giữ bố cục lưu trữ",
-      "binary": "đã giữ bố cục nhị phân lưu trữ",
-      "decoded": "đã giải mã bố cục Mac",
-      "metadataOnly": "chỉ có siêu dữ liệu; tệp này không chứa dữ liệu bố cục Mac"
+      "archived": "Mở dưới dạng bản vẽ mới; bố cục gốc vẫn được giữ",
+      "binary": "Mở dưới dạng bản vẽ mới; bố cục gốc vẫn được giữ",
+      "decoded": "Mở với bố cục gốc",
+      "metadataOnly": "Mở dưới dạng bản vẽ mới"
     },
     "importedBadge": "Biểu đồ đã lưu",
     "importedTitle": "Biểu đồ đã lưu nhập từ MacFamilyTree",
@@ -742,7 +835,15 @@
     "renamePrompt": "Vui lòng nhập tên mới cho biểu đồ đã lưu.",
     "renameTitle": "Đổi tên biểu đồ đã lưu",
     "savedDate": "đã lưu {date}",
-    "title": "Biểu đồ đã lưu"
+    "title": "Biểu đồ đã lưu",
+    "emptyTitle": "Chưa có biểu đồ nào được lưu",
+    "emptyHint": "Mở một biểu đồ và chọn Lưu để giữ nó ở đây.",
+    "charts": "Biểu đồ",
+    "layouts": "Bố cục",
+    "imported": "Từ MacFamilyTree",
+    "actionsFor": "Thao tác cho {name}",
+    "renameAction": "Đổi tên",
+    "duplicate": "Nhân bản"
   },
   "commandPalette": {
     "ariaLabel": "Tìm người hoặc trang",
@@ -863,7 +964,21 @@
     "builtinHeading": "Loại dựng sẵn",
     "moveDown": "Chuyển xuống",
     "moveUp": "Chuyển lên",
-    "yourTypesHeading": "Loại của bạn"
+    "yourTypesHeading": "Loại của bạn",
+    "kind": "Nhóm loại",
+    "kinds": {
+      "event": "Loại sự kiện",
+      "fact": "Loại dữ kiện",
+      "additionalName": "Loại tên bổ sung",
+      "todo": "Loại việc cần làm",
+      "todoStatus": "Trạng thái việc cần làm",
+      "todoPriority": "Mức ưu tiên việc cần làm"
+    },
+    "none": "Chưa có. Loại bạn thêm sẽ xuất hiện ở mọi nơi chọn loại.",
+    "newName": "Loại mới",
+    "newHint": "Ghi chú (không bắt buộc)",
+    "deleteTitle": "Xóa loại",
+    "deleteConfirm": "Xóa “{name}”? Các bản ghi đang dùng vẫn giữ loại này."
   },
   "distinctivePersons": {
     "action": "Thao tác",
@@ -886,12 +1001,12 @@
       "youngParents": "Sinh khi cha hoặc mẹ dưới 18 tuổi"
     },
     "died": "Mất",
-    "emptyHint": "Không có người nào khớp tiêu chí hiện tại. Hãy chỉnh các ô chọn quy tắc hoặc chế độ khớp.",
-    "emptyTitle": "Không có người đặc biệt",
+    "emptyHint": "Trang này dựa vào ngày sinh, ngày mất và ngày cưới. Hãy thêm vài ngày hoặc tìm điều khác trong Bộ lọc.",
+    "emptyTitle": "Chưa có ai nổi bật",
     "gender": "Giới tính",
     "loading": "Đang tải người đặc biệt...",
-    "matchAll": "Khớp mọi quy tắc",
-    "matchAny": "Khớp bất kỳ quy tắc nào",
+    "matchAll": "Tất cả",
+    "matchAny": "Bất kỳ điều nào",
     "name": "Tên",
     "noDate": "Không có ngày",
     "noSignals": "Không có dấu hiệu",
@@ -902,7 +1017,10 @@
     "subtitleNoMarker": "Không phát hiện trường dấu đặc biệt; hãy dùng tiêu chí thủ công để lập danh sách.",
     "subtitleWithMarker": "Dùng các dấu đặc biệt đã nhập cùng bộ lọc quy tắc tuỳ chọn.",
     "title": "Người đặc biệt",
-    "matchMode": "Chế độ khớp"
+    "matchMode": "Hiện người đáp ứng",
+    "reasonCount": "Nhiều lý do nhất",
+    "why": "Lý do",
+    "lookFor": "Tìm"
   },
   "duplicatesPage": {
     "candidateCount": {
@@ -959,7 +1077,30 @@
       "startBody": "Lần quét sẽ so sánh các bản ghi bạn chọn — theo tên, ngày tháng, địa điểm và người thân — rồi liệt kê các cặp trông như một bản ghi nhập hai lần, để bạn hợp nhất hoặc đánh dấu là người khác nhau. Việc quét chạy ngay trong trình duyệt này và mất vài giây với cây cỡ một gia đình.",
       "startTitle": "Tìm bản ghi bạn đã nhập hai lần"
     },
-    "entityLabel": "Bản ghi cần so sánh"
+    "entityLabel": "Bản ghi cần so sánh",
+    "position": "{current} trên {total}",
+    "looking": "Đang tìm các bản ghi bị nhập hai lần…",
+    "none": "Không có bản ghi nào có vẻ bị nhập hai lần.",
+    "noneLeft": "Bạn đã xem hết. Các cặp bạn đánh dấu là khác nhau vẫn được ẩn.",
+    "showDifferent": {
+      "one": "Hiện {formatted} cặp đã đánh dấu là khác nhau",
+      "other": "Hiện {formatted} cặp đã đánh dấu là khác nhau"
+    },
+    "merged": "Đã gộp thành một bản ghi",
+    "mergeFailed": "Không thể gộp: {message}",
+    "mergeAction": "Gộp",
+    "different": "Không trùng",
+    "previous": "Cặp trước",
+    "next": "Cặp sau",
+    "choose": "Chọn thông tin muốn giữ",
+    "same": "Giống nhau ở cả hai",
+    "leaveEmpty": "Để trống",
+    "nothing": "Chưa ghi",
+    "keepsLinks": "Sự kiện, người thân, nguồn và ảnh của cả hai đều được giữ lại.",
+    "parents": "Cha mẹ",
+    "partners": "Vợ/chồng",
+    "children": "Con",
+    "listSeparator": ", "
   },
   "contextActions": {
     "action": {
@@ -995,25 +1136,25 @@
     "family": "Gia đình",
     "jump": "Đến gia đình",
     "results": "Gia đình khớp",
-    "search": "Tìm theo tên bạn đời…",
+    "search": "Tìm theo tên bạn đời",
     "subtitle": "Tìm gia đình theo tên của một trong hai người bạn đời.",
     "title": "Chọn gia đình"
   },
   "relativeSelection": {
     "addSet": "Thêm nhóm người thân…",
-    "addSetToGroup": "Thêm nhóm người thân vào nhóm…",
+    "addSetToGroup": "Thêm họ hàng của một người",
     "addedToGroup": "Đã thêm {count} người vào nhóm.",
     "addedToSubtree": "Đã thêm {count} người vào phần chọn cây con.",
-    "changeSet": "Đổi nhóm người thân…",
+    "changeSet": "Đổi những ai",
     "chartButton": "Nhóm người thân…",
-    "choose": "Chọn người thân",
-    "chooseSet": "Chọn nhóm người thân…",
+    "choose": "Chọn",
+    "chooseSet": "Chọn những ai",
     "collecting": "Đang thu thập…",
     "failed": "Không thể thu thập người thân: {message}",
     "generations": "Số đời",
-    "person": "Người bắt đầu",
+    "person": "Bắt đầu từ",
     "pickPersonError": "Hãy chọn người bắt đầu.",
-    "relationSet": "Nhóm người thân",
+    "relationSet": "Bao gồm ai",
     "set": {
       "ancestors": "Tổ tiên",
       "ancestorsAndDescendants": "Tổ tiên và hậu duệ",
@@ -1023,7 +1164,8 @@
       "wholeBranch": "Cả chi"
     },
     "subtitle": "Chọn một người và chi họ cần đưa vào.",
-    "title": "Chọn người thân"
+    "title": "Chọn họ hàng",
+    "error": "Không thể tập hợp họ hàng."
   },
   "editor": {
     "allChangesSaved": "Đã lưu mọi thay đổi",
@@ -1198,12 +1340,12 @@
       },
       "childrenCount": "Con · {count}",
       "man": "Nam",
-      "married": "Đã kết hôn (không có thêm thông tin)",
-      "marriedHint": "Ghi nhận cặp đôi đã kết hôn dù không có ngày — được xuất là 1 MARR Y.",
+      "married": "Đã kết hôn, không rõ ngày",
+      "marriedHint": "Cho biết họ đã kết hôn dù không rõ ngày.",
       "noChildrenHint": "Dùng bộ chọn phía trên để thêm con.",
       "noEvents": "Không có sự kiện gia đình",
       "notFound": "Không tìm thấy gia đình.",
-      "openInEvents": "mở trong Sự kiện",
+      "openInEvents": "Mở",
       "openPersonEditor": "Mở trình sửa người",
       "privateHint": "Khi bật, sẽ ẩn khỏi biểu đồ và báo cáo.",
       "relationToFather": "Quan hệ với cha",
@@ -1218,7 +1360,9 @@
         "mother": "Chọn người có sẵn bên dưới để đặt làm mẹ.",
         "partner": "Chọn người có sẵn bên dưới để đặt làm bạn đời.",
         "child": "Chọn người có sẵn bên dưới để thêm làm con."
-      }
+      },
+      "moveUp": "Chuyển lên",
+      "moveDown": "Chuyển xuống"
     },
     "unsavedShort": "Chưa lưu",
     "pickRecord": "Chọn một mục trong danh sách để xem ở đây.",
@@ -1226,7 +1370,13 @@
     "unlockBeforeDeleting": "Hãy mở khóa trước khi xóa.",
     "deleteNamedConfirm": "Xóa “{name}”?",
     "changedOn": "Sửa {date}",
-    "createdOn": "Thêm {date}"
+    "createdOn": "Thêm {date}",
+    "detailsNotSaved": "Một số chi tiết chưa lưu được. Vui lòng thử lại.",
+    "leave": {
+      "title": "Thay đổi chưa lưu",
+      "message": "Các thay đổi chưa được lưu. Rời đi mà không lưu?",
+      "confirm": "Rời đi không lưu"
+    }
   },
   "exportPage": {
     "backup": {
@@ -1447,8 +1597,8 @@
         "body": "Mở được trong mọi phần mềm gia phả. Không có hình ảnh."
       },
       "gdz": {
-        "title": "GEDCOM kèm hình ảnh (.gdz)",
-        "body": "Cho phần mềm mới đọc được GedZip."
+        "title": "GEDCOM kèm hình ảnh",
+        "body": "Tệp GEDCOM và hình ảnh đóng gói cùng nhau."
       },
       "mftpkg": {
         "title": "Gói cho ứng dụng này (.mftpkg)",
@@ -1480,6 +1630,24 @@
       "open": "Mở liên kết",
       "prompt": "Dán liên kết bạn nhận được",
       "invalid": "Đây không phải liên kết tới cây được chia sẻ. Hãy dán toàn bộ liên kết."
+    },
+    "gedcom": {
+      "version": "Phiên bản GEDCOM",
+      "v551": "5.5.1 mở được trong hầu hết mọi phần mềm.",
+      "v70": "7.0 là chuẩn hiện hành. Phần mềm cũ không mở được.",
+      "leavesOut": {
+        "title": "Những gì tệp này không có",
+        "pictures": "Hình ảnh và các tệp đính kèm khác",
+        "app": "Nhãn, nhóm, việc cần làm, câu chuyện, kết quả ADN và biểu đồ đã lưu",
+        "places": "Địa điểm không gắn với sự kiện nào, và chi tiết địa điểm ngoài tên và vị trí",
+        "sources": "Mẫu nguồn và độ tin cậy của từng trích dẫn",
+        "extras": "Quan hệ bú chung sữa có trong tệp, nhưng phần mềm khác có thể bỏ qua. Ngày Hồi lịch được ghi theo dương lịch kèm nguyên văn."
+      }
+    },
+    "version": {
+      "label": "Phiên bản GEDCOM",
+      "v551": "5.5.1, cho hầu hết các chương trình",
+      "v70": "7.0, cho các chương trình mới hơn"
     }
   },
   "factsList": {
@@ -1498,7 +1666,7 @@
     "openPerson": "Mở người",
     "person": "Người",
     "personScope": "Người",
-    "searchPlaceholder": "Tìm thông tin...",
+    "searchPlaceholder": "Tìm thông tin",
     "subtitle": "Thông tin cá nhân tương thích báo cáo, lọc theo loại và ngày.",
     "title": "Thông tin",
     "value": "Giá trị",
@@ -1517,7 +1685,7 @@
     "openFamily": "Mở gia đình",
     "partner1": "Bạn đời 1",
     "partner2": "Bạn đời 2",
-    "searchPlaceholder": "Tìm gia đình...",
+    "searchPlaceholder": "Tìm gia đình",
     "subtitle": "Danh sách gia đình riêng, đối chiếu dữ liệu cặp bạn đời và hôn nhân.",
     "title": "Các gia đình",
     "unknown": "Không rõ",
@@ -1853,7 +2021,7 @@
     },
     "canceled": "Chưa nhập gì.",
     "dropNow": "Thả để nhập",
-    "formats": "MacFamilyTree (.mftpkg, .mftsql), GEDCOM (.ged), GedZip (.zip, .gdz) hoặc bản sao lưu (.json). Tệp chỉ nằm trong trình duyệt này.",
+    "formats": "MacFamilyTree (.mftpkg, .mftsql), GEDCOM (.ged), GedZip (.zip, .gdz), bản sao lưu (.json) hoặc tệp đã khóa (.locked). Tệp chỉ nằm trong trình duyệt này.",
     "review": {
       "title": "Những phần không đọc được",
       "subtitle": {
@@ -2011,7 +2179,10 @@
     "deletePersonTitle": "Xóa người này",
     "deletePersonMessage": "Xóa {name}? Người này sẽ bị gỡ khỏi các gia đình của họ. Hậu duệ vẫn được giữ lại.",
     "deleteFamilyTitle": "Xóa gia đình",
-    "deleteFamilyMessage": "Xóa gia đình này? Mối quan hệ và các sự kiện của nó sẽ bị xóa. Cha mẹ và các con vẫn được giữ lại."
+    "deleteFamilyMessage": "Xóa gia đình này? Mối quan hệ và các sự kiện của nó sẽ bị xóa. Cha mẹ và các con vẫn được giữ lại.",
+    "graphicsMissing": "Trình duyệt này không hiển thị được hình 3D. Cây phẳng hiển thị cùng những người đó.",
+    "graphicsLost": "Hình 3D bị gián đoạn. Hình sẽ tự trở lại sau giây lát, hoặc bạn có thể dùng cây phẳng.",
+    "openFlatTree": "Mở cây phẳng"
   },
   "labels": {
     "Important": "Quan trọng",
@@ -2029,11 +2200,11 @@
     "detailEmpty": "Chọn một giáo lễ để xem hoặc sửa.",
     "detectedSchemaPrefix": "Lược đồ phát hiện được: {schema}",
     "emptyHint": "Có các trường giống lược đồ, nhưng không tìm thấy hàng giáo lễ nào liệt kê được.",
-    "emptyTitle": "Không có giáo lễ LDS",
+    "emptyTitle": "Chưa có nghi lễ nào",
     "gatedSubtitle": "Danh sách này chỉ mở khi mô hình đã nhập có trường hoặc loại bản ghi liên quan đến LDS.",
     "loading": "Đang kiểm tra lược đồ giáo lễ LDS...",
     "noDate": "Không có ngày",
-    "noPerson": "Chưa liên kết người",
+    "noPerson": "Chưa chọn người",
     "noSchemaBody": "Cơ sở dữ liệu hiện tại không có trường hay loại bản ghi cho giáo lễ LDS, đền thờ, lễ thiên ân, lễ xác nhận hoặc lễ gắn bó. Hãy nhập cây có các trường đó, hoặc ánh xạ các trường của mô hình nguồn trước khi dùng trang này.",
     "noSchemaTitle": "Không phát hiện lược đồ giáo lễ LDS",
     "noStatus": "Không có trạng thái",
@@ -2041,7 +2212,7 @@
     "ordinance": "Giáo lễ",
     "owner": "Đối tượng sở hữu",
     "person": "Người",
-    "readOnlyNote": "Giáo lễ này được lưu trên bản ghi Người hoặc Gia đình. Mở bản ghi liên kết để sửa.",
+    "readOnlyNote": "Mở người hoặc gia đình để sửa",
     "recordId": "Mã bản ghi",
     "recordType": "Loại bản ghi",
     "save": "Lưu",
@@ -2052,7 +2223,26 @@
     "templePlace": "Đền thờ / địa điểm",
     "title": "Giáo lễ LDS",
     "unlockDelete": "Mở khoá bản ghi này trước khi xoá.",
-    "unlockSave": "Mở khoá bản ghi này trước khi lưu."
+    "unlockSave": "Mở khoá bản ghi này trước khi lưu.",
+    "add": "Thêm nghi lễ",
+    "emptyBody": "Theo dõi các lễ báp têm, thiên ân và gắn bó của Giáo Hội Các Thánh Hữu Ngày Sau của Chúa Giê Su Ky Tô.",
+    "types": {
+      "baptism": "Báp têm",
+      "confirmation": "Lễ xác nhận",
+      "initiatory": "Lễ khai tâm",
+      "endowment": "Thiên ân",
+      "sealingSpouse": "Gắn bó với vợ/chồng",
+      "sealingParents": "Gắn bó với cha mẹ"
+    },
+    "statuses": {
+      "completed": "Đã hoàn tất",
+      "submitted": "Đã gửi",
+      "reserved": "Đã đặt chỗ",
+      "inProgress": "Đang tiến hành",
+      "ready": "Sẵn sàng",
+      "notReady": "Chưa sẵn sàng",
+      "cancelled": "Đã hủy"
+    }
   },
   "lists": {
     "assignLabel": "Gán nhãn",
@@ -2243,18 +2433,18 @@
     "openFamily": "Mở gia đình",
     "partner1": "Bạn đời 1",
     "partner2": "Bạn đời 2",
-    "searchPlaceholder": "Tìm bạn đời hoặc ngày...",
+    "searchPlaceholder": "Tìm bạn đời hoặc ngày",
     "subtitle": "Danh sách các cặp bạn đời và ngày kết hôn, tương thích báo cáo.",
     "title": "Hôn nhân",
     "unknown": "Không rõ"
   },
   "mediaManager": {
     "actions": {
-      "addMedia": "Thêm tư liệu…",
-      "addUrl": "Thêm URL",
+      "addMedia": "Thêm tư liệu",
+      "addUrl": "Thêm liên kết web",
       "back": "Quay lại",
       "backToGallery": "Về thư viện",
-      "camera": "Máy ảnh",
+      "camera": "Chụp ảnh",
       "cancel": "Huỷ",
       "clearSelection": "Bỏ chọn",
       "clearSubject": "Bỏ đối tượng",
@@ -2265,7 +2455,7 @@
       "editRecords": "Sửa bản ghi",
       "exportSelected": "Xuất tư liệu đã chọn…",
       "galleryReport": "Báo cáo thư viện",
-      "matchFolder": "Ghép thư mục tư liệu",
+      "matchFolder": "Ghép tệp trong thư mục",
       "more": "Thao tác…",
       "openMedia": "Mở tư liệu…",
       "recordAudio": "Ghi âm",
@@ -2278,7 +2468,15 @@
       "selectVisible": "Chọn mục đang hiện",
       "slideshow": "Trình chiếu",
       "slideshowCount": "Trình chiếu ({count})",
-      "useEntryImage": "Dùng làm ảnh đại diện"
+      "useEntryImage": "Dùng làm ảnh đại diện",
+      "viewOnly": "Chỉ xem",
+      "open": "Mở trong thẻ mới",
+      "entryImage": "Dùng làm ảnh chính của…",
+      "replaceFile": "Thay tệp",
+      "rotateRight": "Xoay phải",
+      "cropSquare": "Cắt thành hình vuông",
+      "editPicture": "Sửa hình",
+      "exportFiles": "Xuất tệp"
     },
     "add": {
       "addButton": {
@@ -2286,64 +2484,80 @@
         "other": "Thêm {count} tệp"
       },
       "adding": "Đang thêm…",
-      "chooseContainer": "Chọn một bản ghi…",
-      "container": "Bản ghi đích",
+      "chooseContainer": "Chọn người hoặc mục mà nó thuộc về",
+      "container": "Thêm vào",
       "containerType": "Loại bản ghi",
-      "dropMessage": "Kéo tệp vào đây hoặc bấm để chọn tệp…",
+      "dropMessage": "Thả tệp vào đây hoặc bấm để chọn",
       "fileTypes": "Hình ảnh, PDF, âm thanh và video",
       "filesChosen": {
         "one": "Đã chọn {count} tệp",
         "other": "Đã chọn {count} tệp"
       },
       "selected": "Tư liệu sẽ thêm vào “{name}”",
-      "subtitle": "Chọn bản ghi sẽ chứa tư liệu mới, rồi chọn tệp.",
+      "subtitle": "Chọn người hoặc mục mà tệp thuộc về, rồi chọn tệp.",
       "title": "Thêm tư liệu"
     },
     "addUrl": {
-      "prompt": "URL tư liệu:",
-      "title": "Thêm URL tư liệu"
+      "prompt": "Địa chỉ web",
+      "title": "Thêm liên kết web"
     },
     "capture": {
-      "audio": "Bản ghi âm",
+      "audio": "Ghi âm",
       "audioReady": "Máy ghi âm đã sẵn sàng.",
-      "camera": "Chụp bằng máy ảnh",
+      "camera": "Chụp ảnh",
       "photo": "Chụp ảnh",
       "preparing": "Đang chuẩn bị máy ghi…",
-      "recordingAudio": "Đang ghi từ micrô đã chọn.",
-      "recordingVideo": "Đang quay video và ghi âm…",
+      "recordingAudio": "Đang ghi…",
+      "recordingVideo": "Đang quay…",
       "stopSave": "Dừng và lưu",
-      "video": "Bản quay video"
+      "video": "Quay video",
+      "unavailable": "Trình duyệt này không ghi được. Hãy thêm tệp thay thế.",
+      "cameraDenied": "Không thể bật máy ảnh. Hãy kiểm tra máy ảnh đã kết nối và bạn đã cho phép dùng.",
+      "micDenied": "Không thể bật micrô. Hãy kiểm tra micrô đã kết nối và bạn đã cho phép dùng.",
+      "notReady": "Máy ảnh đang khởi động. Hãy thử lại sau giây lát.",
+      "saveFailed": "Không thể lưu bản ghi.",
+      "photoSaved": "Đã thêm ảnh.",
+      "recordingSaved": "Đã thêm bản ghi.",
+      "photoTitle": "Ảnh",
+      "audioTitle": "Bản ghi âm",
+      "videoTitle": "Bản quay video"
     },
     "delete": {
       "choice": "Cách gỡ bỏ",
-      "deleteButton": "Xoá ở mọi nơi",
-      "detach": "Chỉ gỡ khỏi bản ghi này",
-      "detachButton": "Gỡ liên kết",
-      "detachHint": "Giữ nguyên bản ghi tư liệu và tệp để dùng ở mọi nơi khác.",
-      "everywhere": "Xoá bản ghi tư liệu và tệp ở mọi nơi",
-      "everywhereHint": "Gỡ mọi liên kết, tệp đã lưu và bản ghi tư liệu. Không thể hoàn tác.",
-      "fromRecord": "Gỡ khỏi bản ghi",
+      "deleteButton": "Xoá",
+      "detach": "Gỡ khỏi một bản ghi",
+      "detachButton": "Gỡ",
+      "detachHint": "Tư liệu và tệp vẫn còn trong cây.",
+      "everywhere": "Xoá hẳn",
+      "everywhereHint": "Xoá tư liệu cùng tệp và gỡ khỏi mọi bản ghi. Không thể hoàn tác.",
+      "fromRecord": "Gỡ khỏi",
       "summary": "Bản ghi tư liệu: {mediaCount}. Tham chiếu: {referenceCount}.",
-      "title": "Xoá tư liệu…",
-      "working": "Đang cập nhật…"
+      "title": "Xoá tư liệu",
+      "working": "Đang cập nhật…",
+      "linkCount": {
+        "one": "Gắn với {count} bản ghi.",
+        "other": "Gắn với {count} bản ghi."
+      }
     },
     "editor": "Trình sửa",
     "empty": {
       "related": "Không có tư liệu liên quan đến {name}.",
       "relatedType": "Không có tư liệu loại “{type}” liên quan đến {name}.",
-      "relatedEntries": "Không có mục liên quan.",
+      "relatedEntries": "Chưa gắn với ai hay mục nào.",
       "tree": "Cây gia phả này chưa có tư liệu. Dùng Thêm tư liệu để đính kèm tệp vào bản ghi.",
-      "type": "Cây này không có tư liệu loại “{type}”."
+      "type": "Cây này không có tư liệu loại “{type}”.",
+      "treeTitle": "Chưa có tư liệu",
+      "treeBody": "Ảnh, tài liệu, bản ghi và liên kết web bạn thêm vào người, gia đình, địa điểm và nguồn sẽ hiện ở đây."
     },
     "entryImage": {
-      "apply": "Dùng làm ảnh đại diện",
+      "apply": "Dùng hình",
       "applying": "Đang áp dụng…",
-      "attachHint": "Nếu hình chưa được đính kèm, CloudTree sẽ đính kèm vào bản ghi đã chọn.",
-      "attached": "Đã đính kèm",
-      "chooseTarget": "Chọn người, gia đình, nguồn hoặc địa điểm…",
-      "subtitle": "Chọn bản ghi sẽ dùng hình này làm ảnh chính/ảnh hồ sơ.",
-      "target": "Bản ghi đích",
-      "title": "Dùng làm ảnh đại diện"
+      "attachHint": "Nếu hình chưa thuộc bản ghi đó, hình cũng sẽ được thêm vào.",
+      "attached": "Đã gắn",
+      "chooseTarget": "Chọn một bản ghi",
+      "subtitle": "Chọn người, gia đình, nguồn hoặc địa điểm sẽ hiện hình này.",
+      "target": "Ảnh chính của",
+      "title": "Dùng làm ảnh chính"
     },
     "export": {
       "filename": "selected-media.zip"
@@ -2354,7 +2568,8 @@
       "filename": "Tên tệp",
       "preview": "Xem trước",
       "relatedEntries": "Mục liên quan",
-      "url": "URL"
+      "url": "Địa chỉ web",
+      "usedIn": "Được dùng trong"
     },
     "filterAria": "Lọc tư liệu theo loại",
     "filteredBy": "lọc theo {name}",
@@ -2362,20 +2577,20 @@
       "button": "Nhóm & kiểu",
       "decadeLabel": "Thập niên {year}",
       "group": "Nhóm tư liệu",
-      "groupDecade": "Theo thập niên",
+      "groupDecade": "Thập niên",
       "groupNone": "Không nhóm",
-      "groupType": "Theo loại tư liệu",
-      "groupYear": "Theo năm",
+      "groupType": "Loại",
+      "groupYear": "Năm",
       "sizeLarge": "Lớn",
       "sizeMedium": "Vừa",
       "sizeSmall": "Nhỏ",
       "sort": "Sắp xếp tư liệu",
-      "sortDate": "Theo ngày",
-      "sortTitle": "Theo tiêu đề",
-      "thumbnailSize": "Cỡ ảnh thu nhỏ",
+      "sortDate": "Ngày, mới nhất trước",
+      "sortTitle": "Tiêu đề",
+      "thumbnailSize": "Cỡ hình",
       "unknownDate": "Không rõ ngày"
     },
-    "imageEditorTitle": "Sửa & cải thiện hình ảnh",
+    "imageEditorTitle": "Sửa hình",
     "itemCount": {
       "one": "{count} mục",
       "other": "{count} mục"
@@ -2386,24 +2601,24 @@
     "selectedVisible": "Đang hiện {visible}/{count} mục đã chọn",
     "status": {
       "added": {
-        "one": "Đã thêm {count} bản ghi tư liệu vào {name}.",
-        "other": "Đã thêm {count} bản ghi tư liệu vào {name}."
+        "one": "Đã thêm {count} mục vào {name}.",
+        "other": "Đã thêm {count} mục vào {name}."
       },
-      "addedUrl": "Đã thêm bản ghi tư liệu URL.",
+      "addedUrl": "Đã thêm liên kết web.",
       "adding": "Đang thêm tệp tư liệu…",
       "addingUrl": "Đang thêm URL…",
       "cropped": "Đã cắt hình.",
       "cropping": "Đang cắt hình…",
       "deleted": {
-        "one": "Đã xoá {count} bản ghi tư liệu ở mọi nơi.",
-        "other": "Đã xoá {count} bản ghi tư liệu ở mọi nơi."
+        "one": "Đã xoá {count} mục.",
+        "other": "Đã xoá {count} mục."
       },
       "detached": {
-        "one": "Đã gỡ {count} liên kết tư liệu.",
-        "other": "Đã gỡ {count} liên kết tư liệu."
+        "one": "Đã gỡ khỏi bản ghi.",
+        "other": "Đã gỡ {count} liên kết."
       },
       "editReadFailed": "Không thể đọc hình đã sửa.",
-      "entryImageSet": "Đã đặt ảnh đại diện cho {name}.",
+      "entryImageSet": "Đây hiện là ảnh chính của {name}.",
       "exported": {
         "one": "Đã xuất {count} tệp.",
         "other": "Đã xuất {count} tệp."
@@ -2412,12 +2627,12 @@
       "imageEditFailed": "Sửa hình thất bại: {message}",
       "imageUpdated": "Đã cập nhật hình.",
       "matched": {
-        "one": "Đã ghép {count} tệp tư liệu.",
-        "other": "Đã ghép {count} tệp tư liệu."
+        "one": "Đã tìm thấy tệp của {count} mục.",
+        "other": "Đã tìm thấy tệp của {count} mục."
       },
       "matching": "Đang ghép thư mục tư liệu…",
-      "noExportableFiles": "Các bản ghi đã chọn không có tệp cục bộ hay URL nào xuất được.",
-      "noLocalAsset": "Không có tệp tư liệu cục bộ để mở.",
+      "noExportableFiles": "Không mục nào đã chọn có tệp hay liên kết để xuất.",
+      "noLocalAsset": "Bản thân tệp không được lưu cùng cây này.",
       "operationFailed": "Thao tác tư liệu thất bại: {message}",
       "replaced": "Đã thay tệp tư liệu.",
       "replacing": "Đang thay tệp tư liệu…",
@@ -2425,10 +2640,12 @@
       "rotating": "Đang xoay hình…",
       "saved": "Đã lưu",
       "savingEdit": "Đang lưu hình đã sửa…",
-      "unlockDelete": "Mở khoá tư liệu đã chọn trước khi xoá.",
-      "unlockEdit": "Mở khoá bản ghi tư liệu này trước khi sửa hình.",
-      "unlockReplace": "Mở khoá bản ghi tư liệu này trước khi thay tệp.",
-      "unlockSave": "Mở khoá bản ghi tư liệu này trước khi lưu."
+      "unlockDelete": "Hãy mở khoá tư liệu đã chọn trước.",
+      "unlockEdit": "Hãy mở khoá trước để đổi hình.",
+      "unlockReplace": "Hãy mở khoá trước để thay tệp.",
+      "unlockSave": "Hãy mở khoá trước để lưu thay đổi.",
+      "failed": "Không thực hiện được. Vui lòng thử lại.",
+      "pictureFailed": "Không thể thay đổi hình."
     },
     "subtitle": "Duyệt và sửa bản ghi tư liệu",
     "targets": {
@@ -2439,12 +2656,12 @@
       "record": "Bản ghi",
       "source": "Nguồn"
     },
-    "title": "Thư viện tư liệu",
+    "title": "Tư liệu",
     "types": {
       "MediaAudio": "Âm thanh",
       "MediaPDF": "PDF",
       "MediaPicture": "Hình ảnh",
-      "MediaURL": "URL",
+      "MediaURL": "Liên kết web",
       "MediaVideo": "Video",
       "all": "Tất cả",
       "unknown": "Tư liệu"
@@ -2456,7 +2673,13 @@
       "MediaURL": "Liên kết",
       "MediaAudio": "Âm thanh",
       "MediaVideo": "Video"
-    }
+    },
+    "search": "Tìm tư liệu",
+    "ofSubject": "Tư liệu của {name}",
+    "showAll": "Hiện mọi tư liệu",
+    "previewMissing": "Bản thân tệp không được lưu cùng cây này. Hãy thay tệp để thêm vào.",
+    "previewMissingReadOnly": "Bản thân tệp không được lưu cùng cây này.",
+    "typeFilter": "Loại"
   },
   "merge": {
     "apply": "Hợp nhất",
@@ -2543,7 +2766,9 @@
     "deleteConfirm": "Xóa sự kiện này?",
     "deleteTitle": "Xóa sự kiện",
     "emptyTitle": "Chưa có sự kiện nào",
-    "emptyHint": "Ngày sinh, chuyển nhà, việc làm, đám cưới: bất cứ điều gì có ngày hoặc địa điểm."
+    "emptyHint": "Ngày sinh, chuyển nhà, việc làm, đám cưới: bất cứ điều gì có ngày hoặc địa điểm.",
+    "noPerson": "Không có người",
+    "noFamily": "Không có gia đình"
   },
   "nav": {
     "actions": "Thao tác",
@@ -2698,25 +2923,28 @@
   "personAnalysis": {
     "action": "Thao tác",
     "age": "Tuổi",
-    "duplicateRisk": "Nguy cơ trùng",
-    "emptyHint": "Không có ai khớp với bộ lọc phân tích hiện tại.",
-    "emptyTitle": "Không có dòng phân tích",
-    "evidence": "Chứng cứ",
+    "duplicateRisk": "Khả năng trùng lặp",
+    "emptyHint": "Không có ngày bất hợp lý, liên kết hỏng hay bản trùng lặp. Hãy xem mọi người để biết còn thiếu gì.",
+    "emptyTitle": "Không có gì sai",
+    "evidence": "Nguồn",
     "filters": {
-      "all": "Tất cả mọi người",
-      "attention": "Cần chú ý",
-      "duplicates": "Nguy cơ trùng",
-      "impossible": "Tuổi phi lý",
+      "all": "Mọi người",
+      "attention": "Có gì đó sai",
+      "duplicates": "Có thể trùng lặp",
+      "impossible": "Ngày không thể có",
       "missing-dates": "Thiếu ngày",
-      "orphaned": "Liên kết mồ côi",
-      "parents": "Không có cha mẹ",
+      "orphaned": "Liên kết đến người hoặc gia đình bị thiếu",
+      "parents": "Chưa ghi cha mẹ",
       "unplaced": "Sự kiện chưa có địa điểm",
-      "unsourced": "Chưa có nguồn/yếu"
+      "unsourced": "Ít hơn hai nguồn"
     },
     "loading": "Đang phân tích mọi người...",
-    "matrixHint": "{count} người đầu tiên trong kết quả theo phạm vi hiện tại.",
+    "matrixHint": {
+      "one": "{count} người đầu danh sách",
+      "other": "{count} người đầu danh sách"
+    },
     "matrixLoading": "Đang dựng ma trận...",
-    "matrixTitle": "Ma trận quan hệ",
+    "matrixTitle": "Quan hệ giữa những người này",
     "missingDates": "Thiếu ngày",
     "noParents": "Không có cha mẹ",
     "noneShort": "Không",
@@ -2732,10 +2960,10 @@
     "riskHigh": "Cao",
     "riskLow": "Thấp",
     "riskMedium": "Trung bình",
-    "searchPlaceholder": "Tìm trong phân tích...",
+    "searchPlaceholder": "Tìm người",
     "sourceLinks": {
-      "one": "{count} liên kết nguồn",
-      "other": "{count} liên kết nguồn"
+      "one": "{count} nguồn",
+      "other": "{count} nguồn"
     },
     "stateSupported": "Có chứng cứ",
     "stateUnsourced": "Chưa có nguồn",
@@ -2750,7 +2978,38 @@
       "unsourced": "Chưa có nguồn/yếu"
     },
     "title": "Bảng nghiên cứu",
-    "unplaced": "{count} chưa có địa điểm"
+    "unplaced": "{count} chưa có địa điểm",
+    "show": "Hiện",
+    "showAll": "Hiện mọi người",
+    "filterCount": "{name} ({total})",
+    "problems": {
+      "deathBeforeBirth": "Mất trước khi sinh",
+      "over120": "Sống hơn 120 năm",
+      "beforeBirth": "{event} trước khi sinh",
+      "afterDeath": "{event} sau khi mất",
+      "brokenLinks": {
+        "one": "{count} liên kết không dẫn đến đâu",
+        "other": "{count} liên kết không dẫn đến đâu"
+      },
+      "duplicate": "Trùng tên và năm sinh với người khác",
+      "sameName": "Trùng tên với người khác"
+    },
+    "gaps": {
+      "birth": "Chưa có ngày sinh",
+      "death": "Chưa có ngày mất",
+      "parents": "Chưa có cha mẹ",
+      "places": {
+        "one": "{count} sự kiện chưa có địa điểm",
+        "other": "{count} sự kiện chưa có địa điểm"
+      }
+    },
+    "wrong": "Điều gì sai",
+    "missing": "Còn thiếu gì",
+    "notRelated": "Không có quan hệ",
+    "steps": {
+      "one": "Cách {total} bước",
+      "other": "Cách {total} bước"
+    }
   },
   "personFocus": {
     "editFamilyWith": "Sửa gia đình với",
@@ -2865,15 +3124,16 @@
     "severityLow": "thấp",
     "severityMedium": "trung bình",
     "subtitle": "Trang danh sách riêng cho cùng kết quả kiểm tra, với các cột sắp xếp được và liên kết đến trình sửa.",
-    "title": "Danh sách tính hợp lý"
+    "title": "Danh sách tính hợp lý",
+    "search": "Tìm vấn đề"
   },
   "presentation": {
-    "background": "Nền",
-    "breaks": "Ngắt trang",
+    "background": "Giấy",
+    "breaks": "Bắt đầu mỗi phần ở trang mới",
     "landscape": "Ngang",
     "legal": "Legal",
     "letter": "Letter",
-    "margin": "Lề",
+    "margin": "Lề (px)",
     "orientation": "Hướng",
     "page": "Trang",
     "pageSize": "Khổ trang",
@@ -3020,7 +3280,7 @@
     "stageRemoval": "Đánh dấu chờ gỡ",
     "transcription": "Bản chép lại / trích đoạn",
     "viewLineage": "Lịch sử",
-    "missingRecord": "Không tìm thấy mục",
+    "missingRecord": "Không còn trong cây này",
     "addNote": "Thêm ghi chú",
     "confidenceUnset": "Chưa đặt độ tin cậy",
     "evidenceDetails": "Bản chép và chất lượng",
@@ -3032,7 +3292,11 @@
       "Negative": "Thiếu ở nơi đáng lẽ có",
       "Indirect": "Suy ra",
       "Direct": "Nêu rõ"
-    }
+    },
+    "unlinkNamed": "Bỏ liên kết với {name}",
+    "noneLinked": "Chưa liên kết mục nào.",
+    "linkType": "Loại mục cần liên kết",
+    "link": "Liên kết…"
   },
   "relations": {
     "Brother": "Anh/em trai",
@@ -3051,37 +3315,37 @@
   },
   "reports": {
     "builders": {
-      "ahnentafel": "Báo cáo Ahnentafel",
-      "ancestor-narrative": "Tường thuật về tổ tiên",
-      "anniversary-list": "Danh sách ngày kỷ niệm",
-      "changes-list": "Danh sách thay đổi",
-      "descendancy": "Báo cáo hậu duệ",
-      "descendant-narrative": "Tường thuật về hậu duệ",
-      "dna-report": "Báo cáo ADN",
-      "events-list": "Danh sách sự kiện",
-      "facts-list": "Danh sách thông tin",
+      "ahnentafel": "Tổ tiên đánh số (Ahnentafel)",
+      "ancestor-narrative": "Câu chuyện về tổ tiên",
+      "anniversary-list": "Ngày kỷ niệm",
+      "changes-list": "Thay đổi",
+      "descendancy": "Danh sách hậu duệ",
+      "descendant-narrative": "Câu chuyện về hậu duệ",
+      "dna-report": "Xét nghiệm ADN",
+      "events-list": "Sự kiện",
+      "facts-list": "Thông tin",
       "family-group-sheet": "Phiếu gia đình",
-      "gia-pha-lineage": "Gia phả / Báo cáo dòng họ",
-      "kinship-report": "Báo cáo họ hàng",
-      "kinship-roster": "Bảng kê họ hàng",
-      "map-report": "Báo cáo bản đồ",
-      "marriage-list": "Danh sách hôn nhân",
-      "media-gallery-report": "Báo cáo thư viện tư liệu",
-      "narrative": "Báo cáo tường thuật",
-      "person-analysis": "Phân tích người",
-      "person-events": "Báo cáo sự kiện của người",
-      "person-summary": "Tóm tắt về người",
-      "persons-list": "Danh sách người",
-      "places-list": "Danh sách địa điểm",
-      "plausibility-list": "Danh sách kiểm tra hợp lý",
-      "register": "Báo cáo dạng Register",
-      "source-citation-audit": "Rà soát trích dẫn nguồn",
-      "sources-list": "Danh sách nguồn",
-      "status-report": "Báo cáo tình trạng",
-      "story-report": "Báo cáo câu chuyện",
-      "timeline-report": "Báo cáo dòng thời gian",
-      "today-report": "Báo cáo ngày hôm nay",
-      "todo-list": "Danh sách việc cần làm",
+      "gia-pha-lineage": "Gia phả",
+      "kinship-report": "Quan hệ giữa hai người",
+      "kinship-roster": "Mọi họ hàng của một người",
+      "map-report": "Địa điểm trên bản đồ",
+      "marriage-list": "Hôn nhân",
+      "media-gallery-report": "Hình ảnh và tệp",
+      "narrative": "Câu chuyện cuộc đời",
+      "person-analysis": "Điểm chung của mọi người",
+      "person-events": "Sự kiện trong đời",
+      "person-summary": "Tóm tắt cá nhân",
+      "persons-list": "Mọi người",
+      "places-list": "Địa điểm",
+      "plausibility-list": "Điều không hợp lý",
+      "register": "Sổ đăng ký hậu duệ",
+      "source-citation-audit": "Nguồn đã dùng",
+      "sources-list": "Nguồn",
+      "status-report": "Cây đầy đủ đến đâu",
+      "story-report": "Một câu chuyện",
+      "timeline-report": "Dòng thời gian",
+      "today-report": "Ngày này năm xưa",
+      "todo-list": "Việc cần làm",
       "related-couples": "Hôn nhân giữa họ hàng"
     },
     "categories": {
@@ -3106,38 +3370,38 @@
     "generating": "Đang tạo {label}...",
     "generations": "Số đời",
     "helpText": {
-      "ahnentafel": "Đánh số tổ tiên theo thứ tự Ahnentafel chuẩn.",
-      "ancestor-narrative": "Dựng bài tường thuật tổ tiên theo từng đời, bắt đầu từ người gốc đã chọn.",
-      "anniversary-list": "Liệt kê ngày kỷ niệm sinh và mất theo tháng và ngày.",
-      "changes-list": "Liệt kê các mục gần đây trong nhật ký thay đổi, mới nhất trước.",
-      "descendancy": "Tạo báo cáo hậu duệ dạng bảng kèm thông tin cha mẹ.",
-      "descendant-narrative": "Dựng bài tường thuật hậu duệ, nhóm theo đời.",
-      "dna-report": "Tóm tắt các xét nghiệm ADN theo người, loại, nhà cung cấp, dữ liệu kết quả và tệp gốc tham chiếu.",
-      "events-list": "Liệt kê sự kiện của người và gia đình kèm đối tượng và địa điểm.",
-      "facts-list": "Liệt kê các thông tin đã ghi của người kèm giá trị và ngày.",
-      "family-group-sheet": "Hiện các gia đình với bạn đời và con cái của người đã chọn.",
-      "gia-pha-lineage": "Dựng sổ dòng họ theo kiểu gia phả Việt Nam, có mã chi tổ tiên và hậu duệ.",
-      "kinship-report": "Tìm đường quan hệ gia đình ngắn nhất đã biết giữa hai người được chọn.",
-      "kinship-roster": "Liệt kê mọi người thân đã biết của một người cùng quan hệ.",
-      "map-report": "Liệt kê địa điểm kèm vĩ độ, kinh độ và mã GeoName.",
-      "marriage-list": "Liệt kê các gia đình và ngày kết hôn đã ghi.",
-      "media-gallery-report": "Liệt kê các bản ghi tư liệu và tệp hoặc URL tham chiếu.",
-      "narrative": "Kết hợp bối cảnh gia đình và tường thuật hậu duệ của người đã chọn.",
-      "person-analysis": "Tần suất nghề nghiệp, học vấn, bệnh tật, tôn giáo, đặc điểm thể chất, nhãn và nhiều mục khác trên toàn cây.",
-      "person-events": "Liệt kê sự kiện trực tiếp của người đã chọn và sự kiện gia đình liên quan, kèm bối cảnh.",
-      "person-summary": "Tóm tắt về người đã chọn, cha mẹ, gia đình, con cái và sự kiện trực tiếp.",
-      "persons-list": "Liệt kê mọi người công khai kèm giới tính và năm sinh, năm mất.",
-      "places-list": "Liệt kê các địa điểm đã ghi kèm tên ngắn và mã GeoName.",
-      "plausibility-list": "Chạy kiểm tra tính hợp lý và liệt kê các cảnh báo.",
-      "register": "Tạo báo cáo hậu duệ dạng Register từ người đã chọn.",
-      "source-citation-audit": "Liệt kê trích dẫn nguồn, mục được tham chiếu, nội dung trích dẫn và siêu dữ liệu dòng họ riêng tư.",
-      "sources-list": "Liệt kê nguồn kèm ngày và đoạn trích nội dung nguồn.",
-      "status-report": "Hiện số liệu tổng quan về mức độ đầy đủ và số lượng của cơ sở dữ liệu.",
-      "story-report": "In câu chuyện đã chọn kèm siêu dữ liệu, các phần và người, gia đình, sự kiện, tư liệu liên quan.",
-      "timeline-report": "Sắp xếp mọi sự kiện của người và gia đình theo ngày.",
-      "today-report": "Hiện các ngày sinh và mất đã ghi trùng với ngày tháng cho trước, kèm số năm đã qua.",
-      "todo-list": "Liệt kê việc cần làm kèm trạng thái, độ ưu tiên, hạn và mô tả.",
-      "related-couples": "Liệt kê các cặp vợ chồng có chung tổ tiên đã ghi, quan hệ giữa họ và hệ số cận huyết của con cái."
+      "ahnentafel": "Mỗi tổ tiên với số thứ tự, bên nội và bên ngoại",
+      "ancestor-narrative": "Bằng câu văn, từng đời một",
+      "anniversary-list": "Ngày sinh và ngày mất, theo tháng",
+      "changes-list": "Những gì đã sửa trong cây và khi nào",
+      "descendancy": "Bảng kèm cha mẹ của từng người",
+      "descendant-narrative": "Bằng câu văn, từng đời một",
+      "dna-report": "Mọi xét nghiệm, ai làm và kết quả",
+      "events-list": "Mọi việc đã xảy ra, với ai và ở đâu",
+      "facts-list": "Thông tin đã ghi về mọi người",
+      "family-group-sheet": "Mỗi người bạn đời và con cái",
+      "gia-pha-lineage": "Sổ dòng họ có mã chi",
+      "kinship-report": "Đường nối giữa họ và cách gọi",
+      "kinship-roster": "Mọi họ hàng và cách gọi từng người",
+      "map-report": "Địa điểm có tọa độ",
+      "marriage-list": "Các cặp vợ chồng và ngày cưới",
+      "media-gallery-report": "Mọi hình ảnh, bản ghi và tài liệu",
+      "narrative": "Gia đình và hậu duệ, bằng câu văn",
+      "person-analysis": "Nghề nghiệp, học vấn, bệnh tật, nhãn và hơn nữa",
+      "person-events": "Sự kiện của họ và của gia đình",
+      "person-summary": "Cha mẹ, bạn đời, con cái và sự kiện trên một trang",
+      "persons-list": "Tất cả mọi người, kèm ngày sinh và ngày mất",
+      "places-list": "Mọi địa điểm trong cây",
+      "plausibility-list": "Ngày tháng và quan hệ có vẻ sai",
+      "register": "Dạng đánh số dùng trong gia phả in",
+      "source-citation-audit": "Nguồn nào làm căn cứ cho mục nào",
+      "sources-list": "Mọi nguồn, kèm nội dung",
+      "status-report": "Bao nhiêu người có ngày tháng, ảnh và nguồn",
+      "story-report": "Nội dung, cùng người và ảnh trong đó",
+      "timeline-report": "Mọi thứ trong cây, theo thứ tự ngày",
+      "today-report": "Ai sinh, cưới hoặc mất vào một ngày",
+      "todo-list": "Ghi chú về việc còn lại",
+      "related-couples": "Các cặp có chung tổ tiên"
     },
     "load": "Tải...",
     "newBook": "Sách mới: Báo cáo gia đình",
@@ -3145,68 +3409,68 @@
     "noSaved": "Chưa có báo cáo đã lưu",
     "options": {
       "appendCitations": {
-        "checkbox": "Đính kèm trích dẫn nguồn",
+        "checkbox": "Nguồn",
         "label": "Trích dẫn nguồn"
       },
       "enabled": "Bật",
       "includeBurial": {
-        "checkbox": "Kể về việc an táng",
+        "checkbox": "An táng",
         "label": "An táng"
       },
       "includeChristening": {
-        "checkbox": "Kể về lễ đặt tên thánh / rửa tội",
+        "checkbox": "Rửa tội",
         "label": "Lễ đặt tên thánh"
       },
       "includeEducation": {
-        "checkbox": "Kể về học vấn",
+        "checkbox": "Học vấn",
         "label": "Học vấn"
       },
       "includeFamilyEvents": {
-        "checkbox": "Gồm sự kiện gia đình liên quan",
+        "checkbox": "Sự kiện của gia đình họ",
         "label": "Sự kiện gia đình"
       },
       "includeOccupation": {
-        "checkbox": "Kể về nghề nghiệp",
+        "checkbox": "Nghề nghiệp",
         "label": "Nghề nghiệp"
       },
       "includeResidence": {
-        "checkbox": "Kể về nơi cư trú",
+        "checkbox": "Nơi cư trú",
         "label": "Nơi cư trú"
       },
       "includeSiblings": {
-        "checkbox": "Kể về anh chị em",
+        "checkbox": "Anh chị em",
         "label": "Anh chị em"
       },
       "lineType": {
         "checkbox": "",
-        "label": "Đường quan hệ"
+        "label": "Loại quan hệ"
       },
       "maxDepth": {
         "checkbox": "",
-        "label": "Độ sâu tối đa"
+        "label": "Tìm xa bao nhiêu đời"
       },
       "showCoefficients": {
-        "checkbox": "Hiện hệ số quan hệ",
+        "checkbox": "Mức độ quan hệ bằng con số",
         "label": "Hệ số"
       },
       "showEvents": {
-        "checkbox": "Hiện bảng sự kiện",
+        "checkbox": "Sự kiện",
         "label": "Sự kiện"
       },
       "showFamilies": {
-        "checkbox": "Hiện gia đình & con cái",
+        "checkbox": "Bạn đời và con cái",
         "label": "Gia đình"
       },
       "showLifeSpan": {
-        "checkbox": "Hiện cột năm sinh – mất",
+        "checkbox": "Năm sinh và mất",
         "label": "Cột năm sinh – mất"
       },
       "showParents": {
-        "checkbox": "Hiện cha mẹ",
+        "checkbox": "Cha mẹ",
         "label": "Cha mẹ"
       },
       "showWorldHistory": {
-        "checkbox": "Hiện sự kiện lịch sử thế giới",
+        "checkbox": "Sự kiện lịch sử thế giới",
         "label": "Lịch sử thế giới"
       },
       "groupByEventType": {
@@ -3214,117 +3478,238 @@
         "label": "Nhóm"
       },
       "includeBirth": {
-        "checkbox": "Gồm ngày sinh",
+        "checkbox": "Ngày sinh",
         "label": "Sinh"
       },
       "todayIncludeChristening": {
-        "checkbox": "Gồm lễ đặt tên thánh và rửa tội",
+        "checkbox": "Rửa tội",
         "label": "Lễ đặt tên thánh"
       },
       "includeDeath": {
-        "checkbox": "Gồm ngày mất",
+        "checkbox": "Ngày mất",
         "label": "Mất"
       },
       "todayIncludeBurial": {
-        "checkbox": "Gồm lễ an táng",
+        "checkbox": "An táng",
         "label": "An táng"
       },
       "includeMarriage": {
-        "checkbox": "Gồm hôn lễ",
+        "checkbox": "Kết hôn",
         "label": "Hôn nhân"
       },
       "includeEngagement": {
-        "checkbox": "Gồm lễ đính hôn",
+        "checkbox": "Đính hôn",
         "label": "Đính hôn"
       },
       "includeDivorce": {
-        "checkbox": "Gồm ly hôn và ly thân",
+        "checkbox": "Ly hôn và ly thân",
         "label": "Ly hôn"
       },
       "includeOtherEvents": {
-        "checkbox": "Gồm các sự kiện khác của người và gia đình",
+        "checkbox": "Sự kiện khác",
         "label": "Sự kiện khác"
       },
       "includePersons": {
-        "checkbox": "Gồm người",
+        "checkbox": "Người",
         "label": "Mọi người"
       },
       "includeFamilies": {
-        "checkbox": "Gồm gia đình",
+        "checkbox": "Gia đình",
         "label": "Gia đình"
       },
       "includeSources": {
-        "checkbox": "Gồm nguồn",
+        "checkbox": "Nguồn",
         "label": "Nguồn"
       },
       "includePlaces": {
-        "checkbox": "Gồm địa điểm",
+        "checkbox": "Địa điểm",
         "label": "Địa điểm"
       },
       "includeMedia": {
-        "checkbox": "Gồm tư liệu",
+        "checkbox": "Hình ảnh và tệp",
         "label": "Tư liệu"
       },
       "includeOtherObjects": {
-        "checkbox": "Gồm các loại đối tượng khác",
+        "checkbox": "Mọi thứ khác",
         "label": "Đối tượng khác"
       },
       "showAuthor": {
-        "checkbox": "Hiện người thực hiện thay đổi",
+        "checkbox": "Ai đã thay đổi",
         "label": "Tác giả"
       },
       "showStillExists": {
-        "checkbox": "Cho biết mục còn trong cơ sở dữ liệu hay không",
+        "checkbox": "Còn trong cây hay không",
         "label": "Còn trong cơ sở dữ liệu"
+      },
+      "forDate": {
+        "label": "Ngày"
+      },
+      "groupBy": {
+        "label": "Nhóm theo"
+      },
+      "search": {
+        "label": "Tên"
+      },
+      "sortBy": {
+        "label": "Sắp xếp theo"
+      },
+      "sortOrder": {
+        "label": "Thứ tự"
+      },
+      "type": {
+        "label": "Ngày nào"
+      },
+      "includeCompleted": {
+        "checkbox": "Việc đã xong"
+      },
+      "includeGender": {
+        "checkbox": "Giới tính"
+      },
+      "includeHistoryEvents": {
+        "checkbox": "Sự kiện lịch sử thế giới"
+      },
+      "includeText": {
+        "checkbox": "Nội dung nguồn"
+      },
+      "onlyFullDate": {
+        "checkbox": "Chỉ sự kiện có ngày đầy đủ"
+      },
+      "onlyMissingGeoname": {
+        "checkbox": "Chỉ địa điểm chưa có mã GeoNames"
+      },
+      "onlyShowCount": {
+        "checkbox": "Chỉ số lượng, không kèm danh sách"
+      },
+      "onlyWithDates": {
+        "checkbox": "Chỉ người có ngày sinh hoặc ngày mất"
+      },
+      "showAddress": {
+        "checkbox": "Địa chỉ"
+      },
+      "showAge": {
+        "checkbox": "Tuổi lúc đó"
+      },
+      "showAuthority": {
+        "checkbox": "Cơ quan ghi nhận"
+      },
+      "showBirthDate": {
+        "checkbox": "Ngày sinh"
+      },
+      "showBirthPlace": {
+        "checkbox": "Nơi sinh"
+      },
+      "showCause": {
+        "checkbox": "Nguyên nhân"
+      },
+      "showDates": {
+        "checkbox": "Ngày sinh và ngày mất"
+      },
+      "showDeathDate": {
+        "checkbox": "Ngày mất"
+      },
+      "showDeathPlace": {
+        "checkbox": "Nơi mất"
+      },
+      "showDescription": {
+        "checkbox": "Mô tả"
+      },
+      "showLifespan": {
+        "checkbox": "Tuổi thọ"
+      },
+      "showNotes": {
+        "checkbox": "Ghi chú"
+      },
+      "showPlaceDetail": {
+        "checkbox": "Chi tiết địa điểm"
+      },
+      "showPlaces": {
+        "checkbox": "Nơi sinh"
+      },
+      "showRecordId": {
+        "checkbox": "Mã bản ghi"
+      },
+      "showText": {
+        "checkbox": "Mô tả"
+      },
+      "showTime": {
+        "checkbox": "Giờ"
       }
     },
     "optionChoices": {
       "sortBy": {
-        "date": "Theo ngày",
-        "person": "Theo tên"
+        "date": "Ngày",
+        "person": "Tên",
+        "name": "Tên",
+        "birth": "Ngày sinh",
+        "death": "Ngày mất",
+        "geoname": "Mã GeoNames",
+        "title": "Tiêu đề",
+        "type": "Loại",
+        "owner": "Người hoặc gia đình",
+        "partner1": "Người thứ nhất",
+        "partner2": "Người thứ hai",
+        "monthDay": "Ngày trong năm",
+        "year": "Năm",
+        "due": "Hạn",
+        "priority": "Độ ưu tiên",
+        "status": "Trạng thái"
       },
       "groupBy": {
         "none": "Không nhóm",
-        "objectType": "Nhóm theo loại",
-        "author": "Nhóm theo tác giả"
+        "objectType": "Loại bản ghi",
+        "author": "Người thay đổi",
+        "surname": "Chữ cái đầu của họ",
+        "birthDecade": "Thập niên sinh",
+        "gender": "Giới tính",
+        "type": "Loại"
       },
       "sortOrder": {
-        "latest": "Thay đổi mới nhất trước",
-        "earliest": "Thay đổi cũ nhất trước"
+        "latest": "Mới nhất trước",
+        "earliest": "Cũ nhất trước"
+      },
+      "lineType": {
+        "any": "Bất kỳ",
+        "blood": "Chỉ họ hàng ruột thịt",
+        "biological": "Chỉ cha mẹ ruột"
+      },
+      "type": {
+        "all": "Sinh và mất",
+        "Birth": "Ngày sinh",
+        "Death": "Ngày mất"
       }
     },
     "presentation": {
       "language": "Ngôn ngữ báo cáo",
       "appLanguage": "Ngôn ngữ ứng dụng",
       "watermark": "Hình mờ",
-      "watermarkPlaceholder": "Chữ hình mờ (không bắt buộc)",
-      "watermarkOpacity": "Độ đậm hình mờ",
-      "gridLines": "Đường kẻ bảng",
+      "watermarkPlaceholder": "Ví dụ: Bản nháp",
+      "watermarkOpacity": "Độ đậm của hình mờ",
+      "gridLines": "Đường kẻ trong bảng",
       "gridNone": "Không",
       "gridHorizontal": "Ngang",
       "gridAll": "Tất cả",
-      "repeatHeader": "Lặp lại hàng tiêu đề trên mỗi trang",
-      "stripedRows": "Tô nền xen kẽ các hàng",
+      "repeatHeader": "Lặp tên cột ở mỗi trang",
+      "stripedRows": "Tô xen kẽ các hàng",
       "tableOptions": "Bảng"
     },
     "csv": {
-      "title": "Tuỳ chọn xuất CSV",
-      "delimiter": "Dấu phân cách",
+      "title": "Bảng tính (CSV)",
+      "delimiter": "Giữa các cột",
       "comma": "Dấu phẩy",
       "semicolon": "Dấu chấm phẩy",
       "tab": "Tab",
-      "newline": "Ký tự xuống dòng",
-      "lf": "LF (Unix/macOS)",
-      "crlf": "CRLF (Windows)",
-      "includeHeader": "Gồm hàng tiêu đề",
+      "newline": "Cuối mỗi dòng",
+      "lf": "Mac và Linux",
+      "crlf": "Windows",
+      "includeHeader": "Tên cột ở hàng đầu",
       "export": "Xuất CSV"
     },
     "dirty": {
-      "title": "Báo cáo có thay đổi chưa lưu",
-      "message": "Cấu hình báo cáo này đã thay đổi kể từ lần lưu gần nhất.",
+      "title": "Lưu thay đổi?",
+      "message": "Bạn đã thay đổi báo cáo đã lưu này.",
       "hint": "Lưu thay đổi, bỏ thay đổi rồi tiếp tục, hoặc huỷ để sửa tiếp.",
       "save": "Lưu thay đổi",
-      "discard": "Bỏ thay đổi"
+      "discard": "Không lưu"
     },
     "prompts": {
       "name": "Tên báo cáo này:",
@@ -3333,8 +3718,8 @@
       "sectionName": "Đặt tên phần báo cáo này:"
     },
     "errors": {
-      "loadSubjects": "Không thể tải đối tượng báo cáo.",
-      "generation": "Tạo báo cáo thất bại."
+      "loadSubjects": "Không thể tải người và câu chuyện.",
+      "generation": "Không thể tạo báo cáo."
     },
     "book": {
       "defaultTitle": "Báo cáo gia đình",
@@ -3352,22 +3737,22 @@
       "blockKind": "Khối"
     },
     "preview": {
-      "zoom": "Thu phóng bản xem trước",
+      "zoom": "Cỡ",
       "zoomIn": "Phóng to",
       "zoomOut": "Thu nhỏ",
-      "fitWidth": "Vừa chiều rộng",
+      "fitWidth": "Vừa khung",
       "percent": "{count}%",
-      "empty": "Thiết lập báo cáo để xem trước.",
+      "empty": "Chọn người cho báo cáo.",
       "pageBreak": "ngắt trang"
     },
     "saveReport": "Lưu báo cáo",
-    "saved": "Đã lưu",
+    "saved": "Báo cáo đã lưu",
     "selectRecord": "Chọn bản ghi...",
     "selectStory": "Chọn câu chuyện...",
     "speak": "Đọc",
     "subjects": {
       "lineageSubject": "Đối tượng dòng họ",
-      "proband": "Người gốc (proband)",
+      "proband": "Người chính",
       "rootPerson": "Người gốc",
       "story": "Câu chuyện"
     },
@@ -3380,16 +3765,16 @@
       "label": "Nhãn",
       "lifeSpan": "Năm sinh – mất",
       "line": "Chi",
-      "lineage": "Dòng họ",
+      "lineage": "Nguồn gốc",
       "marriageDate": "Ngày kết hôn",
       "name": "Tên",
       "note": "Ghi chú",
       "occupation": "Nghề nghiệp",
-      "partner1": "Bạn đời 1",
-      "partner2": "Bạn đời 2",
-      "personA": "Người A",
-      "personB": "Người B",
-      "persons": "Mọi người",
+      "partner1": "Người thứ nhất",
+      "partner2": "Người thứ hai",
+      "personA": "Người thứ nhất",
+      "personB": "Người thứ hai",
+      "persons": "Người",
       "relationship": "Quan hệ",
       "residence": "Nơi cư trú",
       "scope": "Phạm vi",
@@ -3398,17 +3783,17 @@
       "year": "Năm",
       "anniversary": "Ngày kỷ niệm",
       "author": "Tác giả",
-      "personOrFamily": "Người / Gia đình",
-      "markerData": "Dữ liệu dấu chuẩn / SNP",
-      "rawFile": "Tệp gốc",
+      "personOrFamily": "Người hoặc gia đình",
+      "markerData": "Dữ liệu dấu mốc",
+      "rawFile": "Tệp dữ liệu",
       "test": "Xét nghiệm",
       "testKind": "Loại xét nghiệm",
       "provider": "Nhà cung cấp",
       "haplogroup": "Nhóm đơn bội",
-      "objectType": "Loại đối tượng",
+      "objectType": "Loại bản ghi",
       "changedEntry": "Mục đã thay đổi",
       "changes": "Thay đổi",
-      "stillInDatabase": "Còn trong cơ sở dữ liệu",
+      "stillInDatabase": "Còn trong cây",
       "add": "Thêm",
       "change": "Sửa",
       "delete": "Xoá",
@@ -3424,7 +3809,100 @@
       "coefficientKinship": "Hệ số thân thuộc (φ)",
       "distanceA": "Khoảng cách A",
       "distanceB": "Khoảng cách B",
-      "contribution": "Đóng góp"
+      "contribution": "Đóng góp",
+      "ancestors": "Tổ tiên",
+      "children": "Con cái",
+      "notes": "Ghi chú",
+      "parent": "Cha hoặc mẹ",
+      "descendants": "Hậu duệ",
+      "citations": "Nguồn đã dùng",
+      "aboutStory": "Về câu chuyện này",
+      "field": "Mục",
+      "subtitle": "Phụ đề",
+      "recordId": "Mã bản ghi",
+      "uniqueId": "Mã gốc",
+      "storyText": "Câu chuyện",
+      "sections": "Các phần",
+      "section": "Phần",
+      "story": "Câu chuyện",
+      "relations": "Trong câu chuyện này",
+      "target": "Tên",
+      "step": "Bước",
+      "connection": "Liên hệ",
+      "start": "Bắt đầu",
+      "self": "Chính người đó",
+      "related": "Có họ hàng",
+      "parentOfPrevious": "Cha hoặc mẹ của người trước",
+      "childOfPrevious": "Con của người trước",
+      "spouseOfPrevious": "Bạn đời của người trước",
+      "noPath": "Không có quan hệ trong cây này",
+      "metric": "Nội dung",
+      "count": "Số lượng",
+      "entryCounts": "Trong cây này",
+      "labels": "Nhãn",
+      "occupations": "Nghề nghiệp",
+      "personsPrivate": "Người được đánh dấu riêng tư",
+      "personEvents": "Sự kiện của mọi người",
+      "personFacts": "Thông tin về mọi người",
+      "remarried": "Người kết hôn nhiều lần",
+      "averageLifespan": "Tuổi thọ trung bình",
+      "ageAtMarriage": "Tuổi khi kết hôn",
+      "ageRange": "Tuổi",
+      "childrenPerFamily": "Số con mỗi gia đình",
+      "ageGaps": "Khoảng cách tuổi giữa cha mẹ và con",
+      "birthPlaces": "Nơi sinh",
+      "marriagePlaces": "Nơi kết hôn",
+      "marriageMonths": "Tháng kết hôn",
+      "month": "Tháng",
+      "noBirthDate": "Người chưa có ngày sinh",
+      "noDeathDate": "Người chưa có ngày mất",
+      "noCoordinates": "Địa điểm chưa có vị trí trên bản đồ",
+      "pictures": "Hình ảnh",
+      "picture": "Hình ảnh",
+      "openTodos": "Việc chưa xong",
+      "birthDate": "Ngày sinh",
+      "deathDate": "Ngày mất",
+      "birthPlace": "Nơi sinh",
+      "deathPlace": "Nơi mất",
+      "shortName": "Tên ngắn",
+      "geoname": "Mã GeoNames",
+      "text": "Nội dung",
+      "usedBy": "Dùng cho",
+      "page": "Trang",
+      "batch": "Thêm cùng",
+      "unknownOrigin": "Không rõ",
+      "time": "Giờ",
+      "address": "Địa chỉ",
+      "placeDetail": "Vị trí cụ thể",
+      "authority": "Nơi ghi nhận",
+      "cause": "Nguyên nhân",
+      "context": "Sự kiện của ai",
+      "personalEvent": "Của chính người đó",
+      "familyEvent": "Sự kiện gia đình",
+      "monthDay": "Tháng và ngày",
+      "file": "Tệp hoặc liên kết",
+      "latitude": "Vĩ độ",
+      "longitude": "Kinh độ",
+      "priority": "Độ ưu tiên",
+      "due": "Hạn",
+      "severity": "Mức độ",
+      "rule": "Loại vấn đề",
+      "record": "Ai",
+      "message": "Điều không ổn",
+      "worldHistory": "Lịch sử thế giới",
+      "world": "Thế giới",
+      "repeatedAncestors": "Tổ tiên xuất hiện nhiều lần",
+      "unknown": "Không rõ",
+      "birthUnknown": "Không có ngày sinh",
+      "coordinates": "Tọa độ",
+      "audio": "Bản ghi âm",
+      "video": "Video",
+      "accuracy": "Độ chính xác",
+      "noName": "Chưa ghi tên",
+      "branch": "Mã nhánh",
+      "bornColumn": "Sinh",
+      "diedColumn": "Mất",
+      "partnersColumn": "Phối ngẫu"
     },
     "theme": "Giao diện",
     "title": "Tiêu đề",
@@ -3434,24 +3912,24 @@
       "addToBookHint": "Thêm báo cáo này thành một phần báo cáo đã lưu để mục Sách ghép cùng các chương và biểu đồ khác.",
       "blocksCount": "{count} khối",
       "books": "Sách",
-      "deleteBlock": "Xoá khối",
-      "deleteReport": "Xoá báo cáo…",
+      "deleteBlock": "Xóa phần này",
+      "deleteReport": "Xóa",
       "discard": "Bỏ",
       "edit": "Sửa",
-      "editHint": "Chỉnh sửa chỉ áp dụng cho bản xem trước và tệp xuất hiện tại. Cấu hình báo cáo đã lưu vẫn tạo lại từ dữ liệu mới nhất.",
-      "editReport": "Sửa báo cáo",
+      "editHint": "Xóa những phần bạn không muốn.",
+      "editReport": "Bỏ bớt phần",
       "findReport": "Tìm báo cáo",
       "finish": "Hoàn tất",
-      "noMatches": "Không có báo cáo nào khớp tìm kiếm.",
+      "noMatches": "Không có báo cáo nào khớp",
       "options": "Tuỳ chọn",
       "play": "Phát",
       "redo": "Làm lại",
-      "renameReport": "Đổi tên báo cáo…",
+      "renameReport": "Đổi tên",
       "reportEditing": "Chỉnh sửa báo cáo",
       "reportEyebrow": "Báo cáo",
       "reportsEyebrow": "Báo cáo",
       "saveHint": "Lưu báo cáo để dùng lại loại, đối tượng, kiểu và thiết lập trang.",
-      "saveReport": "Lưu báo cáo",
+      "saveReport": "Lưu báo cáo này",
       "secondSubject": "Đối tượng thứ hai",
       "stop": "Dừng",
       "stylePage": "Kiểu & trang",
@@ -3460,9 +3938,18 @@
       "undo": "Hoàn tác",
       "hideLibrary": "Ẩn thư viện báo cáo",
       "showLibrary": "Hiện thư viện báo cáo",
-      "stopSpeaking": "Ngừng đọc",
-      "readAloud": "Đọc to báo cáo này",
-      "contentOptions": "Nội dung báo cáo"
+      "stopSpeaking": "Dừng đọc",
+      "readAloud": "Đọc to",
+      "contentOptions": "Gồm những gì",
+      "savedActions": "Thêm về {name}",
+      "allReports": "Tất cả báo cáo",
+      "saveAsNew": "Lưu thành báo cáo mới",
+      "reportSaved": "Đã lưu báo cáo",
+      "addedToBook": "Đã thêm vào {title}",
+      "book": "Sách",
+      "sectionName": "Tên trong sách",
+      "exportTitle": "Xuất báo cáo",
+      "noStories": "Cây này chưa có câu chuyện nào."
     },
     "relatedCouples": {
       "aboutFigures": "Về các số liệu này",
@@ -3472,17 +3959,152 @@
       "none": "Không tìm thấy cặp vợ chồng nào có chung tổ tiên đã ghi.",
       "milkTitle": "Quan hệ sữa mẹ giữa vợ chồng",
       "milkNote": "Có ghi nhận quan hệ sữa mẹ giữa các cặp vợ chồng này. Thông tin chỉ để tham khảo và không làm thay đổi hệ số."
+    },
+    "groups": {
+      "person": "Một người",
+      "line": "Tổ tiên và hậu duệ",
+      "related": "Quan hệ họ hàng",
+      "dates": "Ngày tháng",
+      "lists": "Danh sách",
+      "stories": "Câu chuyện, hình ảnh và ADN",
+      "check": "Kiểm tra cây",
+      "other": "Khác"
+    },
+    "optionPlaceholders": {
+      "search": "Một phần tên",
+      "forDate": "YYYY-MM-DD, hoặc để trống cho hôm nay"
+    },
+    "say": {
+      "where": " tại {place}",
+      "onDate": " ngày {date}",
+      "inDate": " năm {date}",
+      "born": {
+        "m": "{name} sinh{when}{where}.",
+        "f": "{name} sinh{when}{where}.",
+        "u": "{name} sinh{when}{where}."
+      },
+      "christened": {
+        "m": "{name} được rửa tội{when}{where}.",
+        "f": "{name} được rửa tội{when}{where}.",
+        "u": "{name} được rửa tội{when}{where}."
+      },
+      "buried": {
+        "m": "{name} được an táng{when}{where}.",
+        "f": "{name} được an táng{when}{where}.",
+        "u": "{name} được an táng{when}{where}."
+      },
+      "died": {
+        "m": "Ông mất{when}{where}.",
+        "f": "Bà mất{when}{where}.",
+        "u": "{name} mất{when}{where}."
+      },
+      "diedAged": {
+        "m": "Ông mất{when}{where}, thọ {age} tuổi.",
+        "f": "Bà mất{when}{where}, thọ {age} tuổi.",
+        "u": "{name} mất{when}{where}, thọ {age} tuổi."
+      },
+      "educated": {
+        "m": "{name} đi học{where}{detail}.",
+        "f": "{name} đi học{where}{detail}.",
+        "u": "{name} đi học{where}{detail}."
+      },
+      "lived": {
+        "m": "Ông sống{where}{when}.",
+        "f": "Bà sống{where}{when}.",
+        "u": "{name} sống{where}{when}."
+      },
+      "livedUnknown": {
+        "m": "Có ghi nhận nơi ở của {name}{when}.",
+        "f": "Có ghi nhận nơi ở của {name}{when}.",
+        "u": "Có ghi nhận nơi ở của {name}{when}."
+      },
+      "worked": {
+        "m": "Ông làm {work}{when}.",
+        "f": "Bà làm {work}{when}.",
+        "u": "{name} làm {work}{when}."
+      },
+      "workedUnknown": {
+        "m": "Có ghi nhận nghề nghiệp của {name}{when}.",
+        "f": "Có ghi nhận nghề nghiệp của {name}{when}.",
+        "u": "Có ghi nhận nghề nghiệp của {name}{when}."
+      },
+      "married": {
+        "m": "{name} kết hôn với {partner}{when}.",
+        "f": "{name} kết hôn với {partner}{when}.",
+        "u": "{name} kết hôn với {partner}{when}."
+      },
+      "childOf": {
+        "m": "{name} là con trai của {parents}.",
+        "f": "{name} là con gái của {parents}.",
+        "u": "{name} là con của {parents}."
+      },
+      "siblings": {
+        "m": "Anh chị em của {name}: {names}.",
+        "f": "Anh chị em của {name}: {names}.",
+        "u": "Anh chị em của {name}: {names}."
+      },
+      "children": "Các con: {names}.",
+      "cause": "Nguyên nhân mất: {cause}.",
+      "deathAgency": "Nơi ghi nhận việc qua đời: {agency}.",
+      "recordedBy": "ghi nhận bởi {agency}",
+      "recordCause": "nguyên nhân: {cause}",
+      "bornShort": "sinh {date}",
+      "diedShort": "mất {date}"
+    },
+    "relation": {
+      "father": "Cha",
+      "mother": "Mẹ",
+      "fatherOf": "cha của {of}",
+      "motherOf": "mẹ của {of}",
+      "grandfather": "Ông",
+      "grandmother": "Bà",
+      "greatGrandfather": "Ông cố",
+      "greatGrandmother": "Bà cố",
+      "nthGreatGrandfather": "Ông tổ đời thứ {formatted}",
+      "nthGreatGrandmother": "Bà tổ đời thứ {formatted}",
+      "generationsLater": "{formatted} đời sau",
+      "ancestorOnFathersSide": "{formatted} đời tổ tiên bên cha",
+      "ancestorOnMothersSide": "{formatted} đời tổ tiên bên mẹ"
+    },
+    "lines": {
+      "noChildren": "Chưa ghi nhận con cái.",
+      "noSections": "Câu chuyện này chưa có phần nào.",
+      "noSectionText": "Phần này chưa có nội dung.",
+      "selectTwo": "Chọn hai người để xem quan hệ giữa họ.",
+      "nothingToday": "Không có sự kiện nào vào ngày này.",
+      "mapCaption": "Địa điểm có vị trí trên bản đồ",
+      "ancestorsOf": "Tổ tiên của {name}",
+      "descendantsOf": "Hậu duệ của {name}",
+      "kinshipTitle": "{a} và {b}",
+      "noPathBetween": "{a} và {b} không có quan hệ trong cây này.",
+      "with": "Với {name}",
+      "familyWith": "Gia đình với {name}",
+      "childInFamily": "Con của {name}",
+      "married": "Kết hôn với {name}",
+      "spouses": "Bạn đời: {name}",
+      "generation": "Đời thứ {formatted}: {name}",
+      "persons": "{formatted} người",
+      "events": "{formatted} sự kiện",
+      "eventsFor": "{formatted} sự kiện của {name}",
+      "relativesOf": "{formatted} họ hàng của {name}",
+      "places": "{formatted} địa điểm",
+      "placesPlotted": "{formatted} địa điểm trên bản đồ.",
+      "sources": "{formatted} nguồn",
+      "citations": "{formatted} lần dùng nguồn",
+      "warnings": "{formatted} điều cần kiểm tra",
+      "years": "{formatted} năm",
+      "distinctValues": "{formatted} câu trả lời khác nhau، từ {people} người"
     }
   },
   "research": {
     "addFather": "Thêm cha",
-    "addLogEntry": "Thêm mục nhật ký",
+    "addLogEntry": "Thêm vào nhật ký",
     "addMother": "Thêm mẹ",
     "addPartner": "Thêm bạn đời",
     "analyzing": "Đang phân tích cây…",
     "allCategories": "Mọi danh mục",
-    "answerNote": "Ghi chú trả lời",
-    "answerNotePlaceholder": "Ghi những gì bạn đã kiểm tra hoặc lý do chưa biết…",
+    "answerNote": "Ghi chú",
+    "answerNotePlaceholder": "Bạn đã kiểm tra gì, hoặc vì sao chưa biết",
     "answerSaved": "Đã lưu câu trả lời.",
     "answerFailed": "Không thể lưu câu trả lời: {message}",
     "categories": {
@@ -3494,31 +4116,31 @@
       "sources": "Thiếu nguồn",
       "spouses": "Thiếu bạn đời"
     },
-    "categoryFilter": "Danh mục câu hỏi",
-    "context": "Bối cảnh",
+    "categoryFilter": "Hiện",
+    "context": "Những gì cây đã có",
     "contextEmpty": "Chọn một câu hỏi để xem dữ liệu hiện có của người đó.",
     "contextEvents": "Sự kiện hiện có",
     "contextRelatives": "Người thân",
     "contextSources": "Nguồn",
-    "createTodo": "Tạo việc cần làm",
-    "creating": "Đang tạo…",
+    "createTodo": "Thêm việc cần làm",
+    "creating": "Đang thêm…",
     "delete": "Xoá",
     "deleteEntryConfirm": "Xoá mục nhật ký nghiên cứu này?",
     "deleteEntryOk": "Xoá",
     "deleteEntryTitle": "Xoá mục",
     "doneShort": "Xong",
-    "dontKnow": "Không biết",
+    "dontKnow": "Tôi không biết",
     "enterDate": "Nhập ngày",
     "event": "Sự kiện",
     "filterLabel": "Lọc câu hỏi",
     "filterPlaceholder": "Lọc…",
-    "generateCategories": "Câu hỏi cần tạo",
-    "generationScope": "Phạm vi tạo câu hỏi",
+    "generateCategories": "Câu hỏi cần đặt",
+    "generationScope": "Hỏi về",
     "ignore": "Bỏ qua",
-    "ignoreAll": "Bỏ qua tất cả",
+    "ignoreAll": "Bỏ qua mọi câu hỏi về người này",
     "ignoreAllTitle": "Bỏ qua mọi câu hỏi về người này",
     "importedQuestions": "Câu hỏi nhập từ MacFamilyTree · {count}",
-    "logPlaceholder": "Đã tra điều tra dân số 1891 tìm Agnes McDonald — không thấy. Lần tới thử sổ hộ tịch Glasgow.",
+    "logPlaceholder": "Đã xem sổ năm 1957, không thấy. Thử quận kế tiếp.",
     "later": "Để sau",
     "markDone": "Đánh dấu xong",
     "moreImported": "… +{count} câu hỏi đã nhập khác",
@@ -3531,7 +4153,7 @@
     "noContextSources": "Người này chưa được đính kèm nguồn.",
     "noLifeDates": "Chưa ghi năm sinh, năm mất",
     "noMoreQuestions": "Hiện không còn câu hỏi nào để hỏi trong phạm vi này.",
-    "none": "Không",
+    "none": "Không có",
     "openCount": "{count} đang mở",
     "openQuestions": {
       "one": "{count} người còn câu hỏi mở",
@@ -3572,8 +4194,8 @@
       "parent": "Cha/mẹ",
       "partner": "Bạn đời"
     },
-    "resetQuestions": "Đặt lại mọi câu trả lời",
-    "restoreIgnored": "Khôi phục câu hỏi đã bỏ qua",
+    "resetQuestions": "Hỏi lại từ đầu",
+    "restoreIgnored": "Đưa lại câu hỏi đã bỏ qua",
     "researchLog": "Nhật ký nghiên cứu · {count}",
     "researchLogBody": "Sổ ghi tự do về những gì bạn đã điều tra, đã tìm được và đã kết luận. Tách biệt với Việc cần làm — đây là ghi chép tường thuật, không phải công việc.",
     "silencedReset": "{count} đã tắt · đặt lại",
@@ -3584,27 +4206,37 @@
       "personGroup": "Nhóm người",
       "smartFilter": "Bộ lọc thông minh"
     },
-    "selectExistingPlace": "Chọn địa điểm có sẵn…",
-    "selectExistingSource": "Chọn nguồn có sẵn…",
+    "selectExistingPlace": "Chọn địa điểm…",
+    "selectExistingSource": "Chọn nguồn…",
     "selectPersonGroup": "Chọn một nhóm người…",
     "selectSmartFilter": "Chọn một bộ lọc thông minh…",
     "sourceAnswerHint": "Đính kèm nguồn có sẵn hoặc tạo nguồn mới trong bộ chọn.",
     "sourceAttached": "Đã đính kèm nguồn",
     "placeAnswerHint": "Chọn địa điểm có sẵn hoặc tạo mới, địa điểm sẽ được gán cho sự kiện này.",
-    "targetPerson": "Người được hỏi",
-    "title": "Trợ lý nghiên cứu",
+    "targetPerson": "Về",
+    "title": "Nghiên cứu",
     "todoForm": {
-      "subtitle": "Xem lại và sửa giá trị mặc định trước khi tạo việc cần làm này.",
+      "subtitle": "Sửa tùy ý trước khi thêm.",
       "text": "Nội dung",
-      "title": "Tạo việc cần làm từ câu hỏi"
+      "title": "Thêm việc cần làm"
     },
-    "todoCreated": "Đã tạo việc cần làm.",
+    "todoCreated": "Đã thêm việc.",
     "todoDescription": "Tạo từ Trợ lý nghiên cứu cho {name}.",
     "todoFailed": "Tạo việc cần làm thất bại: {message}",
     "todoShort": "Việc cần làm",
     "unknownPartner": "một người bạn đời không rõ",
     "wholeTree": "Toàn bộ cây",
-    "options": "Tuỳ chọn"
+    "options": "Tuỳ chọn",
+    "search": "Tìm câu hỏi",
+    "openPerson": "Mở trang người này",
+    "openLog": "Nhật ký nghiên cứu…",
+    "log": "Nhật ký nghiên cứu",
+    "logHint": "Bạn đã tra cứu gì và kết quả ra sao.",
+    "emptyTitle": "Không còn câu hỏi nào",
+    "emptyHint": "Cây đã có câu trả lời cho mọi câu hỏi ở đây.",
+    "emptySkippedHint": "Bạn đã trả lời hoặc bỏ qua tất cả. Có thể đưa lại các câu đã bỏ qua từ menu ….",
+    "todoError": "Không thể thêm việc cần làm. Vui lòng thử lại.",
+    "answerError": "Không thể lưu câu trả lời. Vui lòng thử lại."
   },
   "researchSuggestions": {
     "addPortraitPhoto": "Thêm ảnh chân dung",
@@ -3618,8 +4250,8 @@
   },
   "search": {
     "addFilter": "+ Bộ lọc",
-    "allCriteria": "Mọi tiêu chí",
-    "anyCriteria": "Bất kỳ tiêu chí nào",
+    "allCriteria": "Tất cả",
+    "anyCriteria": "Bất kỳ",
     "anyGender": "Mọi giới tính",
     "chooseScope": "Chọn phạm vi…",
     "deleteSaved": "Xoá…",
@@ -3630,13 +4262,17 @@
       "MediaPicture": "Hình ảnh",
       "Note": "Ghi chú",
       "Person": "Người",
-      "PersonEvent": "Sự kiện của người",
+      "PersonEvent": "Sự kiện",
       "Place": "Địa điểm",
       "ResearchAssistantQuestionInfo": "Câu hỏi nghiên cứu",
       "SavedChart": "Biểu đồ đã lưu",
-      "Scope": "Phạm vi",
+      "Scope": "Bộ lọc đã nhập",
       "Source": "Nguồn",
-      "ToDo": "Việc cần làm"
+      "ToDo": "Việc cần làm",
+      "SourceRepository": "Kho lưu trữ",
+      "Story": "Câu chuyện",
+      "Label": "Nhãn",
+      "PersonGroup": "Nhóm"
     },
     "freeText": "Văn bản tự do",
     "genealogy": "Phả hệ",
@@ -3653,7 +4289,118 @@
     "smartFilter": "Bộ lọc thông minh",
     "smartFilterHint": "Mở tìm kiếm này trong trình sửa Bộ lọc thông minh",
     "smartScope": "Phạm vi thông minh",
-    "moreOptions": "Tuỳ chọn tìm kiếm"
+    "moreOptions": "Tuỳ chọn tìm kiếm",
+    "placeholder": "Tìm tên, địa điểm và ghi chú",
+    "everything": "Tất cả",
+    "kind": "Tìm trong",
+    "start": "Tìm người, gia đình, địa điểm, nguồn, sự kiện và ghi chú theo bất kỳ từ nào có trong đó.",
+    "conditions": "Điều kiện",
+    "conditionsOn": {
+      "one": "{count} điều kiện",
+      "other": "{count} điều kiện"
+    },
+    "addCondition": "Thêm điều kiện",
+    "removeCondition": "Bỏ điều kiện",
+    "detail": "Chi tiết",
+    "comparison": "So sánh",
+    "nothingFound": "Không tìm thấy gì",
+    "nothingFoundHint": "Thử ít từ hơn hoặc tìm trong tất cả.",
+    "clear": "Bắt đầu lại",
+    "showMore": "Hiện thêm",
+    "save": "Lưu tìm kiếm này",
+    "saveName": "Tên",
+    "deleteSavedTitle": "Xóa tìm kiếm đã lưu",
+    "deleteSavedConfirm": "Xóa tìm kiếm “{name}”?",
+    "makeSmartFilter": "Chuyển thành bộ lọc thông minh",
+    "smartFilterPartly": "Bộ lọc thông minh không giữ được mọi điều kiện. Ngày tháng, sự kiện đời người và “bắt đầu bằng” sẽ bị bỏ.",
+    "fields": {
+      "firstName": "Tên",
+      "lastName": "Họ",
+      "cached_fullName": "Họ tên",
+      "gender": "Giới tính",
+      "cached_birthDate": "Ngày sinh",
+      "cached_deathDate": "Ngày mất",
+      "thumbnailFileIdentifier": "Ảnh",
+      "cached_familyName": "Tên gia đình",
+      "cached_marriageDate": "Ngày cưới",
+      "placeName": "Tên",
+      "cached_standardizedLocationString": "Tên địa điểm đầy đủ",
+      "geonameID": "Số GeoNames",
+      "title": "Tiêu đề",
+      "author": "Tác giả",
+      "eventType": "Loại sự kiện",
+      "conclusionType": "Loại sự kiện",
+      "date": "Ngày",
+      "description": "Mô tả",
+      "text": "Nội dung",
+      "status": "Trạng thái",
+      "dueDate": "Hạn",
+      "caption": "Chú thích",
+      "scopeName": "Tên",
+      "infoKey": "Câu hỏi",
+      "infoValue": "Trả lời"
+    },
+    "ops": {
+      "contains": "chứa",
+      "equals": "là",
+      "startsWith": "bắt đầu bằng",
+      "before": "trước",
+      "after": "sau",
+      "between": "trong khoảng",
+      "exists": "có",
+      "missing": "không có"
+    },
+    "life": {
+      "title": "Tên và sự kiện đời người",
+      "exact": "Đúng như vậy",
+      "alias": "Tên khác",
+      "occupation": "Nghề nghiệp",
+      "after": "Sau năm",
+      "before": "Trước năm",
+      "birth": "Sinh",
+      "marriage": "Kết hôn",
+      "death": "Mất",
+      "baptism": "Rửa tội",
+      "burial": "An táng"
+    },
+    "replace": {
+      "in": "Thay đổi trong",
+      "find": "Tìm",
+      "with": "Thay bằng",
+      "matchCase": "Phân biệt chữ hoa",
+      "wholeField": "Chỉ khi không có gì khác ở đó",
+      "preview": "Xem các thay đổi",
+      "only": "Chỉ trong một số bản ghi",
+      "action": "Thay thế",
+      "empty": "(trống)",
+      "undo": "Hoàn tác lần thay gần nhất",
+      "failed": "Không thực hiện được. Hãy thử lại.",
+      "nothingHint": "Không bản ghi nào có nội dung này ở chi tiết đó.",
+      "count": {
+        "one": "{total} thay đổi",
+        "other": "{total} thay đổi"
+      },
+      "andMore": {
+        "one": "và {total} thay đổi nữa",
+        "other": "và {total} thay đổi nữa"
+      },
+      "apply": {
+        "one": "Thay trong {total} bản ghi",
+        "other": "Thay trong {total} bản ghi"
+      },
+      "confirm": {
+        "one": "Thay đổi {total} bản ghi? Bạn có thể hoàn tác sau đó.",
+        "other": "Thay đổi {total} bản ghi? Bạn có thể hoàn tác sau đó."
+      },
+      "done": {
+        "one": "Đã thay đổi {total} bản ghi.",
+        "other": "Đã thay đổi {total} bản ghi."
+      },
+      "undone": {
+        "one": "Đã khôi phục {total} bản ghi.",
+        "other": "Đã khôi phục {total} bản ghi."
+      }
+    }
   },
   "settings": {
     "englishInterface": "Giao diện tiếng Anh",
@@ -3667,70 +4414,86 @@
       "ariaLabel": "Tra cứu địa điểm hàng loạt",
       "close": "Đóng",
       "complete": "Mọi địa điểm đều đã có toạ độ.",
-      "errorCount": "{count} lỗi",
+      "errorCount": "Lỗi {count}",
       "loadFailed": "Không thể tải địa điểm.",
       "loading": "Đang tải địa điểm…",
       "lookupFailed": "Tra cứu thất bại.",
-      "lookingUp": "Đang tìm ứng viên…",
-      "matchedCount": "{count} đã khớp",
-      "matchedMessage": "{coordinates} — {name}",
-      "noMatch": "Không tìm thấy kết quả khớp.",
-      "noMatchCount": "{count} không có kết quả khớp",
+      "lookingUp": "Đang tra…",
+      "matchedCount": "Tìm thấy {count}",
+      "matchedMessage": "{name}, {coordinates}",
+      "noMatch": "Không tìm thấy gì với tên này.",
+      "noMatchCount": "Không thấy {count}",
       "open": "Tìm tọa độ còn thiếu…",
       "openHint": "Xem lại các ứng viên cho địa điểm chưa có toạ độ",
-      "recordMissing": "Thiếu bản ghi địa điểm.",
-      "run": "Xem lại {count} địa điểm",
-      "running": "Đang xem lại…",
+      "recordMissing": "Địa điểm này không còn trong cây.",
+      "run": {
+        "one": "Tra {count} địa điểm",
+        "other": "Tra {count} địa điểm"
+      },
+      "running": "Đang tra…",
       "selectAll": "Chọn tất cả",
       "selectNone": "Bỏ chọn hết",
       "selectPlace": "Chọn {name}",
-      "skipped": "Đã bỏ qua khi xem lại.",
-      "skippedCount": "{count} đã bỏ qua",
+      "skipped": "Bạn đã bỏ qua.",
+      "skippedCount": "Bỏ qua {count}",
       "status": {
         "error": "Lỗi",
-        "matched": "Đã khớp",
-        "no-match": "Không khớp",
+        "matched": "Tìm thấy",
+        "no-match": "Không thấy",
         "running": "Đang tra cứu",
-        "skipped": "Đã bỏ qua"
+        "skipped": "Đã bỏ qua",
+        "waiting": "Đang chờ"
       },
-      "subtitle": "Xem lại từng ứng viên trước khi lưu toạ độ và tên đã chọn. Các gói địa lý đã cài được tìm trước, sau đó mới đến dịch vụ trên mạng.",
-      "summary": "{total} thiếu toạ độ · {selected} đã chọn",
+      "subtitle": "Bạn xem lại từng kết quả trước khi lưu.",
+      "summary": "Đã chọn {selected} trên {total} địa điểm",
       "title": "Tìm toạ độ còn thiếu",
-      "appliedRow": "{label} → {name} ({coordinates}) từ {provider}",
-      "appliedTitle": "Đã ghi toạ độ cho {count} địa điểm",
+      "appliedRow": "{label} là {name} ({coordinates}), theo {provider}",
+      "appliedTitle": {
+        "one": "Đã lưu toạ độ của {count} địa điểm",
+        "other": "Đã lưu toạ độ của {count} địa điểm"
+      },
       "noneNamed": "Không có địa điểm có tên nào thiếu toạ độ.",
-      "offlineHint": "Trình duyệt này báo không có kết nối mạng. Chỉ tìm được trong các gói địa lý đã cài; những gì không có trong đó sẽ thất bại cho đến khi bạn có mạng lại.",
+      "offlineHint": "Bạn đang ngoại tuyến nên chỉ tra được trong danh sách địa điểm đã tải.",
       "paced": "Chờ một chút — dịch vụ tra cứu cho phép khoảng một địa điểm mỗi giây.",
       "progress": "Đã xem {done}/{total}",
-      "rateLimited": "Dịch vụ tra cứu địa điểm đang giới hạn tần suất của ứng dụng này nên lượt chạy đã dừng. Chờ vài phút trước khi thử phần còn lại — các địa điểm đã xem đều được lưu.",
-      "remoteNote": "Tra cứu trực tuyến gửi đến dịch vụ Nominatim của OpenStreetMap với tốc độ khoảng một địa điểm mỗi giây, và kết quả khớp chỉ là phỏng đoán theo tên — hãy kiểm tra từng cái trước khi chấp nhận.",
-      "resume": "Tiếp tục với {count} địa điểm",
+      "rateLimited": "Dịch vụ địa điểm yêu cầu chậm lại nên việc tra đã dừng. Hãy đợi vài phút rồi tiếp tục. Những gì bạn đã xem đều được lưu.",
+      "remoteNote": "Tên không có trong danh sách địa điểm đã tải sẽ được tra qua OpenStreetMap, khoảng một tên mỗi giây. Kết quả chỉ là phỏng đoán theo tên, hãy kiểm tra trước khi chấp nhận.",
+      "resume": {
+        "one": "Tiếp tục với {count} địa điểm",
+        "other": "Tiếp tục với {count} địa điểm"
+      },
       "showOnMap": "Hiện các địa điểm đã tra trên bản đồ",
       "stop": "Dừng",
-      "stopped": "Đã dừng sau {done} địa điểm. Phần còn lại chưa thay đổi và vẫn đang được chọn.",
-      "unnamed": "Còn {count} địa điểm không có toạ độ và cũng không có tên để tìm. Hãy đặt tên cho chúng trong mục Địa điểm trước.",
-      "unreachable": "Không kết nối được dịch vụ tra cứu địa điểm. Kiểm tra kết nối — thứ chặn không cho tải ô bản đồ cũng chặn tra cứu — rồi thử lại. Không có gì bị thay đổi."
+      "stopped": {
+        "one": "Đã dừng sau {count} địa điểm. Phần còn lại không đổi và vẫn được chọn.",
+        "other": "Đã dừng sau {count} địa điểm. Phần còn lại không đổi và vẫn được chọn."
+      },
+      "unnamed": {
+        "one": "Còn {count} địa điểm không có toạ độ và không có tên để tra. Hãy đặt tên trong mục Địa điểm trước.",
+        "other": "Còn {count} địa điểm không có toạ độ và không có tên để tra. Hãy đặt tên trong mục Địa điểm trước."
+      },
+      "unreachable": "Không kết nối được dịch vụ địa điểm. Hãy kiểm tra kết nối rồi thử lại. Chưa có gì thay đổi."
     },
     "candidates": {
       "appliedPreview": "Sẽ áp dụng: {name}",
-      "apply": "Áp dụng ứng viên",
-      "ariaLabel": "Ứng viên tra cứu địa điểm",
+      "apply": "Dùng địa điểm này",
+      "ariaLabel": "Địa điểm phù hợp",
       "cancel": "Huỷ",
       "coordinates": "Toạ độ",
       "empty": "Không tìm thấy địa điểm khớp.",
-      "feature": "Đối tượng địa lý",
-      "geoNameId": "Mã GeoName",
-      "hierarchy": "Phân cấp hành chính",
-      "loading": "Đang tìm ứng viên địa điểm…",
+      "feature": "Loại",
+      "geoNameId": "Số GeoNames",
+      "hierarchy": "Thuộc",
+      "loading": "Đang tra…",
       "mapPreview": "Xem trước ứng viên đã chọn trên bản đồ",
-      "nameForm": "Dạng tên sẽ áp dụng",
+      "nameForm": "Tên sẽ dùng",
       "nameKindLanguage": "{kind}, {language}",
       "notAvailable": "Không có",
       "population": "Dân số",
-      "provider": "Nguồn dữ liệu",
+      "provider": "Tìm qua",
       "results": "{count} ứng viên",
       "subtitle": "Kết quả cho “{query}”",
-      "title": "Chọn ứng viên địa điểm"
+      "title": "Đây là địa điểm nào?"
     },
     "features": {
       "administrative": "Khu vực hành chính",
@@ -3755,7 +4518,7 @@
     },
     "nameKinds": {
       "alternate": "Tên khác",
-      "ascii": "Latinh / ASCII",
+      "ascii": "Chữ Latinh",
       "historical": "Lịch sử",
       "preferred": "Ưu tiên",
       "short": "Ngắn"
@@ -3763,10 +4526,10 @@
     "status": {
       "cancelled": "Đã huỷ tra cứu địa điểm.",
       "chooseMatch": "Chọn một ứng viên địa điểm.",
-      "failed": "Tra cứu địa điểm thất bại.",
+      "failed": "Tra cứu thất bại. Hãy kiểm tra kết nối rồi thử lại.",
       "lookingUp": "Đang tra cứu địa điểm…",
       "matched": "Đã khớp {name}",
-      "noMatch": "Tra cứu không có kết quả khớp"
+      "noMatch": "Không tìm thấy gì với tên này."
     }
   },
   "simpleCrud": {
@@ -3783,51 +4546,100 @@
     "search": "Tìm kiếm"
   },
   "templatesPage": {
-    "deleteUnusedConfirm": "Xoá khoá mẫu không dùng này?",
-    "deleteUnusedTitle": "Xoá khoá mẫu",
+    "deleteUnusedConfirm": "Xóa mục này? Không có gì đang dùng nó.",
+    "deleteUnusedTitle": "Xóa",
     "empty": "Chưa có {type}.",
     "migration": {
-      "abandonDescription": "Xoá mọi giá trị đã lưu và quan hệ mẫu dùng khoá này. Không thể hoàn tác.",
-      "abandonTitle": "Bỏ các giá trị",
-      "ariaLabel": "Di chuyển khoá mẫu",
+      "abandonDescription": "Mọi thứ đã điền sẽ mất. Không thể hoàn tác.",
+      "abandonTitle": "Xóa tất cả",
+      "ariaLabel": "Mục này đang được dùng",
       "cancel": "Huỷ",
-      "chooseAction": "Chọn cách xử lý các chỗ đang dùng",
-      "chooseTarget": "Chọn khoá đích",
-      "collisionHint": "Nếu bản ghi đã có khoá đích, cả hai giá trị khác nhau được giữ trên các dòng riêng.",
+      "chooseAction": "Xử lý phần đã điền thế nào?",
+      "chooseTarget": "Chọn chi tiết",
+      "collisionHint": "Nếu cả hai đều có, cả hai được giữ trên các dòng riêng.",
       "continue": "Tiếp tục",
-      "deleteTitle": "Di chuyển trước khi xoá",
-      "failed": "Di chuyển khoá mẫu thất bại.",
-      "mapDescription": "Chuyển giá trị và quan hệ mẫu sang khoá khác, rồi xoá khoá này.",
-      "mapTitle": "Ánh xạ giá trị sang khoá khác",
-      "migrating": "Đang di chuyển…",
-      "preserveDescription": "Giữ mã định danh khoá và các tham chiếu. Mọi bản ghi liên kết dùng ngay tên mới.",
-      "preserveTitle": "Đổi tên khoá trên mọi bản ghi liên kết",
-      "renameTitle": "Đổi tên khoá mẫu an toàn",
+      "deleteTitle": "Xóa mục đang dùng",
+      "failed": "Không thực hiện được. Hãy thử lại.",
+      "mapDescription": "Phần đã điền chuyển sang đó, rồi mục này bị xóa.",
+      "mapTitle": "Chuyển sang chi tiết khác",
+      "migrating": "Đang xử lý…",
+      "preserveDescription": "Phần đã điền được giữ và hiện tên mới.",
+      "preserveTitle": "Đổi tên ở mọi nơi",
+      "renameTitle": "Đổi tên mục đang dùng",
       "subtitle": "“{name}” đang được sử dụng.",
-      "targetKey": "Khoá mẫu đích"
+      "targetKey": "Chuyển đến"
     },
     "search": "Tìm {type}…",
     "tabs": {
-      "ConclusionAdditionalNameType": "Loại tên khác",
+      "ConclusionAdditionalNameType": "Loại tên bổ sung",
       "ConclusionFamilyEventType": "Loại sự kiện gia đình",
-      "ConclusionPersonEventType": "Loại sự kiện cá nhân",
-      "ConclusionPersonFactType": "Loại thông tin cá nhân",
+      "ConclusionPersonEventType": "Loại sự kiện",
+      "ConclusionPersonFactType": "Loại dữ kiện",
       "PlaceTemplate": "Mẫu địa điểm",
-      "PlaceTemplateKey": "Khoá mẫu địa điểm",
-      "PlaceTemplateKeyRelation": "Quan hệ khoá mẫu địa điểm",
+      "PlaceTemplateKey": "Các phần của tên địa điểm",
+      "PlaceTemplateKeyRelation": "Các phần trong từng mẫu địa điểm",
       "SourceTemplate": "Mẫu nguồn",
-      "SourceTemplateKey": "Khoá mẫu nguồn",
-      "SourceTemplateKeyRelation": "Quan hệ khoá mẫu nguồn"
+      "SourceTemplateKey": "Chi tiết nguồn",
+      "SourceTemplateKeyRelation": "Chi tiết trong từng mẫu nguồn"
     },
     "title": "Mẫu và loại",
     "usage": {
       "hint": "Đổi tên giữ nguyên các liên kết này. Muốn xoá phải ánh xạ hoặc chủ động bỏ chúng.",
       "loading": "Đang đếm số chỗ dùng…",
       "records": "Bản ghi",
-      "relations": "Quan hệ",
+      "relations": "Vị trí trong mẫu",
       "templates": "Mẫu",
-      "title": "Đang dùng",
-      "values": "Giá trị đã lưu"
+      "title": "Được dùng bởi",
+      "values": "Giá trị"
+    },
+    "kind": "Loại mẫu",
+    "nothing": "Chưa có gì thuộc loại này",
+    "notChosen": "Chưa chọn",
+    "fields": {
+      "name": "Tên",
+      "typeName": "Tên loại",
+      "title": "Tên hiển thị",
+      "order": "Vị trí",
+      "description": "Mô tả",
+      "countryIdentifier": "Mã quốc gia",
+      "localizeableNameKey": "Tên trong MacFamilyTree",
+      "uniqueID": "Tên trong MacFamilyTree",
+      "citationFormat": "Trích dẫn",
+      "fullCitationFormat": "Trích dẫn đầy đủ",
+      "shortCitationFormat": "Trích dẫn ngắn",
+      "internationalName": "Tên quốc tế",
+      "localName": "Tên địa phương",
+      "placeholder": "Ví dụ khi còn trống",
+      "gedcomTag": "Thẻ GEDCOM",
+      "keyType": "Số loại",
+      "template": "Mẫu",
+      "templateKey": "Chi tiết",
+      "isTitleComponent": "Là một phần của tiêu đề",
+      "isDateForDisplayComponent": "Dùng làm ngày",
+      "longCitationEnabled": "Trong trích dẫn đầy đủ",
+      "longCitationOrder": "Vị trí trong trích dẫn đầy đủ",
+      "shortCitationEnabled": "Trong trích dẫn ngắn",
+      "shortCitationOrder": "Vị trí trong trích dẫn ngắn",
+      "citationMode": "Độ dài trong trích dẫn",
+      "citationTrailingMode": "Theo sau là",
+      "citationBracketMode": "Đặt trong"
+    },
+    "choices": {
+      "Normal": "Đầy đủ",
+      "VeryShort": "Rất ngắn",
+      "Short": "Ngắn",
+      "Comma": "Dấu phẩy",
+      "Period": "Dấu chấm",
+      "Hyphen": "Gạch nối",
+      "Space": "Dấu cách",
+      "Colon": "Dấu hai chấm",
+      "Semicolon": "Dấu chấm phẩy",
+      "None": "Không có gì",
+      "Brackets": "Ngoặc tròn",
+      "CurlyBrackets": "Ngoặc nhọn",
+      "AngleBrackets": "Ngoặc góc",
+      "SingleQuotes": "Dấu nháy đơn",
+      "DoubleQuotes": "Dấu nháy kép"
     }
   },
   "settingsPage": {
@@ -3986,7 +4798,9 @@
       "fileGroupHint": "Mang các cài đặt này sang trình duyệt khác. Tệp không chứa dữ liệu gia đình.",
       "downloadSettings": "Tải cài đặt xuống",
       "loadSettings": "Nạp cài đặt",
-      "resetSettings": "Đặt lại mọi cài đặt"
+      "resetSettings": "Đặt lại mọi cài đặt",
+      "alwaysEdit": "Mở bản ghi ở chế độ sửa",
+      "alwaysEditHint": "Trang người, gia đình và phương tiện mở ra là sửa được ngay. Áp dụng trong trình duyệt này."
     },
     "history": {
       "categories": "Danh mục (phân tách bằng dấu phẩy)",
@@ -4461,13 +5275,13 @@
   "sourcePicker": {
     "cite": "Trích dẫn",
     "cited": "Đã trích dẫn",
-    "createAndCite": "Tạo & trích dẫn",
-    "empty": "Chưa có nguồn nào — hãy tạo một nguồn bên dưới.",
+    "createAndCite": "Tạo và trích dẫn",
+    "empty": "Chưa có nguồn nào. Hãy tạo bên dưới.",
     "loading": "Đang tải nguồn…",
     "manageAll": "Quản lý mọi trích dẫn nguồn…",
-    "newTitle": "Tiêu đề nguồn mới…",
+    "newTitle": "Tiêu đề nguồn mới",
     "noMatches": "Không có nguồn khớp.",
-    "search": "Tìm nguồn…",
+    "search": "Tìm nguồn",
     "subtitle": "Chọn một nguồn có sẵn hoặc tạo nguồn mới.",
     "subtitleFor": "Trích dẫn nguồn cho \"{label}\"",
     "title": "Thêm trích dẫn nguồn",
@@ -4481,9 +5295,9 @@
     "noMatches": "Không có địa điểm khớp.",
     "results": "Địa điểm",
     "searchLabel": "Tìm địa điểm",
-    "searchPlaceholder": "Tìm địa điểm…",
+    "searchPlaceholder": "Tìm địa điểm",
     "subtitle": "Chọn địa điểm có sẵn hoặc tạo mới.",
-    "title": "Chọn địa điểm có sẵn",
+    "title": "Chọn địa điểm",
     "untitled": "Địa điểm chưa đặt tên"
   },
   "statistics": {
@@ -4523,7 +5337,7 @@
     "missingData": "Dữ liệu còn thiếu",
     "noBirthDate": "Không có ngày sinh",
     "noBirthDates": "Chưa có ngày sinh nào.",
-    "noCountries": "Chưa ghi quốc gia cho địa điểm nào.",
+    "noCountries": "Chưa có địa điểm nào ghi quốc gia.",
     "noDeathDate": "Không có ngày mất",
     "noPhoto": "Không có ảnh",
     "noSurnames": "Chưa ghi họ nào.",
@@ -4540,7 +5354,7 @@
     "years": "{count} năm",
     "centuryLabel": "TK {century}",
     "basisWithReason": "{basis} — {reason}",
-    "coverage": "Độ đầy đủ",
+    "coverage": "Thông tin đã có",
     "coverageBirthDate": "Ngày sinh",
     "coverageCaveat": "Mọi số liệu bên dưới phụ thuộc vào ngày tháng chỉ được tính từ các bản ghi đó. Số liệu đánh dấu tạm thời là chính xác với những bản ghi được tính, nhưng mô tả quá ít phần của cây để đại diện cho cả cây.",
     "coverageDeathDate": "Ngày mất",
@@ -4549,18 +5363,18 @@
     "coveragePhoto": "Ảnh",
     "coverageSummary": "Trong {total} người, {birth} người có ngày sinh và {death} người có ngày mất.",
     "coverageValue": "{have} / {total}",
-    "provisional": "Tạm thời",
+    "provisional": "Ít dữ liệu",
     "provisionalReasonSample": "có ít hơn {min} bản ghi được tính",
     "provisionalReasonShare": "dưới {min}% của cây được tính",
-    "provisionalTitle": "Số liệu này chính xác với các bản ghi được tính, nhưng quá ít bản ghi để mô tả cả cây.",
+    "provisionalTitle": "Đúng với các bản ghi được tính, nhưng quá ít để đại diện cho cả cây.",
     "basisPeople": "Dựa trên {sample}/{total} người",
     "basisPeopleAll": "Dựa trên cả {total} người",
     "basisPlaces": "Dựa trên {sample}/{total} địa điểm",
     "basisPlacesAll": "Dựa trên cả {total} địa điểm"
   },
   "contactImport": {
-    "anchor": "Người làm mốc quan hệ",
-    "help": "Chọn quan hệ của từng liên hệ với người làm mốc. CloudTreeWeb tạo mới hoặc dùng lại các gia đình vợ chồng và cha mẹ tương ứng.",
+    "anchor": "Có quan hệ với",
+    "help": "Mỗi liên hệ trở thành một người. Gia đình được tạo mới hoặc dùng lại cho phù hợp.",
     "import": "Nhập liên hệ",
     "importing": "Đang nhập…",
     "relationshipTo": "Quan hệ của {name}",
@@ -4574,9 +5388,12 @@
       "sibling": "Anh chị em",
       "in-law": "Thông gia / họ hàng bên vợ/chồng"
     },
-    "selectAnchor": "Chọn người làm mốc…",
-    "subtitle": "Gán quan hệ cho {count} liên hệ đã chọn",
-    "title": "Ghép quan hệ liên hệ"
+    "selectAnchor": "Chọn một người",
+    "subtitle": {
+      "one": "Cho biết quan hệ của người này trước khi thêm.",
+      "other": "Cho biết quan hệ của {count} người này trước khi thêm."
+    },
+    "title": "Nhập danh bạ"
   },
   "changeLogPage": {
     "recordMissing": "không còn trong cây này",
@@ -4683,13 +5500,13 @@
   "stories": {
     "addRelation": "Thêm",
     "addSection": "Thêm phần",
-    "attachMedia": "Đính kèm tư liệu",
-    "attachSource": "Tham chiếu nguồn",
+    "attachMedia": "Thêm ảnh hoặc tệp",
+    "attachSource": "Thêm nguồn",
     "createForEvent": "Tạo câu chuyện cho sự kiện",
     "delete": "Xoá",
     "deleteConfirm": "Xoá câu chuyện này? Các phần và liên kết đến mục liên quan cũng bị gỡ.",
     "deleteOk": "Xoá",
-    "deleteSection": "Xoá",
+    "deleteSection": "Xóa phần này",
     "deleteTitle": "Xoá câu chuyện",
     "emptyHint": "Chạm + Mới để viết câu chuyện đầu tiên.",
     "emptyTitle": "Chưa có câu chuyện",
@@ -4706,7 +5523,7 @@
     },
     "newButton": "+ Mới",
     "newSection": "Phần mới",
-    "newTitle": "Câu chuyện mới",
+    "newTitle": "Chuyện mới",
     "moveDown": "Chuyển phần xuống",
     "moveUp": "Chuyển phần lên",
     "noRelatedEntries": "Không có mục liên quan.",
@@ -4718,7 +5535,7 @@
     "removeSource": "Gỡ bỏ",
     "save": "Lưu",
     "saving": "Đang lưu...",
-    "searchPlaceholder": "Tìm câu chuyện...",
+    "searchPlaceholder": "Tìm chuyện",
     "sections": "Các phần",
     "sectionText": "Nội dung phần",
     "sectionTitle": "Tiêu đề phần",
@@ -4727,37 +5544,41 @@
     "selectTarget": "Chọn đích...",
     "title": "Câu chuyện",
     "empty": {
-      "body": "Ngày tháng và địa điểm cho biết điều gì đã xảy ra; câu chuyện cho biết nó đã diễn ra thế nào — chuyến di cư, công việc làm ăn của gia đình, lá thư ai đó còn giữ — được viết thành từng phần để bạn gắn ảnh, nguồn và liên kết với những người trong đó.",
+      "body": "Ghi lại những điều ngày tháng không nói được, kèm ảnh và nguồn bên cạnh.",
       "createAction": "Viết câu chuyện",
       "filteredHint": "Xoá ô tìm kiếm để xem mọi câu chuyện.",
       "filteredTitle": "Không có câu chuyện khớp",
       "title": "Chưa viết câu chuyện nào"
-    }
+    },
+    "untitled": "Chuyện chưa đặt tên",
+    "unlockFirst": "Mở khóa chuyện này để sửa.",
+    "about": "Nói về ai và điều gì",
+    "dragSection": "Kéo để sắp xếp lại"
   },
   "todosPage": {
-    "addPriorityPrompt": "Nhãn mức ưu tiên mới",
-    "addPriorityTitle": "Thêm mức ưu tiên việc cần làm",
+    "addPriorityPrompt": "Tên mức ưu tiên mới",
+    "addPriorityTitle": "Thêm mức ưu tiên",
     "addRelation": "Thêm",
-    "addStatusPrompt": "Nhãn trạng thái mới",
-    "addStatusTitle": "Thêm trạng thái việc cần làm",
+    "addStatusPrompt": "Tên trạng thái mới",
+    "addStatusTitle": "Thêm trạng thái",
     "addType": "Thêm loại",
     "addTypePlaceholder": "Tra cứu kho lưu trữ",
-    "addTypePrompt": "Nhãn loại việc cần làm:",
-    "addTypeTitle": "Thêm loại việc cần làm",
+    "addTypePrompt": "Tên loại mới",
+    "addTypeTitle": "Thêm loại",
     "delete": "Xoá",
-    "deleteCompleted": "Xoá việc đã xong",
+    "deleteCompleted": "Xóa việc đã xong…",
     "deleteCompletedConfirm": {
-      "one": "Xoá {count} việc đã hoàn thành?",
-      "other": "Xoá {count} việc đã hoàn thành?"
+      "one": "Xóa {count} việc đã xong?",
+      "other": "Xóa {count} việc đã xong?"
     },
-    "deleteCompletedOk": "Xoá việc đã xong",
-    "deleteCompletedTitle": "Xoá việc đã hoàn thành",
-    "deleteConfirm": "Xoá việc cần làm này?",
+    "deleteCompletedOk": "Xóa",
+    "deleteCompletedTitle": "Xóa việc đã xong",
+    "deleteConfirm": "Xóa việc này?",
     "deleteOk": "Xoá",
-    "deleteTitle": "Xoá việc cần làm",
+    "deleteTitle": "Xóa việc",
     "deletedCompleted": {
-      "one": "Đã xoá {count} việc đã hoàn thành.",
-      "other": "Đã xoá {count} việc đã hoàn thành."
+      "one": "Đã xóa {count} việc đã xong.",
+      "other": "Đã xóa {count} việc đã xong."
     },
     "fallbackTitle": "Việc cần làm",
     "field": {
@@ -4769,8 +5590,8 @@
       "type": "Loại"
     },
     "newButton": "+ Mới",
-    "newTitle": "Việc cần làm mới",
-    "noCompleted": "Không có việc đã hoàn thành để xoá.",
+    "newTitle": "Việc mới",
+    "noCompleted": "Không có việc đã xong để xóa.",
     "noRelatedEntries": "Không có mục liên quan.",
     "priority": {
       "High": "Cao",
@@ -4783,7 +5604,7 @@
     "save": "Lưu",
     "saved": "Đã lưu",
     "saving": "Đang lưu...",
-    "searchPlaceholder": "Tìm việc cần làm...",
+    "searchPlaceholder": "Tìm việc",
     "selectTarget": "Chọn đích...",
     "status": {
       "Blocked": "Bị chặn",
@@ -4808,53 +5629,66 @@
         "zero": "Không có gì để tạo"
       },
       "create": {
-        "one": "Tạo {count} việc",
-        "other": "Tạo {count} việc"
+        "one": "Thêm {count} việc",
+        "other": "Thêm {count} việc"
       },
       "created": {
-        "one": "Đã tạo {count} việc cần làm.",
-        "other": "Đã tạo {count} việc cần làm."
+        "one": "Đã thêm {count} việc.",
+        "other": "Đã thêm {count} việc."
       },
-      "creating": "Đang tạo…",
-      "emptyAll": "Không tìm thấy gợi ý nào còn mở trong cây gia phả này.",
-      "defaultText": "Được Trợ lý nghiên cứu tự động tạo cho {name}.",
+      "creating": "Đang thêm…",
+      "emptyAll": "Không có gợi ý. Cây của bạn không có chỗ thiếu rõ ràng.",
+      "defaultText": "Gợi ý cho {name}.",
       "explanation": {
-        "addPortraitPhoto": "Thêm việc đính kèm ảnh chân dung cho mỗi người chưa có ảnh.",
-        "confirmFullName": "Thêm việc xác nhận họ tên đầy đủ cho mỗi người có tên chưa đủ.",
-        "findBirthRecord": "Thêm việc nghiên cứu cho mỗi người chưa ghi ngày sinh.",
-        "findDeathRecord": "Thêm việc nghiên cứu cho những người lớn tuổi chưa ghi nhận việc qua đời.",
-        "findMarriageRecord": "Thêm việc nghiên cứu cho mỗi người đã kết hôn mà hôn lễ chưa ghi ngày.",
-        "findSourceCitation": "Thêm việc tìm trích dẫn nguồn cho mỗi người chưa có trích dẫn nào.",
-        "identifyParents": "Thêm việc nghiên cứu cho mỗi người chưa rõ cha mẹ.",
-        "identifySpousesChildren": "Thêm việc nghiên cứu cho mỗi người chưa ghi nhận vợ/chồng hoặc con."
+        "addPortraitPhoto": "Những người chưa có ảnh chân dung.",
+        "confirmFullName": "Những người có tên chưa đầy đủ.",
+        "findBirthRecord": "Những người chưa có ngày sinh.",
+        "findDeathRecord": "Những người có lẽ đã mất nhưng chưa ghi ngày mất.",
+        "findMarriageRecord": "Những người đã kết hôn nhưng chưa có ngày cưới.",
+        "findSourceCitation": "Những người chưa có nguồn.",
+        "identifyParents": "Những người chưa rõ cha mẹ.",
+        "identifySpousesChildren": "Những người chưa ghi vợ/chồng hay con."
       },
-      "filterPlaceholder": "Lọc người…",
+      "filterPlaceholder": "Tìm người",
       "failed": "Không thể tạo việc cần làm: {message}",
       "generatorsHeading": "Trình tạo",
       "noCreator": "Chọn một trình tạo để xem trước các việc sẽ được tạo.",
       "noMatches": "Không ai cần việc này.",
       "personsHeading": "Mọi người",
-      "pickOne": "Hãy chọn ít nhất một người để tạo việc.",
-      "scopeAll": "Gồm tất cả mọi người",
-      "scopePerson": "Người được chọn",
+      "pickOne": "Chọn ít nhất một người.",
+      "scopeAll": "Mọi người trong cây",
+      "scopePerson": "Họ hàng của một người",
       "selectPerson": "Chọn một người…",
-      "title": "Trình hướng dẫn việc cần làm",
-      "text": "Nội dung cho các việc được tạo",
-      "textPlaceholder": "Mô tả chung (không bắt buộc)…",
-      "toggleVisible": "Chọn/bỏ chọn mục đang hiện"
+      "title": "Gợi ý việc cần làm",
+      "text": "Mô tả",
+      "textPlaceholder": "Không bắt buộc, giống nhau cho mọi việc",
+      "toggleVisible": "Chọn/bỏ chọn mục đang hiện",
+      "kind": "Tìm điều gì",
+      "kindCount": "{name} ({count})",
+      "scope": "Kiểm tra những ai",
+      "scopeOf": "Họ hàng của {name}",
+      "options": "Chi tiết của việc mới",
+      "error": "Không thể thêm việc cần làm. Vui lòng thử lại.",
+      "loadError": "Không thể kiểm tra cây của bạn. Hãy đóng và thử lại."
     },
     "wizardButton": "Trình hướng dẫn việc cần làm…",
     "relationType": "Loại bản ghi",
     "empty": {
-      "body": "Việc cần làm là bước tiếp theo bạn còn nợ một người hay một gia đình — xin một giấy chứng nhận, đối chiếu một ngày tháng với sổ điều tra dân số, trích dẫn nguồn nơi bạn tìm thấy — được lưu ở nơi bạn thấy rõ những gì còn dang dở.",
+      "body": "Ghi lại điều cần tìm, kiểm tra hoặc sắp xếp, và nó liên quan đến ai.",
       "createAction": "Thêm việc cần làm",
       "filteredHint": "Xoá ô tìm kiếm hoặc đặt bộ lọc thông minh về Tất cả bản ghi.",
       "filteredTitle": "Không có việc nào khớp",
       "listHint": "Việc mới bạn thêm sẽ hiện trong danh sách này.",
       "listTitle": "Chưa có việc cần làm",
-      "title": "Danh sách nghiên cứu của bạn đang trống",
+      "title": "Chưa có việc nào",
       "wizardAction": "Gợi ý việc từ cây của tôi"
-    }
+    },
+    "newTodo": "Việc mới",
+    "untitled": "Việc chưa đặt tên",
+    "dueOn": "Hạn {date}",
+    "about": "Liên quan đến ai và điều gì",
+    "addEntry": "Thêm mục riêng…",
+    "suggest": "Gợi ý việc từ cây của tôi…"
   },
   "treeArtwork": {
     "crest": "Huy hiệu",
@@ -5006,7 +5840,7 @@
   },
   "dnaPage": {
     "empty": {
-      "body": "Lưu mỗi xét nghiệm cạnh người đã làm — phòng xét nghiệm, số bộ kit, haplogroup, số centimorgan chung — để một kết quả khớp được gửi cho bạn hai năm trước vẫn còn ý nghĩa khi giấy tờ cuối cùng cũng theo kịp.",
+      "body": "Ghi phòng xét nghiệm, mã bộ kit, nhóm đơn bội và số cM chung bên cạnh người đã xét nghiệm.",
       "createAction": "Thêm xét nghiệm DNA",
       "filteredHint": "Xoá ô tìm kiếm để xem mọi xét nghiệm.",
       "filteredTitle": "Không có kết quả DNA nào khớp",
@@ -5031,16 +5865,18 @@
       "terminalSnp": "SNP đầu cuối",
       "testDate": "Ngày xét nghiệm",
       "testName": "Tên xét nghiệm",
-      "ystrMarkers": "Chỉ thị Y-STR"
+      "ystrMarkers": "Chỉ thị Y-STR",
+      "hvr1": "HVR1",
+      "hvr2": "HVR2"
     },
     "linkedTo": "Liên kết với {name}",
-    "newName": "Xét nghiệm DNA mới",
+    "newName": "Xét nghiệm ADN mới",
     "rowSubtitleWithPerson": "{type} - {person}",
-    "searchPlaceholder": "Tìm kết quả DNA...",
+    "searchPlaceholder": "Tìm kết quả DNA",
     "section": {
       "atdna": "Chi tiết ATDNA",
       "mtdna": "Chi tiết MTDNA",
-      "resultSummary": "Tóm tắt kết quả",
+      "resultSummary": "Kết quả",
       "ydna": "Chi tiết Y-DNA"
     },
     "testType": {
@@ -5053,7 +5889,8 @@
       "complete": "Hoàn tất",
       "needsReview": "Cần xem lại",
       "archived": "Đã lưu trữ"
-    }
+    },
+    "untitled": "Xét nghiệm chưa đặt tên"
   },
   "labelsPage": {
     "empty": {
@@ -5079,7 +5916,8 @@
     "newName": "Nhãn mới",
     "noAssignments": "Chưa có gì mang nhãn này. Hãy gắn từ trang người, gia đình, địa điểm hoặc nguồn.",
     "searchPlaceholder": "Tìm nhãn...",
-    "unlockBeforeDelete": "Hãy mở khoá nhãn này trước khi xoá."
+    "unlockBeforeDelete": "Hãy mở khoá nhãn này trước khi xoá.",
+    "unused": "Chưa dùng"
   },
   "map": {
     "basemapError": {
@@ -5103,11 +5941,14 @@
       "nearCenterHint": "Căn lại vào điểm đánh dấu gần tâm bản đồ nhất",
       "reset": "Đặt lại",
       "resetHint": "Đặt lại mức thu phóng và tâm"
-    }
+    },
+    "settings": "Cài đặt bản đồ",
+    "youAreHere": "Bạn đang ở đây",
+    "marker": "Điểm trên bản đồ"
   },
   "personGroups": {
     "empty": {
-      "body": "Một nhóm tập hợp những người mà cây của bạn không nối kết theo cách khác — những người cùng đi một chuyến tàu, các hộ trong một sổ giáo xứ, những người anh chị em họ bạn còn đang tìm vị trí — và tô màu họ ở mọi nơi họ xuất hiện.",
+      "body": "Gom những người thuộc về nhau, như một hộ trong sổ đăng ký hay những anh em họ bạn còn đang tìm vị trí.",
       "createAction": "Tạo nhóm",
       "filteredHint": "Xoá ô tìm kiếm để xem mọi nhóm.",
       "filteredTitle": "Không có nhóm nào khớp",
@@ -5135,7 +5976,8 @@
     "memberCount": {
       "one": "{count} người",
       "other": "{count} người"
-    }
+    },
+    "nobody": "Chưa có ai"
   },
   "tribalAffiliations": {
     "empty": {
@@ -5230,54 +6072,55 @@
     "title": "Bản đồ"
   },
   "placeSelector": {
-    "clearCoordinates": "Xoá toạ độ",
+    "clearCoordinates": "Bỏ khỏi bản đồ",
     "coordinatesMissing": "Chưa có trên bản đồ. Chạm vào bản đồ để ghim, hoặc tìm theo tên.",
     "coordinatesSet": "{coordinates}. Kéo ghim hoặc sửa số để di chuyển.",
     "createPlace": "Tạo địa điểm",
-    "detailsToggle": "Địa phương, vùng và quốc gia",
-    "existingHeading": "Địa điểm đã có trong cây này",
+    "detailsToggle": "Thị trấn, vùng và quốc gia",
+    "existingHeading": "Địa điểm trong cây",
     "fields": {
       "adminLevel1": "Vùng",
       "adminLevel2": "Bang / tỉnh",
       "adminLevel3": "Quận / huyện",
       "country": "Quốc gia",
-      "countryCode": "Mã ISO (US, GB…)",
-      "locality": "Địa phương (thành phố / thị trấn)",
+      "countryCode": "Mã quốc gia (US, GB…)",
+      "locality": "Thành phố, thị trấn hoặc làng",
       "notes": "Ghi chú",
       "postalCode": "Mã bưu chính"
     },
-    "freeformSubtitle": "Đặt tên địa điểm và điền những chi tiết bạn biết. Ghim trên bản đồ để ghi lại vị trí.",
+    "freeformSubtitle": "Điền những gì bạn biết. Bấm vào bản đồ để đánh dấu vị trí.",
     "freeformTitle": "Thêm địa điểm",
-    "hasCoordinates": "Đã đặt toạ độ",
+    "hasCoordinates": "Đã đánh dấu",
     "latitude": "Vĩ độ",
-    "legendPin": "Vị trí sẽ được lưu",
-    "legendSuggestion": "Gợi ý — nhấp để chọn",
+    "legendPin": "Vị trí sẽ lưu",
+    "legendSuggestion": "Gợi ý",
     "longitude": "Kinh độ",
-    "lookup": "Tra toạ độ theo tên",
-    "lookupNeedsName": "Hãy nhập tên địa điểm trước rồi tra cứu.",
-    "mapEmpty": "Nhấp vào bất kỳ đâu trên bản đồ để ghim tại đó.",
-    "mapHint": "Nhấp vào bản đồ để ghim, kéo để tinh chỉnh. Ghim vẫn hoạt động khi bản đồ nền không tải được — các số bên dưới là dữ liệu được lưu.",
-    "moreResults": "Đang hiện {shown} trong số {total} địa điểm đầu tiên — nhập thêm để thu hẹp danh sách.",
-    "nameLabel": "Tên địa điểm — tìm địa điểm có sẵn hoặc nhập tên mới",
+    "lookup": "Tìm theo tên",
+    "lookupNeedsName": "Hãy nhập tên địa điểm trước.",
+    "mapEmpty": "Bấm vào bất kỳ đâu trên bản đồ để đặt ghim.",
+    "mapHint": "Bấm vào bản đồ để đặt ghim hoặc kéo ghim.",
+    "moreResults": "Đang hiện {shown} trên {total}. Gõ tiếp để tìm phần còn lại.",
+    "nameLabel": "Tên địa điểm",
     "nameLabelSimple": "Tên địa điểm",
-    "noCoordinates": "Chưa có toạ độ",
-    "nothingChosen": "Chọn một địa điểm bên dưới, hoặc nhập tên để tạo mới.",
+    "noCoordinates": "Chưa có trên bản đồ",
+    "nothingChosen": "Chọn một địa điểm bên dưới hoặc nhập tên để thêm.",
     "pinLabel": "Vị trí đã chọn",
-    "positionHeading": "Vị trí",
+    "positionHeading": "Trên bản đồ",
     "providers": {
-      "geonames": "GeoNames · trực tuyến",
+      "geonames": "GeoNames",
       "manual": "Đặt thủ công",
-      "nominatim": "OpenStreetMap · trực tuyến",
-      "offline": "Gói địa lý đã cài",
-      "offlineNamed": "Gói đã cài · {name}"
+      "nominatim": "OpenStreetMap",
+      "offline": "Danh sách địa điểm đã tải",
+      "offlineNamed": "Danh sách địa điểm đã tải, {name}"
     },
     "saveFailed": "Không thể lưu địa điểm: {message}",
     "savePlace": "Lưu địa điểm",
-    "subtitle": "Tìm trong các địa điểm đã có trong cây, hoặc đặt tên địa điểm mới — rồi ghim trên bản đồ để xác định vị trí.",
+    "subtitle": "Chọn một địa điểm trong cây hoặc nhập địa điểm mới.",
     "title": "Chọn địa điểm",
     "useExisting": "Dùng địa điểm này",
-    "usingExisting": "Đang dùng địa điểm có sẵn được chọn bên dưới.",
-    "willCreate": "Chưa chọn địa điểm nào — “{name}” sẽ được tạo."
+    "usingExisting": "Địa điểm này đã có trong cây.",
+    "willCreate": "“{name}” sẽ được thêm làm địa điểm mới.",
+    "saveError": "Không thể lưu địa điểm. Vui lòng thử lại."
   },
   "dates": {
     "hijriMonths": {
@@ -5491,7 +6334,10 @@
       "parish": "Giáo xứ",
       "territory": "Lãnh thổ",
       "municipality": "Đô thị",
-      "prefecture": "Địa khu"
+      "prefecture": "Địa khu",
+      "birthPlace": "Nơi sinh",
+      "deathPlace": "Nơi mất",
+      "assignedPlace": "Địa điểm"
     },
     "changedData": "Dữ liệu thay đổi"
   },
@@ -5539,7 +6385,8 @@
       "scheduled": "Tự động",
       "save": "Sau khi thay đổi",
       "before-restore": "Trước khi quay lại",
-      "before-remove": "Trước khi gỡ người"
+      "before-remove": "Trước khi gỡ người",
+      "before-merge": "Trước khi gộp bản trùng"
     },
     "trees": {
       "title": "Các cây của bạn",
@@ -5698,7 +6545,7 @@
       "none": "Không"
     },
     "bandColors": {
-      "calm": "Dịu",
+      "calm": "Màu của ứng dụng",
       "macPink": "Tím nhạt đến vàng",
       "byGeneration": "Mỗi thế hệ một màu",
       "gray": "Xám",
@@ -5710,7 +6557,7 @@
       "customColor": "Một màu"
     },
     "lineColors": {
-      "calm": "Dịu",
+      "calm": "Màu của ứng dụng",
       "byGenerationLight": "Theo thế hệ, nhạt",
       "byGenerationDark": "Theo thế hệ, đậm",
       "byBlood": "Theo huyết thống",
@@ -5782,7 +6629,8 @@
       "blue": "Xanh dương nhạt",
       "green": "Xanh lá nhạt",
       "violet": "Tím nhạt"
-    }
+    },
+    "stageBandColorMode": "Màu sắc"
   },
   "vital": {
     "bornShort": "s. {date}",
@@ -6028,6 +6876,1097 @@
       "other": "Đã thêm {count} vị trí."
     },
     "emptyTitle": "Chưa có địa điểm nào",
-    "emptyHint": "Địa điểm dùng chung: đặt tên một lần và dùng cho mọi sự kiện diễn ra ở đó."
+    "emptyHint": "Địa điểm dùng chung: đặt tên một lần và dùng cho mọi sự kiện diễn ra ở đó.",
+    "layout": {
+      "any": "Mọi quốc gia",
+      "onePart": "Mọi quốc gia, một phần",
+      "twoParts": "Mọi quốc gia, hai phần",
+      "threeParts": "Mọi quốc gia, ba phần",
+      "England": "Anh",
+      "variant": "{country} ({variant})",
+      "Territory": "lãnh thổ",
+      "Province": "tỉnh bang",
+      "Borough": "quận",
+      "Parish": "giáo xứ"
+    }
+  },
+  "lockedFile": {
+    "lock": "Khóa bằng mật khẩu",
+    "password": "Mật khẩu",
+    "passwordMinimum": {
+      "one": "Mật khẩu (ít nhất {formatted} ký tự)",
+      "other": "Mật khẩu (ít nhất {formatted} ký tự)"
+    },
+    "tooShort": {
+      "one": "Hãy dùng ít nhất {formatted} ký tự.",
+      "other": "Hãy dùng ít nhất {formatted} ký tự."
+    },
+    "lockHint": "Không thể khôi phục mật khẩu đã quên. Hãy gửi mật khẩu riêng, không gửi cùng tệp.",
+    "showPassword": "Hiện mật khẩu",
+    "hidePassword": "Ẩn mật khẩu",
+    "openTitle": "Tệp này đã bị khóa",
+    "openBody": "Nhập mật khẩu mà bạn được cung cấp cho tệp này.",
+    "opening": "Đang mở…",
+    "wrongPassword": "Mật khẩu này không mở được tệp. Hãy kiểm tra rồi thử lại. Nếu mật khẩu đúng, có thể tệp đã bị hỏng.",
+    "unavailable": "Tệp này được khóa bằng mật khẩu. Chỉ có thể mở tệp đã khóa trên địa chỉ an toàn (https)."
+  },
+  "recordPicker": {
+    "more": "Hiện {shown} trong {total}. Gõ để thu hẹp danh sách."
+  },
+  "referenceNumbering": {
+    "number": "Số",
+    "generation": "Đời",
+    "startsWith": "Bắt đầu từ",
+    "system": "Hệ thống đánh số",
+    "systems": {
+      "ahnentafel": "Tổ tiên: Ahnentafel",
+      "daboville": "Hậu duệ: d’Aboville",
+      "henry": "Hậu duệ: Henry",
+      "generation": "Mọi người, theo đời"
+    },
+    "search": "Tìm tên và số",
+    "emptyTitle": "Chưa có số nào",
+    "emptyHint": "Hãy chọn người bắt đầu đánh số.",
+    "rowMeta": "{number} · Đời {generation}"
+  },
+  "authorInfo": {
+    "intro": "Được in trên báo cáo, sách, trang web và tệp xuất.",
+    "author": "Tác giả",
+    "address": "Địa chỉ",
+    "tree": "Cây gia phả",
+    "authorName": "Tên",
+    "organization": "Tổ chức",
+    "email": "Email",
+    "phone": "Điện thoại",
+    "website": "Trang web",
+    "address1": "Đường",
+    "address2": "Dòng thứ hai",
+    "city": "Thành phố",
+    "region": "Tỉnh hoặc vùng",
+    "postalCode": "Mã bưu chính",
+    "country": "Quốc gia",
+    "treeName": "Tên cây gia phả",
+    "subtitle": "Phụ đề",
+    "copyright": "Bản quyền",
+    "picture": "Ảnh",
+    "noPicture": "Không có ảnh"
+  },
+  "sourcesPage": {
+    "title": "Nguồn",
+    "newTitle": "Nguồn mới",
+    "newSource": "Nguồn mới",
+    "agency": "Cơ quan",
+    "referenceType": "Loại tham chiếu",
+    "noRepository": "Không có kho lưu trữ",
+    "noTemplate": "Không có mẫu",
+    "templateHint": "Thêm các trường mà loại nguồn này cần.",
+    "templateFields": "Chi tiết theo mẫu",
+    "text": "Nội dung nguồn",
+    "textPlaceholder": "Nhập hoặc dán nội dung của nguồn",
+    "citedBy": "Được trích dẫn bởi",
+    "emptyTitle": "Chưa có nguồn nào",
+    "emptyHint": "Nguồn là nơi thông tin đến từ: giấy chứng nhận, sách hay cuộc trò chuyện."
+  },
+  "repositoriesPage": {
+    "title": "Kho lưu trữ",
+    "newName": "Kho lưu trữ mới",
+    "newRepository": "Kho lưu trữ mới",
+    "untitled": "Kho lưu trữ chưa đặt tên",
+    "search": "Tìm kho lưu trữ",
+    "name": "Tên",
+    "website": "Trang web",
+    "phone": "Điện thoại",
+    "email": "Email",
+    "fax": "Fax",
+    "address": "Địa chỉ",
+    "fullAddress": "Địa chỉ đầy đủ",
+    "fullAddressHint": "Dùng thay cho các dòng riêng nếu bạn chỉ có dạng này.",
+    "addressLine1": "Dòng địa chỉ 1",
+    "addressLine2": "Dòng địa chỉ 2",
+    "city": "Thành phố",
+    "state": "Bang hoặc tỉnh",
+    "postalCode": "Mã bưu chính",
+    "country": "Quốc gia",
+    "sources": "Nguồn lưu ở đây",
+    "noSources": "Chưa có nguồn nào. Chọn kho này trong một nguồn để thấy ở đây.",
+    "sourceCount": {
+      "zero": "Chưa có nguồn",
+      "one": "{shown} nguồn",
+      "other": "{shown} nguồn"
+    },
+    "deleteTitle": "Xóa kho lưu trữ",
+    "deleteConfirm": "Xóa kho lưu trữ này?",
+    "deleteLinkedConfirm": {
+      "one": "Xóa kho lưu trữ này? {count} nguồn lưu ở đây vẫn còn, nhưng không có kho.",
+      "other": "Xóa kho lưu trữ này? {count} nguồn lưu ở đây vẫn còn, nhưng không có kho."
+    },
+    "emptyTitle": "Chưa có kho lưu trữ nào",
+    "emptyHint": "Thêm kho lưu trữ, thư viện hoặc trang web nơi bạn tìm thấy nguồn."
+  },
+  "sourceTemplate": {
+    "kind": {
+      "SchoolRecord": "Học bạ",
+      "LegalDocument": "Văn bản pháp lý",
+      "ResearchReport": "Báo cáo nghiên cứu",
+      "CorporateRecord": "Hồ sơ công ty",
+      "LandRecord": "Hồ sơ đất đai",
+      "Newspaper": "Báo",
+      "WebSite": "Trang web",
+      "USCongressionalRecord": "Hồ sơ Quốc hội Hoa Kỳ",
+      "VerticalFile": "Hồ sơ tư liệu rời",
+      "Map": "Bản đồ",
+      "ImmigrationRecord": "Hồ sơ nhập cư",
+      "LocalAndStateRecord": "Hồ sơ địa phương hoặc bang",
+      "HistoricalLetter": "Thư lịch sử",
+      "NationalGovernmentRecord": "Hồ sơ chính phủ",
+      "EmailMessage": "Email",
+      "HistoricalResearch": "Nghiên cứu lịch sử",
+      "VitalRecord": "Hồ sơ hộ tịch",
+      "Interview": "Phỏng vấn",
+      "Will": "Di chúc",
+      "EmigrationRecord": "Hồ sơ xuất cư",
+      "Periodical": "Tạp chí định kỳ",
+      "AddressBook": "Sổ địa chỉ",
+      "DraftRegistration": "Đăng ký quân dịch",
+      "LegalGeneticTesting": "Xét nghiệm gen pháp lý",
+      "BusinessOrganisationalRecord": "Hồ sơ tổ chức kinh doanh",
+      "ManuscriptRecord": "Bản thảo viết tay",
+      "FamilyBible": "Kinh Thánh gia đình",
+      "Deed": "Chứng thư",
+      "NaturalizationRecord": "Hồ sơ nhập quốc tịch",
+      "FamilyChart": "Sơ đồ gia đình",
+      "CemeteryRecord": "Hồ sơ nghĩa trang",
+      "UnpublishedNarrative": "Bài viết chưa xuất bản",
+      "MedicalRecord": "Hồ sơ y tế",
+      "NonLegalPrivateGeneticTesting": "Xét nghiệm gen cá nhân",
+      "Census": "Điều tra dân số",
+      "LandGrantRegister": "Sổ cấp đất",
+      "CourtDocuments": "Tài liệu tòa án",
+      "PreservationFilm": "Phim bảo quản",
+      "Portrait": "Chân dung",
+      "PersonalBible": "Kinh Thánh cá nhân",
+      "TaxList": "Danh sách thuế",
+      "Book": "Sách",
+      "Letter": "Thư",
+      "Generic": "Chung",
+      "GraveMarkers": "Bia mộ",
+      "PassengerList": "Danh sách hành khách",
+      "NativeAmericanTribalCensus": "Điều tra bộ lạc người Mỹ bản địa",
+      "MilitaryRecord": "Hồ sơ quân đội",
+      "FuneralHomeRecord": "Hồ sơ nhà tang lễ",
+      "Video": "Video",
+      "PersonalCorrespondence": "Thư từ cá nhân",
+      "CDROM": "CD-ROM",
+      "ChurchRecord": "Hồ sơ nhà thờ",
+      "PensionFile": "Hồ sơ hưu trí",
+      "DiaryOrJournal": "Nhật ký"
+    },
+    "form": {
+      "Digital": "Bản số",
+      "Microfilm": "Vi phim",
+      "PhysicalCopy": "Bản giấy",
+      "Books": "Sách",
+      "DivorceCertificate": "Giấy ly hôn",
+      "MarriageLicense": "Giấy đăng ký kết hôn",
+      "BirthCertificate": "Giấy khai sinh",
+      "DeathCertificate": "Giấy chứng tử"
+    },
+    "field": {
+      "Congress": "Khóa Quốc hội",
+      "RecordGroup": "Nhóm hồ sơ",
+      "ContactPerson": "Người liên hệ",
+      "Register": "Sổ đăng ký",
+      "Organization": "Tổ chức",
+      "Abbreviation": "Viết tắt",
+      "Owner": "Chủ sở hữu",
+      "Session": "Phiên họp",
+      "FilmNumber": "Số phim",
+      "Issue": "Số phát hành",
+      "FolderLabel": "Nhãn thư mục",
+      "Collection": "Bộ sưu tập",
+      "CallNumber": "Ký hiệu xếp giá",
+      "Presenter": "Người trình bày",
+      "AuthorCredentials": "Học hàm tác giả",
+      "ReferenceType": "Loại tham chiếu",
+      "Format": "Định dạng",
+      "Date": "Ngày",
+      "Recorder": "Người ghi",
+      "Publisher": "Nhà xuất bản",
+      "LocationOfSource": "Nơi lưu nguồn",
+      "Copyright": "Bản quyền",
+      "SeriesTitle": "Tên bộ sách",
+      "School": "Trường",
+      "OtherAuthors": "Tác giả khác",
+      "Agency": "Cơ quan",
+      "OtherSubjects": "Chủ đề khác",
+      "InformantRelationship": "Quan hệ của người khai",
+      "Recipient": "Người nhận",
+      "Schedule": "Biểu kê",
+      "FileNumber": "Số hồ sơ",
+      "StateTerritory": "Bang hoặc lãnh thổ",
+      "Tribe": "Bộ lạc",
+      "AuthorAddress": "Địa chỉ tác giả",
+      "DateViewed": "Ngày xem",
+      "Cemetery": "Nghĩa trang",
+      "Submitter": "Người nộp",
+      "Publication": "Thông tin xuất bản",
+      "Volumes": "Số tập",
+      "Page": "Trang",
+      "OwnerLocation": "Nơi ở của chủ sở hữu",
+      "Court": "Tòa án",
+      "Informant": "Người khai",
+      "StateOrCountry": "Bang hoặc quốc gia",
+      "Vessel": "Tàu",
+      "Series": "Bộ",
+      "SerialNumber": "Số sê-ri",
+      "VolumeNumber": "Số tập",
+      "InformantName": "Tên người khai",
+      "Interviewee": "Người được phỏng vấn",
+      "FilmType": "Loại phim",
+      "BookPeriodicalName": "Tên sách hoặc tạp chí",
+      "ReferenceNumber": "Số tham chiếu",
+      "OrderNumber": "Số thứ tự",
+      "County": "Quận",
+      "Place": "Địa điểm",
+      "NumberOfRolls": "Số cuộn phim",
+      "InformantAddress": "Địa chỉ người khai",
+      "Church": "Nhà thờ",
+      "CensusYear": "Năm điều tra",
+      "OwnerAddress": "Địa chỉ chủ sở hữu",
+      "Title": "Tiêu đề",
+      "Interviewer": "Người phỏng vấn",
+      "MilitaryDivision": "Đơn vị quân đội",
+      "Detail": "Chi tiết",
+      "Author": "Tác giả",
+      "Compiler": "Người biên soạn",
+      "Edition": "Lần xuất bản",
+      "Subject": "Chủ đề",
+      "MediaType": "Loại phương tiện",
+      "TownshipCivilDistrict": "Xã hoặc khu hành chính",
+      "MicrofilmRollNumber": "Số cuộn vi phim"
+    }
+  },
+  "treeUpdate": {
+    "title": "Cây gia phả cần cập nhật",
+    "body": "Cây được lưu bằng phiên bản cũ của ứng dụng. Việc cập nhật giữ nguyên mọi thứ. Bạn có thể lưu tệp sao lưu trước.",
+    "later": "Để sau",
+    "updateOnly": "Cập nhật không sao lưu",
+    "backupAndUpdate": "Sao lưu rồi cập nhật",
+    "busy": "Đang cập nhật…",
+    "failed": "Cập nhật chưa hoàn tất. Hãy thử lại.",
+    "noBackupTitle": "Cập nhật không sao lưu",
+    "noBackupConfirm": "Nếu có sự cố, sẽ không có bản sao để quay lại.",
+    "waiting": "Cây gia phả cần cập nhật.",
+    "open": "Cập nhật"
+  },
+  "customRules": {
+    "newName": "Quy tắc mới",
+    "search": "Tìm quy tắc",
+    "emptyTitle": "Chưa có quy tắc riêng",
+    "emptyBody": "Quyết định hồ sơ mỗi người cần có gì, như họ hay ngày sinh, rồi tìm những hồ sơ còn thiếu.",
+    "checkAll": "Kiểm tra cây",
+    "unreadable": "Phần nâng cao có lỗi",
+    "deleteTitle": "Xóa quy tắc",
+    "deleteConfirm": "Xóa quy tắc này?",
+    "severity": "Mức nghiêm trọng",
+    "severities": {
+      "high": "Cao",
+      "medium": "Trung bình",
+      "low": "Thấp"
+    },
+    "appliesTo": "Áp dụng cho",
+    "scopes": {
+      "all": "Mọi người",
+      "group": "Một nhóm người",
+      "field": "Người có một chi tiết nhất định"
+    },
+    "group": "Nhóm",
+    "chooseGroup": "Chọn nhóm",
+    "condition": "Chi tiết",
+    "conditionHint": "Tên lưu trữ của chi tiết, thêm = và giá trị nếu phải khớp.",
+    "on": "Dùng quy tắc này",
+    "off": "Không dùng",
+    "mustHave": "Mỗi hồ sơ phải có",
+    "deathAfterBirth": "Mất sau khi sinh",
+    "advanced": "Điều kiện nâng cao",
+    "advancedHint": "Dành cho người biết cách lưu hồ sơ. Phần này dùng tên lưu trữ và JSON.",
+    "otherRequired": "Chi tiết khác mỗi hồ sơ phải có, cách nhau bằng dấu phẩy",
+    "allowedValues": "Giá trị cho phép",
+    "conditions": "Điều kiện giữa các chi tiết",
+    "found": {
+      "one": "{total} vấn đề",
+      "other": "{total} vấn đề"
+    },
+    "nothingFound": "Mọi hồ sơ đều theo quy tắc này.",
+    "results": {
+      "missing": "Thiếu: {first}",
+      "noYear": "{first} không có năm",
+      "notAllowed": "{first} có giá trị không được phép",
+      "after": "{first} phải sau {second}",
+      "before": "{first} phải trước {second}",
+      "needsAlso": "Cần {first} vì {second} đã được điền"
+    }
+  },
+  "chartOptions": {
+    "title": "Tuỳ chọn",
+    "colours": "Màu sắc",
+    "shown": "Hiện cùng mỗi người",
+    "layout": "Bố cục",
+    "interaction": "Khi nhấn vào một người",
+    "theme": "Kiểu",
+    "personColors": "Tô màu người",
+    "research": "Đánh dấu chỗ còn thiếu",
+    "portraits": "Hình ảnh",
+    "dates": "Năm sinh và năm mất",
+    "ids": "Số tham chiếu",
+    "hidePrivate": "Bỏ qua người riêng tư",
+    "kinships": "Quan hệ với người đầu tiên",
+    "foldRepeated": "Thu gọn nhánh lặp lại",
+    "emptyPlaces": "Hiện mọi chỗ trống",
+    "branches": "Các nhánh",
+    "clickAction": {
+      "panel": "Hiện chi tiết của họ",
+      "reroot": "Vẽ biểu đồ cho họ"
+    },
+    "horizontal": "Khoảng cách giữa người",
+    "vertical": "Khoảng cách giữa thế hệ",
+    "branchSpace": "Khoảng cách giữa nhánh",
+    "distributionType": "Đếm theo",
+    "graphType": "Vẽ dạng",
+    "graph": {
+      "bar": "Cột",
+      "line": "Đường"
+    },
+    "relative": "Hiện tỉ lệ phần trăm",
+    "fromYear": "Từ năm",
+    "toYear": "Đến năm",
+    "anyYear": "Bất kỳ",
+    "branch": {
+      "both": "Cả hai bên",
+      "paternal": "Chỉ các cha",
+      "maternal": "Chỉ các mẹ",
+      "paternal-from-start": "Bên nội",
+      "maternal-from-start": "Bên ngoại"
+    },
+    "grouping": "Nhóm theo",
+    "markers": "Sự kiện vẽ dạng",
+    "marker": {
+      "bar": "Chấm",
+      "event": "Vạch"
+    },
+    "bestFit": "Xếp nhiều người hơn mỗi hàng",
+    "timelineGrouping": {
+      "none": "Không nhóm",
+      "lastName": "Theo họ",
+      "gender": "Theo giới tính",
+      "birthPlace": "Theo nơi sinh",
+      "birthCountry": "Theo nước sinh",
+      "deathPlace": "Theo nơi mất",
+      "deathCountry": "Theo nước mất"
+    },
+    "distribution": {
+      "lastName": "Họ",
+      "firstName": "Tên",
+      "birthPlace": "Nơi sinh",
+      "birthCountry": "Nước sinh",
+      "deathPlace": "Nơi mất",
+      "deathCountry": "Nước mất",
+      "gender": "Giới tính",
+      "birthCentury": "Thế kỷ sinh",
+      "deathCentury": "Thế kỷ mất",
+      "occupation": "Nghề nghiệp",
+      "illness": "Bệnh tật",
+      "eyeColor": "Màu mắt",
+      "race": "Chủng tộc",
+      "skinColor": "Màu da",
+      "caste": "Đẳng cấp",
+      "nationalOrigin": "Nguồn gốc dân tộc"
+    },
+    "socio": {
+      "showParents": "Cha mẹ",
+      "showGrandparents": "Ông bà",
+      "showPartners": "Vợ chồng",
+      "showChildren": "Con cái",
+      "showAssociateRelationsOfStartPerson": "Người quen của người đầu tiên",
+      "showAssociateRelationsOfPartners": "Người quen của vợ chồng",
+      "showAssociateRelationsOfChildren": "Người quen của con cái",
+      "associatedPersonsSpacing": "Khoảng cách giữa người quen"
+    },
+    "coloring": {
+      "gender": "Theo giới tính",
+      "generation": "Theo thế hệ",
+      "pedigree": "Theo bên nội, bên ngoại",
+      "birthYear": "Theo năm sinh",
+      "ageAtDeath": "Theo tuổi khi mất",
+      "alternating": "Xen kẽ thế hệ",
+      "uniform": "Một màu"
+    },
+    "themes": {
+      "auto": "Giống ứng dụng",
+      "default-dark": "Tối",
+      "default-light": "Sáng",
+      "sepia": "Nâu cổ điển",
+      "ocean": "Đại dương",
+      "forest": "Rừng",
+      "slate": "Xám đá",
+      "rose": "Hồng",
+      "mono": "Đen trắng",
+      "midnight": "Nửa đêm",
+      "pastel": "Phấn nhạt",
+      "vibrant": "Rực rỡ"
+    },
+    "gaps": {
+      "gender": "Tắt",
+      "missing-birth": "Ngày sinh",
+      "missing-death": "Ngày mất",
+      "source-state": "Nguồn",
+      "has-place": "Địa điểm",
+      "privacy": "Người riêng tư và còn sống",
+      "duplicate-risk": "Có thể trùng lặp",
+      "research-priority": "Cần nghiên cứu trước"
+    },
+    "gapLegend": {
+      "missingBirth": "Không có ngày sinh",
+      "birthRecorded": "Đã ghi ngày sinh",
+      "missingDeath": "Không có ngày mất",
+      "deathRecorded": "Đã ghi ngày mất",
+      "unsourced": "Không có nguồn",
+      "weak": "Nguồn yếu",
+      "supported": "Nguồn tốt",
+      "hasPlaces": "Có địa điểm",
+      "noPlaces": "Không có địa điểm",
+      "private": "Riêng tư",
+      "living": "Có lẽ còn sống",
+      "public": "Công khai",
+      "high": "Cao",
+      "medium": "Trung bình",
+      "low": "Thấp"
+    },
+    "virtual": {
+      "view": "Chế độ xem",
+      "view2d": "Phẳng",
+      "view3d": "3D",
+      "symbol": "Hình của người",
+      "symbols": {
+        "sphere": "Quả cầu",
+        "rounded": "Hộp bo góc",
+        "circle": "Đĩa tròn",
+        "photo": "Ảnh"
+      },
+      "color": "Tô màu người",
+      "colors": {
+        "gender": "Theo giới tính",
+        "generation": "Theo thế hệ",
+        "lastName": "Theo họ",
+        "uniform": "Một màu"
+      },
+      "bands": "Dải thế hệ",
+      "blur": "Làm mờ phía xa",
+      "focus": "Rõ nét tại",
+      "aperture": "Mức độ mờ",
+      "maxblur": "Độ mờ tối đa",
+      "source": "Người được hiện",
+      "sources": {
+        "descendant": "Hậu duệ",
+        "ancestor": "Tổ tiên",
+        "hourglass": "Cả hai"
+      },
+      "orientation": "Hướng",
+      "orientations": {
+        "vertical": "Từ trên xuống",
+        "horizontal": "Từ bên này sang bên kia"
+      }
+    },
+    "connection": {
+      "title": "Mối liên hệ",
+      "path": "Mối liên hệ nào",
+      "none": "Không tìm thấy mối liên hệ",
+      "pickSecond": "Hãy chọn người thứ hai trước",
+      "bloodline": "Chỉ quan hệ huyết thống",
+      "fullBlood": "Bỏ qua quan hệ nuôi và kế",
+      "maxPaths": "Số mối liên hệ cần tìm",
+      "maxDepth": "Số bước tối đa giữa hai người",
+      "clear": "Bỏ người thứ hai",
+      "pathName": "{number}. {label}, {steps} bước"
+    }
+  },
+  "chartText": {
+    "andFamily": "{name} và gia đình",
+    "descendantsOf": "Hậu duệ của {name}",
+    "lifespanNote": "Mỗi thanh kéo dài từ lúc sinh đến lúc mất",
+    "noData": "Chưa có gì để đếm ở đây",
+    "unknownGroup": "Chưa ghi nhận",
+    "noConnections": "Chưa ghi nhận người thân hay người quen",
+    "noPerson": "Hãy chọn một người để vẽ biểu đồ này",
+    "pickSecond": "Hãy chọn người thứ hai để so sánh",
+    "noPath": "Hai người này không có liên hệ trong cây",
+    "edge": {
+      "parent": "cha/mẹ",
+      "child": "con",
+      "spouse": "vợ/chồng"
+    },
+    "evidence": {
+      "Supported": "nguồn tốt",
+      "Weak": "nguồn yếu",
+      "Unsourced": "không có nguồn"
+    },
+    "branchHidden": "Hiện ở chỗ khác",
+    "showDetails": "Hiện chi tiết",
+    "role": {
+      "root": "Người đầu tiên",
+      "parent": "Cha/mẹ",
+      "grandparent": "Ông/bà",
+      "partner": "Vợ/chồng",
+      "child": "Con",
+      "associate": "Người quen"
+    },
+    "people": {
+      "one": "{formatted} người",
+      "other": "{formatted} người"
+    },
+    "otherPaths": {
+      "one": "Tìm thấy {formatted} mối liên hệ",
+      "other": "Tìm thấy {formatted} mối liên hệ"
+    },
+    "noChildren": "Chưa ghi nhận con cái nào của người này.",
+    "families": {
+      "other": "{formatted} gia đình"
+    },
+    "places": {
+      "other": "{formatted} địa điểm"
+    }
+  },
+  "chartFile": {
+    "untitled": "Biểu đồ chưa đặt tên",
+    "readOnly": "Chỉ xem",
+    "unsaved": "Thay đổi chưa lưu",
+    "saveAs": "Lưu bản sao",
+    "newChart": "Biểu đồ mới",
+    "finish": "Khoá để xem",
+    "openSaved": "Biểu đồ đã lưu",
+    "noneSaved": "Chưa có biểu đồ nào được lưu",
+    "templates": "Bố cục đã lưu",
+    "templatesHint": "Bố cục giữ loại biểu đồ, kiểu và trang, không giữ người.",
+    "saveTemplate": "Lưu bố cục này",
+    "share": "Chia sẻ",
+    "shareHint": "Liên kết chứa toàn bộ biểu đồ, gồm cả tên và ngày tháng.",
+    "copyLink": "Sao chép liên kết",
+    "shareWith": "Chia sẻ qua ứng dụng",
+    "email": "Email",
+    "qr": "Mã QR",
+    "deleteNamed": "Xoá {name}",
+    "namePrompt": "Tên biểu đồ",
+    "saveTitle": "Lưu biểu đồ",
+    "copyTitle": "Lưu bản sao",
+    "templatePrompt": "Tên bố cục",
+    "templateTitle": "Lưu bố cục",
+    "readOnlyTitle": "Biểu đồ này đang khoá",
+    "readOnlyMessage": "Hãy lưu bản sao để chỉnh sửa.",
+    "finishMessage": "Lưu thay đổi trước?",
+    "discard": "Bỏ",
+    "unsavedMessage": "Thay đổi trên biểu đồ chưa được lưu. Tiếp tục mà không lưu?",
+    "discardChanges": "Tiếp tục không lưu",
+    "deleteChartTitle": "Xoá biểu đồ",
+    "deleteChartMessage": "Xoá biểu đồ đã lưu này? Những người trong đó vẫn ở trong cây.",
+    "deleteTemplateTitle": "Xoá bố cục",
+    "deleteTemplateMessage": "Xoá bố cục đã lưu này?",
+    "shareNeedsPerson": "Hãy chọn một người trước.",
+    "linkCopied": "Đã sao chép liên kết",
+    "linkManual": "Sao chép liên kết này",
+    "shareFailed": "Không thể tạo liên kết.",
+    "shareText": "Biểu đồ gia đình: {title}",
+    "defaultTitle": "Biểu đồ gia đình",
+    "qrAlt": "Mã QR của liên kết đến biểu đồ này"
+  },
+  "chartPage": {
+    "heading": "Tiêu đề",
+    "note": "Ghi chú",
+    "paper": "Giấy",
+    "background": "Nền",
+    "backgroundPlaceholder": "Theo kiểu",
+    "editBackground": "Chọn nền",
+    "margins": "Lề và ngắt trang",
+    "bg": {
+      "none": "Không",
+      "color": "Màu",
+      "gradient": "Hai màu",
+      "image": "Ảnh"
+    },
+    "colorStart": "Màu đầu",
+    "colorEnd": "Màu cuối",
+    "angle": "Góc",
+    "imageFile": "Chọn ảnh",
+    "imageUrl": "Hoặc địa chỉ web của ảnh",
+    "noBackground": "Không có nền",
+    "scale": "Kích thước",
+    "format": "Định dạng ảnh",
+    "quality": "Chất lượng JPEG",
+    "withBackground": "Kèm nền",
+    "fileName": "Tên tệp",
+    "fileNameHint": "{title} và {date} được điền tự động."
+  },
+  "chartDraw": {
+    "add": "Thêm",
+    "text": "Chữ",
+    "line": "Đường",
+    "image": "Ảnh",
+    "undo": "Hoàn tác",
+    "redo": "Làm lại",
+    "delete": "Xoá",
+    "arrange": "Sắp xếp",
+    "alignLeft": "Canh trái",
+    "alignCenter": "Canh giữa",
+    "alignTop": "Canh trên",
+    "alignMiddle": "Canh giữa dọc",
+    "front": "Đưa lên trước",
+    "back": "Đưa ra sau",
+    "spreadH": "Dàn ngang",
+    "spreadV": "Dàn dọc",
+    "spreadPageH": "Dàn hết chiều ngang trang",
+    "spreadPageV": "Dàn hết chiều dọc trang",
+    "hint": "Nhấn vào đường, chữ hoặc ảnh trên biểu đồ để thay đổi.",
+    "textPrompt": "Nội dung là gì?",
+    "textTitle": "Thêm chữ",
+    "imagePrompt": "Địa chỉ web của ảnh",
+    "imageTitle": "Thêm ảnh"
+  },
+  "quiz": {
+    "category": {
+      "birthDate": "Ngày sinh",
+      "birthPlace": "Nơi sinh",
+      "deathDate": "Ngày mất",
+      "deathPlace": "Nơi mất",
+      "age": "Tuổi",
+      "parents": "Cha mẹ",
+      "marriage": "Hôn nhân",
+      "children": "Con cái"
+    },
+    "ask": {
+      "birthDate": "{name} sinh khi nào?",
+      "birthPlace": "{name} sinh ở đâu?",
+      "deathDate": "{name} mất khi nào?",
+      "deathPlace": "{name} mất ở đâu?",
+      "age": "{name} mất ở tuổi nào?",
+      "father": "Cha của {name} là ai?",
+      "mother": "Mẹ của {name} là ai?",
+      "marriage": "{man} và {woman} kết hôn khi nào?",
+      "children": "{man} và {woman} có bao nhiêu con?"
+    },
+    "years": {
+      "one": "{formatted} tuổi",
+      "other": "{formatted} tuổi"
+    },
+    "childCount": {
+      "one": "{formatted} con",
+      "other": "{formatted} con"
+    },
+    "about": "Hỏi về điều gì",
+    "length": "Độ dài",
+    "questions": {
+      "one": "{formatted} câu hỏi",
+      "other": "{formatted} câu hỏi"
+    },
+    "available": {
+      "one": "{formatted} câu hỏi có thể có",
+      "other": "{formatted} câu hỏi có thể có"
+    },
+    "counting": "Đang đếm câu hỏi…",
+    "difficulty": {
+      "label": "Độ khó",
+      "easy": "Dễ",
+      "normal": "Vừa",
+      "hard": "Khó",
+      "easyHint": "Chỉ hỏi năm.",
+      "normalHint": "Hỏi ngày tháng đầy đủ.",
+      "hardHint": "Hỏi ngày tháng đầy đủ, và các tuổi sai gần với tuổi đúng."
+    },
+    "start": "Bắt đầu",
+    "stop": "Dừng",
+    "finish": "Kết thúc",
+    "position": "{current} trên {total}",
+    "score": "{score} trên {total}",
+    "last": "Lần trước: {score}",
+    "best": "Tốt nhất: {score}",
+    "result": "Đúng {score}",
+    "again": "Câu đố mới",
+    "missed": "Làm lại các câu sai",
+    "right": "Đúng",
+    "wrongShort": "Sai",
+    "wrong": "Đáp án là {answer}.",
+    "yourAnswer": "Bạn trả lời: {answer}",
+    "failed": "Không thể tạo câu hỏi từ cây này.",
+    "emptyTitle": "Chưa đủ thông tin để hỏi",
+    "emptyBody": "Hãy thêm vài người cùng cha mẹ và ngày tháng, rồi quay lại."
+  },
+  "smartFilters": {
+    "newName": "Bộ lọc thông minh mới",
+    "searchPlaceholder": "Tìm bộ lọc thông minh",
+    "emptyTitle": "Bạn chưa có bộ lọc thông minh nào",
+    "emptyHint": "Lưu các điều kiện dưới một tên rồi chọn nó ở danh sách và phần Tìm kiếm.",
+    "discardConfirm": "Các thay đổi của “{name}” chưa được lưu. Bỏ chúng?",
+    "discard": "Bỏ",
+    "deleteTitle": "Xóa bộ lọc thông minh",
+    "deleteConfirm": "Xóa “{name}”?",
+    "finds": "Tìm",
+    "rulesHeading": "Quy tắc",
+    "rules": {
+      "one": "{count} quy tắc",
+      "other": "{count} quy tắc"
+    },
+    "addRule": "Thêm quy tắc",
+    "addGroup": "Thêm nhóm",
+    "group": "Nhóm",
+    "removeGroup": "Bỏ nhóm",
+    "whose": "Chi tiết của ai",
+    "self": {
+      "Person": "Chính người đó",
+      "Family": "Chính gia đình đó"
+    },
+    "noFurther": "không đi tiếp",
+    "step": {
+      "father": "Cha",
+      "mother": "Mẹ",
+      "partner": "Vợ hoặc chồng",
+      "child": "Con",
+      "sibling": "Anh chị em",
+      "birthPlace": "Nơi sinh",
+      "deathPlace": "Nơi mất",
+      "man": "Chồng hoặc cha",
+      "woman": "Vợ hoặc mẹ"
+    },
+    "chooseDetail": "Chọn chi tiết",
+    "otherDetail": "Trường khác",
+    "otherName": "Tên trường",
+    "operator": {
+      "exists": "có",
+      "missing": "không có",
+      "equals": "là",
+      "notEquals": "không phải là",
+      "contains": "chứa",
+      "gt": "lớn hơn",
+      "lt": "nhỏ hơn"
+    },
+    "matches": "Kết quả",
+    "showMatches": "Hiện kết quả",
+    "noMatches": "Không có gì trong cây khớp các quy tắc này.",
+    "found": {
+      "one": "{total} kết quả",
+      "other": "{total} kết quả"
+    }
+  },
+  "worldHistory": {
+    "person": "Người",
+    "search": "Tìm trong lịch sử",
+    "wholeHistory": "Hiện cả sự kiện ngoài thời người này sống",
+    "subjects": "Chủ đề",
+    "range": "{start} đến {end}",
+    "showHidden": {
+      "one": "Hiện {formatted} sự kiện đã ẩn",
+      "other": "Hiện {formatted} sự kiện đã ẩn"
+    },
+    "actions": "Thêm về {title}",
+    "read": "Đọc trên Wikipedia (tiếng Anh)",
+    "hide": "Ẩn sự kiện này",
+    "emptyTitle": "Không có gì để hiển thị",
+    "emptyBody": "Không có sự kiện nào khớp với tìm kiếm và bộ lọc này.",
+    "showAll": "Hiện tất cả",
+    "kind": {
+      "Companies": "Công ty",
+      "World": "Thế giới",
+      "GreatBritain": "Vương quốc Anh",
+      "Spain": "Tây Ban Nha",
+      "Russia": "Nga",
+      "Personalities": "Nhân vật nổi tiếng",
+      "Disasters": "Thảm họa",
+      "Monuments": "Công trình",
+      "DiscoveriesColonization": "Khám phá và thuộc địa",
+      "France": "Pháp",
+      "WarsMilitaryConflicts": "Chiến tranh và xung đột",
+      "Italy": "Ý",
+      "USA": "Hoa Kỳ",
+      "Netherlands": "Hà Lan",
+      "Technology": "Công nghệ",
+      "Germany": "Đức",
+      "USAPresidents": "Tổng thống Hoa Kỳ",
+      "MormonHistory": "Lịch sử Mormon",
+      "EuropeanUnion": "Liên minh châu Âu",
+      "Medicine": "Y học",
+      "AutomobileHistory": "Ô tô",
+      "AviationHistory": "Hàng không",
+      "GermanyChancellors": "Thủ tướng Đức",
+      "GDR": "Đông Đức",
+      "AppleIncCorporateHistory": "Apple"
+    },
+    "since": "Từ {start}"
+  },
+  "webSearch": {
+    "person": "Tìm ai",
+    "site": "Tìm ở đâu",
+    "customSite": "Trang khác",
+    "address": "Địa chỉ tìm kiếm",
+    "addressHint": "Các phần này được điền tự động:",
+    "open": "Tìm trên {site}",
+    "openPerson": "Mở trang người này",
+    "privacy": "Tên và năm sinh sẽ được gửi đến trang đó.",
+    "foundTitle": "Ghi lại điều bạn tìm thấy",
+    "foundBody": "Được lưu vào người này. Ghi chú không thay đổi gì; các lựa chọn khác sẽ thay thế thông tin hiện có.",
+    "kind": "Lưu thành",
+    "saved": "Đã lưu vào {name}",
+    "saveFailed": "Không thể lưu: {message}",
+    "recent": "Tìm kiếm gần đây"
+  },
+  "imageEditor": {
+    "title": "Sửa hình",
+    "rotateLeft": "Xoay trái",
+    "rotateRight": "Xoay phải",
+    "flipHorizontal": "Lật ngang",
+    "flipVertical": "Lật dọc",
+    "brightness": "Độ sáng",
+    "contrast": "Độ tương phản",
+    "saturation": "Độ bão hoà",
+    "grayscale": "Đen trắng",
+    "crop": "Cắt",
+    "cropHint": "Kéo trên phần hình muốn giữ lại.",
+    "preview": "Xem trước hình đã sửa",
+    "failed": "Không thể mở hình này.",
+    "percent": "{value}%"
+  },
+  "favorites": {
+    "add": "Thêm trang",
+    "remove": "Bỏ {name}",
+    "emptyTitle": "Chưa có trang yêu thích",
+    "emptyBody": "Thêm những trang bạn hay mở nhất."
+  },
+  "slideshow": {
+    "title": "Trình chiếu",
+    "position": "{current} trên {total}",
+    "play": "Phát",
+    "pause": "Tạm dừng",
+    "previous": "Trước",
+    "next": "Tiếp",
+    "fullScreen": "Toàn màn hình",
+    "exitFullScreen": "Thoát toàn màn hình",
+    "settings": "Cài đặt trình chiếu",
+    "secondsEach": "Số giây cho mỗi hình",
+    "eventFilter": "Từ sự kiện loại",
+    "anyEvent": "Bất kỳ",
+    "emptyTitle": "Không có tư liệu để chiếu",
+    "emptyBody": "Hãy thêm ảnh, tài liệu hoặc bản ghi rồi phát tại đây.",
+    "filteredBody": "Không có gì khớp với cài đặt trình chiếu.",
+    "showEverything": "Hiện tất cả",
+    "openMedia": "Mở tư liệu"
+  },
+  "placeConvert": {
+    "title": "Chuyển vào trong địa điểm khác",
+    "subtitle": "“{name}” trở thành một điểm trong địa điểm bạn chọn. Mọi việc xảy ra ở đó sẽ gắn với địa điểm ấy, và “{name}” bị bỏ khỏi danh sách địa điểm.",
+    "parent": "Chuyển vào",
+    "choose": "Chọn một địa điểm",
+    "detailName": "Tên của điểm",
+    "changes": "Những gì thay đổi",
+    "scanning": "Đang kiểm tra những gì dùng địa điểm này…",
+    "unused": "Chưa có gì dùng địa điểm này.",
+    "typeCount": "{type}: {count}",
+    "convert": "Chuyển",
+    "converting": "Đang chuyển…",
+    "notFound": "Địa điểm này không còn trong cây.",
+    "failed": "Không thể chuyển địa điểm. Chưa có gì thay đổi."
+  },
+  "mapOptions": {
+    "title": "Tùy chọn bản đồ",
+    "section": {
+      "display": "Hiển thị",
+      "heat": "Bản đồ nhiệt",
+      "slideshow": "Trình chiếu",
+      "people": "Mọi người"
+    },
+    "markerMode": "Hiển thị dưới dạng",
+    "choice": {
+      "markerMode": {
+        "pins": "Điểm",
+        "heat": "Bản đồ nhiệt",
+        "pins-heat": "Điểm và bản đồ nhiệt"
+      },
+      "colorBy": {
+        "event": "Loại sự kiện",
+        "time": "Ngày",
+        "events-count": "Số sự kiện tại địa điểm",
+        "person-group": "Nhóm",
+        "uniform": "Một màu"
+      },
+      "connectionPattern": {
+        "line": "Nét đứt",
+        "arrows": "Mũi tên",
+        "arrows2": "Mũi tên dày",
+        "blobs": "Chấm tròn"
+      },
+      "connectionWidth": {
+        "small": "Mảnh",
+        "medium": "Vừa",
+        "large": "Dày"
+      },
+      "connectionColor": {
+        "white": "Trắng",
+        "orange": "Cam",
+        "green": "Xanh lá",
+        "turquoise": "Xanh ngọc",
+        "pink": "Hồng",
+        "event-date": "Theo màu sự kiện"
+      },
+      "dateColorsMode": {
+        "blue-red": "Xanh dương đến đỏ",
+        "rainbow": "Cầu vồng",
+        "turquoise-red": "Xanh ngọc đến đỏ"
+      },
+      "sunMode": {
+        "noon": "Ban ngày khắp nơi",
+        "current": "Ngày và đêm hiện tại",
+        "currentBright": "Ngày và đêm hiện tại, đêm sáng hơn"
+      },
+      "globeBackground": {
+        "space": "Tối",
+        "light": "Sáng"
+      },
+      "tileNames": {
+        "auto": "Như trên bản đồ",
+        "international": "Quốc tế",
+        "national": "Địa phương"
+      },
+      "mapType": {
+        "standard": "Tiêu chuẩn",
+        "muted": "Nhạt",
+        "satellite": "Vệ tinh",
+        "hybrid": "Vệ tinh có tên",
+        "dark": "Tối"
+      },
+      "heatGradient": {
+        "red-yellow-white": "Đỏ, vàng và trắng",
+        "blue-green-red": "Xanh dương, xanh lá và đỏ",
+        "purple-gold": "Tím và vàng kim"
+      },
+      "personGroupMode": {
+        "all": "Tất cả",
+        "bookmarked": "Người đã đánh dấu",
+        "start-family": "Gia đình của người bắt đầu"
+      },
+      "smartFilterMode": {
+        "none": "Tất cả",
+        "with-places": "Có địa điểm",
+        "missing-date": "Không có ngày",
+        "living": "Của người còn sống"
+      }
+    },
+    "colorBy": "Tô màu theo",
+    "markerSize": "Cỡ điểm",
+    "connectionLines": "Nối các sự kiện theo thứ tự ngày",
+    "animateConnections": "Tạo chuyển động cho đường nối",
+    "connectionPattern": "Kiểu đường",
+    "connectionWidth": "Độ dày đường",
+    "connectionColor": "Màu đường",
+    "dateColorsMode": "Màu cho ngày",
+    "sunMode": "Ánh sáng ban ngày",
+    "globeBackground": "Nền",
+    "tileNames": "Tên địa điểm",
+    "mapType": "Loại bản đồ",
+    "displayCurrentLocation": "Hiển thị vị trí của tôi",
+    "heatGradient": "Màu sắc",
+    "heatRadius": "Cỡ vùng nhiệt",
+    "heatOpacity": "Độ đậm",
+    "heatAmplification": "Cường độ",
+    "heatAutoRadius": "Tăng cỡ vùng nhiệt khi phóng to",
+    "fixedHeatRadius": "Cỡ cố định của vùng nhiệt",
+    "darkHeatMap": "Luôn dùng bản đồ tối",
+    "slideshowDelayMs": "Thời gian mỗi bước",
+    "slideshowYearStep": "Số năm mỗi bước",
+    "slideshowFit": "Phóng tới từng bước",
+    "slideshowSkipEmptyYears": "Bỏ qua năm không có sự kiện",
+    "slideshowExpandRange": "Giữ các năm trước trên bản đồ",
+    "slideshowStartCurrentYear": "Bắt đầu từ các năm đã chọn",
+    "personGroupMode": "Ai",
+    "smartFilterMode": "Sự kiện",
+    "pixels": "{value} px",
+    "seconds": "{value} giây"
+  },
+  "maps": {
+    "years": "Năm",
+    "yearRange": "{from}–{to}",
+    "from": "Từ",
+    "to": "Đến",
+    "allYears": "Tất cả các năm",
+    "play": "Phát",
+    "stop": "Dừng",
+    "eventType": "Loại sự kiện",
+    "statistic": "Thống kê",
+    "type": {
+      "all": "Tất cả sự kiện",
+      "birth": "Sinh",
+      "death": "Mất",
+      "marriage": "Hôn nhân",
+      "residence": "Cư trú, công việc và di chuyển",
+      "other": "Khác"
+    },
+    "eventCount": "{shown} trên {total} sự kiện",
+    "list": "Danh sách",
+    "events": "Sự kiện trên bản đồ",
+    "places": "Địa điểm trên bản đồ",
+    "noMatch": "Không có sự kiện nào khớp với các bộ lọc này.",
+    "moreRows": "Đang hiển thị {count} mục đầu. Dùng bộ lọc để xem phần còn lại.",
+    "undated": "Không có ngày",
+    "date": "Ngày",
+    "place": "Địa điểm",
+    "description": "Mô tả",
+    "openEvent": "Mở sự kiện",
+    "openPlace": "Mở địa điểm",
+    "openPerson": "Mở người",
+    "media": "Phương tiện liên quan",
+    "everyone": "Tất cả",
+    "noEvents": "Chưa có sự kiện nào có địa điểm kèm tọa độ. Thêm địa điểm cho sự kiện và tọa độ cho địa điểm để thấy chúng ở đây.",
+    "noStatistic": "Chưa ghi nhận ngày hoặc địa điểm nào cho thống kê này.",
+    "options": "Tùy chọn",
+    "person": "Người"
+  },
+  "chartSplit": {
+    "intro": "Tạo nhiều biểu đồ nhỏ hơn từ một cây lớn.",
+    "method": "Chia theo",
+    "methods": {
+      "generation": "Thế hệ",
+      "branch": "Bên cha và bên mẹ",
+      "lineage": "Một dòng con cháu",
+      "surname": "Họ",
+      "ancestor-descendant": "Tổ tiên và con cháu"
+    },
+    "person": "Người",
+    "from": "Từ (tổ tiên)",
+    "to": "Đến (con cháu)",
+    "generations": "Số thế hệ",
+    "perChart": "Số thế hệ mỗi biểu đồ",
+    "surnames": "Họ",
+    "surnamesHint": "Phân cách bằng dấu phẩy. Để trống để lấy tất cả.",
+    "prefix": "Bắt đầu mỗi tên bằng",
+    "prefixDefault": "Biểu đồ đã chia",
+    "create": "Lưu biểu đồ",
+    "preview": "Các biểu đồ sẽ được lưu",
+    "none": "Không có gì để chia với các lựa chọn này.",
+    "noLineage": "Người thứ hai không phải là con cháu của người thứ nhất.",
+    "noPeople": "Chưa có ai trong cây này.",
+    "failed": "Không thể lưu các biểu đồ.",
+    "name": {
+      "paternal": "{name}: bên cha",
+      "maternal": "{name}: bên mẹ",
+      "ancestors": "{name}: tổ tiên",
+      "descendants": "{name}: con cháu",
+      "lineage": "{from} đến {to}",
+      "surname": "Họ {name}",
+      "generations": "Thế hệ {from}–{to}",
+      "withPrefix": "{prefix}: {name}"
+    }
+  },
+  "sharedChart": {
+    "untitled": "Biểu đồ được chia sẻ",
+    "opening": "Đang mở biểu đồ…",
+    "failed": "Không thể mở liên kết này",
+    "failedHint": "Liên kết có thể chưa đầy đủ hoặc được tạo bằng phiên bản ứng dụng mới hơn. Hãy xin lại liên kết.",
+    "home": "Về trang chủ",
+    "summary": "{persons} người, {families} gia đình",
+    "viewOnly": "Chỉ xem"
   }
 }

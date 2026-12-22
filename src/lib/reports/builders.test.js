@@ -1,3 +1,5 @@
+import { loadCatalog, translate } from '../translate.js';
+import { localizeReportAst } from './localizeReport.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildChangesListReport, buildDNAReport, buildEventsList, buildGiaPhaLineageReport, buildKinshipReport, buildNarrativeReport, buildPersonEventsReport, buildStoryReport, buildTodayReport } from './builders.js';
 
@@ -160,9 +162,15 @@ describe('report builders', () => {
 
     expect(report.title).toBe('Gia phả / Family Lineage — Nguyễn Văn Gốc');
     expect(tables[0].columns).toEqual(['Đời', 'Vai trò', 'Mã nhánh', 'Họ tên', 'Sinh', 'Mất']);
-    expect(tables[0].rows).toContainEqual(['2', 'Cha', 'F', 'Nguyễn Văn Cha', '2 thg 1, 1880', '-']);
+    expect(tables[0].rows).toContainEqual(['2', 'Cha', 'F', 'Nguyễn Văn Cha', '1880-01-02', '-']);
+    // The dates are written out with the rest, in the language of the report.
+    await loadCatalog('vi');
+    const vietnamese = { locale: 'vi' };
+    const written = localizeReportAst(report, (key, params) => translate(key, params, { localization: vietnamese }), vietnamese);
+    expect(written.blocks.filter((entry) => entry.kind === 'table')[0].rows)
+      .toContainEqual(['2', 'Cha', 'F', 'Nguyễn Văn Cha', '2 thg 1, 1880', '-']);
     expect(tables[1].columns).toEqual(['Đời', 'Vai trò', 'Mã nhánh', 'Họ tên', 'Sinh', 'Mất', 'Phối ngẫu', 'Con']);
-    expect(tables[1].rows).toContainEqual(['1', 'Gốc', '1', 'Nguyễn Văn Gốc', '4 thg 3, 1910', '-', 'Lê Thị Phối', 'Nguyễn Văn Con']);
+    expect(tables[1].rows).toContainEqual(['1', 'Gốc', '1', 'Nguyễn Văn Gốc', '1910-03-04', '-', 'Lê Thị Phối', 'Nguyễn Văn Con']);
   });
 
   it('builds a grouped Today report from person and family events', async () => {

@@ -14,6 +14,7 @@ import { getActivePrivacyPolicy } from '../../appPreferences.js';
 import { isVisibleRecord, maskLivingDetails } from '../../privacy.js';
 import { block } from '../ast.js';
 import { gregorianDateText } from '../../genealogyDate.js';
+import { parseEventDate } from '../../../utils/formatDate.js';
 
 /**
  * Privacy plumbing for the global list/analysis report builders. MFT excludes
@@ -143,6 +144,17 @@ export function eventDate(event) {
   return readField(event, ['date', 'cached_dateAsDate', 'dateString'], '');
 }
 
+/** Oldest first; text that holds no date goes last. */
+export function compareReportDates(a, b) {
+  const [x, y] = [dateRank(a), dateRank(b)];
+  return x === y ? 0 : x - y;
+}
+
+function dateRank(raw) {
+  const parts = parseEventDate(gregorianDateText(raw || ''));
+  return parts?.year == null ? Infinity : parts.year * 10000 + (parts.month || 0) * 100 + (parts.day || 0);
+}
+
 export function eventDescription(event) {
   const description = readField(event, ['description', 'userDescription', 'text', 'note'], '');
   const agency = readField(event, ['agency', 'authority'], '');
@@ -171,7 +183,7 @@ export function appendTextParagraphs(report, text, fallback = '') {
     if (fallback) report.blocks.push(block.paragraph(fallback));
     return;
   }
-  for (const paragraph of paragraphs) report.blocks.push(block.paragraph(paragraph));
+  for (const paragraph of paragraphs) report.blocks.push({ ...block.paragraph(paragraph), own: true });
 }
 
 export async function storyRelationRow(db, relation, scope) {

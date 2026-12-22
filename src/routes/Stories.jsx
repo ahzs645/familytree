@@ -1,50 +1,40 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { confirmDelete } from '../lib/confirmDelete.js';
+/** Stories: a text in sections, with the pictures, sources and people it is about. */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, BookMarked, BookOpen, GripVertical, ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import { useSearchParams } from 'react-router';
-import { BookOpen } from 'lucide-react';
-import { Button } from '../components/ui/Button.jsx';
-import { EmptyState } from '../components/ui/EmptyState.jsx';
-import { generateId } from '../lib/ids.js';
-import { saveWithChangeLog } from '../lib/changeLog.js';
-import { createWithChangeLog, deleteWithChangeLog } from '../lib/recordWrite.js';
-import { readRef, writeRef } from '../lib/schema.js';
-import { personSummary } from '../models/index.js';
 import { MasterDetailList } from '../components/editors/MasterDetailList.jsx';
-import { FieldRow } from '../components/editors/FieldRow.jsx';
-import { formClasses } from '../components/ui/formClasses.js';
+import { PaneCard, PaneField, PaneGrid, PaneRow, RecordPane } from '../components/editors/RecordPane.jsx';
+import { RecordPickerSheet } from '../components/editors/RecordPicker.jsx';
+import { RelatedEntries, useRecordOptions } from '../components/editors/RelatedEntries.jsx';
+import { useRecordEditor } from '../components/editors/useRecordEditor.js';
+import { ListRowText } from '../components/lists/ListHeader.jsx';
+import { MediaPreview } from '../components/media/MediaPreview.jsx';
+import { Button } from '../components/ui/Button.jsx';
 import { DatePicker } from '../components/ui/DatePicker.jsx';
+import { DictationButton } from '../components/ui/DictationButton.jsx';
+import { Input, Textarea } from '../components/ui/Input.jsx';
+import { PopoverItem, PopoverMenu } from '../components/ui/PopoverMenu.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { useModal } from '../contexts/ModalContext.jsx';
-import { isRecordLocked } from '../lib/recordLock.js';
-import { SaveStatus } from '../components/editors/SaveStatus.jsx';
-import { RecordLockButton } from '../components/editors/RecordLockButton.jsx';
-import { useRecordEditor } from '../components/editors/useRecordEditor.js';
-import { useRecords } from '../lib/data/useRecords.js';
-import { PageTitle } from '../components/ui/PageTitle.jsx';
-import { DictationButton } from '../components/ui/DictationButton.jsx';
-import { MediaPreview } from '../components/media/MediaPreview.jsx';
-import { loadAssetsForMedia } from '../lib/mediaManagement.js';
+import { eventTypeLabel } from '../lib/catalogs.js';
+import { saveWithChangeLog } from '../lib/changeLog.js';
+import { confirmDelete } from '../lib/confirmDelete.js';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
-import { readConclusionType } from '../lib/schema.js';
+import { useRecords } from '../lib/data/useRecords.js';
+import { compareStrings } from '../lib/i18n.js';
+import { generateId } from '../lib/ids.js';
+import { compareListValues } from '../lib/listGrouping.js';
+import { loadAssetsForMedia } from '../lib/mediaManagement.js';
+import { isRecordLocked } from '../lib/recordLock.js';
+import { createWithChangeLog, deleteWithChangeLog } from '../lib/recordWrite.js';
+import { readConclusionType, readRef, writeRef } from '../lib/schema.js';
+import { formatEventDate } from '../utils/formatDate.js';
 
 const TARGET_TYPES = ['Person', 'Family', 'PersonEvent', 'FamilyEvent', 'Source', 'MediaPicture', 'MediaPDF', 'MediaURL', 'MediaAudio', 'MediaVideo'];
 const MEDIA_TYPES = ['MediaPicture', 'MediaPDF', 'MediaURL', 'MediaAudio', 'MediaVideo'];
 const STORY_FIELDS = ['title', 'subtitle', 'author', 'date', 'text'];
 
-function storyTitle(record, fallback = 'Story') {
-  return record?.fields?.title?.value || record?.fields?.name?.value || record?.recordName || fallback;
-}
-
-function targetLabel(record) {
-  if (!record) return '';
-  if (record.recordType === 'Person') return personSummary(record)?.fullName || record.recordName;
-  return record.fields?.title?.value || record.fields?.cached_familyName?.value || record.fields?.eventType?.value || record.recordName;
-}
-
-function useSortedTargets(type) {
-  const { records } = useRecords(type);
-  return useMemo(() => [...records].sort((a, b) => targetLabel(a).localeCompare(targetLabel(b))), [records]);
-}
+const storyTitle = (record) => record?.fields?.title?.value || record?.fields?.name?.value || '';
 
 export default function Stories() {
   const { t } = useTranslation();
@@ -52,7 +42,7 @@ export default function Stories() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryStoryId = searchParams.get('storyId');
   const {
-    rows: stories, loading: storiesLoading, active, activeId, setActiveId, values, setValues,
+    rows: stories, loading, active, activeId, setActiveId, values, setValues,
     dirty, saving, status, setStatus, onCreate, onSave, onToggleLock,
   } = useRecordEditor({
     recordType: 'Story',
@@ -65,19 +55,18 @@ export default function Stories() {
   const { records: relationRecords } = useRecords('StoryRelation');
   const { records: sectionRelationRecords } = useRecords('StorySectionRelation');
   const targetsByType = {
-    Person: useSortedTargets('Person'),
-    Family: useSortedTargets('Family'),
-    PersonEvent: useSortedTargets('PersonEvent'),
-    FamilyEvent: useSortedTargets('FamilyEvent'),
-    Source: useSortedTargets('Source'),
-    MediaPicture: useSortedTargets('MediaPicture'),
-    MediaPDF: useSortedTargets('MediaPDF'),
-    MediaURL: useSortedTargets('MediaURL'),
-    MediaAudio: useSortedTargets('MediaAudio'),
-    MediaVideo: useSortedTargets('MediaVideo'),
+    Person: useRecords('Person').records,
+    Family: useRecords('Family').records,
+    PersonEvent: useRecords('PersonEvent').records,
+    FamilyEvent: useRecords('FamilyEvent').records,
+    Source: useRecords('Source').records,
+    MediaPicture: useRecords('MediaPicture').records,
+    MediaPDF: useRecords('MediaPDF').records,
+    MediaURL: useRecords('MediaURL').records,
+    MediaAudio: useRecords('MediaAudio').records,
+    MediaVideo: useRecords('MediaVideo').records,
   };
-  const [targetType, setTargetType] = useState('Person');
-  const [targetId, setTargetId] = useState('');
+  const [openRequest, setOpenRequest] = useState(queryStoryId);
   const [assetsByMedia, setAssetsByMedia] = useState({});
   const [draggedSectionId, setDraggedSectionId] = useState('');
   const eventStoryApplied = useRef(false);
@@ -123,7 +112,7 @@ export default function Stories() {
         setStatus(t('stories.eventMissing'));
         return;
       }
-      const eventLabel = readConclusionType(event) || targetLabel(event) || t('stories.eventFallback');
+      const eventLabel = eventTypeLabel(readConclusionType(event), '') || t('stories.eventFallback');
       const story = {
         recordName: generateId('story'),
         recordType: 'Story',
@@ -152,6 +141,7 @@ export default function Stories() {
       await createWithChangeLog(section);
       await createWithChangeLog(relation);
       setActiveId(story.recordName);
+      setOpenRequest(story.recordName);
       const next = new URLSearchParams(searchParams);
       next.delete('eventId');
       next.delete('createFromEvent');
@@ -163,7 +153,7 @@ export default function Stories() {
   const onDelete = async () => {
     if (!active) return;
     if (isRecordLocked(active)) {
-      setStatus('Unlock this story before deleting.');
+      setStatus(t('editor.unlockBeforeDeleting'));
       return;
     }
     if (!(await confirmDelete(modal, t('stories.deleteConfirm'), { title: t('stories.deleteTitle'), okLabel: t('stories.deleteOk'), destructive: true }))) return;
@@ -175,7 +165,7 @@ export default function Stories() {
 
   const addSection = async () => {
     if (isRecordLocked(active)) {
-      setStatus('Unlock this story before editing sections.');
+      setStatus(t('stories.unlockFirst'));
       return;
     }
     if (!activeId) return;
@@ -193,7 +183,7 @@ export default function Stories() {
 
   const updateSection = async (section, patch) => {
     if (isRecordLocked(active)) {
-      setStatus('Unlock this story before editing sections.');
+      setStatus(t('stories.unlockFirst'));
       return;
     }
     const next = { ...section, fields: { ...section.fields } };
@@ -203,7 +193,7 @@ export default function Stories() {
 
   const deleteSection = async (section) => {
     if (isRecordLocked(active)) {
-      setStatus('Unlock this story before editing sections.');
+      setStatus(t('stories.unlockFirst'));
       return;
     }
     for (const relation of sectionRelations.filter((item) => readRef(item.fields?.storySection) === section.recordName)) {
@@ -251,196 +241,198 @@ export default function Stories() {
     await deleteWithChangeLog(relation.recordName, 'StorySectionRelation');
   };
 
-  const addRelation = async () => {
+  const addRelation = async (target) => {
     if (isRecordLocked(active)) {
-      setStatus('Unlock this story before editing relations.');
+      setStatus(t('stories.unlockFirst'));
       return;
     }
-    if (!activeId || !targetId) return;
+    if (!activeId || !target) return;
     await createWithChangeLog({
       recordName: generateId('str'),
       recordType: 'StoryRelation',
       fields: {
         story: writeRef(activeId, 'Story'),
-        target: writeRef(targetId, targetType),
-        targetType: { value: targetType, type: 'STRING' },
+        target: writeRef(target.recordName, target.recordType),
+        targetType: { value: target.recordType, type: 'STRING' },
       },
     });
-    setTargetId('');
   };
 
   const removeRelation = async (relation) => {
     if (isRecordLocked(active)) {
-      setStatus('Unlock this story before editing relations.');
+      setStatus(t('stories.unlockFirst'));
       return;
     }
     await deleteWithChangeLog(relation.recordName, 'StoryRelation');
   };
 
-  const emptyState = (
-    <EmptyState
-      icon={BookOpen}
-      title={t('stories.empty.title', { defaultValue: 'No stories written yet' })}
-      description={t('stories.empty.body', {
-        defaultValue: 'Dates and places say what happened; a story says what it was like — the emigration, the family business, the letter someone kept — written in sections you can hang photos and sources from and attach to the people it is about.',
-      })}
-      action={{ label: t('stories.empty.createAction', { defaultValue: 'Write a story' }), onClick: onCreate }}
-    />
-  );
+  const sorted = useMemo(() => [...stories].sort((a, b) => compareListValues(storyTitle(a), storyTitle(b), 'asc', compareStrings)), [stories]);
+  const searchText = useCallback((record) => [
+    ...STORY_FIELDS.map((name) => record.fields?.[name]?.value),
+    ...sectionRecords.filter((section) => readRef(section.fields?.story) === record.recordName).flatMap((section) => [section.fields?.title?.value, section.fields?.text?.value]),
+  ].filter(Boolean).join(' '), [sectionRecords]);
+
+  const locked = isRecordLocked(active);
+  const set = (patch) => setValues({ ...values, ...patch });
+  const newStory = { label: t('stories.empty.createAction'), icon: Plus, onClick: onCreate };
+  const setText = (text) => set({ text });
 
   const detail = active ? (
-    <div className="max-w-4xl p-3 xl:p-5">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <h2 className="min-w-0 flex-1 basis-full break-words text-base font-semibold xl:basis-auto">{storyTitle(active, t('stories.fallbackTitle'))}</h2>
-        <span className="xl:ms-auto"><SaveStatus status={status} dirty={dirty} /></span>
-        <RecordLockButton record={active} saving={saving} onToggle={onToggleLock} />
-        <button onClick={onDelete} disabled={isRecordLocked(active)} className="text-destructive-text border border-border rounded-md px-3 py-1.5 text-xs hover:bg-destructive/10 disabled:opacity-50">{t('stories.delete')}</button>
-        <Button variant="primary" size="md" onClick={onSave} disabled={saving || isRecordLocked(active) || !dirty} title="Save (⌘/Ctrl+S)">{saving ? t('stories.saving') : t('stories.save')}</Button>
-      </div>
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        <FieldRow label={t('stories.field.title')}><input value={values.title || ''} onChange={(e) => setValues({ ...values, title: e.target.value })} className={formClasses.input} /></FieldRow>
-        <FieldRow label={t('stories.field.subtitle')}><input value={values.subtitle || ''} onChange={(e) => setValues({ ...values, subtitle: e.target.value })} className={formClasses.input} /></FieldRow>
-        <FieldRow label={t('stories.field.author')}><input value={values.author || ''} onChange={(e) => setValues({ ...values, author: e.target.value })} className={formClasses.input} /></FieldRow>
-        <FieldRow label={t('stories.field.date')}>
-          <DatePicker
-            value={values.date || ''}
-            onChange={(value) => setValues({ ...values, date: value })}
-            placeholder="YYYY, YYYY-MM, or YYYY-MM-DD"
-          />
-        </FieldRow>
-      </div>
-      <FieldRow label={t('stories.field.text')}>
-        <textarea rows={10} value={values.text || ''} onChange={(e) => setValues({ ...values, text: e.target.value })} className={formClasses.textarea} />
-        <div className="mt-1.5 text-end"><DictationButton value={values.text || ''} onChange={(text) => setValues({ ...values, text })} /></div>
-      </FieldRow>
+    <RecordPane
+      title={storyTitle(active) || t('stories.untitled')}
+      record={active}
+      status={status}
+      dirty={dirty}
+      saving={saving}
+      onSave={onSave}
+      onDelete={onDelete}
+      onToggleLock={onToggleLock}
+    >
+      <fieldset disabled={locked} className="contents">
+        <PaneCard>
+          <PaneGrid>
+            <PaneField label={t('stories.field.title')}><Input dir="auto" value={values.title || ''} onChange={(event) => set({ title: event.target.value })} /></PaneField>
+            <PaneField label={t('stories.field.subtitle')}><Input dir="auto" value={values.subtitle || ''} onChange={(event) => set({ subtitle: event.target.value })} /></PaneField>
+            <PaneField label={t('stories.field.author')}><Input dir="auto" value={values.author || ''} onChange={(event) => set({ author: event.target.value })} /></PaneField>
+            <PaneField label={t('stories.field.date')}><DatePicker value={values.date || ''} onChange={(date) => set({ date })} disabled={locked} /></PaneField>
+          </PaneGrid>
+          <PaneField label={t('stories.field.text')}><Textarea dir="auto" rows={10} value={values.text || ''} onChange={(event) => setText(event.target.value)} /></PaneField>
+          <DictationButton className="self-start" value={values.text || ''} onChange={setText} />
+        </PaneCard>
 
-      <section className="mt-6 border border-border rounded-md p-3 bg-card">
-        <div className="flex items-center mb-3">
-          <h3 className="text-sm font-semibold">{t('stories.sections')} · {storySections.length}</h3>
-          <button onClick={addSection} className="ms-auto bg-secondary rounded-md px-3 py-1.5 text-xs">{t('stories.addSection')}</button>
-        </div>
-        <div className="space-y-3">
-          {storySections.map((section, sectionIndex) => {
-            const relations = sectionRelations.filter((relation) => readRef(relation.fields?.storySection) === section.recordName);
-            const attachedMedia = relations.map((relation) => mediaRecords.find((media) => media.recordName === readRef(relation.fields?.target))).filter(Boolean);
-            const attachedSources = relations.map((relation) => targetsByType.Source.find((source) => source.recordName === readRef(relation.fields?.target))).filter(Boolean);
-            return (
-            <div
+        {storySections.map((section, index) => {
+          const relations = sectionRelations.filter((relation) => readRef(relation.fields?.storySection) === section.recordName);
+          return (
+            <StorySection
               key={section.recordName}
-              draggable={!isRecordLocked(active)}
+              section={section}
+              relations={relations}
+              media={mediaRecords}
+              sources={targetsByType.Source}
+              assetsByMedia={assetsByMedia}
+              isFirst={index === 0}
+              isLast={index === storySections.length - 1}
+              locked={locked}
+              onChange={(patch) => updateSection(section, patch)}
+              onMove={(delta) => moveSection(section, delta)}
+              onDelete={() => deleteSection(section)}
+              onAttach={(record) => addSectionRelation(section, record)}
+              onDetach={removeSectionRelation}
               onDragStart={() => setDraggedSectionId(section.recordName)}
-              onDragOver={(event) => event.preventDefault()}
               onDrop={() => { reorderSections(draggedSectionId, section.recordName); setDraggedSectionId(''); }}
-              className="bg-secondary/30 rounded-md p-3"
-            >
-              <div className="mb-2 flex min-w-0 flex-wrap gap-2">
-                <span className="cursor-grab self-center text-muted-foreground" aria-hidden>⋮⋮</span>
-                <input aria-label={t('stories.sectionTitle')} value={section.fields?.title?.value || ''} onChange={(e) => updateSection(section, { title: e.target.value })} className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm" />
-                <button type="button" onClick={() => moveSection(section, -1)} disabled={sectionIndex === 0} aria-label={t('stories.moveUp')} title={t('stories.moveUp')} className="rounded border border-border px-2 text-xs disabled:opacity-40">↑</button>
-                <button type="button" onClick={() => moveSection(section, 1)} disabled={sectionIndex === storySections.length - 1} aria-label={t('stories.moveDown')} title={t('stories.moveDown')} className="rounded border border-border px-2 text-xs disabled:opacity-40">↓</button>
-                <button onClick={() => deleteSection(section)} className="text-xs text-destructive-text">{t('stories.deleteSection')}</button>
-              </div>
-              <textarea aria-label={t('stories.sectionText')} rows={4} value={section.fields?.text?.value || ''} onChange={(e) => updateSection(section, { text: e.target.value })} className="w-full bg-background border border-border rounded-md px-2 py-1.5 text-sm" />
-              <div className="mt-1.5 text-end"><DictationButton value={section.fields?.text?.value || ''} onChange={(text) => updateSection(section, { text })} /></div>
+            />
+          );
+        })}
+        <Button size="md" className="self-start" onClick={addSection}><Plus size={16} aria-hidden="true" />{t('stories.addSection')}</Button>
 
-              {attachedMedia.length > 0 && (
-                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {attachedMedia.map((media) => {
-                    const relation = relations.find((item) => readRef(item.fields?.target) === media.recordName);
-                    return (
-                      <div key={media.recordName} className="rounded-md border border-border bg-background p-2">
-                        <MediaPreview record={media} assets={assetsByMedia[media.recordName] || []} />
-                        <div className="mt-1 flex items-center gap-2 text-xs"><span className="min-w-0 flex-1 truncate">{targetLabel(media)}</span><button type="button" onClick={() => removeSectionRelation(relation)} className="text-destructive-text">{t('stories.removeAttachment')}</button></div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-              {attachedSources.length > 0 && (
-                <ul className="mt-3 space-y-1 text-xs">
-                  {attachedSources.map((source) => {
-                    const relation = relations.find((item) => readRef(item.fields?.target) === source.recordName);
-                    return <li key={source.recordName} className="flex items-center gap-2 rounded border border-border bg-background px-2 py-1.5"><span className="min-w-0 flex-1 truncate">{targetLabel(source)}</span><button type="button" onClick={() => removeSectionRelation(relation)} className="text-destructive-text">{t('stories.removeSource')}</button></li>;
-                  })}
-                </ul>
-              )}
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <label className="grid gap-1 text-xs text-muted-foreground">{t('stories.attachMedia')}
-                  <select defaultValue="" onChange={(event) => { const media = mediaRecords.find((item) => item.recordName === event.target.value); if (media) addSectionRelation(section, media); event.target.value = ''; }} className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-sm">
-                    <option value="">{t('stories.selectMedia')}</option>
-                    {mediaRecords.map((media) => <option key={media.recordName} value={media.recordName}>{targetLabel(media)}</option>)}
-                  </select>
-                </label>
-                <label className="grid gap-1 text-xs text-muted-foreground">{t('stories.attachSource')}
-                  <select defaultValue="" onChange={(event) => { const source = targetsByType.Source.find((item) => item.recordName === event.target.value); if (source) addSectionRelation(section, source); event.target.value = ''; }} className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-sm">
-                    <option value="">{t('stories.selectSource')}</option>
-                    {targetsByType.Source.map((source) => <option key={source.recordName} value={source.recordName}>{targetLabel(source)}</option>)}
-                  </select>
-                </label>
-              </div>
-            </div>
-            );
-          })}
-          {storySections.length === 0 && <div className="text-sm text-muted-foreground">{t('stories.noSections')}</div>}
-        </div>
-      </section>
+        <PaneCard title={t('stories.about')}>
+          <RelatedEntries relations={storyRelations} types={TARGET_TYPES} recordsByType={targetsByType} onAdd={addRelation} onRemove={removeRelation} disabled={locked} />
+        </PaneCard>
+      </fieldset>
+    </RecordPane>
+  ) : null;
 
-      <section className="mt-6 border border-border rounded-md p-3 bg-card">
-        <h3 className="text-sm font-semibold mb-3">{t('stories.relatedEntries')} · {storyRelations.length}</h3>
-        <div className="space-y-2 mb-3">
-          {storyRelations.map((rel) => {
-            const type = rel.fields?.targetType?.value || '';
-            const id = readRef(rel.fields?.target);
-            const target = (targetsByType[type] || []).find((r) => r.recordName === id);
-            return (
-              <div key={rel.recordName} className="flex items-center gap-2 bg-secondary/40 rounded-md p-2">
-                <span className="text-xs text-muted-foreground w-24">{type || t('stories.recordType')}</span>
-                <span className="text-sm flex-1 truncate">{targetLabel(target) || id}</span>
-                <button onClick={() => removeRelation(rel)} className="text-xs text-destructive-text">{t('stories.removeRelation')}</button>
-              </div>
-            );
-          })}
-          {storyRelations.length === 0 && <div className="text-sm text-muted-foreground">{t('stories.noRelatedEntries')}</div>}
-        </div>
-        <div className="grid grid-cols-1 gap-2 xl:grid-cols-[140px_minmax(0,1fr)_auto]">
-          <select value={targetType} onChange={(e) => { setTargetType(e.target.value); setTargetId(''); }} className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-sm">
-            {TARGET_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
-          </select>
-          <select value={targetId} onChange={(e) => setTargetId(e.target.value)} className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-sm">
-            <option value="">{t('stories.selectTarget')}</option>
-            {(targetsByType[targetType] || []).map((target) => <option key={target.recordName} value={target.recordName}>{targetLabel(target)}</option>)}
-          </select>
-          <button onClick={addRelation} className="bg-secondary rounded-md px-3 py-1.5 text-xs">{t('stories.addRelation')}</button>
-        </div>
-      </section>
-    </div>
-  ) : emptyState;
+  if (loading && !stories.length) return <p className="p-10 text-sm text-muted-foreground">{t('common.loading')}</p>;
 
   return (
-    <div className="flex flex-col h-full">
-      <header className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-border bg-card">
-        <PageTitle className="text-base font-semibold">{t('stories.title')}</PageTitle>
-        <span className="text-xs text-muted-foreground">{stories.length}</span>
-        <Button variant="primary" size="sm" onClick={onCreate} className="ms-auto">{t('stories.newButton')}</Button>
-      </header>
-      <div className="flex-1 min-h-0">
-        {/* Nothing to search or pick from yet: give the whole region to the
-            empty state instead of hiding it behind an empty list pane. */}
-        {!storiesLoading && stories.length === 0 ? emptyState : (
-          <MasterDetailList
-            items={stories}
-            activeId={activeId}
-            onPick={setActiveId}
-            renderRow={(s) => <div className="text-sm">{storyTitle(s, t('stories.fallbackTitle'))}</div>}
-            placeholder={t('stories.searchPlaceholder')}
-            detail={detail}
-            // An empty list with stories behind it means the search box is
-            // hiding them, which is a different problem from having none.
-            emptyTitle={stories.length === 0 ? t('stories.emptyTitle') : t('stories.empty.filteredTitle', { defaultValue: 'No stories match' })}
-            emptyHint={stories.length === 0 ? t('stories.emptyHint') : t('stories.empty.filteredHint', { defaultValue: 'Clear the search box to see all your stories.' })}
-          />
-        )}
-      </div>
+    <MasterDetailList
+      title={t('stories.title')}
+      items={sorted}
+      total={stories.length}
+      activeId={activeId}
+      onPick={setActiveId}
+      openRequest={openRequest}
+      renderRow={(record) => (
+        <ListRowText
+          title={storyTitle(record) || t('stories.untitled')}
+          meta={[record.fields?.subtitle?.value, record.fields?.author?.value, formatEventDate(record.fields?.date?.value)].filter(Boolean)}
+        />
+      )}
+      searchText={searchText}
+      placeholder={t('stories.searchPlaceholder')}
+      exportColumns={STORY_FIELDS.map((name) => ({ key: name, label: t(`stories.field.${name}`), exportValue: (record) => record.fields?.[name]?.value || '' }))}
+      exportName="stories"
+      primaryAction={newStory}
+      emptyIcon={BookOpen}
+      emptyTitle={t('stories.emptyTitle')}
+      emptyHint={t('stories.empty.body')}
+      emptyAction={newStory}
+      detail={detail}
+    />
+  );
+}
+
+/** One section of a story: its text, and the pictures and sources that go with it. */
+function StorySection({
+  section, relations, media, sources, assetsByMedia, isFirst, isLast, locked,
+  onChange, onMove, onDelete, onAttach, onDetach, onDragStart, onDrop,
+}) {
+  const { t } = useTranslation();
+  const stored = { title: section.fields?.title?.value || '', text: section.fields?.text?.value || '' };
+  // Typed here, saved on leaving the field: one change in the log, not one per letter.
+  const [draft, setDraft] = useState(stored);
+  const [picking, setPicking] = useState('');
+  useEffect(() => { setDraft({ title: stored.title, text: stored.text }); }, [stored.title, stored.text]);
+  const save = (name) => { if (draft[name] !== stored[name]) onChange({ [name]: draft[name] }); };
+
+  const relationFor = new Map(relations.map((relation) => [readRef(relation.fields?.target), relation]));
+  const mediaOptions = useRecordOptions(media);
+  const sourceOptions = useRecordOptions(sources);
+  const attachedMedia = mediaOptions.filter((option) => relationFor.has(option.value));
+  const attachedSources = sourceOptions.filter((option) => relationFor.has(option.value));
+  const available = (picking === 'media' ? mediaOptions : sourceOptions).filter((option) => !relationFor.has(option.value));
+  const detachButton = (option) => (
+    <Button size="icon" variant="ghost" className="h-10 w-10 shrink-0" disabled={locked} onClick={() => onDetach(relationFor.get(option.value))} aria-label={t('related.unlinkNamed', { name: option.label })} title={t('common.remove')}>
+      <X size={16} aria-hidden="true" />
+    </Button>
+  );
+
+  return (
+    <div onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
+      <PaneCard>
+        <div className="flex items-center gap-2">
+          <span draggable={!locked} onDragStart={onDragStart} title={t('stories.dragSection')} className="hidden cursor-grab text-muted-foreground fine:block"><GripVertical size={16} aria-hidden="true" /></span>
+          <Input dir="auto" aria-label={t('stories.sectionTitle')} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} onBlur={() => save('title')} />
+          <PopoverMenu label={t('lists.more')} size="md">
+            {({ close }) => (
+              <>
+                <PopoverItem icon={ArrowUp} disabled={locked || isFirst} onClick={() => { close(); onMove(-1); }}>{t('stories.moveUp')}</PopoverItem>
+                <PopoverItem icon={ArrowDown} disabled={locked || isLast} onClick={() => { close(); onMove(1); }}>{t('stories.moveDown')}</PopoverItem>
+                <PopoverItem icon={Trash2} destructive disabled={locked} onClick={() => { close(); onDelete(); }}>{t('stories.deleteSection')}</PopoverItem>
+              </>
+            )}
+          </PopoverMenu>
+        </div>
+        <Textarea dir="auto" rows={5} aria-label={t('stories.sectionText')} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} onBlur={() => save('text')} />
+        {attachedMedia.length ? (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {attachedMedia.map((option) => (
+              <li key={option.value} className="min-w-0">
+                <MediaPreview record={option.record} assets={assetsByMedia[option.value] || []} />
+                <div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-sm"><bdi>{option.label}</bdi></span>{detachButton(option)}</div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {attachedSources.length ? (
+          <ul className="flex flex-col">
+            {attachedSources.map((option) => <PaneRow key={option.value} title={option.label} meta={[t('glossary.source')]} actions={detachButton(option)} />)}
+          </ul>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button size="md" disabled={locked || !media.length} onClick={() => setPicking('media')}><ImagePlus size={16} aria-hidden="true" />{t('stories.attachMedia')}</Button>
+          <Button size="md" disabled={locked || !sources.length} onClick={() => setPicking('source')}><BookMarked size={16} aria-hidden="true" />{t('stories.attachSource')}</Button>
+          <DictationButton className="h-10" value={draft.text} onChange={(text) => { setDraft({ ...draft, text }); onChange({ text }); }} />
+        </div>
+      </PaneCard>
+      {picking ? (
+        <RecordPickerSheet
+          title={t(picking === 'media' ? 'stories.attachMedia' : 'stories.attachSource')}
+          options={available}
+          onPick={(id) => onAttach(available.find((option) => option.value === id).record)}
+          onClose={() => setPicking('')}
+        />
+      ) : null}
     </div>
   );
 }

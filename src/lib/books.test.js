@@ -36,8 +36,8 @@ describe('book compilation', () => {
       kind: 'list',
       items: ['Author: A. Historian', 'Date: 2026', 'Publisher: Family Archive'],
     });
-    expect(report.blocks).toContainEqual({ kind: 'title', text: 'Table of Contents', level: 2 });
-    expect(report.blocks).toContainEqual({ kind: 'list', items: ['1. Family Book', '3. Chapter One'] });
+    expect(report.blocks).toContainEqual({ kind: 'title', text: 'Table of contents', level: 2 });
+    expect(report.blocks).toContainEqual({ kind: 'list', items: ['1. Family Book', '2. Chapter One'] });
   });
 
   it('supports compact table of contents output', async () => {
@@ -50,7 +50,7 @@ describe('book compilation', () => {
       ],
     });
 
-    expect(report.blocks).toContainEqual({ kind: 'paragraph', text: '1. One · 3. Two' });
+    expect(report.blocks).toContainEqual({ kind: 'paragraph', text: '1. One · 2. Two' });
   });
 
   it('compiles chapter sections with numbering and notes', async () => {

@@ -9,6 +9,11 @@ registerCatalog('ar', ar);
 registerCatalog('vi', vi);
 
 if (typeof window !== 'undefined') {
+  // The default second is too short for a page that loads a tree while the
+  // rest of the suite is using every core.
+  const { configure } = await import('@testing-library/react');
+  configure({ asyncUtilTimeout: 5000 });
+
   // Components left mounted by a file's last test outlive jsdom, and their
   // pending timers then fail the whole run on "window is not defined".
   afterAll(async () => {

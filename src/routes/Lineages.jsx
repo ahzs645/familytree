@@ -139,9 +139,9 @@ export default function Lineages() {
   return (
     <MasterDetailList
       title={t('nav.lineages')}
-      items={definitions}
+      items={activeId === 'new' ? [{ ...form, id: 'new', name: form.name || t('lineages.new') }, ...definitions] : definitions}
       activeId={activeId}
-      onPick={(id) => open(definitions.find((item) => item.id === id))}
+      onPick={(id) => { if (id !== 'new') open(definitions.find((item) => item.id === id)); }}
       openRequest={activeId === 'new' ? 'new' : null}
       searchText={(item) => `${item.name} ${item.description || ''} ${personName(item.rootPersonId)}`}
       placeholder={t('lineages.search')}

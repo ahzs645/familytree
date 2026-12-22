@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { useEditorMode } from '../editors/EditorMode.jsx';
+import { useEditorMode } from '../editors/useEditorMode.js';
 
 /** Any of these in the query opens the form: `?new=1`, `?edit=<section>`, `?addRelative=<kind>`… */
 const EDIT_PARAMS = ['new', 'edit', 'section', 'addRelative', 'linkFailed'];

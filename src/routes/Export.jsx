@@ -5,7 +5,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { Contact, Download, Link2, Undo2 } from 'lucide-react';
-import { downloadGedcom, downloadGedZip } from '../lib/gedcomExport.js';
+import { DEFAULT_GEDCOM_VERSION, GEDCOM_VERSIONS, downloadGedcom, downloadGedZip } from '../lib/gedcomExport.js';
 import { downloadGraphvizDot } from '../lib/graphvizExport.js';
 import { downloadBackup, downloadMFTPackage } from '../lib/backup.js';
 import { listUndoableMerges, undoMerge } from '../lib/mergeImport.js';
@@ -20,17 +20,23 @@ import { useModal } from '../contexts/ModalContext.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { ContactImportSheet } from '../components/ContactImportSheet.jsx';
 import { ImportDropZone } from '../components/ImportDropZone.jsx';
+import { useFileLock } from '../components/useFileLock.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { SegmentedButtons } from '../components/ui/SegmentedButtons.jsx';
 import { Select } from '../components/ui/Select.jsx';
 
-/** `privacy`: whether the format can leave out or shorten living people. */
+/**
+ * `privacy`: whether the format can leave out or shorten living people.
+ * `lock`: whether it can be imported again, and so locked with a password.
+ * `leavesOut`: for GEDCOM, what stays behind (see exportPage.gedcom.leavesOut).
+ */
 const FORMATS = [
-  { id: 'ged', privacy: true, download: downloadGedcom },
-  { id: 'gdz', privacy: true, download: downloadGedZip },
-  { id: 'mftpkg', privacy: false, download: downloadMFTPackage },
-  { id: 'json', privacy: false, download: downloadBackup },
-  { id: 'dot', privacy: false, download: downloadGraphvizDot },
+  { id: 'ged', privacy: true, lock: true, download: downloadGedcom, leavesOut: ['pictures', 'app', 'places', 'sources'] },
+  { id: 'gdz', privacy: true, lock: true, download: downloadGedZip, leavesOut: ['app', 'places', 'sources'] },
+  { id: 'mftpkg', privacy: false, lock: true, download: downloadMFTPackage },
+  { id: 'json', privacy: false, lock: true, download: downloadBackup },
+  { id: 'dot', privacy: false, lock: false, download: downloadGraphvizDot },
 ];
 
 const LIVING = {
@@ -68,11 +74,13 @@ export default function Export() {
   const { recordName: activePersonId } = useActivePerson();
   const [searchParams] = useSearchParams();
   const [format, setFormat] = useState('ged');
+  const [version, setVersion] = useState(DEFAULT_GEDCOM_VERSION);
   const [living, setLiving] = useState(() => {
     const policy = getActivePrivacyPolicy();
     if (!policy.hideLivingPersons) return 'all';
     return policy.hideLivingDetailsOnly ? 'mask' : 'omit';
   });
+  const lock = useFileLock();
   const [busy, setBusy] = useState(false);
   const [persons, setPersons] = useState([]);
   const [contacts, setContacts] = useState(null);
@@ -101,10 +109,16 @@ export default function Export() {
   };
 
   const chosen = FORMATS.find((item) => item.id === format);
-  const onExport = () => run(async () => {
-    await chosen.download(chosen.privacy ? LIVING[living] : undefined);
-    modal.toast(t('exportPage.downloaded'), { kind: 'success' });
-  }, 'exportPage.failed');
+  const onExport = () => {
+    if (chosen.lock && !lock.check()) return;
+    run(async () => {
+      await chosen.download({
+        ...(chosen.privacy ? { ...LIVING[living], version } : {}),
+        ...(chosen.lock ? { password: lock.password } : {}),
+      });
+      modal.toast(t('exportPage.downloaded'), { kind: 'success' });
+    }, 'exportPage.failed');
+  };
 
   const reviewContacts = (read) => run(async () => {
     const entries = await read();
@@ -230,6 +244,25 @@ export default function Export() {
                   ))}
                 </div>
               </fieldset>
+              {chosen.leavesOut ? (
+                <div className="mt-4">
+                  <span className="mb-1 block text-sm">{t('exportPage.gedcom.version')}</span>
+                  <SegmentedButtons
+                    value={version}
+                    onChange={setVersion}
+                    ariaLabel={t('exportPage.gedcom.version')}
+                    options={GEDCOM_VERSIONS.map((id) => ({ value: id, label: id }))}
+                  />
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t(version === '7.0' ? 'exportPage.gedcom.v70' : 'exportPage.gedcom.v551')}
+                  </p>
+                  <h3 className="mt-3 text-sm font-medium">{t('exportPage.gedcom.leavesOut.title')}</h3>
+                  <ul className="mt-1 list-disc space-y-0.5 ps-5 text-sm text-muted-foreground">
+                    {chosen.leavesOut.map((id) => <li key={id}>{t(`exportPage.gedcom.leavesOut.${id}`)}</li>)}
+                  </ul>
+                  <p className="mt-2 text-sm text-muted-foreground">{t('exportPage.gedcom.leavesOut.extras')}</p>
+                </div>
+              ) : null}
               {chosen.privacy ? (
                 <label className="mt-4 block">
                   <span className="mb-1 block text-sm">{t('exportPage.living.label')}</span>
@@ -243,6 +276,7 @@ export default function Export() {
               ) : (
                 <p className="mt-4 text-sm text-muted-foreground">{t('exportPage.living.everyone')}</p>
               )}
+              {chosen.lock ? lock.field : null}
               <Button variant="primary" size="md" className="mt-4 max-sm:w-full" onClick={onExport} disabled={busy || !hasData}>
                 <Download size={16} aria-hidden="true" />
                 {t('exportPage.download')}

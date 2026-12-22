@@ -1,4 +1,5 @@
 import { getAppDataClient } from './data/AppDataClient.js';
+import { familyReader } from './data/familyReader.js';
 import { refToRecordName } from './recordRef.js';
 import { refType } from './schema.js';
 import { buildDeletionLogEntries } from './changeLog.js';
@@ -7,43 +8,41 @@ import { buildDeletionLogEntries } from './changeLog.js';
  * Collect the recordNames of every ancestor of `personId` up to the given
  * generation depth. Used by the subtree wizard's "Add Ancestors" button.
  */
-export async function collectAncestorIds(personId, maxDepth = 5) {
-  const db = getAppDataClient().records;
-  const result = new Set();
-  async function walk(id, depth) {
-    if (!id || depth > maxDepth || result.has(id)) return;
-    result.add(id);
-    const parents = await db.personsParents(id);
-    for (const fam of parents) {
-      if (fam.man?.recordName) await walk(fam.man.recordName, depth + 1);
-      if (fam.woman?.recordName) await walk(fam.woman.recordName, depth + 1);
-    }
-  }
-  await walk(personId, 0);
-  result.delete(personId);
-  return [...result];
+export function collectAncestorIds(personId, maxDepth = 5) {
+  return collectRelativeIds(personId, maxDepth, async (db, id) => (
+    (await db.personsParents(id)).flatMap((family) => [family.man, family.woman])
+  ));
 }
 
 /**
  * Collect the recordNames of every descendant of `personId` up to the given
  * generation depth. Used by the subtree wizard's "Add Descendants" button.
  */
-export async function collectDescendantIds(personId, maxDepth = 5) {
-  const db = getAppDataClient().records;
-  const result = new Set();
-  async function walk(id, depth) {
-    if (!id || depth > maxDepth || result.has(id)) return;
-    result.add(id);
-    const families = await db.childrenInformation(id);
-    for (const fam of families) {
-      for (const child of fam.children) {
-        await walk(child.recordName, depth + 1);
+export function collectDescendantIds(personId, maxDepth = 5) {
+  return collectRelativeIds(personId, maxDepth, async (db, id) => (
+    (await db.childrenInformation(id)).flatMap((family) => family.children)
+  ));
+}
+
+// One generation at a time, so that someone reached by a long and a short
+// line (cousins who married) counts from the short one.
+async function collectRelativeIds(personId, maxDepth, relativesOf) {
+  const db = familyReader(getAppDataClient().records);
+  const found = new Set([personId]);
+  let generation = personId ? [personId] : [];
+  for (let depth = 0; depth < maxDepth && generation.length; depth += 1) {
+    const next = [];
+    for (const id of generation) {
+      for (const relative of await relativesOf(db, id)) {
+        if (!relative?.recordName || found.has(relative.recordName)) continue;
+        found.add(relative.recordName);
+        next.push(relative.recordName);
       }
     }
+    generation = next;
   }
-  await walk(personId, 0);
-  result.delete(personId);
-  return [...result];
+  found.delete(personId);
+  return [...found];
 }
 
 /** Records that belong to one person and go wherever that person goes. */

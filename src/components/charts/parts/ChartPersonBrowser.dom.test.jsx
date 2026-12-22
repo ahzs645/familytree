@@ -7,17 +7,14 @@ import { ChartPersonBrowser } from './ChartPersonBrowser.jsx';
 vi.mock('../../../contexts/LocalizationContext.jsx', () => ({
   useTranslation: () => ({
     t: (key, params = {}) => ({
-      'charts.allPersons': 'All Persons',
-      'charts.smartFilters': 'Smart Filters',
       'charts.find': 'Find',
-      'charts.browsePeopleHint': 'Select a person to inspect them.',
       'charts.groupBy': 'Group by',
       'charts.lastName': 'Last Name',
       'editor.person.field.firstName': 'First Name',
       'charts.birthYear': 'Birth Year',
-      'charts.birthUnknown': 'Birth unknown',
       'charts.personCount': `${params.count || 0} persons`,
     })[key] || key,
+    localization: { locale: 'en', direction: 'ltr' },
   }),
 }));
 
@@ -36,13 +33,13 @@ describe('ChartPersonBrowser', () => {
         group="lastName"
         onGroupChange={() => {}}
         onPick={onPick}
-        onAllPersons={() => {}}
-        onSmartFilters={() => {}}
+        onlyBookmarked={false}
+        onOnlyBookmarkedChange={() => {}}
+        onClose={() => {}}
       />
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Ada Example/ }));
     expect(onPick).toHaveBeenCalledWith(person);
-    expect(screen.getByText('Select a person to inspect them.')).toBeTruthy();
   });
 });

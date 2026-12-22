@@ -2,7 +2,7 @@
  * Fit-to-content math for the Heritage Tree canvas.
  *
  * The canvas is a plain absolutely-positioned layer whose origin sits at the
- * canvas area's top-left (`#canvas { top: var(--ht-header-h); left: 0 }`) and
+ * canvas area's top-left (`#canvas { top: 0; left: 0 }`) and
  * which is moved with `translate(tx, ty) scale(scale)`. These helpers work in
  * that space: give them the person boxes and the size of the visible area
  * BELOW the toolbar and they return the view that frames the whole tree.

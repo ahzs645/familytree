@@ -5,15 +5,15 @@
  * string the chart renderer can drop straight into `background:`.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Panel } from '../ui/Panel.jsx';
+import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { formatInteger } from '../../lib/i18n.js';
 import { Button } from '../ui/Button.jsx';
+import { Input } from '../ui/Input.jsx';
+import { Select } from '../ui/Select.jsx';
+import { Sheet } from '../ui/Sheet.jsx';
+import { RangeField, TextOption } from './parts/FormFields.jsx';
 
-const BG_TYPES = [
-  { id: 'none', label: 'None' },
-  { id: 'color', label: 'Solid color' },
-  { id: 'gradient', label: 'Gradient' },
-  { id: 'image', label: 'Image' },
-];
+const BG_TYPES = ['none', 'color', 'gradient', 'image'];
 
 function parseBackgroundSpec(value) {
   if (!value) return { type: 'none' };
@@ -53,6 +53,7 @@ function serializeBackgroundSpec(spec) {
 }
 
 export function ChartBackgroundSheet({ open, value, onApply, onClose }) {
+  const { t, localization } = useTranslation();
   const initial = useMemo(() => parseBackgroundSpec(value), [value]);
   const [spec, setSpec] = useState(initial);
   useEffect(() => { if (open) setSpec(initial); }, [open, initial]);
@@ -68,88 +69,47 @@ export function ChartBackgroundSheet({ open, value, onApply, onClose }) {
     reader.readAsDataURL(file);
   };
 
+  const colorField = (key, label, fallback) => (
+    <label className="flex items-center gap-3 text-sm">
+      <span className="w-24 shrink-0">{label}</span>
+      <input type="color" aria-label={label} value={asHex(spec[key]) || fallback} onChange={(event) => update({ [key]: event.target.value })} className="h-9 w-12 shrink-0 cursor-pointer rounded-md border border-input bg-transparent p-0.5" />
+      <Input dir="ltr" aria-label={label} value={spec[key] || ''} onChange={(event) => update({ [key]: event.target.value })} className="min-w-0 flex-1" />
+    </label>
+  );
+
   return (
-    <Panel title="Edit Background" onClose={onClose} closeLabel="Cancel" maxWidth="max-w-md">
-        <div className="p-5 space-y-4 text-sm">
-          <div className="flex gap-1">
-            {BG_TYPES.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => update({ type: t.id })}
-                className={`flex-1 text-xs rounded-md border px-2 py-1.5 ${spec.type === t.id ? 'border-primary bg-accent' : 'border-border bg-secondary'}`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          {spec.type === 'color' && (
-            <label className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground w-20">Color</span>
-              <input type="color" value={asHex(spec.color) || '#ffffff'} onChange={(e) => update({ color: e.target.value })} />
-              <input
-                type="text"
-                value={spec.color || ''}
-                onChange={(e) => update({ color: e.target.value })}
-                placeholder="#rrggbb or any CSS color"
-                className="flex-1 bg-background border border-border rounded-md px-2 py-1 text-xs"
-              />
-            </label>
-          )}
-
-          {spec.type === 'gradient' && (
-            <div className="space-y-2">
-              <label className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground w-20">Start</span>
-                <input type="color" value={asHex(spec.colorStart) || '#ffffff'} onChange={(e) => update({ colorStart: e.target.value })} />
-                <input type="text" value={spec.colorStart || ''} onChange={(e) => update({ colorStart: e.target.value })} className="flex-1 bg-background border border-border rounded-md px-2 py-1 text-xs" />
-              </label>
-              <label className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground w-20">End</span>
-                <input type="color" value={asHex(spec.colorEnd) || '#cccccc'} onChange={(e) => update({ colorEnd: e.target.value })} />
-                <input type="text" value={spec.colorEnd || ''} onChange={(e) => update({ colorEnd: e.target.value })} className="flex-1 bg-background border border-border rounded-md px-2 py-1 text-xs" />
-              </label>
-              <label className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground w-20">Angle</span>
-                <input type="range" min={0} max={360} value={Number(spec.angle) || 0} onChange={(e) => update({ angle: Number(e.target.value) })} className="flex-1" />
-                <span className="text-xs text-muted-foreground w-12 text-end tabular-nums">{Number(spec.angle) || 0}°</span>
-              </label>
-            </div>
-          )}
-
-          {spec.type === 'image' && (
-            <div className="space-y-2">
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => onImageFile(e.target.files?.[0])}
-                className="text-xs"
-              />
-              <input
-                type="text"
-                value={spec.image || ''}
-                onChange={(e) => update({ image: e.target.value })}
-                placeholder="https:// or data: URL"
-                className="w-full bg-background border border-border rounded-md px-2 py-1 text-xs"
-              />
-            </div>
-          )}
-
-          <div className="rounded-md border border-border h-24 overflow-hidden" style={{ background: preview || 'transparent' }}>
-            {!preview && (
-              <div className="h-full w-full flex items-center justify-center text-xs text-muted-foreground">
-                No background
-              </div>
-            )}
-          </div>
-        </div>
-        <footer className="px-5 py-3 border-t border-border flex gap-2 justify-end">
-          <button onClick={() => onApply('')} className="text-sm bg-secondary rounded-md px-3 py-1.5">Clear</button>
-          <Button variant="primary" size="md" onClick={() => onApply(serializeBackgroundSpec(spec))}>
-            Apply
-          </Button>
-        </footer>
-    </Panel>
+    <Sheet
+      title={t('chartPage.background')}
+      maxWidth="max-w-md"
+      footer={(
+        <>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="primary" onClick={() => onApply(serializeBackgroundSpec(spec))}>{t('common.apply')}</Button>
+        </>
+      )}
+    >
+      <Select value={spec.type} onChange={(type) => update({ type })} options={BG_TYPES.map((id) => ({ value: id, label: t(`chartPage.bg.${id}`) }))} ariaLabel={t('chartPage.background')} />
+      {spec.type === 'color' ? colorField('color', t('chartPage.bg.color'), '#ffffff') : null}
+      {spec.type === 'gradient' ? (
+        <>
+          {colorField('colorStart', t('chartPage.colorStart'), '#ffffff')}
+          {colorField('colorEnd', t('chartPage.colorEnd'), '#cccccc')}
+          <RangeField label={t('chartPage.angle')} min={0} max={360} value={Number(spec.angle) || 0} format={(value) => t('treeOptions.degrees', { value: formatInteger(value, localization) })} onChange={(angle) => update({ angle })} />
+        </>
+      ) : null}
+      {spec.type === 'image' ? (
+        <>
+          <label className="flex flex-col gap-1.5 text-sm">
+            {t('chartPage.imageFile')}
+            <input type="file" accept="image/*" onChange={(event) => onImageFile(event.target.files?.[0])} className="text-xs" />
+          </label>
+          <TextOption label={t('chartPage.imageUrl')} dir="ltr" value={spec.image || ''} onChange={(image) => update({ image })} />
+        </>
+      ) : null}
+      <div className="flex h-24 items-center justify-center overflow-hidden rounded-lg bg-muted text-xs text-muted-foreground" style={preview ? { background: preview } : undefined}>
+        {preview ? null : t('chartPage.noBackground')}
+      </div>
+    </Sheet>
   );
 }
 

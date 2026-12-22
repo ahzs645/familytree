@@ -25,7 +25,8 @@ export function sosaRelation(number) {
   if (n === 1) return 'Self';
   const steps = sosaBranchPath(n);
   const parentChain = steps.map((step) => (step === 'F' ? 'Father' : 'Mother'));
-  return parentChain.reverse().join("'s ");
+  // The path runs from the person outwards: 5 is the father's mother.
+  return parentChain.join("'s ");
 }
 
 export function sosaBranchPath(number) {

@@ -46,7 +46,10 @@ export async function buildGiaPhaLineageReport(recordName, generations = 5) {
 
   const report = emptyReport(`Gia phả / Family Lineage — ${nameOf(root)}`);
   report.blocks.push(block.title(report.title, 1));
-  report.blocks.push(block.paragraph(`Trưởng hệ / Lineage subject: ${lineagePersonLine(root)}`));
+  report.blocks.push(block.sentence(
+    `Trưởng hệ / Lineage subject: ${lineagePersonLine(root)}`,
+    { id: 'life', name: nameOf(root), birth: root.birthDate, death: root.deathDate },
+  ));
 
   const ancestorRows = [];
   function visitAncestor(node, generation, path) {
@@ -56,8 +59,8 @@ export async function buildGiaPhaLineageReport(recordName, generations = 5) {
       vietnameseAncestorRole(generation, path),
       path || 'Gốc',
       nameOf(node.person),
-      formatVietnameseDate(node.person.birthDate),
-      formatVietnameseDate(node.person.deathDate),
+      node.person.birthDate || '',
+      node.person.deathDate || '',
     ]);
     visitAncestor(node.father, generation + 1, `${path}F`);
     visitAncestor(node.mother, generation + 1, `${path}M`);
@@ -81,8 +84,8 @@ export async function buildGiaPhaLineageReport(recordName, generations = 5) {
       generation === 0 ? 'Gốc' : `${generation} đời sau`,
       lineageCode,
       nameOf(node.person),
-      formatVietnameseDate(node.person.birthDate),
-      formatVietnameseDate(node.person.deathDate),
+      node.person.birthDate || '',
+      node.person.deathDate || '',
       spouses.join('; '),
       children.join('; '),
     ]);

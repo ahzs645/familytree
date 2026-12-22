@@ -45,6 +45,8 @@ function membershipRecord(groupId, personRecordName) {
 
 export default function PersonGroups() {
   const { t } = useTranslation();
+  // The first record opens at once on a phone, instead of a list of one.
+  const [madeFirst, setMadeFirst] = useState(null);
   const modal = useModal();
   const [searchParams] = useSearchParams();
   const queryGroupId = searchParams.get('groupId');
@@ -116,6 +118,8 @@ export default function PersonGroups() {
     }
   };
 
+  const createFirst = () => { setMadeFirst('first'); return onCreate(); };
+
   if (!loading && groups.length === 0) {
     return (
       <div className="flex h-full flex-col">
@@ -124,7 +128,7 @@ export default function PersonGroups() {
           icon={UsersRound}
           title={t('personGroups.empty.title')}
           description={t('personGroups.empty.body')}
-          action={{ label: t('personGroups.empty.createAction'), onClick: onCreate, icon: Plus }}
+          action={{ label: t('personGroups.empty.createAction'), onClick: createFirst, icon: Plus }}
         />
       </div>
     );
@@ -132,6 +136,10 @@ export default function PersonGroups() {
 
   const set = (field) => (value) => setValues((current) => ({ ...current, [field]: value }));
   const locked = isRecordLocked(active);
+  const size = (group) => {
+    const count = (relationsByGroup.get(group.recordName) || []).length;
+    return count ? t('personGroups.memberCount', { count }) : t('personGroups.nobody');
+  };
   const unnamed = t('recordPane.unnamed');
 
   return (
@@ -141,12 +149,12 @@ export default function PersonGroups() {
         items={groups}
         activeId={activeId}
         onPick={setActiveId}
-        openRequest={queryGroupId}
+        openRequest={queryGroupId || madeFirst}
         searchText={(group) => `${groupName(group)} ${group.fields?.description?.value || ''}`}
         placeholder={t('personGroups.searchPlaceholder')}
         primaryAction={{ label: t('personGroups.newName'), icon: Plus, onClick: onCreate }}
         renderRow={(group) => (
-          <ListRowText title={groupName(group) || unnamed} meta={t('personGroups.memberCount', { count: (relationsByGroup.get(group.recordName) || []).length })} />
+          <ListRowText title={groupName(group) || unnamed} meta={size(group)} />
         )}
         detail={active ? (
           <RecordPane

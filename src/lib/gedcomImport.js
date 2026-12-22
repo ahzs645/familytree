@@ -22,7 +22,6 @@ import {
 } from './sourceLineage.js';
 import { Gender } from '../models/index.js';
 import { coordinateRecordFor, coordinateRefField } from '../components/places/placeCoordinates.js';
-import { parseQualifiedDate, PREFIX } from './dateQualifiers.js';
 import { fromGedcomDate } from './gedcom/dates.js';
 import {
   MILK_FATHER,
@@ -33,12 +32,7 @@ import {
   typeIdFromLabel,
   typeToIdentifier,
 } from './gedcom/exportTypes.js';
-import {
-  child,
-  children,
-  parseGedcomTree,
-  tokenizeGedcomText,
-} from './gedcom/tokenize.js';
+import { child, children, parseGedcomTree } from './gedcom/tokenize.js';
 import {
   ATTRIBUTE_TAG_TO_FACT,
   CONTACT_TAG_TO_FACT,
@@ -50,11 +44,7 @@ import {
   REPOSITORY_HANDLED_TAGS,
   SOURCE_HANDLED_TAGS,
 } from './gedcom/constants.js';
-import {
-  analyzeGedcomText,
-  canImportGedcomAnalysis,
-  gedcomImportModeLabel,
-} from './gedcom/analyze.js';
+import { analyzeGedcomText } from './gedcom/analyze.js';
 
 export { tokenizeGedcomText } from './gedcom/tokenize.js';
 export {
@@ -360,7 +350,7 @@ function addAssociateRelations(records, ownerNode, ownerId, ownerType, personByX
       if (record) records.push(record);
       continue;
     }
-    const date = dateFromNode(node, '_DATE');
+    const date = nodeText(child(node, '_DATE'));
     const note = notesFromNode(node, context.noteByXref).map((item) => item.text).join('\n');
     const record = {
       recordName: uuid('assoc-imp'),
@@ -384,8 +374,6 @@ function milkKinshipFromNode({ node, milk, childId, targetId, relation, personBy
   // The nursing mother's own ASSO already carries both of them.
   if (isFather && personByXref.has(child(milk, '_MOTH')?.value)) return null;
   const fatherId = isFather ? targetId : personByXref.get(child(milk, '_FATH')?.value);
-  const { prefix, date1, date2 } = parseQualifiedDate(dateFromNode(milk));
-  const [start, end] = prefix === PREFIX.FROM ? [date1, date2] : ['', ''];
   const note = notesFromNode(node, noteByXref).map((item) => item.text).join('\n');
   const fields = {
     child: { value: refValue(childId, 'Person'), type: 'REFERENCE' },
@@ -393,8 +381,8 @@ function milkKinshipFromNode({ node, milk, childId, targetId, relation, personBy
   };
   if (!isFather) fields.nursingMother = { value: refValue(targetId, 'Person'), type: 'REFERENCE' };
   if (fatherId) fields.milkFather = { value: refValue(fatherId, 'Person'), type: 'REFERENCE' };
-  const startDate = start || nodeText(child(milk, '_STRT'));
-  const endDate = end || nodeText(child(milk, '_END'));
+  const startDate = nodeText(child(milk, '_STRT'));
+  const endDate = nodeText(child(milk, '_END'));
   if (startDate) fields.startDate = { value: startDate, type: 'STRING' };
   if (endDate) fields.endDate = { value: endDate, type: 'STRING' };
   if (note) fields.notes = { value: note, type: 'STRING' };
@@ -415,8 +403,8 @@ function addAttributeFacts(records, personNode, personId, context) {
 }
 
 /** The date text to store for a structure, from its DATE and what stands beside it. */
-function dateFromNode(node, tag = 'DATE') {
-  const date = child(node, tag);
+function dateFromNode(node) {
+  const date = child(node, 'DATE');
   if (!date) return '';
   return fromGedcomDate(nodeText(date), {
     phrase: nodeText(child(date, 'PHRASE')),
@@ -610,7 +598,8 @@ function mediaRecordFromObje(node, resourceIndex) {
   const fileNode = child(node, 'FILE');
   const formatNode = child(node, 'FORM') || child(fileNode || { children: [] }, 'FORM');
   const title = nodeText(child(node, 'TITL')) || nodeText(child(fileNode || { children: [] }, 'TITL')) || '';
-  const fileValue = nodeText(fileNode) || (node.value && !/^@[^@]+@$/.test(node.value) ? node.value : '');
+  const writtenPath = nodeText(fileNode) || (node.value && !/^@[^@]+@$/.test(node.value) ? node.value : '');
+  const fileValue = mediaPath(writtenPath, resourceIndex);
   const fileName = fileValue ? basename(fileValue) : '';
   const caption = title || fileName.replace(/\.[^.]+$/, '') || node.value || '';
   if (!fileValue && !caption) return null;
@@ -683,6 +672,16 @@ function findResourceForMediaPath(value, resourceIndex) {
   const path = normalizePath(value);
   if (!path) return null;
   return resourceIndex.byPath.get(path.toLowerCase()) || resourceIndex.byName.get(basename(path).toLowerCase()) || null;
+}
+
+/** GEDCOM 7 percent-encodes file paths; earlier versions write them as they are. */
+function mediaPath(value, resourceIndex) {
+  if (!/%[0-9a-f]{2}/i.test(value) || /^[a-z]+:\/\//i.test(value) || findResourceForMediaPath(value, resourceIndex)) return value;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 function nodeText(node, noteByXref = null) {

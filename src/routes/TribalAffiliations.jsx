@@ -68,6 +68,8 @@ function compareAffiliationRecords(a, b) {
 
 export default function TribalAffiliations() {
   const { t } = useTranslation();
+  // The first record opens at once on a phone, instead of a list of one.
+  const [madeFirst, setMadeFirst] = useState(null);
   const modal = useModal();
   const [searchParams] = useSearchParams();
   const queryId = searchParams.get('affiliationId');
@@ -267,6 +269,8 @@ export default function TribalAffiliations() {
     return Boolean(draft) && ['role', 'confidence', 'fromDate', 'toDate'].some((field) => draft[field] !== (member[field] || (field === 'confidence' ? 'unknown' : '')));
   };
 
+  const createFirst = () => { setMadeFirst('first'); return onCreate(); };
+
   if (modelLoaded && model.affiliations.length === 0) {
     return (
       <div className="flex h-full flex-col">
@@ -275,7 +279,7 @@ export default function TribalAffiliations() {
           icon={Landmark}
           title={t('tribalAffiliations.empty.title')}
           description={t('tribalAffiliations.empty.body')}
-          action={{ label: t('tribalAffiliations.empty.createAction'), onClick: onCreate, icon: Plus }}
+          action={{ label: t('tribalAffiliations.empty.createAction'), onClick: createFirst, icon: Plus }}
           secondaryAction={{ label: t('tribalAffiliations.empty.seedAction'), onClick: importIraqiSeed }}
         />
       </div>
@@ -295,7 +299,7 @@ export default function TribalAffiliations() {
       items={model.affiliations}
       activeId={activeId}
       onPick={setActiveId}
-      openRequest={queryId}
+      openRequest={queryId || madeFirst}
       searchText={(item) => [item.name, item.arabicName, item.englishName, levelLabel(item.level)].filter(Boolean).join(' ')}
       placeholder={t('tribalAffiliations.searchPlaceholder')}
       primaryAction={{ label: t('tribalAffiliations.newName'), icon: Plus, onClick: onCreate }}

@@ -83,8 +83,10 @@ function Form({ params, model }: { params: Params; model: FamilyModel }) {
   const role = params.relation === 'parent' ? 'parent' : params.relation === 'spouse' ? 'partner' : params.relation;
   const title = person ? t('person.edit') : link ? t(`person.new.${role}`, { name: relative!.name }) : t('person.add');
 
+  const blocked = !named || problems.birth || problems.death;
+
   return (
-    <Screen title={title} footer={<Button label={t('save')} onPress={save} busy={busy} disabled={!named || problems.birth || problems.death} />}>
+    <Screen title={title} onSubmit={blocked || busy ? undefined : save} footer={<Button label={t('save')} onPress={save} busy={busy} disabled={blocked} />}>
       {link ? (
         <Section>
           <Row icon={User} title={t('person.pickExisting')} onPress={() => setPicking(true)} />

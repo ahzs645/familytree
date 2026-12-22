@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
-import { listToolbarButtonClass } from './listToolbarClasses.js';
+import { buttonClasses } from '../ui/Button.jsx';
 import { AnchoredPopover } from '../ui/AnchoredPopover.jsx';
 
 /**
@@ -42,7 +42,7 @@ export function ColumnChooser({ columns, isVisible, onToggle, onReset, label }) 
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={listToolbarButtonClass}
+        className={buttonClasses()}
         aria-haspopup="menu"
         aria-expanded={open}
       >

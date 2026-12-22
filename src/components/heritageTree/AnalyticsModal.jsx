@@ -8,11 +8,11 @@ import { formatDecimal, formatInteger, formatList } from '../../lib/i18n.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { gregorianDateText } from '../../lib/genealogyDate.js';
 
-const SECTION = 'border-b border-border px-5 py-4 last:border-b-0';
-const SECTION_TITLE = 'mb-2 text-sm font-semibold';
+const SECTION = 'px-5 py-3';
+const SECTION_TITLE = 'mb-2 text-base font-semibold';
 const SUB_TITLE = 'mb-1 text-xs font-semibold text-muted-foreground';
 const STATS_LIST = 'flex flex-col';
-const STATS_ROW = 'flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border py-2 last:border-b-0';
+const STATS_ROW = 'flex flex-wrap items-baseline justify-between gap-x-4 py-1.5';
 const STATS_VALUE = 'text-muted-foreground';
 
 function segmentClass(active) {
@@ -377,7 +377,7 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
     // behind it. `analytics-backdrop` is also what the canvas pan handler
     // checks to ignore pointers landing here.
     <div
-      className="analytics-backdrop fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
+      className="analytics-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       role="dialog"
       aria-modal="true"
       aria-label={t('heritageTree.analytics.title')}
@@ -385,14 +385,14 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
       onWheel={(e) => e.stopPropagation()}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-lg"
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-card shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
-        <header className="flex items-center gap-3 border-b border-border px-5 py-3">
+        <header className="flex items-center gap-3 px-5 py-3">
           <h2 className="text-base font-semibold">{t('heritageTree.analytics.title')}</h2>
           <button
             type="button"
-            className="ms-auto flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="ms-auto flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
             aria-label={t('common.close')}
             onClick={onClose}
           >
@@ -404,7 +404,7 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
           {rootHeritageData && (
             <section className={SECTION}>
               <h3 className={SECTION_TITLE}>
-                🧬 {t('heritageTree.analytics.personHeritage', { name: rootHeritageData.person.name })}
+                {t('heritageTree.analytics.personHeritage', { name: rootHeritageData.person.name })}
               </h3>
               {rootHeritageData.desc && <p className="mb-4 text-muted-foreground">{rootHeritageData.desc}</p>}
               {rootHeritageData.slices.length > 0 && <SegmentedBarChart data={rootHeritageData.slices} colors={originColors} />}
@@ -412,7 +412,7 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
           )}
 
           <section className={SECTION}>
-            <h3 className={SECTION_TITLE}>📊 {t('heritageTree.analytics.groupInsights')}</h3>
+            <h3 className={SECTION_TITLE}>{t('heritageTree.analytics.groupInsights')}</h3>
             <p className="mb-3 text-muted-foreground">{t('heritageTree.analytics.datasetPrompt')}</p>
             <div className="flex gap-1 rounded-md bg-muted p-1">
               <button type="button" className={segmentClass(isFullData)} onClick={() => setIsFullData(true)}>
@@ -425,7 +425,7 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
           </section>
 
           <section className={SECTION}>
-            <h3 className={SECTION_TITLE}>🌍 {t('heritageTree.analytics.meltingPot')}</h3>
+            <h3 className={SECTION_TITLE}>{t('heritageTree.analytics.meltingPot')}</h3>
             {originsData.length > 0 ? (
               <DonutChart data={originsData} colors={originColors} />
             ) : (
@@ -434,31 +434,31 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
           </section>
 
           <section className={SECTION}>
-            <h3 className={SECTION_TITLE}>👨‍👩‍👧‍👦 {t('heritageTree.analytics.familySize')}</h3>
+            <h3 className={SECTION_TITLE}>{t('heritageTree.analytics.familySize')}</h3>
             <ul className={STATS_LIST}>
               <li className={STATS_ROW}>
-                <strong className="font-medium">{t('heritageTree.analytics.largestBranch')}</strong>
+                <strong className="font-normal">{t('heritageTree.analytics.largestBranch')}</strong>
                 <span className={STATS_VALUE}>{t('heritageTree.analytics.largestBranchValue', { parents: familyDynamics.largestFamily.parents, count: familyDynamics.largestFamily.count, formattedCount: n(familyDynamics.largestFamily.count) })}</span>
               </li>
               <li className={STATS_ROW}>
-                <strong className="font-medium">{t('heritageTree.analytics.averageFamilySize')}</strong>
+                <strong className="font-normal">{t('heritageTree.analytics.averageFamilySize')}</strong>
                 <span className={STATS_VALUE}>{t('heritageTree.analytics.childrenCount', { count: Number(familyDynamics.averageSize), formattedCount: formatDecimal(familyDynamics.averageSize, localization) })}</span>
               </li>
               <li className={STATS_ROW}>
-                <strong className="font-medium">{t('heritageTree.analytics.generationalGap')}</strong>
+                <strong className="font-normal">{t('heritageTree.analytics.generationalGap')}</strong>
                 <span className={STATS_VALUE}>{t('heritageTree.analytics.generationalGapValue', { count: familyDynamics.averageGap, formattedCount: n(familyDynamics.averageGap) })}</span>
               </li>
             </ul>
           </section>
 
           <section className={SECTION}>
-            <h3 className={SECTION_TITLE}>📛 {t('heritageTree.analytics.commonNames')}</h3>
+            <h3 className={SECTION_TITLE}>{t('heritageTree.analytics.commonNames')}</h3>
             <div className="flex flex-wrap gap-x-6 gap-y-4">
               <div className="min-w-[10rem] flex-1">
                 <h4 className={SUB_TITLE}>{t('heritageTree.analytics.firstNames')}</h4>
                 <ul className={STATS_LIST}>
                   {namesData.topFirst.map(([name, count], i) => (
-                    <li key={i} className={STATS_ROW}><strong className="font-medium">{name}</strong> <span className={STATS_VALUE}>{n(count)}</span></li>
+                    <li key={i} className={STATS_ROW}><strong className="font-normal"><bdi>{name}</bdi></strong> <span className={STATS_VALUE}>{n(count)}</span></li>
                   ))}
                 </ul>
               </div>
@@ -466,7 +466,7 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
                 <h4 className={SUB_TITLE}>{t('heritageTree.analytics.surnames')}</h4>
                 <ul className={STATS_LIST}>
                   {namesData.topLast.map(([name, count], i) => (
-                    <li key={i} className={STATS_ROW}><strong className="font-medium">{name}</strong> <span className={STATS_VALUE}>{n(count)}</span></li>
+                    <li key={i} className={STATS_ROW}><strong className="font-normal"><bdi>{name}</bdi></strong> <span className={STATS_VALUE}>{n(count)}</span></li>
                   ))}
                 </ul>
               </div>
@@ -474,10 +474,10 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
           </section>
 
           <section className={SECTION}>
-            <h3 className={SECTION_TITLE}>🔗 {t('heritageTree.analytics.namesakes')}</h3>
+            <h3 className={SECTION_TITLE}>{t('heritageTree.analytics.namesakes')}</h3>
             <ul className={STATS_LIST}>
               <li className={STATS_ROW}>
-                <strong className="font-medium">{t('heritageTree.analytics.directNamesakes')}</strong>
+                <strong className="font-normal">{t('heritageTree.analytics.directNamesakes')}</strong>
                 <span className={STATS_VALUE}>{t('heritageTree.analytics.directNamesakesValue', { count: namesakesData.namesakesCount, formattedCount: n(namesakesData.namesakesCount) })}</span>
               </li>
             </ul>
@@ -486,10 +486,10 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
                 <h4 className={SUB_TITLE}>{t('heritageTree.analytics.longestChains')}</h4>
                 <div className="flex flex-col gap-2">
                   {namesakesData.topChains.map((chain, i) => (
-                    <div key={i} className="rounded-md border border-border bg-muted px-3 py-2.5">
-                      <strong className="font-semibold text-interactive">&quot;{chain.name}&quot;</strong>
+                    <div key={i} className="rounded-lg bg-muted px-3 py-2.5">
+                      <strong className="font-semibold text-interactive"><bdi>{chain.name}</bdi></strong>
                       <span className="ms-1.5 text-xs text-muted-foreground">{t('heritageTree.analytics.generationsCount', { count: chain.path.length, formattedCount: n(chain.path.length) })}</span>
-                      <div className="mt-1 leading-relaxed">{chain.path.join(' → ')}</div>
+                      <div className="mt-1 leading-relaxed">{chain.path.map((name, step) => <React.Fragment key={step}>{step ? ' · ' : null}<bdi>{name}</bdi></React.Fragment>)}</div>
                     </div>
                   ))}
                 </div>
@@ -498,20 +498,20 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
           </section>
 
           <section className={SECTION}>
-            <h3 className={SECTION_TITLE}>🏆 {t('heritageTree.analytics.longestLived')}</h3>
+            <h3 className={SECTION_TITLE}>{t('heritageTree.analytics.longestLived')}</h3>
             <ul className={STATS_LIST}>
               {longevityData.map((p, i) => (
                 <li key={i} className={STATS_ROW}>
-                  <strong className="font-medium">
-                    {p.name}
+                  <strong className="font-normal">
+                    <bdi>{p.name}</bdi>
                     {p.isLiving && <span className="ms-1.5 text-xs font-normal text-success-text">{t('heritageTree.analytics.living')}</span>}
                   </strong>
                   <span className={STATS_VALUE}>
                     {t('heritageTree.analytics.lifespanValue', {
                       count: p.age,
                       formattedCount: n(p.age),
-                      from: n(p.bYear),
-                      to: p.isLiving ? t('heritageTree.analytics.present') : n(p.dYear),
+                      from: String(p.bYear),
+                      to: p.isLiving ? t('heritageTree.analytics.present') : String(p.dYear),
                     })}
                   </span>
                 </li>
@@ -520,22 +520,22 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
           </section>
 
           <section className={SECTION}>
-            <h3 className={SECTION_TITLE}>🏥 {t('heritageTree.analytics.treeHealth')}</h3>
+            <h3 className={SECTION_TITLE}>{t('heritageTree.analytics.treeHealth')}</h3>
             <ul className={STATS_LIST}>
               <li className={STATS_ROW}>
-                <strong className="font-medium">{t('heritageTree.analytics.totalProfiles')}</strong>
+                <strong className="font-normal">{t('heritageTree.analytics.totalProfiles')}</strong>
                 <span className={STATS_VALUE}>{t('heritageTree.analytics.relativesCount', { count: treeHealth.total, formattedCount: n(treeHealth.total) })}</span>
               </li>
               <li className={STATS_ROW}>
-                <strong className="font-medium">{t('heritageTree.analytics.averageLifespan')}</strong>
+                <strong className="font-normal">{t('heritageTree.analytics.averageLifespan')}</strong>
                 <span className={STATS_VALUE}>{t('heritageTree.analytics.yearsCount', { count: treeHealth.avgLifespan, formattedCount: n(treeHealth.avgLifespan) })}</span>
               </li>
               <li className={STATS_ROW}>
-                <strong className="font-medium">{t('heritageTree.analytics.withBirthDates')}</strong>
+                <strong className="font-normal">{t('heritageTree.analytics.withBirthDates')}</strong>
                 <span className={STATS_VALUE}>{t('heritageTree.analytics.percent', { value: n(treeHealth.withBirthPct) })}</span>
               </li>
               <li className={STATS_ROW}>
-                <strong className="font-medium">{t('heritageTree.analytics.withLocations')}</strong>
+                <strong className="font-normal">{t('heritageTree.analytics.withLocations')}</strong>
                 <span className={STATS_VALUE}>{t('heritageTree.analytics.percent', { value: n(treeHealth.withPlacePct) })}</span>
               </li>
             </ul>

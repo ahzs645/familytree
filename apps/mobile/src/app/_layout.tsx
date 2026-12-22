@@ -2,15 +2,17 @@ import '@/i18n/polyfills';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useFonts } from 'expo-font';
-import { LocaleProvider, Stack, ThemeProvider } from 'expo-router';
+import { LocaleProvider, Stack, ThemeProvider, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ErrorView } from '@/components/ErrorView';
-import { useWide } from '@/components/layout';
+import { useRail } from '@/components/layout';
 import { NavigationRail } from '@/components/navigation';
 import { restoreActiveTree } from '@/data/treeLibrary';
+import { useShortcuts } from '@/platform/shortcuts';
+import { rootProps } from '@/platform/system';
 import { loadPreferences, PreferencesProvider, useApp, type Preferences } from '@/state/preferences';
 import { TreeProvider, useTree } from '@/state/tree';
 import { fontFiles } from '@/theme/type';
@@ -51,7 +53,10 @@ export default function RootLayout() {
 function Shell() {
   const { rtl, colors, dark } = useApp();
   const { tree } = useTree();
-  const wide = useWide();
+  const rail = useRail();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  useShortcuts({ 'Mod+k': () => router.navigate('/search'), 'Mod+f': () => router.navigate('/search') }, { enabled: Boolean(tree) });
 
   useEffect(() => {
     void SplashScreen.hideAsync().catch(() => undefined);
@@ -66,13 +71,13 @@ function Shell() {
       }}
       >
         <StatusBar style={dark ? 'light' : 'dark'} />
-        <View {...({ dir: rtl ? 'rtl' : 'ltr' } as object) /* what start and end mean on the web */} style={[styles.shell, { direction: rtl ? 'rtl' : 'ltr', backgroundColor: colors.bg }]}>
-          {wide && tree ? <NavigationRail /> : null}
+        <View {...rootProps(rtl)} style={[styles.shell, { paddingLeft: insets.left, paddingRight: insets.right, direction: rtl ? 'rtl' : 'ltr', backgroundColor: colors.bg }]}>
+          {rail && tree ? <NavigationRail /> : null}
           <View style={styles.fill}>
             <Stack screenOptions={{
               headerShown: false,
               contentStyle: { backgroundColor: colors.bg, direction: rtl ? 'rtl' : 'ltr' },
-              animation: wide ? 'fade' : 'default',
+              animation: rail ? 'fade' : 'default',
               animationDuration: 200,
             }}
             >

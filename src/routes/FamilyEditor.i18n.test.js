@@ -4,27 +4,10 @@ import { MESSAGE_CATALOGS } from '../lib/translate.js';
 import { CHILD_RELATION_TYPES, LABELS, REFERENCE_NUMBER_FIELDS } from '../lib/catalogs.js';
 
 /**
- * The family editor was the last hard-coded-English screen in an app with a
- * fully translated Arabic UI: every section title, switch label, empty state
- * and tooltip in it rendered in English no matter the locale. These tests pin
- * the two ways that regresses.
- *
- * 1. A `t()` call with no `defaultValue` renders the raw dotted key when the
- *    message is missing from both catalogs — worse than the English it
- *    replaced. Every call site here must carry the English text.
- * 2. A *typo* in a reused key is invisible: `translate()` falls back to the
- *    defaultValue, so the screen looks right in English and stays English in
- *    Arabic forever. So any key that is not part of the not-yet-backfilled
- *    `editor.family.*` batch has to actually resolve in the catalog it claims
- *    to reuse.
+ * The family edit form shows nothing that is not in the catalogs: every key it
+ * names exists in each language, including the ones built from a record's type.
  */
 const source = readFileSync(new URL('../components/editors/FamilyEditForm.jsx', import.meta.url), 'utf8');
-
-// Keys minted by this pass. src/locales/*.json is written by a separate
-// translation pass (the catalogs must move together or translate.test.js's
-// alignment check fails), so until then these resolve through defaultValue.
-// Once the Arabic lands they resolve normally and this allowance goes unused.
-const AWAITING_TRANSLATION = /^(editor\.family\.|common\.datePlaceholder$)/;
 
 /** Every `t(...)` call in the file, as {key, body} — quote-aware, so a
  *  defaultValue containing "(" or ")" does not truncate the call. */
@@ -71,37 +54,23 @@ describe('FamilyEditor translation coverage', () => {
     expect(calls.length).toBeGreaterThanOrEqual(45);
   });
 
-  it('gives every message an English defaultValue', () => {
+  it.each(['en', 'ar', 'vi'])('names only messages that exist in %s', (locale) => {
     const missing = calls
-      .filter(({ body }) => !/\bdefaultValue\s*:/.test(body))
-      // Pre-existing call sites whose key is guaranteed present in the catalog.
-      .filter(({ key }) => !resolves(MESSAGE_CATALOGS.en, key))
-      .map(({ key }) => key);
+      .map(({ key }) => key)
+      .filter((key) => !key.includes('${'))
+      .filter((key) => !resolves(MESSAGE_CATALOGS[locale], key));
     expect(missing).toEqual([]);
   });
 
-  it('reuses keys that actually exist in both catalogs', () => {
-    const broken = calls
-      .map(({ key }) => key)
-      .filter((key) => !key.includes('${'))
-      .filter((key) => !AWAITING_TRANSLATION.test(key))
-      .filter((key) => !(resolves(MESSAGE_CATALOGS.en, key) && resolves(MESSAGE_CATALOGS.ar, key)));
-    expect(broken).toEqual([]);
-  });
-
-  it('resolves the catalog-driven key templates for every built-in id', () => {
+  it('has a message for every built-in id its keys are made from', () => {
     const templated = [
       ...LABELS.map((def) => `labels.${def.id}`),
       ...REFERENCE_NUMBER_FIELDS.map((field) => `editor.person.refField.${field.id}`),
+      ...CHILD_RELATION_TYPES.map((type) => `editor.family.childRelation.${type.id}`),
     ];
-    for (const key of templated) {
-      expect(resolves(MESSAGE_CATALOGS.en, key), key).toBe(true);
-      expect(resolves(MESSAGE_CATALOGS.ar, key), key).toBe(true);
+    for (const locale of ['en', 'ar', 'vi']) {
+      for (const key of templated) expect(resolves(MESSAGE_CATALOGS[locale], key), `${locale} ${key}`).toBe(true);
     }
-    // Child relation types are minted by this pass, so only the call shape is
-    // pinned here — the defaultValue check above keeps them readable meanwhile.
-    expect(source).toContain('editor.family.childRelation.${type.id}');
-    expect(CHILD_RELATION_TYPES.map((type) => type.id)).toContain('Biological');
   });
 
   it('leaves no hard-coded English in rendered text or tooltips', () => {

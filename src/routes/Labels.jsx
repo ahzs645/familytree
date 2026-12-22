@@ -58,6 +58,8 @@ function Swatch({ color, className = 'h-3 w-3' }) {
 
 export default function Labels() {
   const { t } = useTranslation();
+  // The first record opens at once on a phone, instead of a list of one.
+  const [madeFirst, setMadeFirst] = useState(null);
   const modal = useModal();
   const [searchParams] = useSearchParams();
   const queryLabelId = searchParams.get('labelId');
@@ -110,6 +112,8 @@ export default function Labels() {
     await deleteWithChangeLog(active.recordName, 'Label');
   }, [active, activeRelations, modal, t]);
 
+  const createFirst = () => { setMadeFirst('first'); return onCreate(); };
+
   if (!loading && labels.length === 0) {
     return (
       <div className="flex h-full flex-col">
@@ -118,7 +122,7 @@ export default function Labels() {
           icon={Tags}
           title={t('labelsPage.empty.title')}
           description={t('labelsPage.empty.body')}
-          action={{ label: t('labelsPage.empty.createAction'), onClick: onCreate, icon: Plus }}
+          action={{ label: t('labelsPage.empty.createAction'), onClick: createFirst, icon: Plus }}
         />
       </div>
     );
@@ -126,6 +130,10 @@ export default function Labels() {
 
   const set = (field) => (value) => setValues((current) => ({ ...current, [field]: value }));
   const locked = isRecordLocked(active);
+  const usage = (label) => {
+    const count = (relationsByLabel.get(label.recordName) || []).length;
+    return count ? t('labelsPage.assignmentCount', { count }) : t('labelsPage.unused');
+  };
 
   return (
     <MasterDetailList
@@ -133,7 +141,7 @@ export default function Labels() {
       items={labels}
       activeId={activeId}
       onPick={setActiveId}
-      openRequest={queryLabelId}
+      openRequest={queryLabelId || madeFirst}
       searchText={(label) => `${labelName(label)} ${label.fields?.description?.value || ''}`}
       placeholder={t('labelsPage.searchPlaceholder')}
       primaryAction={{ label: t('labelsPage.newName'), icon: Plus, onClick: onCreate }}
@@ -141,7 +149,7 @@ export default function Labels() {
         <div className="flex items-center gap-3">
           <Swatch color={labelColor(label)} />
           <div className="min-w-0 flex-1">
-            <ListRowText title={labelName(label)} meta={t('labelsPage.assignmentCount', { count: (relationsByLabel.get(label.recordName) || []).length })} />
+            <ListRowText title={labelName(label)} meta={usage(label)} />
           </div>
         </div>
       )}

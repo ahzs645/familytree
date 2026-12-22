@@ -9,6 +9,7 @@ import { authorOf, changeKindOf, entityTypeOf, targetIdOf, targetLabelOf, timest
 import { isLiving } from '../../privacy.js';
 import {
   addAnniversary,
+  compareReportDates,
   eventOwnerLabel,
   genderLabel,
   getAppDataClient,
@@ -276,7 +277,7 @@ export async function buildEventsList(options = {}) {
   }
   const sortBy = options.sortBy || 'date';
   const sortIndex = sortBy === 'type' ? 0 : sortBy === 'owner' ? 2 : 1;
-  rows.sort((a, b) => compareStrings(a[sortIndex], b[sortIndex]) || compareStrings(a[1], b[1]));
+  rows.sort((a, b) => (sortIndex === 1 ? 0 : compareStrings(a[sortIndex], b[sortIndex])) || compareReportDates(a[1], b[1]));
   const columns = ['Type', 'Date', 'Owner', 'Place'];
   if (showDescription) columns.push('Description');
   for (const column of optionalColumns) columns.push(column.label);
@@ -432,8 +433,9 @@ export async function buildMarriageListReport(options = {}) {
     const womanId = readRef(family.fields?.woman);
     if (manId && !visiblePersonIds.has(manId)) continue;
     if (womanId && !visiblePersonIds.has(womanId)) continue;
-    const man = await db.get(manId);
-    const woman = await db.get(womanId);
+    // A family can have one partner on record; get('') throws.
+    const man = manId ? await db.get(manId) : null;
+    const woman = womanId ? await db.get(womanId) : null;
     rows.push([
       personSummary(man)?.fullName || '',
       personSummary(woman)?.fullName || '',
@@ -442,7 +444,7 @@ export async function buildMarriageListReport(options = {}) {
   }
   const sortBy = options.sortBy || 'date';
   const idx = sortBy === 'partner1' ? 0 : sortBy === 'partner2' ? 1 : 2;
-  rows.sort((a, b) => compareStrings(a[idx], b[idx]) || compareStrings(a[0], b[0]));
+  rows.sort((a, b) => (idx === 2 ? compareReportDates(a[2], b[2]) : compareStrings(a[idx], b[idx])) || compareStrings(a[0], b[0]));
   const report = emptyReport('Marriage List');
   report.blocks.push(block.title(report.title, 1));
   report.blocks.push(block.table(['Partner 1', 'Partner 2', 'Marriage Date'], rows));

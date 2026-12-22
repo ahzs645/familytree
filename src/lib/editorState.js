@@ -1,8 +1,15 @@
 import { useBeforeUnload, useNavigate } from 'react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useModal } from '../contexts/ModalContext.jsx';
+import { translate } from './translate.js';
 
-const UNSAVED_CHANGES_MESSAGE = 'You have unsaved changes. Leave this editor without saving?';
+function askToLeave(modal) {
+  return modal.confirm(translate('editor.leave.message'), {
+    title: translate('editor.leave.title'),
+    okLabel: translate('editor.leave.confirm'),
+    destructive: true,
+  });
+}
 
 function stableStringify(value) {
   return JSON.stringify(normalizeForStringify(value));
@@ -89,7 +96,7 @@ export function useDirtyBaseline(snapshot, { recordKey = null, reloadKey = 0, en
   return dirty;
 }
 
-function useUnsavedChanges(when, message = UNSAVED_CHANGES_MESSAGE) {
+function useUnsavedChanges(when) {
   const modal = useModal();
   const navigate = useNavigate();
   const disabled = typeof window !== 'undefined' && window.localStorage?.getItem('cloudtreeweb:disable-unsaved-guard') === '1';
@@ -97,7 +104,7 @@ function useUnsavedChanges(when, message = UNSAVED_CHANGES_MESSAGE) {
   useBeforeUnload((event) => {
     if (!active) return;
     event.preventDefault();
-    event.returnValue = message;
+    event.returnValue = true;
   }, { capture: true });
   useEffect(() => {
     if (!active || typeof document === 'undefined') return undefined;
@@ -112,27 +119,19 @@ function useUnsavedChanges(when, message = UNSAVED_CHANGES_MESSAGE) {
       if (next.pathname === window.location.pathname && next.search === window.location.search && next.hash === window.location.hash) return;
       event.preventDefault();
       event.stopPropagation();
-      modal.confirm(message, {
-        title: 'Unsaved changes',
-        okLabel: 'Leave editor',
-        destructive: true,
-      }).then((confirmed) => {
+      askToLeave(modal).then((confirmed) => {
         if (!confirmed) return;
         navigate(`${next.pathname}${next.search}${next.hash}`);
       });
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
-  }, [active, message, modal, navigate]);
+  }, [active, modal, navigate]);
 }
 
-export async function confirmUnsavedChanges(when, modal, message = UNSAVED_CHANGES_MESSAGE) {
+export async function confirmUnsavedChanges(when, modal) {
   if (!when) return true;
   if (typeof window === 'undefined') return true;
   if (window.localStorage?.getItem('cloudtreeweb:disable-unsaved-guard') === '1') return true;
-  return modal.confirm(message, {
-    title: 'Unsaved changes',
-    okLabel: 'Leave editor',
-    destructive: true,
-  });
+  return askToLeave(modal);
 }

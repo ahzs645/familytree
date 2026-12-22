@@ -27,4 +27,15 @@ describe('type names follow the interface language', () => {
     setCatalogLabelPreferences({ locale: 'vi-VN' });
     expect(eventTypeLabel(raw)).toBe('Sinh');
   });
+
+  it.each(['MarriageCivil', 'Marriage Civil', 'Civil Marriage'])('names a type stored as "%s"', (stored) => {
+    expect(eventTypeLabel(stored)).toBe('Civil Marriage');
+    setCatalogLabelPreferences({ locale: 'vi' });
+    expect(eventTypeLabel(stored)).toBe('Kết hôn dân sự');
+  });
+
+  it("leaves a person's own type alone", () => {
+    setCatalogLabelPreferences({ locale: 'ar' });
+    expect(eventTypeLabel('Village move')).toBe('Village move');
+  });
 });

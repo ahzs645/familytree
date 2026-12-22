@@ -83,7 +83,7 @@ async function renderSheet(props = {}) {
   return within(utils.container);
 }
 
-const runButton = (view) => view.getByRole('button', { name: /Review \d+ places|Continue with/ });
+const runButton = (view) => view.getByRole('button', { name: /Look up (\d+|no) places?|Continue with/ });
 
 beforeEach(() => {
   db.Place = [];
@@ -105,7 +105,7 @@ describe('a tree where every place already has coordinates', () => {
     const view = await renderSheet();
 
     expect(view.getByText('Every place already has coordinates.')).toBeTruthy();
-    expect(view.queryByText(/Nominatim/)).toBeNull();
+    expect(view.queryByText(/OpenStreetMap/)).toBeNull();
     expect(runButton(view).disabled).toBe(true);
     expect(lookupPlaceCandidates).not.toHaveBeenCalled();
   });
@@ -136,7 +136,7 @@ describe('when the geocoding service cannot be reached', () => {
     // basemap would otherwise paint every row red in turn.
     expect(lookupPlaceCandidates).toHaveBeenCalledTimes(1);
     const alert = view.getByRole('alert');
-    expect(alert.textContent).toMatch(/Could not reach the place lookup service/);
+    expect(alert.textContent).toMatch(/The place service could not be reached/);
     expect(alert.textContent).toMatch(/Nothing was changed/);
     expect(saveWithChangeLog).not.toHaveBeenCalled();
     expect(createWithChangeLog).not.toHaveBeenCalled();
@@ -154,7 +154,7 @@ describe('when the geocoding service cannot be reached', () => {
     await act(async () => { fireEvent.click(runButton(view)); });
 
     expect(lookupPlaceCandidates).toHaveBeenCalledTimes(1);
-    expect(view.getByRole('alert').textContent).toMatch(/rate limiting this app/i);
+    expect(view.getByRole('alert').textContent).toMatch(/asked us to slow down/i);
   });
 
   it('keeps going when a single place merely fails', async () => {
@@ -166,7 +166,7 @@ describe('when the geocoding service cannot be reached', () => {
 
     expect(lookupPlaceCandidates).toHaveBeenCalledTimes(3);
     expect(view.queryByRole('alert')).toBeNull();
-    expect(view.getByText('1 errors')).toBeTruthy();
+    expect(view.getByText('1 failed')).toBeTruthy();
   });
 });
 
@@ -200,8 +200,8 @@ describe('running the batch', () => {
 
     expect(createWithChangeLog).toHaveBeenCalledTimes(1);
     expect(saveWithChangeLog).toHaveBeenCalledTimes(1);
-    expect(view.getByText('Coordinates written for 1 places')).toBeTruthy();
-    expect(view.getByText(/Alpha → Alpha, France \(48\.8500, 2\.3500\) from OpenStreetMap Nominatim/)).toBeTruthy();
+    expect(view.getByText('Saved coordinates for 1 place')).toBeTruthy();
+    expect(view.getByText(/Alpha is Alpha, France \(48\.8500, 2\.3500\), from OpenStreetMap/)).toBeTruthy();
     // A wrong guess has to be findable afterwards.
     const link = view.getByRole('link', { name: 'Show looked-up places on the map' });
     expect(link.getAttribute('href')).toBe('/map?source=lookup');
@@ -222,7 +222,7 @@ describe('running the batch', () => {
   it('says out loud that the lookups are remote, paced, and guesses', async () => {
     db.Place = [place('p1', 'Alpha')];
     const view = await renderSheet();
-    expect(view.getByText(/Nominatim service at about one place per second/)).toBeTruthy();
-    expect(view.getByText(/a match is a guess/)).toBeTruthy();
+    expect(view.getByText(/OpenStreetMap, about one a second/)).toBeTruthy();
+    expect(view.getByText(/A match is a guess/)).toBeTruthy();
   });
 });

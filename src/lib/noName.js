@@ -8,16 +8,13 @@ import { MESSAGE_CATALOGS, translate } from './translate.js';
 /** The English placeholder; compare with `isNoName`, show `noNameLabel()`. */
 export const NO_NAME = 'No name recorded';
 
-const LABELS = new Set([
-  NO_NAME,
-  ...Object.values(MESSAGE_CATALOGS).map((catalog) => catalog?.persons?.unnamedGroup).filter(Boolean),
-]);
-
 export function noNameLabel() {
   return translate('persons.unnamedGroup', {}, { localization: getCurrentLocalization() });
 }
 
 /** Whether a display name is the placeholder, in whichever language it was made. */
 export function isNoName(name) {
-  return !name || LABELS.has(name);
+  // Read at call time: languages other than English load after this module.
+  return !name || name === NO_NAME
+    || Object.values(MESSAGE_CATALOGS).some((catalog) => catalog?.persons?.unnamedGroup === name);
 }

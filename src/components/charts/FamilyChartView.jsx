@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Edit3, Eye, GitMerge } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Edit3, Eye } from 'lucide-react';
 import { ChartCanvas } from './ChartCanvas.jsx';
 import { ChartEmptyState } from './ChartEmptyState.jsx';
 import { ChartConnection } from './ChartConnection.jsx';
@@ -33,16 +33,15 @@ export function FamilyChartView({
   editable = true,
   ...overlayProps
 }) {
-  const [duplicatesCollapsed, setDuplicatesCollapsed] = useState(collapseDuplicates);
   const layout = useMemo(() => layoutFamilyChart({
     ancestorTree,
     descendantTree,
     rootId,
     theme,
     spacing,
-    collapseDuplicates: duplicatesCollapsed,
+    collapseDuplicates,
     showKinships,
-  }), [ancestorTree, descendantTree, rootId, theme, spacing, duplicatesCollapsed, showKinships]);
+  }), [ancestorTree, descendantTree, rootId, theme, spacing, collapseDuplicates, showKinships]);
 
   if (!ancestorTree && !descendantTree) {
     return <ChartEmptyState theme={theme} />;
@@ -84,27 +83,6 @@ export function FamilyChartView({
           />
         ))}
       </g>
-      <foreignObject x={18} y={18} width={320} height={52}>
-        <div
-          xmlns="http://www.w3.org/1999/xhtml"
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card p-1.5 text-xs text-card-foreground shadow-lg"
-        >
-          <button
-            type="button"
-            onClick={() => setDuplicatesCollapsed((value) => !value)}
-            className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent px-1 py-0.5 text-inherit"
-            title="Collapse repeated spouse branches"
-          >
-            <GitMerge size={14} />
-            <span>{duplicatesCollapsed ? 'Duplicates collapsed' : 'Duplicates expanded'}</span>
-          </button>
-          {layout.duplicateCount > 0 && (
-            <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-secondary text-xs text-muted-foreground">
-              {layout.duplicateCount}
-            </span>
-          )}
-        </div>
-      </foreignObject>
     </ChartCanvas>
   );
 }
@@ -164,7 +142,7 @@ function FamilyChartNode({
   const handleClick = (event) => {
     if (!person) return;
     event.stopPropagation();
-    selectObject?.({ id: objectId, kind: 'person', label: display });
+    selectObject?.({ id: objectId, personId: person.recordName, kind: 'person', label: display });
   };
   const handleInspect = (event) => {
     event.stopPropagation();
@@ -254,17 +232,17 @@ function FamilyChartNode({
           fontFamily={theme.fontFamily}
           textAnchor="middle"
         >
-          Duplicate branch hidden
+          {t('chartText.branchHidden')}
         </text>
       )}
       {hasActions && (
         <g transform={`translate(${actionX},6)`}>
-          <IconAction title="Inspect person" onClick={handleInspect} theme={theme}>
+          <IconAction title={t('chartText.showDetails')} onClick={handleInspect} theme={theme}>
             <Eye size={12} />
           </IconAction>
           {editable && (
             <g transform="translate(22,0)">
-              <IconAction title="Edit person" onClick={handleEdit} theme={theme}>
+              <IconAction title={t('common.edit')} onClick={handleEdit} theme={theme}>
                 <Edit3 size={12} />
               </IconAction>
             </g>
@@ -272,7 +250,7 @@ function FamilyChartNode({
         </g>
       )}
       {selected && (
-        <rect data-export-exclude="true" x={-3} y={-3} width={theme.nodeWidth + 6} height={theme.nodeHeight + 6} rx={theme.nodeRadius + 2} fill="none" stroke="#1e88e5" strokeWidth={2} strokeDasharray="5 3" pointerEvents="none" />
+        <rect data-export-exclude="true" x={-3} y={-3} width={theme.nodeWidth + 6} height={theme.nodeHeight + 6} rx={theme.nodeRadius + 2} fill="none" stroke="hsl(var(--ring))" strokeWidth={2} strokeDasharray="5 3" pointerEvents="none" />
       )}
     </g>
   );

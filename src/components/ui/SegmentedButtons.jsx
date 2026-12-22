@@ -1,13 +1,16 @@
 import React from 'react';
 import { cn } from '../../lib/utils.js';
 
-/** A small either/or switch: one control made of buttons (see `.segmented`). */
+/**
+ * A small either/or switch: one control made of buttons (see `.segmented`).
+ * On touch screens each segment is 44px high inside the 48px track.
+ */
 export function SegmentedButtons({ value, onChange, options, ariaLabel, className }) {
   return (
     <div
       role="group"
       aria-label={ariaLabel}
-      className={cn('segmented flex h-9 items-center rounded-md bg-secondary p-0.5', className)}
+      className={cn('segmented flex h-9 max-md:h-12 items-center rounded-md bg-secondary p-0.5', className)}
     >
       {options.map((option) => (
         <button

@@ -12,7 +12,7 @@ export default function Legend({ nodes, onMeasure }) {
   const cardRef = useRef(null);
 
   // The card floats over the canvas, so the view has to know how much of the
-  // bottom-end corner it owns — otherwise the fitted tree is laid underneath
+  // bottom-start corner it owns — otherwise the fitted tree is laid underneath
   // it and a person card ends up behind the key.
   useEffect(() => {
     const card = cardRef.current;
@@ -45,9 +45,8 @@ export default function Legend({ nodes, onMeasure }) {
     // taller than the canvas it annotates.
     <div
       ref={cardRef}
-      className="legend absolute bottom-4 end-4 z-30 max-h-[45%] max-w-[calc(100%-2rem)] overflow-auto rounded-lg border border-border bg-card/95 px-3.5 py-2.5 text-xs shadow-lg backdrop-blur-sm"
+      className="legend absolute bottom-3 start-3 z-30 max-h-[45%] max-w-[calc(100%-13rem)] overflow-auto rounded-xl bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md"
     >
-      <h3 className="mb-1.5 text-xs font-semibold">{t('heritageTree.legend.title')}</h3>
       <div className="flex items-center gap-2 py-0.5">
         <div className="legend-line descent" />
         <span className="text-muted-foreground">{t('heritageTree.legend.descent')}</span>

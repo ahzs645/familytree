@@ -3,6 +3,8 @@ export interface Palette {
   bg: string;
   surface: string;
   sunken: string;
+  /** Under a mouse pointer. */
+  hover: string;
   text: string;
   secondary: string;
   hairline: string;
@@ -53,6 +55,7 @@ export const light = palette({
   bg: '#F6F8F7',
   surface: '#FFFFFF',
   sunken: '#EDF1EF',
+  hover: 'rgba(23, 33, 29, 0.04)',
   text: '#17211D',
   secondary: '#5A6963',
   hairline: '#DDE4E1',
@@ -67,6 +70,7 @@ export const dark = palette({
   bg: '#0E1412',
   surface: '#161E1B',
   sunken: '#1F2925',
+  hover: 'rgba(230, 236, 233, 0.05)',
   text: '#E6ECE9',
   secondary: '#97A69F',
   hairline: '#2A3530',

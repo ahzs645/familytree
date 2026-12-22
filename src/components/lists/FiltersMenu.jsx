@@ -57,7 +57,7 @@ export function FiltersMenu({ label, actions = null, children, className, showLa
   const buttonRef = useRef(null);
   const panelRef = useRef(null);
   const panelId = `list-filters-${useId()}`;
-  const resolvedLabel = label || t('lists.filters', { defaultValue: 'Filters' });
+  const resolvedLabel = label || t('lists.filters');
   const accessibleLabel = activeCount
     ? t('lists.filtersActive', { label: resolvedLabel, count: activeCount })
     : resolvedLabel;
@@ -112,7 +112,7 @@ export function FiltersMenu({ label, actions = null, children, className, showLa
           <span
             aria-hidden="true"
             className={cn(
-              'inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-semibold text-primary-foreground',
+              'inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground',
               !showLabel && 'absolute -end-1 -top-1',
             )}
           >

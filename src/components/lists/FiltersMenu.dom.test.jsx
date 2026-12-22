@@ -16,14 +16,11 @@ import { FiltersMenu } from './FiltersMenu.jsx';
 
 // The real provider reads stored preferences out of Dexie, which keeps
 // resolving after a synchronous test has torn its environment down. This
-// component only needs `t`, and a missing key resolves to the caller's
-// defaultValue — which is exactly how the untranslated "Filters" label
-// reaches the screen today.
-vi.mock('../../contexts/LocalizationContext.jsx', () => ({
-  useTranslation: () => ({
-    t: (key, params = {}) => (params.defaultValue ?? key),
-  }),
-}));
+// component only needs `t`.
+vi.mock('../../contexts/LocalizationContext.jsx', async () => {
+  const { translate } = await import('../../lib/translate.js');
+  return { useTranslation: () => ({ t: (key, params) => translate(key, params) }) };
+});
 
 function renderMenu(props = {}) {
   return render(

@@ -19,7 +19,7 @@ export function buildCanvasLayout(graph) {
   }
   const generations = [...rows.keys()].sort((a, b) => a - b);
   const cards = generations.flatMap((generation, rowIndex) => {
-    const row = rows.get(generation).sort(compareNodes);
+    const row = couplesTogether(rows.get(generation).sort(compareNodes), graph?.families);
     const start = -(row.length * (CANVAS_CARD.width + COLUMN_GAP) - COLUMN_GAP) / 2;
     return row.map((node, index) => ({
       id: node.id,
@@ -54,6 +54,23 @@ function side(node) {
 
 function compareNodes(a, b) {
   return side(a) - side(b) || String(a.person?.fullName || '').localeCompare(String(b.person?.fullName || ''));
+}
+
+/** Partners next to each other, in the order the row already has. */
+export function couplesTogether(row, families = []) {
+  const byId = new Map(row.map((node) => [node.id, node]));
+  const partners = new Map();
+  for (const { parents = [] } of families || []) {
+    for (const id of parents) partners.set(id, [...(partners.get(id) || []), ...parents.filter((other) => other !== id)]);
+  }
+  const placed = new Set();
+  const place = (id) => {
+    if (!byId.has(id) || placed.has(id)) return;
+    placed.add(id);
+    (partners.get(id) || []).forEach(place);
+  };
+  row.forEach((node) => place(node.id));
+  return [...placed].map((id) => byId.get(id));
 }
 
 function groupBoxes(cards) {

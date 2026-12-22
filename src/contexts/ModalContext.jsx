@@ -11,6 +11,8 @@
  *   const name = await modal.prompt('Rename:', existing);
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { translate } from '../lib/translate.js';
 import { buttonClasses } from '../components/ui/Button.jsx';
 
 const ModalContext = createContext(null);
@@ -131,10 +133,10 @@ function ToastView({ toast, onClose }) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close notification"
+          aria-label={translate('common.close')}
           className="shrink-0 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"
         >
-          x
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
     </div>

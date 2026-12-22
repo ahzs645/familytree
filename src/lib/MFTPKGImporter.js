@@ -21,6 +21,9 @@
  * Every path ends in one `persist(dataset)` call, which replaces the open
  * tree. lib/treeImport.js passes its own, so a file can be read and the person
  * asked where it should go before anything is written.
+ *
+ * A file locked with a password (lib/lockedFile.js) is handed to `askPassword`
+ * as `{ fileName, unlock }`; it resolves to what `unlock(password)` returned.
  */
 import { extractMFTPKGDataset } from './mftpkgExtractor.js';
 import {
@@ -33,6 +36,7 @@ import {
   fileExtension,
   isSQLiteBytes,
 } from './genealogyFileFormats.js';
+import { isLockedFile, unlockFile } from './lockedFile.js';
 import { getSqlJs } from './import/sqlJs.js';
 import { getPreferredGedcomEncoding, getPreferredGedcomMode } from './import/importPreferences.js';
 import { parseSource, SOURCE_KIND } from './import/parseSource.js';
@@ -49,8 +53,9 @@ export class GedcomBlockedError extends Error {
 }
 
 export class MFTPKGImporter {
-  constructor({ persist = persistDataset } = {}) {
+  constructor({ persist = persistDataset, askPassword = null } = {}) {
     this.persist = persist;
+    this.askPassword = askPassword;
     this.onProgress = null; // callback(stage, current, total)
   }
 
@@ -81,6 +86,11 @@ export class MFTPKGImporter {
    * dispatches by source kind.
    */
   async importFromBytes(uint8Array, sourceName = 'browser-import', options = {}) {
+    if (isLockedFile(uint8Array)) {
+      const inner = await this._openLocked(uint8Array, sourceName);
+      const result = await this.importFromBytes(inner.bytes, inner.name, options);
+      return { fileName: inner.name, ...result };
+    }
     const parsed = await parseSource(uint8Array, sourceName);
 
     switch (parsed.kind) {
@@ -137,6 +147,14 @@ export class MFTPKGImporter {
   }
 
   // ── Internal stages ──
+
+  async _openLocked(uint8Array, fileName) {
+    // Browsers only offer encryption on https and localhost.
+    if (!this.askPassword || !globalThis.crypto?.subtle) {
+      throw Object.assign(new Error('This file is locked and cannot be opened here.'), { code: 'locked' });
+    }
+    return this.askPassword({ fileName, unlock: (password) => unlockFile(uint8Array, password) });
+  }
 
   async _openSQLiteAndImport(uint8Array, sourceName, resourceFiles = []) {
     this._progress('parsing', 0, 1);

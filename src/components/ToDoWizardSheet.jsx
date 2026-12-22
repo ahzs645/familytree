@@ -1,19 +1,23 @@
 /**
- * ToDo Wizard — bulk-create ToDos from research suggestions.
- *
- * Mirrors MacFamilyTree's ToDoWizardSheet: you pick a single "generator"
- * (creator), choose the object scope (all persons, or one selected person),
- * see a live count of the ToDos it would create, then create them. Each
- * generator corresponds to a research-suggestion category.
+ * Suggest to-dos: pick what is missing, whose relatives to look at, tick the
+ * people, and one to-do is added for each. What can be missing comes from the
+ * research suggestions.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { generateResearchSuggestions } from '../lib/researchSuggestions.js';
 import { Button } from './ui/Button.jsx';
-import { matchesSearchText } from '../lib/i18n.js';
+import { DatePicker } from './ui/DatePicker.jsx';
+import { Input, Textarea } from './ui/Input.jsx';
+import { Select } from './ui/Select.jsx';
+import { Sheet } from './ui/Sheet.jsx';
+import { PaneField } from './editors/RecordPane.jsx';
+import { useSheetBehavior } from './editors/useSheetBehavior.js';
+import { compareStrings, formatInteger, matchesSearchText } from '../lib/i18n.js';
+import { hasRealName, localizeNoName } from '../lib/personDisplayName.js';
 import { writeRef } from '../lib/schema.js';
 import { generateId } from '../lib/ids.js';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
-import { Panel } from './ui/Panel.jsx';
 import { createWithChangeLog } from '../lib/recordWrite.js';
 import { RelativesSelectionSheet } from './editors/RelativesSelectionSheet.jsx';
 
@@ -35,9 +39,13 @@ const CREATORS = [
   { id: 'confirmFullName', type: 'Verify' },
 ];
 
-export function ToDoWizardSheet({ open, onClose, onCreated }) {
+export function ToDoWizardSheet({ open, ...props }) {
+  return open ? <ToDoWizard {...props} /> : null;
+}
+
+function ToDoWizard({ onClose, onCreated }) {
   const { t } = useTranslation();
-  const openerRef = useRef(null);
+  const dialogRef = useRef(null);
   const [loading, setLoading] = useState(true);
   // matchesByCreator: { [creatorId]: [{ recordName, fullName }] }
   const [matchesByCreator, setMatchesByCreator] = useState({});
@@ -61,19 +69,10 @@ export function ToDoWizardSheet({ open, onClose, onCreated }) {
   const [todoStatus, setTodoStatus] = useState('Open');
   const [todoText, setTodoText] = useState('');
 
-  useEffect(() => {
-    if (!open) return undefined;
-    openerRef.current = document.activeElement;
-    const onKeyDown = (event) => { if (event.key === 'Escape') onClose?.(); };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      openerRef.current?.focus?.();
-    };
-  }, [open, onClose]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  useSheetBehavior(dialogRef, onClose);
 
   useEffect(() => {
-    if (!open) return;
     let cancelled = false;
     setLoading(true);
     setMessage(null);
@@ -81,7 +80,10 @@ export function ToDoWizardSheet({ open, onClose, onCreated }) {
       const suggestions = await generateResearchSuggestions();
       const grouped = {};
       const personById = new Map();
-      for (const item of suggestions) {
+      const named = suggestions
+        .map((item) => ({ ...item, fullName: localizeNoName(item.fullName) }))
+        .sort((a, b) => Number(hasRealName(b)) - Number(hasRealName(a)) || compareStrings(a.fullName, b.fullName));
+      for (const item of named) {
         personById.set(item.recordName, item.fullName);
         for (const suggestion of item.suggestions) {
           const id = suggestionKey(suggestion);
@@ -90,11 +92,7 @@ export function ToDoWizardSheet({ open, onClose, onCreated }) {
       }
       if (cancelled) return;
       setMatchesByCreator(grouped);
-      setPeople(
-        [...personById.entries()]
-          .map(([recordName, fullName]) => ({ recordName, fullName }))
-          .sort((a, b) => a.fullName.localeCompare(b.fullName)),
-      );
+      setPeople([...personById].map(([recordName, fullName]) => ({ recordName, fullName })));
       const firstWithMatches = CREATORS.find((c) => (grouped[c.id] || []).length > 0);
       setCurrentCreator(firstWithMatches?.id || CREATORS[0].id);
       setScopeAll(true);
@@ -106,9 +104,13 @@ export function ToDoWizardSheet({ open, onClose, onCreated }) {
       setTodoStatus('Open');
       setTodoText('');
       setLoading(false);
-    })();
+    })().catch(() => {
+      if (cancelled) return;
+      setLoading(false);
+      setLoadFailed(true);
+    });
     return () => { cancelled = true; };
-  }, [open]);
+  }, []);
 
   // Matches for the current generator, narrowed to the chosen scope.
   const scopedMatches = useMemo(() => {
@@ -144,8 +146,6 @@ export function ToDoWizardSheet({ open, onClose, onCreated }) {
     [matchesByCreator],
   );
 
-  if (!open) return null;
-
   const toggle = (recordName) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -155,10 +155,10 @@ export function ToDoWizardSheet({ open, onClose, onCreated }) {
     });
   };
 
+  const allVisibleSelected = filtered.length > 0 && filtered.every((m) => selected.has(m.recordName));
   const toggleAllVisible = () => {
     setSelected((prev) => {
       const next = new Set(prev);
-      const allVisibleSelected = filtered.length > 0 && filtered.every((m) => next.has(m.recordName));
       for (const m of filtered) {
         if (allVisibleSelected) next.delete(m.recordName);
         else next.add(m.recordName);
@@ -214,169 +214,107 @@ export function ToDoWizardSheet({ open, onClose, onCreated }) {
       }));
       setMessage(t('todosPage.wizard.created', { count: createdTodos.length }));
       onCreated?.(createdTodos.length);
-    } catch (error) {
-      setMessage(t('todosPage.wizard.failed', { message: error.message }));
+    } catch {
+      setMessage(t('todosPage.wizard.error'));
     } finally {
       setBusy(false);
     }
   };
 
+  const scopeName = people.find((person) => person.recordName === scopePerson)?.fullName || '';
+  const options = (values, prefix) => values.map((value) => ({ value, label: t(`${prefix}.${value}`) }));
+
   return (
     <>
-    <Panel
-      title={t('todosPage.wizard.title')}
-      meta={t('todosPage.wizard.count', { count: selectedCount })}
-      onClose={onClose}
-      maxWidth="max-w-3xl"
-      maxHeight="max-h-[85vh]"
-    >
-      {/* Scope selector */}
-      <div className="px-5 py-2.5 border-b border-border flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-1.5 text-sm cursor-pointer">
-          <input type="radio" name="todo-wizard-scope" checked={scopeAll} onChange={() => setScopeAll(true)} />
-          {t('todosPage.wizard.scopeAll')}
-        </label>
-        <label className="flex items-center gap-1.5 text-sm cursor-pointer">
-          <input type="radio" name="todo-wizard-scope" checked={!scopeAll} onChange={() => setScopeSheetOpen(true)} />
-          {t('todosPage.wizard.scopePerson')}
-        </label>
-        {!scopeAll && (
-          <button type="button" onClick={() => setScopeSheetOpen(true)} className="bg-background border border-border rounded-md px-3 py-1.5 text-sm">
-            {scopePerson ? people.find((person) => person.recordName === scopePerson)?.fullName || t('relativeSelection.changeSet') : t('relativeSelection.chooseSet')}
-          </button>
+      <Sheet
+        dialogRef={dialogRef}
+        title={t('todosPage.wizard.title')}
+        ariaLabel={t('todosPage.wizard.title')}
+        maxWidth="max-w-xl"
+        offset="pt-[5vh]"
+        scroll="card"
+        maxHeight="max-h-[90vh]"
+        bodyClassName="flex flex-col gap-4 p-4"
+        footer={(
+          <>
+            {message ? <p role="status" className="me-auto text-xs text-muted-foreground">{message}</p> : null}
+            <Button size="md" onClick={onClose} disabled={busy}>{t('common.close')}</Button>
+            <Button variant="primary" size="md" onClick={onCreate} disabled={busy || loading || selectedCount === 0}>
+              {busy ? t('todosPage.wizard.creating') : t('todosPage.wizard.create', { count: selectedCount })}
+            </Button>
+          </>
         )}
-      </div>
-
-      {loading ? (
-        <div className="p-6 text-sm text-muted-foreground">{t('todosPage.wizard.analyzing')}</div>
-      ) : totalMatches === 0 ? (
-        <div className="p-6 text-sm text-muted-foreground text-center">{t('todosPage.wizard.emptyAll')}</div>
-      ) : (
-        <div className="flex-1 min-h-0 flex">
-          {/* Generators */}
-          <nav className="w-56 shrink-0 border-e border-border overflow-auto p-2">
-            <div className="px-2 py-1 text-2xs text-muted-foreground">
-              {t('todosPage.wizard.generatorsHeading')}
-            </div>
-            {CREATORS.map((c) => {
-              const count = countFor(c.id);
-              const isActive = c.id === currentCreator;
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => setCurrentCreator(c.id)}
-                  className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-start text-sm ${
-                    isActive ? 'bg-primary text-primary-foreground' : 'hover:bg-secondary'
-                  } ${count === 0 ? 'opacity-50' : ''}`}
-                >
-                  <span className="flex-1 truncate">{creatorLabel(c.id)}</span>
-                  <span className={`text-xs tabular-nums ${isActive ? 'opacity-90' : 'text-muted-foreground'}`}>{count}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Preview of objects for the current generator */}
-          <div className="flex-1 min-w-0 flex flex-col">
-            <div className="px-4 pt-3 pb-2 border-b border-border">
-              <p className="text-sm text-muted-foreground">{t(`todosPage.wizard.explanation.${currentCreator}`)}</p>
-              <div className="mt-2 flex gap-2">
-                <input
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                  placeholder={t('todosPage.wizard.filterPlaceholder')}
-                  className="flex-1 bg-background border border-border rounded-md px-2.5 py-1.5 text-sm"
+      >
+        {loading ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">{t('todosPage.wizard.analyzing')}</p>
+        ) : totalMatches === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">{t(loadFailed ? 'todosPage.wizard.loadError' : 'todosPage.wizard.emptyAll')}</p>
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <PaneField label={t('todosPage.wizard.kind')} hint={t(`todosPage.wizard.explanation.${currentCreator}`)}>
+                <Select
+                  value={currentCreator}
+                  onChange={setCurrentCreator}
+                  options={CREATORS.map(({ id }) => ({ value: id, label: t('todosPage.wizard.kindCount', { name: creatorLabel(id), count: formatInteger(countFor(id)) }) }))}
                 />
-                <button onClick={toggleAllVisible} disabled={filtered.length === 0} className="text-xs bg-secondary rounded-md px-2 py-1.5 disabled:opacity-50">
-                  {t('todosPage.wizard.toggleVisible')}
-                </button>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <label className="flex items-center gap-1.5">
-                  {t('todosPage.field.type')}
-                  <select
-                    value={todoType}
-                    onChange={(e) => setTodoType(e.target.value)}
-                    className="bg-background border border-border rounded-md px-2 py-1 text-foreground"
-                  >
-                    {['Research', 'Verify', 'Source', 'Media', 'Cleanup'].map((value) => (
-                      <option key={value} value={value}>{t(`todosPage.todoType.${value}`)}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex items-center gap-1.5">
-                  {t('todosPage.field.status')}
-                  <select
-                    value={todoStatus}
-                    onChange={(e) => setTodoStatus(e.target.value)}
-                    className="bg-background border border-border rounded-md px-2 py-1 text-foreground"
-                  >
-                    {['Open', 'InProgress', 'Blocked', 'Done'].map((value) => (
-                      <option key={value} value={value}>{t(`todosPage.status.${value}`)}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex items-center gap-1.5">
-                  {t('todosPage.field.priority')}
-                  <select
-                    value={priority}
-                    onChange={(e) => setPriority(e.target.value)}
-                    className="bg-background border border-border rounded-md px-2 py-1 text-foreground"
-                  >
-                    {['Low', 'Normal', 'High'].map((p) => (
-                      <option key={p} value={p}>{t(`todosPage.priority.${p}`, { defaultValue: p })}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex items-center gap-1.5">
-                  {t('todosPage.field.dueDate')}
-                  <input
-                    type="date"
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    className="bg-background border border-border rounded-md px-2 py-1 text-foreground"
+              </PaneField>
+              <div className="min-w-0">
+                <PaneField label={t('todosPage.wizard.scope')}>
+                  <Select
+                    value={scopeAll ? 'all' : 'person'}
+                    onChange={(value) => (value === 'all' ? setScopeAll(true) : setScopeSheetOpen(true))}
+                    options={[
+                      { value: 'all', label: t('todosPage.wizard.scopeAll') },
+                      { value: 'person', label: scopeAll || !scopeName ? t('todosPage.wizard.scopePerson') : t('todosPage.wizard.scopeOf', { name: scopeName }) },
+                    ]}
                   />
-                </label>
+                </PaneField>
+                {scopeAll ? null : <Button variant="ghost" size="md" className="mt-1 px-2 text-interactive" onClick={() => setScopeSheetOpen(true)}>{t('relativeSelection.changeSet')}</Button>}
               </div>
-              <label className="mt-2 block text-xs text-muted-foreground" htmlFor="todo-wizard-text">
-                {t('todosPage.wizard.text')}
-                <textarea
-                  id="todo-wizard-text"
-                  value={todoText}
-                  onChange={(e) => setTodoText(e.target.value)}
-                  placeholder={t('todosPage.wizard.textPlaceholder')}
-                  className="mt-1 min-h-16 w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground"
-                />
-              </label>
             </div>
-            <div className="flex-1 overflow-auto p-3 space-y-1">
-              {!scopeAll && !scopePerson ? (
-                <div className="p-6 text-sm text-muted-foreground text-center">{t('todosPage.wizard.selectPerson')}</div>
-              ) : filtered.length === 0 ? (
-                <div className="p-6 text-sm text-muted-foreground text-center">{t('todosPage.wizard.noMatches')}</div>
-              ) : (
-                filtered.map((m) => (
-                  <label key={m.recordName} className="flex items-center gap-2.5 px-3 py-2 rounded-md hover:bg-secondary cursor-pointer">
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+                {t('todosPage.wizard.options')}
+                <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
+                <PaneField label={t('todosPage.field.type')}>
+                  <Select value={todoType} onChange={setTodoType} options={options(['Research', 'Verify', 'Source', 'Media', 'Cleanup'], 'todosPage.todoType')} />
+                </PaneField>
+                <PaneField label={t('todosPage.field.status')}>
+                  <Select value={todoStatus} onChange={setTodoStatus} options={options(['Open', 'InProgress', 'Blocked', 'Done'], 'todosPage.status')} />
+                </PaneField>
+                <PaneField label={t('todosPage.field.priority')}>
+                  <Select value={priority} onChange={setPriority} options={options(['Low', 'Normal', 'High'], 'todosPage.priority')} />
+                </PaneField>
+                <PaneField label={t('todosPage.field.dueDate')}>
+                  <DatePicker value={dueDate} onChange={setDueDate} ariaLabel={t('todosPage.field.dueDate')} />
+                </PaneField>
+                <PaneField label={t('todosPage.wizard.text')} className="sm:col-span-2">
+                  <Textarea dir="auto" rows={2} value={todoText} onChange={(e) => setTodoText(e.target.value)} placeholder={t('todosPage.wizard.textPlaceholder')} />
+                </PaneField>
+              </div>
+            </details>
+            <div>
+              <div className="flex items-center gap-2">
+                <Input type="search" dir="auto" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('todosPage.wizard.filterPlaceholder')} aria-label={t('todosPage.wizard.filterPlaceholder')} />
+                <Button size="md" className="shrink-0" onClick={toggleAllVisible} disabled={!filtered.length}>{allVisibleSelected ? t('lists.selectNone') : t('lists.selectAll')}</Button>
+              </div>
+              <div className="mt-2 max-h-[40vh] overflow-y-auto">
+                {filtered.length === 0 ? (
+                  <p className="p-5 text-center text-sm text-muted-foreground">{t('todosPage.wizard.noMatches')}</p>
+                ) : filtered.map((m) => (
+                  <label key={m.recordName} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 hover:bg-accent">
                     <input type="checkbox" checked={selected.has(m.recordName)} onChange={() => toggle(m.recordName)} />
-                    <span className="text-sm flex-1 truncate">{m.fullName}</span>
+                    <span className="block min-w-0 flex-1 truncate text-sm"><bdi>{m.fullName}</bdi></span>
                   </label>
-                ))
-              )}
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
-
-      <footer className="px-5 py-3 border-t border-border flex items-center gap-3">
-        {message && <div className="text-xs text-muted-foreground">{message}</div>}
-        <button onClick={onClose} disabled={busy} className="ms-auto text-sm bg-secondary rounded-md px-3 py-1.5">
-          {t('todosPage.wizard.cancel')}
-        </button>
-        <Button variant="primary" size="md" onClick={onCreate} disabled={busy || selectedCount === 0}>
-          {busy ? t('todosPage.wizard.creating') : t('todosPage.wizard.create', { count: selectedCount })}
-        </Button>
-      </footer>
-    </Panel>
+          </>
+        )}
+      </Sheet>
     <RelativesSelectionSheet
       open={scopeSheetOpen}
       onClose={() => setScopeSheetOpen(false)}

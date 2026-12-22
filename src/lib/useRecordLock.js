@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { saveWithChangeLog } from './changeLog.js';
+import { translate } from './translate.js';
 import { isRecordLocked, setRecordLocked } from './recordLock.js';
 
 export function useRecordLock({ record, setRecord, setSaving, setStatus, reload }) {
@@ -10,7 +11,7 @@ export function useRecordLock({ record, setRecord, setSaving, setStatus, reload 
     setSaving?.(true);
     try {
       await saveWithChangeLog(next);
-      setStatus?.(isRecordLocked(next) ? 'Locked' : 'Unlocked');
+      setStatus?.(isRecordLocked(next) ? translate('editor.lock.locked') : translate('editor.lock.unlocked'));
       setTimeout(() => setStatus?.(null), 1500);
       await reload?.();
     } finally {

@@ -1,8 +1,10 @@
 /**
- * DuplicatesApp — scan for duplicate persons/families/sources and merge them.
+ * Duplicates — records that look like the same one entered twice, one pair at
+ * a time: merge them, or say they are not the same and never see them again.
  */
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { CheckCircle2, Eye, RefreshCw } from 'lucide-react';
 import {
   clearSkippedDuplicatePairs,
   findDuplicateFamilies,
@@ -10,179 +12,145 @@ import {
   findDuplicatePlaces,
   findDuplicateSources,
   getSkippedDuplicatePairs,
+  mergeRecordsSafely,
   skipDuplicatePair,
 } from '../../lib/duplicates.js';
-import { MergePair } from './MergePair.jsx';
+import { takeBackupSnapshot } from '../../lib/backup.js';
+import { getAppDataClient } from '../../lib/data/index.js';
+import { formatInteger } from '../../lib/i18n.js';
+import { useDatabaseStatus } from '../../contexts/DatabaseStatusContext.jsx';
+import { useModal } from '../../contexts/ModalContext.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
-import { Button } from '../ui/Button.jsx';
 import { EmptyState } from '../ui/EmptyState.jsx';
+import { PageHeader } from '../ui/PageHeader.jsx';
 import { Select } from '../ui/Select.jsx';
-import { CheckCircle2, ScanSearch } from 'lucide-react';
+import { MenuItem, ToolbarOverflow } from '../ui/ToolbarOverflow.jsx';
+import { MergePair } from './MergePair.jsx';
+import { pairsAfterMerge, relativesIndex } from './pairs.js';
 
-const SCANS = [
-  { id: 'Person', run: findDuplicatePersons },
-  { id: 'Family', run: findDuplicateFamilies },
-  { id: 'Source', run: findDuplicateSources },
-  { id: 'Place', run: findDuplicatePlaces },
-];
+const SCANS = {
+  Person: findDuplicatePersons,
+  Family: findDuplicateFamilies,
+  Place: findDuplicatePlaces,
+  Source: findDuplicateSources,
+};
+
+async function loadRelatives() {
+  const { records } = getAppDataClient();
+  const [people, families, children] = await Promise.all(
+    ['Person', 'Family', 'ChildRelation'].map(async (type) => (await records.query(type, { limit: 100000 })).records),
+  );
+  return relativesIndex(people, families, children);
+}
 
 export function DuplicatesApp() {
-  const { t } = useTranslation();
+  const { t, localization } = useTranslation();
+  const modal = useModal();
+  const { refresh } = useDatabaseStatus();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialKind = SCANS.find((entry) => entry.id === searchParams.get('kind'))?.id || 'Person';
-  const scopedRecordId = searchParams.get('recordId') || '';
-  const [kind, setKind] = useState(initialKind);
-  const [pairs, setPairs] = useState([]);
-  const [scanning, setScanning] = useState(false);
-  const [hasScanned, setHasScanned] = useState(false);
-  const [skippedCount, setSkippedCount] = useState(0);
-  const autoScanApplied = useRef(false);
-  useEffect(() => {
-    const paramKind = searchParams.get('kind');
-    const nextKind = SCANS.find((entry) => entry.id === paramKind)?.id;
-    if (nextKind && nextKind !== kind) setKind(nextKind);
-  }, [kind, searchParams]);
+  const kind = SCANS[searchParams.get('kind')] ? searchParams.get('kind') : 'Person';
+  const onlyId = searchParams.get('recordId') || '';
+  // { pairs, skipped, relatives }, or null while looking.
+  const [found, setFound] = useState(null);
+  const [index, setIndex] = useState(0);
+  const [backedUp, setBackedUp] = useState(false);
+  const num = (value) => formatInteger(value, localization);
 
-  const onScan = useCallback(async () => {
-    setScanning(true);
-    const scan = SCANS.find((s) => s.id === kind);
-    const [result, skippedPairs] = await Promise.all([scan.run(), getSkippedDuplicatePairs(kind)]);
-    setPairs(scopedRecordId
-      ? result.filter((pair) => pair.a?.recordName === scopedRecordId || pair.b?.recordName === scopedRecordId)
-      : result);
-    setSkippedCount(skippedPairs.length);
-    setHasScanned(true);
-    setScanning(false);
-  }, [kind, scopedRecordId]);
+  const scan = useCallback(async () => {
+    setFound(null);
+    setIndex(0);
+    // Let the page say what it is doing before the comparison takes the thread.
+    await new Promise((resolve) => { setTimeout(resolve, 30); });
+    const [all, skipped, relatives] = await Promise.all([SCANS[kind](), getSkippedDuplicatePairs(kind), loadRelatives()]);
+    const pairs = onlyId ? all.filter((pair) => [pair.a.recordName, pair.b.recordName].includes(onlyId)) : all;
+    return { pairs, skipped: skipped.length, relatives };
+  }, [kind, onlyId]);
 
   useEffect(() => {
-    if (searchParams.get('auto') !== '1' || autoScanApplied.current) return;
-    autoScanApplied.current = true;
-    void onScan();
-  }, [onScan, searchParams]);
+    let current = true;
+    scan().then((result) => { if (current) setFound(result); });
+    return () => { current = false; };
+  }, [scan]);
 
-  const onSkipPair = useCallback(async (pair) => {
-    await skipDuplicatePair(kind, pair.a, pair.b);
-    setPairs((current) => current.filter((item) => item !== pair));
-    setSkippedCount((count) => count + 1);
-  }, [kind]);
-
-  const onClearSkipped = useCallback(async () => {
-    setScanning(true);
+  const rescan = async () => setFound(await scan());
+  const showSkipped = async () => {
     await clearSkippedDuplicatePairs(kind);
-    const scan = SCANS.find((s) => s.id === kind);
-    const result = await scan.run();
-    setPairs(scopedRecordId
-      ? result.filter((pair) => pair.a?.recordName === scopedRecordId || pair.b?.recordName === scopedRecordId)
-      : result);
-    setSkippedCount(0);
-    setScanning(false);
-  }, [kind, scopedRecordId]);
+    await rescan();
+  };
 
-  const onKindChange = useCallback((nextKind) => {
-    setKind(nextKind);
-    setPairs([]);
-    setHasScanned(false);
-    const next = new URLSearchParams(searchParams);
-    next.set('kind', nextKind);
-    setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+  const onKind = (next) => setSearchParams({ kind: next }, { replace: true });
 
-  const kindOptions = SCANS.map((s) => ({ value: s.id, label: t(`duplicatesPage.entity.${s.id}`) }));
-  const entityLabel = t(`duplicatesPage.entity.${kind}`);
-  const kindSelectLabel = t('duplicatesPage.entityLabel', { defaultValue: 'Records to compare' });
-  const scanLabel = scanning ? t('duplicatesPage.scanning') : t('duplicatesPage.scan');
+  const pairs = found?.pairs || [];
+  const at = Math.min(index, Math.max(pairs.length - 1, 0));
+  const pair = pairs[at];
+
+  const onDifferent = async () => {
+    await skipDuplicatePair(kind, pair.a, pair.b);
+    setFound((now) => ({ ...now, pairs: now.pairs.filter((item) => item !== pair), skipped: now.skipped + 1 }));
+  };
+
+  const onMerge = async (fields) => {
+    try {
+      if (!backedUp) {
+        // One per visit is enough to go back to, from the Backup page.
+        await takeBackupSnapshot({ reason: 'before-merge' });
+        setBackedUp(true);
+      }
+      const { mergedRecord } = await mergeRecordsSafely(pair.a.recordName, pair.b.recordName, { mergedFields: fields });
+      const relatives = await loadRelatives();
+      setFound((now) => ({ ...now, relatives, pairs: pairsAfterMerge(now.pairs, pair.b.recordName, mergedRecord) }));
+      await refresh();
+      modal.toast(t('duplicatesPage.merged'), { kind: 'success' });
+    } catch (error) {
+      modal.toast(t('duplicatesPage.mergeFailed', { message: error?.message || String(error) }), { kind: 'error' });
+    }
+  };
+
+  const skippedAction = found?.skipped
+    ? { label: t('duplicatesPage.showDifferent', { count: found.skipped, formatted: num(found.skipped) }), onClick: showSkipped }
+    : null;
 
   return (
-    <div className="flex flex-col h-full bg-background">
-      {/* Until a scan has run there are no results to manage, so the entity
-          picker and the Scan button belong in the empty state that is asking
-          for them — not stranded in a toolbar above a blank pane. The toolbar
-          takes them back once there is a result set to work through. */}
-      {hasScanned && (
-        <header className="flex gap-2 items-center px-5 py-3.5 border-b border-border bg-card">
-          <Select
-            value={kind}
-            onChange={onKindChange}
-            options={kindOptions}
-            ariaLabel={kindSelectLabel}
-            className="w-44"
+    <div className="flex h-full flex-col">
+      <PageHeader
+        title={t('nav.duplicates')}
+        actions={(
+          <ToolbarOverflow label={t('changeLogPage.more')} size="md">
+            <MenuItem icon={RefreshCw} onClick={rescan}>{t('duplicatesPage.empty.rescanAction')}</MenuItem>
+            {skippedAction ? <MenuItem icon={Eye} onClick={showSkipped}>{skippedAction.label}</MenuItem> : null}
+          </ToolbarOverflow>
+        )}
+      >
+        <Select
+          value={kind}
+          onChange={onKind}
+          options={Object.keys(SCANS).map((id) => ({ value: id, label: t(`duplicatesPage.entity.${id}`) }))}
+          ariaLabel={t('duplicatesPage.entityLabel')}
+          className="w-44"
+        />
+      </PageHeader>
+      <div className="flex min-h-0 flex-1 flex-col" aria-busy={!found}>
+        {!found ? (
+          <p role="status" className="px-4 py-6 text-sm text-muted-foreground md:px-6">{t('duplicatesPage.looking')}</p>
+        ) : pair ? (
+          <MergePair
+            key={`${pair.a.recordName}|${pair.b.recordName}`}
+            pair={pair}
+            relatives={found.relatives}
+            position={t('duplicatesPage.position', { current: num(at + 1), total: num(pairs.length) })}
+            onMerge={onMerge}
+            onDifferent={onDifferent}
+            onPrevious={at > 0 ? () => setIndex(at - 1) : null}
+            onNext={at < pairs.length - 1 ? () => setIndex(at + 1) : null}
           />
-          <Button variant="primary" size="md" onClick={onScan} disabled={scanning}>
-            {scanLabel}
-          </Button>
-          {skippedCount > 0 && pairs.length > 0 && (
-            <Button size="md" onClick={onClearSkipped} disabled={scanning}>
-              {t('duplicatesPage.showSkipped', { count: skippedCount })}
-            </Button>
-          )}
-          <span className="ms-auto text-muted-foreground text-xs">
-            {pairs.length > 0 && t('duplicatesPage.candidateCount', { count: pairs.length })}
-          </span>
-        </header>
-      )}
-
-      <div className="flex-1 overflow-auto p-5">
-        {pairs.length === 0 && hasScanned && (
+        ) : (
           <EmptyState
             icon={CheckCircle2}
-            title={t('duplicatesPage.empty.cleanTitle', { defaultValue: 'No duplicates found' })}
-            description={skippedCount > 0
-              ? t('duplicatesPage.empty.cleanBodySkipped', {
-                entity: entityLabel,
-                defaultValue: 'Nothing left in your {entity} looks like the same record entered twice — the pairs you marked as different people are still hidden from this scan.',
-              })
-              : t('duplicatesPage.empty.cleanBody', {
-                entity: entityLabel,
-                defaultValue: 'Nothing in your {entity} looks like the same record entered twice. Scan again after your next import or research session.',
-              })}
-            action={{
-              label: scanning ? t('duplicatesPage.scanning') : t('duplicatesPage.empty.rescanAction', { defaultValue: 'Scan again' }),
-              onClick: onScan,
-              disabled: scanning,
-            }}
-            secondaryAction={skippedCount > 0
-              ? { label: t('duplicatesPage.showSkipped', { count: skippedCount }), onClick: onClearSkipped, disabled: scanning }
-              : null}
+            title={t('duplicatesPage.empty.cleanTitle')}
+            description={t(found.skipped ? 'duplicatesPage.noneLeft' : 'duplicatesPage.none')}
+            action={skippedAction}
           />
         )}
-        {pairs.length === 0 && !hasScanned && (
-          <EmptyState
-            icon={ScanSearch}
-            title={t('duplicatesPage.empty.startTitle', { defaultValue: 'Find records you entered twice' })}
-            description={t('duplicatesPage.empty.startBody', {
-              defaultValue: 'A scan compares the records you pick — by name, dates, places and relatives — and lists the pairs that look like one record entered twice, so you can merge them or mark them as different people. It runs in this browser and takes a few seconds on a family-sized tree.',
-            })}
-            action={{
-              label: scanning ? t('duplicatesPage.scanning') : t('duplicatesPage.empty.startAction', { defaultValue: 'Scan for duplicates' }),
-              onClick: onScan,
-              disabled: scanning,
-            }}
-          >
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">{kindSelectLabel}</span>
-              <Select
-                value={kind}
-                onChange={onKindChange}
-                options={kindOptions}
-                ariaLabel={kindSelectLabel}
-                className="w-44"
-              />
-            </div>
-          </EmptyState>
-        )}
-        {pairs.map((pair) => {
-          return (
-            <MergePair
-              key={pair.a.recordName + '|' + pair.b.recordName}
-              pair={pair}
-              onMerged={() => {
-                setPairs((current) => current.filter((item) => item !== pair));
-              }}
-              onSkip={() => onSkipPair(pair)}
-            />
-          );
-        })}
       </div>
     </div>
   );

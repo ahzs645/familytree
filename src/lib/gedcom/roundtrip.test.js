@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setAppDataClientForTesting } from '../data/index.js';
 import { buildGedcom, buildGedcomPackage, GEDCOM_VERSIONS } from '../gedcomExport.js';
-import { analyzeGedcomText, parseGedcom } from '../gedcomImport.js';
+import { analyzeGedcomText, buildGedcomDataset, parseGedcom } from '../gedcomImport.js';
 
 afterEach(() => setAppDataClientForTesting(null));
 
@@ -312,5 +312,28 @@ describe('what each version spells differently', () => {
     const five = await buildGedcomPackage({ version: '5.5.1' });
     expect(five.extension).toBe('zip');
     expect(await five.zip.file('gedcom.ged').async('string')).toContain('1 FILE media/mp1.png\n2 FORM png');
+  });
+});
+
+describe('files other programs write', () => {
+  it('reads GEDCOM 7 shared notes, escaped media paths and name pieces', () => {
+    const text = [
+      '0 HEAD', '1 GEDC', '2 VERS 7.0',
+      '0 @N1@ SNOTE Written once,', '1 CONT  used twice',
+      '0 @O1@ OBJE', '1 FILE media/%D8%B5%D9%88%D8%B1%D8%A9%201.jpg', '2 FORM image/jpeg',
+      '0 @I1@ INDI', '1 NAME', '2 GIVN Salma', '2 SURN Example', '1 SEX X', '1 SNOTE @N1@', '1 OBJE @O1@',
+      '1 BIRT', '2 DATE', '3 PHRASE in the year of the flood', '2 SNOTE @N1@',
+      '1 FAMC @F1@', '2 PEDI FOSTER',
+      '0 @F1@ FAM', '1 CHIL @I1@',
+      '0 TRLR',
+    ].join('\n');
+    const { ofType } = reader(parseGedcom(text));
+    const [salma] = ofType('Person');
+    expect(salma.fields).toMatchObject({ firstName: { value: 'Salma' }, lastName: { value: 'Example' }, gender: { value: 3 } });
+    expect(ofType('Note').map((item) => value(item, 'text'))).toEqual(['Written once,\n used twice']);
+    expect(ofType('PersonEvent')[0].fields).toMatchObject({ date: { value: 'in the year of the flood' }, description: { value: 'Written once,\n used twice' } });
+    expect(ofType('ChildRelation')[0].fields).toMatchObject({ fatherRelationType: { value: 'Foster' }, motherRelationType: { value: 'Foster' } });
+    const { assets } = buildGedcomDataset(text, { resourceFiles: [{ path: 'media/صورة 1.jpg', name: 'صورة 1.jpg', bytes: new Uint8Array([1]) }] });
+    expect(assets).toHaveLength(1);
   });
 });

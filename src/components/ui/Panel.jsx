@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { cn } from '../../lib/utils.js';
 
 /**
@@ -20,7 +21,7 @@ import { cn } from '../../lib/utils.js';
  *   title       — header heading
  *   meta        — optional muted text shown next to the title
  *   onClose     — when set, renders the inline header close button
- *   closeLabel  — header close button text (default 'Close')
+ *   closeLabel  — header close button text (default: "Close", translated)
  *   maxWidth    — card width class (default 'max-w-lg')
  *   maxHeight   — when set, the card becomes a flex column capped at this height
  *                 (omit for content-sized cards)
@@ -29,11 +30,12 @@ export function Panel({
   title,
   meta,
   onClose,
-  closeLabel = 'Close',
+  closeLabel,
   maxWidth = 'max-w-lg',
   maxHeight,
   children,
 }) {
+  const { t } = useTranslation();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-6">
       <div className={cn('w-full bg-card border border-border rounded-xl shadow-lg', maxWidth, maxHeight && cn('flex flex-col', maxHeight))}>
@@ -41,7 +43,7 @@ export function Panel({
           <h2 className="text-base font-semibold">{title}</h2>
           {meta != null && <span className="text-xs text-muted-foreground">{meta}</span>}
           {onClose && (
-            <button onClick={onClose} className="ms-auto text-sm text-muted-foreground hover:text-foreground">{closeLabel}</button>
+            <button onClick={onClose} className="ms-auto text-sm text-muted-foreground hover:text-foreground">{closeLabel || t('common.close')}</button>
           )}
         </header>
         {children}

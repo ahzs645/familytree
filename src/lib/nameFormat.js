@@ -171,3 +171,8 @@ export function recaseSurname(fullName, surname) {
 export function formatSortName(record) {
   return formatName(namePartsFromRecord(record), activeSort);
 }
+
+/** What to file a person summary under: the chosen sort format, or the name it is shown by. */
+export function sortNameOf(person) {
+  return person.fullNameForSorting || person.fullName || '';
+}

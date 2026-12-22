@@ -11,8 +11,8 @@ function esc(s) {
     .replace(/"/g, '&quot;');
 }
 
-function bdi(s) {
-  return `<bdi dir="auto">${esc(s)}</bdi>`;
+function bdi(s, dir = 'auto') {
+  return `<bdi dir="${dir}">${esc(s)}</bdi>`;
 }
 
 function renderBlock(b) {
@@ -22,10 +22,10 @@ function renderBlock(b) {
   switch (b.kind) {
     case 'title': {
       const tag = b.level === 3 ? 'h3' : b.level === 2 ? 'h2' : 'h1';
-      return `<${tag}${bookClass}>${bdi(b.text)}</${tag}>`;
+      return `<${tag}${bookClass}>${bdi(b.text, b.dir)}</${tag}>`;
     }
     case 'paragraph':
-      return `<p>${bdi(b.text)}</p>`;
+      return `<p>${bdi(b.text, b.dir)}</p>`;
     case 'list':
       return `<ul>${b.items.map((i) => `<li>${bdi(i)}</li>`).join('')}</ul>`;
     case 'table': {

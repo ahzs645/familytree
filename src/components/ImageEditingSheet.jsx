@@ -1,177 +1,176 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Sheet } from './ui/Sheet.jsx';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Crop, FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from 'lucide-react';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { formatInteger } from '../lib/i18n.js';
+import { cropRect } from '../lib/imageCrop.js';
+import { useSheetBehavior } from './editors/useSheetBehavior.js';
 import { Button } from './ui/Button.jsx';
+import { Sheet } from './ui/Sheet.jsx';
+
+const ORIGINAL = { rotation: 0, flipH: false, flipV: false, brightness: 100, contrast: 100, saturation: 100, grayscale: 0 };
+const LEVELS = [['brightness', 200], ['contrast', 200], ['saturation', 200], ['grayscale', 100]];
+
+/** The whole picture, turned and coloured as asked. Cropping comes after. */
+function render(canvas, image, edits) {
+  const sideways = edits.rotation % 180 !== 0;
+  canvas.width = sideways ? image.height : image.width;
+  canvas.height = sideways ? image.width : image.height;
+  const context = canvas.getContext('2d');
+  context.save();
+  context.filter = `brightness(${edits.brightness}%) contrast(${edits.contrast}%) saturate(${edits.saturation}%) grayscale(${edits.grayscale}%)`;
+  context.translate(canvas.width / 2, canvas.height / 2);
+  context.scale(edits.flipH ? -1 : 1, edits.flipV ? -1 : 1);
+  context.rotate((edits.rotation * Math.PI) / 180);
+  context.drawImage(image, -image.width / 2, -image.height / 2);
+  context.restore();
+}
+
+/** Dim what cropping will take away. */
+function shadeOutside(canvas, area) {
+  const context = canvas.getContext('2d');
+  context.save();
+  context.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  context.beginPath();
+  context.rect(0, 0, canvas.width, canvas.height);
+  context.rect(area.x, area.y, area.w, area.h);
+  context.fill('evenodd');
+  context.restore();
+}
 
 /**
- * ImageEditingSheet — modal canvas-based editor for a single image.
- * Supports rotate (90° steps), flip (horizontal/vertical), brightness,
- * contrast, grayscale, and a simple rectangular crop.
- *
- * Mac reference: ImageEditingSheet.nib in Base.lproj.
- * onApply receives a PNG data URL derived from the edited canvas.
+ * Edit one picture: turn, mirror, crop and adjust its colours. `onApply`
+ * receives a PNG data URL.
  */
-export function ImageEditingSheet({ src, onApply, onCancel, title = 'Edit image' }) {
+export function ImageEditingSheet({ src, onApply, onCancel, title }) {
+  const { t } = useTranslation();
+  const dialogRef = useRef(null);
   const canvasRef = useRef(null);
-  const imgRef = useRef(null);
-  const [rotation, setRotation] = useState(0);
-  const [flipH, setFlipH] = useState(false);
-  const [flipV, setFlipV] = useState(false);
-  const [brightness, setBrightness] = useState(100);
-  const [contrast, setContrast] = useState(100);
-  const [saturation, setSaturation] = useState(100);
-  const [grayscale, setGrayscale] = useState(0);
-  const [crop, setCrop] = useState({ x: 0, y: 0, w: 0, h: 0 });
-  const [cropEnabled, setCropEnabled] = useState(false);
-  const [drag, setDrag] = useState(null);
-  const [ready, setReady] = useState(false);
+  const dragStart = useRef(null);
+  const [image, setImage] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [edits, setEdits] = useState(ORIGINAL);
+  const [cropping, setCropping] = useState(false);
+  // In the pixels of the turned picture, so it is what was drawn over.
+  const [area, setArea] = useState(null);
+  useSheetBehavior(dialogRef, onCancel);
 
   useEffect(() => {
-    if (!src) return;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      imgRef.current = img;
-      setCrop({ x: 0, y: 0, w: img.width, h: img.height });
-      setReady(true);
-    };
-    img.onerror = () => setReady(false);
-    img.src = src;
+    if (!src) return undefined;
+    let cancelled = false;
+    const next = new Image();
+    next.crossOrigin = 'anonymous';
+    next.onload = () => { if (!cancelled) setImage(next); };
+    next.onerror = () => { if (!cancelled) setFailed(true); };
+    next.src = src;
+    return () => { cancelled = true; };
   }, [src]);
 
   useEffect(() => {
-    if (!ready) return;
-    draw();
-  }, [ready, rotation, flipH, flipV, brightness, contrast, saturation, grayscale, crop, cropEnabled]);
+    if (!image || !canvasRef.current) return;
+    render(canvasRef.current, image, edits);
+    if (area) shadeOutside(canvasRef.current, area);
+  }, [image, edits, area]);
 
-  const draw = () => {
+  const adjust = (patch) => setEdits((current) => ({ ...current, ...patch }));
+  // Turning the picture moves it from under the area that was marked.
+  const turn = (patch) => { setArea(null); adjust(patch); };
+
+  // A mirrored picture turns the other way under the mirror.
+  const rotate = (degrees) => turn({ rotation: (edits.rotation + (edits.flipH !== edits.flipV ? 360 - degrees : degrees)) % 360 });
+
+  const pointAt = useCallback((event) => {
     const canvas = canvasRef.current;
-    const img = imgRef.current;
-    if (!canvas || !img) return;
-    const radians = (rotation * Math.PI) / 180;
-    const isSideways = rotation % 180 !== 0;
-    const sourceW = cropEnabled ? crop.w : img.width;
-    const sourceH = cropEnabled ? crop.h : img.height;
-    const outW = isSideways ? sourceH : sourceW;
-    const outH = isSideways ? sourceW : sourceH;
-    canvas.width = outW;
-    canvas.height = outH;
-    const ctx = canvas.getContext('2d');
-    ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%) grayscale(${grayscale}%)`;
-    ctx.save();
-    ctx.translate(outW / 2, outH / 2);
-    ctx.rotate(radians);
-    ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
-    if (cropEnabled) {
-      ctx.drawImage(img, crop.x, crop.y, crop.w, crop.h, -sourceW / 2, -sourceH / 2, sourceW, sourceH);
-    } else {
-      ctx.drawImage(img, -sourceW / 2, -sourceH / 2, sourceW, sourceH);
-    }
-    ctx.restore();
-  };
+    const box = canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - box.left) * canvas.width) / box.width,
+      y: ((event.clientY - box.top) * canvas.height) / box.height,
+    };
+  }, []);
 
   const apply = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    onApply(canvas.toDataURL('image/png'));
+    const whole = document.createElement('canvas');
+    render(whole, image, edits);
+    if (!area) {
+      onApply(whole.toDataURL('image/png'));
+      return;
+    }
+    const cut = document.createElement('canvas');
+    cut.width = area.w;
+    cut.height = area.h;
+    cut.getContext('2d').drawImage(whole, area.x, area.y, area.w, area.h, 0, 0, area.w, area.h);
+    onApply(cut.toDataURL('image/png'));
   };
 
-  const rotate = (delta) => setRotation((r) => (r + delta + 360) % 360);
-
-  const onCanvasPointerDown = (event) => {
-    if (!cropEnabled || !canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const scaleX = canvasRef.current.width / rect.width;
-    const scaleY = canvasRef.current.height / rect.height;
-    const x = (event.clientX - rect.left) * scaleX;
-    const y = (event.clientY - rect.top) * scaleY;
-    setDrag({ startX: x, startY: y });
-  };
-
-  const onCanvasPointerMove = (event) => {
-    if (!drag || !canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const scaleX = canvasRef.current.width / rect.width;
-    const scaleY = canvasRef.current.height / rect.height;
-    const x = (event.clientX - rect.left) * scaleX;
-    const y = (event.clientY - rect.top) * scaleY;
-    const cx = Math.min(drag.startX, x);
-    const cy = Math.min(drag.startY, y);
-    const cw = Math.abs(x - drag.startX);
-    const ch = Math.abs(y - drag.startY);
-    if (cw < 4 || ch < 4) return;
-    const img = imgRef.current;
-    if (!img) return;
-    setCrop({
-      x: Math.max(0, Math.min(img.width - cw, cx)),
-      y: Math.max(0, Math.min(img.height - ch, cy)),
-      w: Math.min(img.width, cw),
-      h: Math.min(img.height, ch),
-    });
-  };
-
-  const onCanvasPointerUp = () => setDrag(null);
+  const tools = [
+    { key: 'rotateLeft', icon: RotateCcw, onClick: () => rotate(270) },
+    { key: 'rotateRight', icon: RotateCw, onClick: () => rotate(90) },
+    { key: 'flipHorizontal', icon: FlipHorizontal2, onClick: () => turn({ flipH: !edits.flipH }), pressed: edits.flipH },
+    { key: 'flipVertical', icon: FlipVertical2, onClick: () => turn({ flipV: !edits.flipV }), pressed: edits.flipV },
+    { key: 'crop', icon: Crop, onClick: () => { setCropping(!cropping); setArea(null); }, pressed: cropping },
+  ];
 
   return (
     <Sheet
-      title={title}
-      headerClassName="flex items-center justify-between"
-      backdrop="bg-black/60"
+      dialogRef={dialogRef}
+      title={title || t('imageEditor.title')}
+      ariaLabel={title || t('imageEditor.title')}
       align="center"
       maxWidth="max-w-3xl"
-      bodyClassName="flex flex-col md:flex-row"
+      scroll="card"
+      maxHeight="max-h-[92vh]"
+      bodyClassName="flex flex-col p-0 md:flex-row"
       footer={(
         <>
-          <button type="button" onClick={onCancel} className="border border-border rounded-md px-3 py-1.5 text-xs hover:bg-accent">Cancel</button>
-          <Button variant="primary" size="sm" onClick={apply} disabled={!ready}>Apply</Button>
+          <Button size="md" variant="ghost" className="me-auto" onClick={() => { setEdits(ORIGINAL); setArea(null); setCropping(false); }}>{t('common.reset')}</Button>
+          <Button size="md" onClick={onCancel}>{t('common.cancel')}</Button>
+          <Button size="md" variant="primary" onClick={apply} disabled={!image}>{t('common.apply')}</Button>
         </>
       )}
     >
-      <div className="flex-1 p-4 bg-black/30 flex items-center justify-center min-h-[320px]">
-            {ready ? (
-              <canvas
-                ref={canvasRef}
-                onPointerDown={onCanvasPointerDown}
-                onPointerMove={onCanvasPointerMove}
-                onPointerUp={onCanvasPointerUp}
-                onPointerLeave={onCanvasPointerUp}
-                style={{ maxWidth: '100%', maxHeight: '60vh', cursor: cropEnabled ? 'crosshair' : 'default', background: '#fff' }}
-              />
-            ) : (
-              <div className="text-xs text-muted-foreground">Loading image…</div>
-            )}
-          </div>
-          <div className="w-full md:w-64 p-4 space-y-3 text-xs border-t md:border-t-0 md:border-l border-border">
-            <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => rotate(-90)} className="border border-border rounded-md py-1.5 hover:bg-accent">Rotate ⟲</button>
-              <button onClick={() => rotate(90)} className="border border-border rounded-md py-1.5 hover:bg-accent">Rotate ⟳</button>
-              <button onClick={() => setFlipH((v) => !v)} className={`border border-border rounded-md py-1.5 hover:bg-accent ${flipH ? 'bg-accent' : ''}`}>Flip H</button>
-              <button onClick={() => setFlipV((v) => !v)} className={`border border-border rounded-md py-1.5 hover:bg-accent ${flipV ? 'bg-accent' : ''}`}>Flip V</button>
-            </div>
-            <label className="block">Brightness: {brightness}%
-              <input type="range" min={0} max={200} value={brightness} onChange={(e) => setBrightness(Number(e.target.value))} className="w-full" />
-            </label>
-            <label className="block">Contrast: {contrast}%
-              <input type="range" min={0} max={200} value={contrast} onChange={(e) => setContrast(Number(e.target.value))} className="w-full" />
-            </label>
-            <label className="block">Saturation: {saturation}%
-              <input type="range" min={0} max={200} value={saturation} onChange={(e) => setSaturation(Number(e.target.value))} className="w-full" />
-            </label>
-            <label className="block">Grayscale: {grayscale}%
-              <input type="range" min={0} max={100} value={grayscale} onChange={(e) => setGrayscale(Number(e.target.value))} className="w-full" />
-            </label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={cropEnabled} onChange={(e) => setCropEnabled(e.target.checked)} /> Crop mode (drag on image)</label>
-            <button
-              onClick={() => {
-                setRotation(0); setFlipH(false); setFlipV(false);
-                setBrightness(100); setContrast(100); setSaturation(100); setGrayscale(0);
-                setCropEnabled(false);
-                if (imgRef.current) setCrop({ x: 0, y: 0, w: imgRef.current.width, h: imgRef.current.height });
-              }}
-              className="w-full border border-border rounded-md py-1.5 hover:bg-accent"
-            >
-              Reset
-            </button>
-          </div>
+      <div className="flex min-h-40 flex-1 items-center justify-center bg-muted p-4 md:min-h-80">
+        {image ? (
+          <canvas
+            ref={canvasRef}
+            role="img"
+            aria-label={t('imageEditor.preview')}
+            onPointerDown={(event) => {
+              if (!cropping) return;
+              event.currentTarget.setPointerCapture?.(event.pointerId);
+              dragStart.current = pointAt(event);
+            }}
+            onPointerMove={(event) => {
+              if (!dragStart.current) return;
+              const canvas = canvasRef.current;
+              const next = cropRect(dragStart.current, pointAt(event), canvas.width, canvas.height);
+              if (next) setArea(next);
+            }}
+            onPointerUp={() => { dragStart.current = null; }}
+            onPointerCancel={() => { dragStart.current = null; }}
+            className={cropping ? 'max-h-[40vh] max-w-full cursor-crosshair touch-none md:max-h-[60vh]' : 'max-h-[40vh] max-w-full md:max-h-[60vh]'}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">{failed ? t('imageEditor.failed') : t('common.loading')}</p>
+        )}
+      </div>
+      <div className="flex w-full flex-col gap-4 p-4 md:w-64">
+        <div className="flex gap-2">
+          {tools.map(({ key, icon: Icon, onClick, pressed }) => (
+            <Button key={key} size="icon" className={pressed ? 'h-11 flex-1 bg-selected text-interactive' : 'h-11 flex-1'} aria-pressed={pressed} aria-label={t(`imageEditor.${key}`)} title={t(`imageEditor.${key}`)} onClick={onClick} disabled={!image}>
+              <Icon size={18} aria-hidden="true" />
+            </Button>
+          ))}
+        </div>
+        {cropping ? <p className="text-xs text-muted-foreground">{t('imageEditor.cropHint')}</p> : null}
+        {LEVELS.map(([name, max]) => (
+          <label key={name} className="block text-sm">
+            <span className="flex justify-between gap-3">
+              {t(`imageEditor.${name}`)}
+              <span className="text-muted-foreground tabular-nums">{t('imageEditor.percent', { value: formatInteger(edits[name]) })}</span>
+            </span>
+            <input type="range" min={0} max={max} value={edits[name]} onChange={(event) => adjust({ [name]: Number(event.target.value) })} className="mt-1 h-8 w-full accent-primary" />
+          </label>
+        ))}
+      </div>
     </Sheet>
   );
 }

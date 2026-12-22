@@ -1,26 +1,26 @@
 /**
- * PlaceConvertToDetailSheet — collapse a Place into a PlaceDetail of a parent
- * Place, rewiring every incoming reference to the parent. Mac reference:
- * `PlaceConvertToPlaceDetailSheet.nib`.
- *
- * Flow:
- *   1. User picks a parent Place from the current tree.
- *   2. Sheet scans every record type for refs to the current Place.
- *   3. Preview shows a count per record type.
- *   4. On confirm, a single transaction:
- *        - creates a PlaceDetail on the parent (name = collapsed place name)
- *        - rewrites every ref that pointed to the collapsed place
- *        - deletes the collapsed Place record
+ * Turns a place into a spot (a PlaceDetail) within another one: the spot is
+ * created, everything that pointed at the place points at its new parent, and
+ * the place itself is deleted, all in one transaction.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from './ui/Sheet.jsx';
 import { Button } from './ui/Button.jsx';
+import { Input } from './ui/Input.jsx';
+import { PaneField } from './editors/RecordPane.jsx';
+import { RecordPicker } from './editors/RecordPicker.jsx';
+import { useSheetBehavior } from './editors/useSheetBehavior.js';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { compareStrings, formatInteger } from '../lib/i18n.js';
+import { recordTypeName } from '../lib/recordText.js';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import { generateId } from '../lib/ids.js';
-import { refToRecordName, refValue } from '../lib/recordRef.js';
+import { placeConversion, planPlaceConversion } from '../lib/placeConvert.js';
 import { readField } from '../lib/schema.js';
 
 export function PlaceConvertToDetailSheet({ placeRecordName, onClose, onConverted }) {
+  const { t } = useTranslation();
+  const dialogRef = useRef(null);
   const [place, setPlace] = useState(null);
   const [otherPlaces, setOtherPlaces] = useState([]);
   const [parentId, setParentId] = useState('');
@@ -28,6 +28,7 @@ export function PlaceConvertToDetailSheet({ placeRecordName, onClose, onConverte
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
   const [running, setRunning] = useState(false);
+  useSheetBehavior(dialogRef, () => { if (!running) onClose(); });
 
   useEffect(() => {
     let cancelled = false;
@@ -40,7 +41,7 @@ export function PlaceConvertToDetailSheet({ placeRecordName, onClose, onConverte
         ]);
         if (cancelled) return;
         if (!record) {
-          setError('This Place record was not found.');
+          setError(t('placeConvert.notFound'));
           return;
         }
         setPlace(record);
@@ -49,35 +50,35 @@ export function PlaceConvertToDetailSheet({ placeRecordName, onClose, onConverte
         const others = records
           .filter((r) => r.recordName !== placeRecordName)
           .map((r) => ({
-            recordName: r.recordName,
+            value: r.recordName,
             label: readField(r, ['cached_displayName', 'cached_normallocationString', 'placeName', 'name'], r.recordName),
           }))
-          .sort((a, b) => a.label.localeCompare(b.label));
+          .sort((a, b) => compareStrings(a.label, b.label));
         setOtherPlaces(others);
-        if (others[0]) setParentId(others[0].recordName);
-      } catch (e) {
-        if (!cancelled) setError(e?.message || 'Failed to load Place.');
+      } catch {
+        if (!cancelled) setError(t('placeConvert.failed'));
       }
     })();
     return () => { cancelled = true; };
-  }, [placeRecordName]);
+  }, [placeRecordName, t]);
 
   useEffect(() => {
     if (!place) return;
     let cancelled = false;
     (async () => {
       try {
-        const rewrites = await findReferencingRecords(placeRecordName);
+        const rewrites = planPlaceConversion(await getAppDataClient().records.all(), placeRecordName).move
+          .filter((record) => record.recordType !== 'Coordinate');
         if (cancelled) return;
         const byType = {};
         for (const record of rewrites) byType[record.recordType] = (byType[record.recordType] || 0) + 1;
         setPreview({ count: rewrites.length, byType });
-      } catch (e) {
-        if (!cancelled) setError(e?.message || 'Failed to scan incoming references.');
+      } catch {
+        if (!cancelled) setError(t('placeConvert.failed'));
       }
     })();
     return () => { cancelled = true; };
-  }, [place, placeRecordName]);
+  }, [place, placeRecordName, t]);
 
   const placeLabel = useMemo(() => (
     place ? readField(place, ['cached_displayName', 'cached_normallocationString', 'placeName', 'name'], place.recordName) : ''
@@ -88,14 +89,22 @@ export function PlaceConvertToDetailSheet({ placeRecordName, onClose, onConverte
     setRunning(true);
     setError('');
     try {
-      await convertPlaceToDetail({
-        placeRecordName,
-        parentRecordName: parentId,
+      const { records } = getAppDataClient();
+      const all = await records.all();
+      if (![placeRecordName, parentId].every((id) => all.some((record) => record.recordName === id))) {
+        setError(t('placeConvert.notFound'));
+        return;
+      }
+      await records.transaction(placeConversion({
+        records: all,
+        placeId: placeRecordName,
+        parentId,
+        detailId: generateId('placedetail-convert', { randomLength: 4 }),
         detailName: detailName.trim() || placeLabel,
-      });
+      }));
       onConverted?.();
-    } catch (e) {
-      setError(e?.message || 'Conversion failed.');
+    } catch {
+      setError(t('placeConvert.failed'));
     } finally {
       setRunning(false);
     }
@@ -103,142 +112,53 @@ export function PlaceConvertToDetailSheet({ placeRecordName, onClose, onConverte
 
   return (
     <Sheet
-      ariaLabel="Convert Place to Detail"
-      offset="pt-[8vh]"
+      dialogRef={dialogRef}
+      ariaLabel={t('placeConvert.title')}
       maxWidth="max-w-xl"
       scroll="card"
-      maxHeight="max-h-[80vh]"
-      title="Convert Place to Detail"
-      subtitle={(
-        <>
-          Collapse <span className="text-foreground font-medium">{placeLabel || '(this place)'}</span> into a PlaceDetail of a parent place.
-          Every reference to this place will be rewired to the parent, and the original Place record will be deleted.
-        </>
-      )}
-      footerClassName="flex items-center gap-2"
+      title={t('placeConvert.title')}
+      subtitle={placeLabel ? t('placeConvert.subtitle', { name: placeLabel }) : null}
+      bodyClassName="flex flex-col gap-4 p-4"
       footer={(
         <>
-          <button type="button" onClick={onClose} disabled={running} className="border border-border rounded-md px-3 py-1.5 text-xs hover:bg-accent">Cancel</button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={run}
-            disabled={running || !parentId || !detailName.trim()}
-            className="ms-auto"
-          >
-            {running ? 'Converting…' : 'Convert'}
+          <Button size="md" onClick={onClose} disabled={running}>{t('common.cancel')}</Button>
+          <Button variant="primary" size="md" onClick={run} disabled={running || !parentId || !detailName.trim()}>
+            {running ? t('placeConvert.converting') : t('placeConvert.convert')}
           </Button>
         </>
       )}
     >
-          {error && <div className="text-sm text-destructive-text">{error}</div>}
-          <label className="block text-xs font-medium">
-            Parent place
-            <select
-              value={parentId}
-              onChange={(e) => setParentId(e.target.value)}
-              disabled={running || otherPlaces.length === 0}
-              className="mt-1 w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
-            >
-              {otherPlaces.length === 0 && <option value="">No other places available</option>}
-              {otherPlaces.map((option) => (
-                <option key={option.recordName} value={option.recordName}>{option.label}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-xs font-medium">
-            New detail name on parent
-            <input
-              value={detailName}
-              onChange={(e) => setDetailName(e.target.value)}
-              disabled={running}
-              className="mt-1 w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
-            />
-          </label>
-          <div className="rounded-md border border-border bg-background p-3 text-xs">
-            <div className="font-semibold mb-1">Reference rewire preview</div>
-            {!preview ? (
-              <div className="text-muted-foreground">Scanning…</div>
-            ) : preview.count === 0 ? (
-              <div className="text-muted-foreground">No records reference this place — it will simply be deleted.</div>
-            ) : (
-              <>
-                <div className="text-muted-foreground mb-1">{preview.count} record{preview.count === 1 ? '' : 's'} will be rewired:</div>
-                <ul className="list-disc ps-5 space-y-0.5">
-                  {Object.entries(preview.byType).sort(([a], [b]) => a.localeCompare(b)).map(([type, count]) => (
-                    <li key={type}>{type}: {count}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
+      {error ? <p role="alert" className="text-sm text-destructive-text">{error}</p> : null}
+      <PaneField label={t('placeConvert.parent')}>
+        <RecordPicker
+          value={parentId}
+          onChange={setParentId}
+          options={otherPlaces}
+          disabled={running || !otherPlaces.length}
+          title={t('placeConvert.parent')}
+          placeholder={t('placeConvert.choose')}
+        />
+      </PaneField>
+      <PaneField label={t('placeConvert.detailName')}>
+        <Input dir="auto" value={detailName} onChange={(event) => setDetailName(event.target.value)} disabled={running} />
+      </PaneField>
+      <div>
+        <h3 className="mb-1 text-sm font-medium">{t('placeConvert.changes')}</h3>
+        {!preview ? (
+          <p className="text-sm text-muted-foreground">{t('placeConvert.scanning')}</p>
+        ) : preview.count === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('placeConvert.unused')}</p>
+        ) : (
+          <ul className="space-y-0.5 text-sm text-muted-foreground">
+            {Object.entries(preview.byType)
+              .map(([type, count]) => ({ type, name: recordTypeName(t, type), count }))
+              .sort((x, y) => compareStrings(x.name, y.name))
+              .map(({ type, name, count }) => <li key={type}>{t('placeConvert.typeCount', { type: name, count: formatInteger(count) })}</li>)}
+          </ul>
+        )}
+      </div>
     </Sheet>
   );
-}
-
-async function findReferencingRecords(placeRecordName) {
-  const all = await getAppDataClient().records.all();
-  const matched = [];
-  for (const record of all) {
-    if (!record || record.recordName === placeRecordName) continue;
-    if (recordTouchesPlace(record, placeRecordName)) matched.push(record);
-  }
-  return matched;
-}
-
-function recordTouchesPlace(record, placeRecordName) {
-  for (const [, field] of Object.entries(record.fields || {})) {
-    const ref = refToRecordName(field?.value);
-    if (ref === placeRecordName) return true;
-  }
-  return false;
-}
-
-async function convertPlaceToDetail({ placeRecordName, parentRecordName, detailName }) {
-  const client = getAppDataClient();
-  const parent = await client.records.get(parentRecordName);
-  if (!parent) throw new Error('Parent place not found.');
-
-  const referencing = await findReferencingRecords(placeRecordName);
-  const saveRecords = [];
-  for (const record of referencing) {
-    const next = rewireRecordRefs(record, placeRecordName, parentRecordName);
-    if (next) saveRecords.push(next);
-  }
-
-  const detail = {
-    recordName: generateId('placedetail-convert', { randomLength: 4 }),
-    recordType: 'PlaceDetail',
-    fields: {
-      place: { value: refValue(parentRecordName, 'Place'), type: 'REFERENCE' },
-      name: { value: detailName, type: 'STRING' },
-      convertedFromPlace: { value: placeRecordName, type: 'STRING' },
-    },
-  };
-  saveRecords.push(detail);
-
-  await client.records.transaction({
-    saveRecords,
-    deleteRecordNames: [placeRecordName],
-  });
-}
-
-function rewireRecordRefs(record, fromId, toId) {
-  const nextFields = {};
-  let touched = false;
-  for (const [name, field] of Object.entries(record.fields || {})) {
-    if (!field) { nextFields[name] = field; continue; }
-    const currentRef = refToRecordName(field.value);
-    if (currentRef === fromId) {
-      const recordType = typeof field.value === 'string' && field.value.includes('---') ? field.value.split('---')[1] : 'Place';
-      nextFields[name] = { ...field, value: refValue(toId, recordType || 'Place') };
-      touched = true;
-      continue;
-    }
-    nextFields[name] = field;
-  }
-  if (!touched) return null;
-  return { ...record, fields: nextFields };
 }
 
 export default PlaceConvertToDetailSheet;

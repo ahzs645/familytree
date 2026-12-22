@@ -6,6 +6,7 @@ import { refToRecordName } from './recordRef.js';
 import { readField } from './schema.js';
 import { sosaGeneration, sosaRelation } from './sosa.js';
 import { gregorianDateText } from './genealogyDate.js';
+import { placeCountry } from './placeCountry.js';
 
 const DEFAULT_LIMIT = 100000;
 
@@ -324,7 +325,7 @@ export function computeRichStatistics(records = {}) {
   }
 
   for (const place of places) {
-    const label = readField(place, ['country']) || splitLast(readField(place, ['cached_normallocationString', 'cached_normalLocationString', 'cached_standardizedLocationString', 'placeName']));
+    const label = placeCountry(place);
     increment(countryCounts, label);
     if (String(label || '').trim()) placesWithCountry++;
   }
@@ -495,11 +496,6 @@ function incrementPersonMarriage(map, personId) {
 
 function pushBounded(values, value, min, max) {
   if (Number.isFinite(value) && value >= min && value <= max) values.push(value);
-}
-
-function splitLast(value) {
-  const parts = String(value || '').split(',').map((part) => part.trim()).filter(Boolean);
-  return parts[parts.length - 1] || '';
 }
 
 function incrementDateParts(monthCounts, weekdayCounts, value) {

@@ -10,11 +10,11 @@ const SIBLING_GAP = 24;
 const GENERATION_GAP = 110;
 
 function partnersWidth(node, theme, options) {
-  const base = theme.nodeWidth;
+  const base = theme.nodeWidth + options.sideRoom;
   if (options.showPartners === false || !node.unions || node.unions.length === 0) return base;
   let width = base;
   for (const u of node.unions) {
-    if (u.partner) width += PARTNER_GAP + (options.indentPartners ? options.partnerIndent : 0) + theme.nodeWidth;
+    if (u.partner) width += PARTNER_GAP + (options.indentPartners ? options.partnerIndent : 0) + base;
   }
   return width;
 }
@@ -39,6 +39,9 @@ export function layoutDescendants(tree, theme, rawOptions = {}) {
   const options = {
     showPartners: rawOptions.showPartners !== false,
     indentPartners: Boolean(rawOptions.indentPartners),
+    // Room for notes beside each box, and extra room under it.
+    sideRoom: Math.max(0, Number(rawOptions.sideRoom) || 0),
+    generationGap: GENERATION_GAP + Math.max(0, Number(rawOptions.belowRoom) || 0),
     partnerIndent: Number.isFinite(rawOptions.partnerIndent) ? Math.max(0, rawOptions.partnerIndent) : 32,
   };
   const nodes = [];
@@ -60,7 +63,7 @@ export function layoutDescendants(tree, theme, rawOptions = {}) {
       placeholder: !node.person,
     });
 
-    let cursorX = selfX + theme.nodeWidth;
+    let cursorX = selfX + theme.nodeWidth + options.sideRoom;
     const partnerNodes = [];
     for (const u of node.unions || []) {
       if (options.showPartners && u.partner) {
@@ -77,9 +80,9 @@ export function layoutDescendants(tree, theme, rawOptions = {}) {
         // Marriage line
         links.push({
           kind: 'marriage',
-          d: `M ${px - PARTNER_GAP} ${topY + theme.nodeHeight / 2} H ${px}`,
+          d: `M ${px - PARTNER_GAP - options.sideRoom} ${topY + theme.nodeHeight / 2} H ${px}`,
         });
-        cursorX += theme.nodeWidth;
+        cursorX += theme.nodeWidth + options.sideRoom;
       }
     }
 
@@ -92,7 +95,7 @@ export function layoutDescendants(tree, theme, rawOptions = {}) {
       for (const c of u.children) {
         if (count > 0) childX += SIBLING_GAP;
         const w = subtreeWidth(c, theme, options);
-        const childTop = topY + GENERATION_GAP;
+        const childTop = topY + options.generationGap;
         const placed = place(c, childX, childTop);
         childAnchors.push({ x: placed.anchorX + theme.nodeWidth / 2, y: childTop });
         childX += w;
@@ -100,7 +103,7 @@ export function layoutDescendants(tree, theme, rawOptions = {}) {
       }
     }
     if (childAnchors.length > 0) {
-      const busY = topY + theme.nodeHeight + (GENERATION_GAP - theme.nodeHeight) / 2;
+      const busY = topY + theme.nodeHeight + (options.generationGap - theme.nodeHeight) / 2;
       links.push({ kind: 'down', d: `M ${familyAnchor.x} ${familyAnchor.y} V ${busY}` });
       const minX = Math.min(...childAnchors.map((a) => a.x));
       const maxX = Math.max(...childAnchors.map((a) => a.x));

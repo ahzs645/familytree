@@ -178,7 +178,7 @@ export function TreeHint({ hidden }) {
   }, [hidden]); // eslint-disable-line react-hooks/exhaustive-deps
   if (seen) return null;
   return (
-    <div className="absolute start-3 top-3 z-20 flex max-w-[min(24rem,calc(100%-1.5rem))] items-center gap-2 rounded-xl bg-popover py-1 ps-3 pe-1 text-sm text-popover-foreground shadow-md">
+    <div className="absolute bottom-3 start-3 z-20 flex max-w-[min(24rem,calc(100%-1.5rem))] max-sm:bottom-[4.75rem] items-center gap-2 rounded-xl bg-popover py-1 ps-3 pe-1 text-sm text-popover-foreground shadow-md">
       <span className="min-w-0 flex-1">{t('interactiveTree.hint')}</span>
       <Button variant="ghost" size="icon" className="max-md:h-11 max-md:w-11" aria-label={t('common.dismiss')} onClick={dismiss}>
         <Check size={16} aria-hidden="true" />

@@ -4,11 +4,33 @@ import {
   CHART_FIT_MIN_SCALE,
   computeFitScale,
   computeFitView,
+  computeFocusView,
   fitSignature,
 } from './fitView.js';
 
 const PANE = { width: 1200, height: 800 };
 const PHONE = { width: 390, height: 700 };
+
+describe('computeFocusView', () => {
+  const huge = { x: 0, y: 0, width: 9000, height: 6000 };
+  const box = (x, y) => ({ x, y, width: 160, height: 50 });
+
+  it('leaves a chart that fits readably to the ordinary fit', () => {
+    expect(computeFocusView({ x: 0, y: 0, width: 1500, height: 800 }, box(0, 0), PANE)).toBeNull();
+  });
+
+  it('starts a huge chart on the person it is about', () => {
+    const view = computeFocusView(huge, box(4000, 3000), PANE);
+    expect(view.x + 4080 * view.k).toBeCloseTo(PANE.width / 2);
+    expect(view.y + 3025 * view.k).toBeCloseTo(PANE.height / 2);
+  });
+
+  it('does not waste half the pane on someone at the edge', () => {
+    const view = computeFocusView(huge, box(0, 0), PANE);
+    expect(view.x).toBeCloseTo(48);
+    expect(view.y).toBeCloseTo(32);
+  });
+});
 
 describe('computeFitScale', () => {
   it('never enlarges sparse content past 1:1', () => {

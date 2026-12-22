@@ -1,118 +1,121 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Upload } from 'lucide-react';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
-import { getAppDataClient } from '../../lib/data/AppDataClient.js';
-import { ENTRY_IMAGE_TARGET_TYPES } from '../../lib/mediaManagement.js';
+import { useRecords } from '../../lib/data/useRecords.js';
+import { formatList } from '../../lib/i18n.js';
+import { mediaTitle } from '../../lib/mediaManagement.js';
 import { readRef } from '../../lib/schema.js';
-import { recordDisplayLabel } from '../editors/RelatedRecordEditors.jsx';
+import { cn } from '../../lib/utils.js';
+import { PaneField } from '../editors/RecordPane.jsx';
+import { RecordPicker } from '../editors/RecordPicker.jsx';
+import { useRecordOptions } from '../editors/RelatedEntries.jsx';
+import { useSheetBehavior } from '../editors/useSheetBehavior.js';
 import { Button } from '../ui/Button.jsx';
+import { Select } from '../ui/Select.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
-import { formClasses } from '../ui/formClasses.js';
 
-const ADD_TARGET_GROUPS = [
-  { id: 'Person', types: ['Person'] },
-  { id: 'Family', types: ['Family'] },
-  { id: 'Event', types: ['PersonEvent', 'FamilyEvent'] },
-  { id: 'Source', types: ['Source'] },
-  { id: 'Place', types: ['Place'] },
-];
+const TARGET_GROUPS = ['Person', 'Family', 'Event', 'Source', 'Place'];
+const ENTRY_IMAGE_GROUPS = ['Person', 'Family', 'Source', 'Place'];
 
-function useSheetBehavior(dialogRef, onCancel) {
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return undefined;
-    const focusable = () => [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
-    (dialog.querySelector('[autofocus]') || focusable()[0])?.focus();
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onCancel();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const controls = focusable();
-      if (!controls.length) return;
-      const first = controls[0];
-      const last = controls[controls.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    dialog.addEventListener('keydown', onKeyDown);
-    return () => dialog.removeEventListener('keydown', onKeyDown);
-  }, [dialogRef, onCancel]);
+const groupOf = (type) => (type === 'PersonEvent' || type === 'FamilyEvent' ? 'Event' : type);
+
+/** Choosing one record of the tree: its kind, then the record. */
+function useTargetPicker(groups, initialTarget) {
+  const initialGroup = groupOf(initialTarget?.recordType);
+  const [group, setGroup] = useState(groups.includes(initialGroup) ? initialGroup : groups[0]);
+  const [targetId, setTargetId] = useState(groups.includes(initialGroup) ? initialTarget?.recordName || '' : '');
+  const main = useRecords(group === 'Event' ? 'PersonEvent' : group);
+  const familyEvents = useRecords('FamilyEvent');
+  const records = useMemo(
+    () => (group === 'Event' ? [...main.records, ...familyEvents.records] : main.records),
+    [familyEvents.records, group, main.records],
+  );
+  const options = useRecordOptions(records);
+  const target = records.find((record) => record.recordName === targetId) || null;
+  return {
+    group,
+    setGroup: (next) => { setGroup(next); setTargetId(''); },
+    targetId,
+    setTargetId,
+    options,
+    target,
+    name: options.find((option) => option.value === targetId)?.label || '',
+  };
 }
 
-async function loadTargets(types) {
-  const rows = await Promise.all(types.map((type) => getAppDataClient().records.query(type, { limit: 100000 })));
-  return rows.flatMap(({ records }) => records).sort((a, b) => recordDisplayLabel(a).localeCompare(recordDisplayLabel(b)));
+function TargetFields({ groups, picker, label, attachedIds = null }) {
+  const { t } = useTranslation();
+  const options = useMemo(() => {
+    if (!attachedIds?.size) return picker.options;
+    const linked = picker.options
+      .filter((option) => attachedIds.has(option.value))
+      .map((option) => ({ ...option, meta: formatList([option.meta, t('mediaManager.entryImage.attached')].filter(Boolean)) }));
+    return [...linked, ...picker.options.filter((option) => !attachedIds.has(option.value))];
+  }, [attachedIds, picker.options, t]);
+  return (
+    <div className="grid gap-3 wide:grid-cols-[10rem_minmax(0,1fr)]">
+      <PaneField label={t('mediaManager.add.containerType')}>
+        <Select
+          value={picker.group}
+          onChange={picker.setGroup}
+          options={groups.map((group) => ({ value: group, label: t(`mediaManager.targets.${group.toLowerCase()}`) }))}
+        />
+      </PaneField>
+      <PaneField label={label}>
+        <RecordPicker
+          value={picker.targetId}
+          onChange={picker.setTargetId}
+          options={options}
+          title={label}
+          placeholder={t('mediaManager.add.chooseContainer')}
+        />
+      </PaneField>
+    </div>
+  );
 }
 
 export function AddMediaSheet({ initialTarget, onAdd, onCancel, busy = false }) {
   const { t } = useTranslation();
   const dialogRef = useRef(null);
-  const initialGroup = ADD_TARGET_GROUPS.find((group) => group.types.includes(initialTarget?.recordType))?.id || 'Person';
-  const [targetGroup, setTargetGroup] = useState(initialGroup);
-  const [targets, setTargets] = useState([]);
-  const [targetId, setTargetId] = useState(initialTarget?.recordName || '');
+  const picker = useTargetPicker(TARGET_GROUPS, initialTarget);
   const [files, setFiles] = useState([]);
+  const [over, setOver] = useState(false);
   useSheetBehavior(dialogRef, onCancel);
 
-  useEffect(() => {
-    let cancelled = false;
-    const group = ADD_TARGET_GROUPS.find((candidate) => candidate.id === targetGroup) || ADD_TARGET_GROUPS[0];
-    loadTargets(group.types).then((records) => {
-      if (cancelled) return;
-      setTargets(records);
-      setTargetId((current) => records.some((record) => record.recordName === current) ? current : '');
-    });
-    return () => { cancelled = true; };
-  }, [targetGroup]);
-
-  const target = targets.find((record) => record.recordName === targetId) || (initialTarget?.recordName === targetId ? initialTarget : null);
   return (
     <Sheet
       dialogRef={dialogRef}
       title={t('mediaManager.add.title')}
-      subtitle={target ? t('mediaManager.add.selected', { name: recordDisplayLabel(target) }) : t('mediaManager.add.subtitle')}
+      subtitle={t('mediaManager.add.subtitle')}
       ariaLabel={t('mediaManager.add.title')}
-      maxWidth="max-w-xl"
       footer={(
         <>
-          <Button onClick={onCancel} disabled={busy}>{t('mediaManager.actions.cancel')}</Button>
-          <Button variant="primary" onClick={() => onAdd(files, target)} disabled={busy || !target || !files.length}>
-            {busy ? t('mediaManager.add.adding') : t('mediaManager.add.addButton', { count: files.length })}
+          <Button size="md" onClick={onCancel} disabled={busy}>{t('common.cancel')}</Button>
+          <Button size="md" variant="primary" onClick={() => onAdd(files, picker.target, picker.name)} disabled={busy || !picker.target || !files.length}>
+            {busy ? t('mediaManager.add.adding') : files.length ? t('mediaManager.add.addButton', { count: files.length }) : t('common.add')}
           </Button>
         </>
       )}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-xs font-medium">
-          {t('mediaManager.add.containerType')}
-          <select autoFocus value={targetGroup} onChange={(event) => setTargetGroup(event.target.value)} className={`${formClasses.input} mt-1`}>
-            {ADD_TARGET_GROUPS.map((group) => <option key={group.id} value={group.id}>{t(`mediaManager.targets.${group.id.toLowerCase()}`)}</option>)}
-          </select>
-        </label>
-        <label className="text-xs font-medium">
-          {t('mediaManager.add.container')}
-          <select value={targetId} onChange={(event) => setTargetId(event.target.value)} className={`${formClasses.input} mt-1`} dir="auto">
-            <option value="">{t('mediaManager.add.chooseContainer')}</option>
-            {targets.map((record) => <option key={record.recordName} value={record.recordName}>{recordDisplayLabel(record)}</option>)}
-          </select>
-        </label>
-      </div>
-      <label className={`block rounded-md border border-dashed p-5 text-center ${target ? 'border-border cursor-pointer hover:bg-accent' : 'border-border opacity-50 cursor-not-allowed'}`}>
-        <span className="block text-sm font-medium">{t('mediaManager.add.dropMessage')}</span>
-        <span className="mt-1 block text-xs text-muted-foreground">{files.length ? t('mediaManager.add.filesChosen', { count: files.length }) : t('mediaManager.add.fileTypes')}</span>
+      <TargetFields groups={TARGET_GROUPS} picker={picker} label={t('mediaManager.add.container')} />
+      <label
+        onDragOver={(event) => { event.preventDefault(); setOver(true); }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setOver(false);
+          if (event.dataTransfer.files?.length) setFiles([...event.dataTransfer.files]);
+        }}
+        className={cn('flex cursor-pointer flex-col items-center rounded-xl p-6 text-center focus-within:ring-2 focus-within:ring-ring', over ? 'bg-selected' : 'bg-secondary hover:bg-accent')}
+      >
+        <Upload size={22} aria-hidden="true" className="mb-2 text-muted-foreground" />
+        <span className="text-sm font-medium">{t('mediaManager.add.dropMessage')}</span>
+        <span className="mt-1 text-xs text-muted-foreground">{files.length ? t('mediaManager.add.filesChosen', { count: files.length }) : t('mediaManager.add.fileTypes')}</span>
         <input
           type="file"
           multiple
           accept="image/*,application/pdf,audio/*,video/*"
           className="sr-only"
-          disabled={!target}
           onChange={(event) => setFiles([...event.target.files])}
         />
       </label>
@@ -123,24 +126,10 @@ export function AddMediaSheet({ initialTarget, onAdd, onCancel, busy = false }) 
 export function EntryImageSheet({ attachedTargets = [], onApply, onCancel, busy = false }) {
   const { t } = useTranslation();
   const dialogRef = useRef(null);
-  const [targets, setTargets] = useState(attachedTargets.filter((record) => ENTRY_IMAGE_TARGET_TYPES.includes(record?.recordType)));
-  const [targetId, setTargetId] = useState(targets[0]?.recordName || '');
+  const picker = useTargetPicker(ENTRY_IMAGE_GROUPS, attachedTargets.find((record) => ENTRY_IMAGE_GROUPS.includes(record?.recordType)));
+  const attachedIds = useMemo(() => new Set(attachedTargets.map((record) => record?.recordName)), [attachedTargets]);
   useSheetBehavior(dialogRef, onCancel);
 
-  useEffect(() => {
-    let cancelled = false;
-    loadTargets(ENTRY_IMAGE_TARGET_TYPES).then((all) => {
-      if (cancelled) return;
-      const attachedIds = new Set(attachedTargets.map((record) => record?.recordName));
-      const ordered = [...all].sort((a, b) => Number(attachedIds.has(b.recordName)) - Number(attachedIds.has(a.recordName)));
-      setTargets(ordered);
-      setTargetId((current) => current || ordered[0]?.recordName || '');
-    });
-    return () => { cancelled = true; };
-  }, [attachedTargets]);
-
-  const target = targets.find((record) => record.recordName === targetId);
-  const attachedIds = useMemo(() => new Set(attachedTargets.map((record) => record?.recordName)), [attachedTargets]);
   return (
     <Sheet
       dialogRef={dialogRef}
@@ -149,24 +138,14 @@ export function EntryImageSheet({ attachedTargets = [], onApply, onCancel, busy 
       ariaLabel={t('mediaManager.entryImage.title')}
       footer={(
         <>
-          <Button onClick={onCancel} disabled={busy}>{t('mediaManager.actions.cancel')}</Button>
-          <Button variant="primary" onClick={() => onApply(target)} disabled={busy || !target}>
+          <Button size="md" onClick={onCancel} disabled={busy}>{t('common.cancel')}</Button>
+          <Button size="md" variant="primary" onClick={() => onApply(picker.target, picker.name)} disabled={busy || !picker.target}>
             {busy ? t('mediaManager.entryImage.applying') : t('mediaManager.entryImage.apply')}
           </Button>
         </>
       )}
     >
-      <label className="block text-xs font-medium">
-        {t('mediaManager.entryImage.target')}
-        <select autoFocus value={targetId} onChange={(event) => setTargetId(event.target.value)} className={`${formClasses.input} mt-1`} dir="auto">
-          <option value="">{t('mediaManager.entryImage.chooseTarget')}</option>
-          {targets.map((record) => (
-            <option key={record.recordName} value={record.recordName}>
-              {attachedIds.has(record.recordName) ? `${t('mediaManager.entryImage.attached')} — ` : ''}{recordDisplayLabel(record)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <TargetFields groups={ENTRY_IMAGE_GROUPS} picker={picker} label={t('mediaManager.entryImage.target')} attachedIds={attachedIds} />
       <p className="text-xs text-muted-foreground">{t('mediaManager.entryImage.attachHint')}</p>
     </Sheet>
   );
@@ -175,22 +154,45 @@ export function EntryImageSheet({ attachedTargets = [], onApply, onCancel, busy 
 export function DeleteMediaSheet({ mediaRecords, references = [], initialTargetId = '', onConfirm, onCancel, busy = false }) {
   const { t } = useTranslation();
   const dialogRef = useRef(null);
-  const targetMap = new Map(references.map(({ rel, target }) => [target?.recordName || readRef(rel?.fields?.target), target]).filter(([id]) => id));
-  const targets = [...targetMap.entries()];
-  const [mode, setMode] = useState(references.length ? 'detach' : 'delete');
-  const [targetId, setTargetId] = useState(initialTargetId && targetMap.has(initialTargetId) ? initialTargetId : targets[0]?.[0] || '');
+  const targets = useMemo(() => {
+    const byId = new Map();
+    for (const { rel, target } of references) {
+      const id = target?.recordName || readRef(rel?.fields?.target);
+      if (id) byId.set(id, target || { recordName: id, recordType: rel?.fields?.targetType?.value, fields: {} });
+    }
+    return [...byId.values()];
+  }, [references]);
+  const options = useRecordOptions(targets);
+  const [mode, setMode] = useState(targets.length ? 'detach' : 'delete');
+  const [targetId, setTargetId] = useState(targets.some((target) => target.recordName === initialTargetId) ? initialTargetId : '');
   useSheetBehavior(dialogRef, onCancel);
+  useEffect(() => {
+    if (!targetId && options.length) setTargetId(options[0].value);
+  }, [options, targetId]);
+
+  const choice = (value, label, hint, destructive = false) => (
+    <label className={cn('flex cursor-pointer items-start gap-3 rounded-lg p-3', mode === value ? 'bg-selected' : 'bg-secondary hover:bg-accent')}>
+      <input type="radio" name="media-delete-mode" value={value} checked={mode === value} onChange={() => setMode(value)} className="mt-0.5" />
+      <span>
+        <span className={cn('block text-sm font-medium', destructive && 'text-destructive-text')}>{label}</span>
+        <span className="block text-xs text-muted-foreground">{hint}</span>
+      </span>
+    </label>
+  );
 
   return (
     <Sheet
       dialogRef={dialogRef}
       title={t('mediaManager.delete.title')}
-      subtitle={t('mediaManager.delete.summary', { mediaCount: mediaRecords.length, referenceCount: references.length })}
+      subtitle={[
+        mediaRecords.length === 1 ? mediaTitle(mediaRecords[0]) : t('mediaManager.itemCount', { count: mediaRecords.length }),
+        t('mediaManager.delete.linkCount', { count: targets.length }),
+      ].join(' · ')}
       ariaLabel={t('mediaManager.delete.title')}
       footer={(
         <>
-          <Button onClick={onCancel} disabled={busy}>{t('mediaManager.actions.cancel')}</Button>
-          <Button variant={mode === 'delete' ? 'destructive' : 'primary'} onClick={() => onConfirm(mode, targetId)} disabled={busy || (mode === 'detach' && !targetId)}>
+          <Button size="md" onClick={onCancel} disabled={busy}>{t('common.cancel')}</Button>
+          <Button size="md" variant={mode === 'delete' ? 'destructive' : 'primary'} onClick={() => onConfirm(mode, targetId)} disabled={busy || (mode === 'detach' && !targetId)}>
             {busy ? t('mediaManager.delete.working') : mode === 'detach' ? t('mediaManager.delete.detachButton') : t('mediaManager.delete.deleteButton')}
           </Button>
         </>
@@ -198,25 +200,14 @@ export function DeleteMediaSheet({ mediaRecords, references = [], initialTargetI
     >
       <fieldset className="space-y-2">
         <legend className="sr-only">{t('mediaManager.delete.choice')}</legend>
-        {references.length > 0 && (
-          <label className="flex items-start gap-2 rounded-md border border-border p-3 cursor-pointer">
-            <input autoFocus type="radio" name="media-delete-mode" value="detach" checked={mode === 'detach'} onChange={() => setMode('detach')} className="mt-0.5" />
-            <span><span className="block text-sm font-medium">{t('mediaManager.delete.detach')}</span><span className="block text-xs text-muted-foreground">{t('mediaManager.delete.detachHint')}</span></span>
-          </label>
-        )}
-        <label className="flex items-start gap-2 rounded-md border border-destructive/40 p-3 cursor-pointer">
-          <input autoFocus={!references.length} type="radio" name="media-delete-mode" value="delete" checked={mode === 'delete'} onChange={() => setMode('delete')} className="mt-0.5" />
-          <span><span className="block text-sm font-medium text-destructive-text">{t('mediaManager.delete.everywhere')}</span><span className="block text-xs text-muted-foreground">{t('mediaManager.delete.everywhereHint')}</span></span>
-        </label>
+        {targets.length ? choice('detach', t('mediaManager.delete.detach'), t('mediaManager.delete.detachHint')) : null}
+        {choice('delete', t('mediaManager.delete.everywhere'), t('mediaManager.delete.everywhereHint'), true)}
       </fieldset>
-      {mode === 'detach' && (
-        <label className="block text-xs font-medium">
-          {t('mediaManager.delete.fromRecord')}
-          <select value={targetId} onChange={(event) => setTargetId(event.target.value)} className={`${formClasses.input} mt-1`} dir="auto">
-            {targets.map(([id, target]) => <option key={id} value={id}>{recordDisplayLabel(target) || id}</option>)}
-          </select>
-        </label>
-      )}
+      {mode === 'detach' ? (
+        <PaneField label={t('mediaManager.delete.fromRecord')}>
+          <Select value={targetId} onChange={setTargetId} options={options.map((option) => ({ value: option.value, label: option.label }))} />
+        </PaneField>
+      ) : null}
     </Sheet>
   );
 }

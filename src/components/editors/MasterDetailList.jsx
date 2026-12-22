@@ -177,18 +177,25 @@ export function MasterDetailList({
     : primaryAction;
   const showSelectionBar = selection && bulkBar && (selection.count > 0 || (isMobile && selecting));
 
+  // With no records at all there is nothing to search, filter or export: the
+  // page is its empty state, with the one action that ends it.
+  const blank = Boolean(title) && !items.length && !resetAll;
+
   return (
     <div className="flex h-full flex-col">
       {title && !(isMobile && !showList) ? (
         <ListHeader
           title={title}
-          summary={listSummary(t, filtered.length, total ?? items.length, localization)}
-          search={isMobile ? search : null}
-          filters={filtersMenu}
-          menu={menu}
-          primaryAction={wrappedPrimary}
+          summary={blank ? null : listSummary(t, filtered.length, total ?? items.length, localization)}
+          search={isMobile && !blank ? search : null}
+          filters={blank ? null : filtersMenu}
+          menu={blank && !menuItems.length && !menuSections.length ? null : menu}
+          primaryAction={blank && emptyAction ? null : wrappedPrimary}
         />
       ) : null}
+      {blank ? (
+        <EmptyState icon={emptyIcon} title={emptyTitle || t('lists.noRows')} description={emptyHint} action={emptyAction} />
+      ) : (
       <div className="flex min-h-0 flex-1">
       {showList && (
         <aside
@@ -226,7 +233,7 @@ export function MasterDetailList({
                   action={{ label: t('lists.clearFilters'), onClick: resetAll }}
                 />
               ) : (
-                <EmptyState icon={emptyIcon} className="min-h-0" title={emptyTitle || t('lists.noRows')} description={emptyHint} action={isMobile ? emptyAction : null} />
+                <EmptyState icon={emptyIcon} className="min-h-0" title={emptyTitle || t('lists.noRows')} description={emptyHint} action={emptyAction} />
               )
             ) : (
               win.slice.sections.map((sectionSlice) => {
@@ -348,6 +355,7 @@ export function MasterDetailList({
         </div>
       )}
       </div>
+      )}
     </div>
   );
 }

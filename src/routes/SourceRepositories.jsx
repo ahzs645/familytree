@@ -1,180 +1,169 @@
+/** Repositories: the archives, libraries and websites sources are kept in. */
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { confirmDelete } from '../lib/confirmDelete.js';
+import { Landmark, Plus } from 'lucide-react';
 import { useSearchParams } from 'react-router';
-import { Button } from '../components/ui/Button.jsx';
+import { MasterDetailList } from '../components/editors/MasterDetailList.jsx';
+import { PaneCard, PaneField, PaneGrid, PaneRow, PaneRows, RecordPane } from '../components/editors/RecordPane.jsx';
+import { useRecordEditor } from '../components/editors/useRecordEditor.js';
+import { ListRowText } from '../components/lists/ListHeader.jsx';
+import { Input, Textarea } from '../components/ui/Input.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { useModal } from '../contexts/ModalContext.jsx';
 import { saveWithChangeLog } from '../lib/changeLog.js';
+import { confirmDelete } from '../lib/confirmDelete.js';
+import { useRecords } from '../lib/data/useRecords.js';
+import { compareStrings, formatInteger } from '../lib/i18n.js';
+import { compareListValues } from '../lib/listGrouping.js';
+import { isRecordLocked } from '../lib/recordLock.js';
+import { deleteWithChangeLog } from '../lib/recordWrite.js';
 import { readRef } from '../lib/schema.js';
 import { sourceSummary } from '../models/index.js';
-import { MasterDetailList } from '../components/editors/MasterDetailList.jsx';
-import { FieldRow } from '../components/editors/FieldRow.jsx';
-import { formClasses } from '../components/ui/formClasses.js';
-import { useModal } from '../contexts/ModalContext.jsx';
-import { isRecordLocked } from '../lib/recordLock.js';
-import { SaveStatus } from '../components/editors/SaveStatus.jsx';
-import { RecordLockButton } from '../components/editors/RecordLockButton.jsx';
-import { useRecordEditor } from '../components/editors/useRecordEditor.js';
-import { useRecords } from '../lib/data/useRecords.js';
-import { deleteWithChangeLog } from '../lib/recordWrite.js';
+import { formatEventDate } from '../utils/formatDate.js';
 
-const REPOSITORY_FIELDS = [
-  'name',
-  'address',
-  'addressLine1',
-  'addressLine2',
-  'city',
-  'state',
-  'postalCode',
-  'country',
-  'phone',
-  'email',
-  'fax',
-  'website',
-  'note',
-];
+const CONTACT_FIELDS = [['website', 'url'], ['phone', 'tel'], ['email', 'email'], ['fax', 'tel']];
+const ADDRESS_FIELDS = ['addressLine1', 'addressLine2', 'city', 'state', 'postalCode', 'country'];
+const REPOSITORY_FIELDS = ['name', 'address', ...ADDRESS_FIELDS, ...CONTACT_FIELDS.map(([name]) => name), 'note'];
 
-function repoName(record) {
-  return record?.fields?.name?.value || record?.fields?.title?.value || record?.recordName || 'Repository';
-}
-
-function sourceTitle(record) {
-  return sourceSummary(record)?.title || record?.fields?.cached_title?.value || record?.recordName || 'Source';
-}
+const repoName = (record) => record?.fields?.name?.value || record?.fields?.title?.value || '';
+const sourceTitle = (record) => sourceSummary(record)?.title || '';
 
 export default function SourceRepositories() {
+  const { t } = useTranslation();
   const modal = useModal();
   const [searchParams] = useSearchParams();
   const queryRepositoryId = searchParams.get('repositoryId');
   const {
-    rows: repositories, active, activeId, setActiveId, values, setValues,
+    rows, loading, active, activeId, setActiveId, values, setValues,
     dirty, saving, status, setStatus, onCreate, onSave, onToggleLock,
   } = useRecordEditor({
     recordType: 'SourceRepository',
     idPrefix: 'repo',
     fields: REPOSITORY_FIELDS,
     labelOf: repoName,
-    createValues: () => ({ name: 'New Repository' }),
+    createValues: () => ({ name: t('repositoriesPage.newName') }),
   });
+  const repositories = useMemo(() => [...rows].sort((a, b) => compareListValues(repoName(a), repoName(b), 'asc', compareStrings)), [rows]);
   const { records: sourceRecords } = useRecords('Source');
-  const sources = useMemo(
-    () => [...sourceRecords].sort((a, b) => sourceTitle(a).localeCompare(sourceTitle(b))),
-    [sourceRecords],
-  );
+  const sourcesByRepository = useMemo(() => {
+    const map = new Map();
+    for (const source of [...sourceRecords].sort((a, b) => compareStrings(sourceTitle(a), sourceTitle(b)))) {
+      const id = readRef(source.fields?.sourceRepository);
+      if (id) map.set(id, [...(map.get(id) || []), source]);
+    }
+    return map;
+  }, [sourceRecords]);
+  const linkedSources = sourcesByRepository.get(activeId) || [];
 
   useEffect(() => {
-    if (!queryRepositoryId || repositories.length === 0) return;
-    if (repositories.some((repo) => repo.recordName === queryRepositoryId)) setActiveId(queryRepositoryId);
-  }, [queryRepositoryId, repositories, setActiveId]);
+    if (queryRepositoryId && rows.some((repo) => repo.recordName === queryRepositoryId)) setActiveId(queryRepositoryId);
+  }, [queryRepositoryId, rows, setActiveId]);
 
-  const linkedSources = useMemo(() => (
-    sources.filter((source) => readRef(source.fields?.sourceRepository) === activeId)
-  ), [activeId, sources]);
-
-  const onDelete = useCallback(async () => {
+  const onDelete = async () => {
     if (!active) return;
     if (isRecordLocked(active)) {
-      setStatus('Unlock this repository before deleting.');
+      setStatus(t('editor.unlockBeforeDeleting'));
       return;
     }
     const message = linkedSources.length
-      ? `Delete this repository and detach it from ${linkedSources.length} source record(s)?`
-      : 'Delete this repository?';
-    if (!(await confirmDelete(modal, message, { title: 'Delete repository', okLabel: 'Delete', destructive: true }))) return;
+      ? t('repositoriesPage.deleteLinkedConfirm', { count: linkedSources.length })
+      : t('repositoriesPage.deleteConfirm');
+    if (!(await confirmDelete(modal, message, { title: t('repositoriesPage.deleteTitle'), okLabel: t('common.delete') }))) return;
     for (const source of linkedSources) {
       const fields = { ...source.fields };
       delete fields.sourceRepository;
       await saveWithChangeLog({ ...source, fields });
     }
     await deleteWithChangeLog(active.recordName, 'SourceRepository');
-  }, [active, linkedSources, modal, setStatus]);
-
-  const renderRow = (record) => {
-    const count = sources.filter((source) => readRef(source.fields?.sourceRepository) === record.recordName).length;
-    return (
-      <div>
-        <div className="text-sm text-foreground truncate">{repoName(record)}</div>
-        <div className="text-xs text-muted-foreground">{count} linked source{count === 1 ? '' : 's'}</div>
-      </div>
-    );
   };
 
+  const place = (record) => [record.fields?.city?.value, record.fields?.country?.value].filter(Boolean).join(', ');
+  const sourceCount = (record) => sourcesByRepository.get(record.recordName)?.length || 0;
+  const countText = (count) => t('repositoriesPage.sourceCount', { count, shown: formatInteger(count) });
+  const searchText = useCallback((record) => REPOSITORY_FIELDS.map((name) => record.fields?.[name]?.value).filter(Boolean).join(' '), []);
+
+  const locked = isRecordLocked(active);
+  const field = (name, props) => <Input dir="auto" value={values[name] || ''} onChange={(event) => setValues({ ...values, [name]: event.target.value })} {...props} />;
+  const newRepository = { label: t('repositoriesPage.newRepository'), icon: Plus, onClick: onCreate };
+
   const detail = active ? (
-    <div className="p-5 max-w-4xl">
-      <div className="flex items-center gap-2 mb-4">
-        <h2 className="text-base font-semibold truncate">{repoName(active)}</h2>
-        <span className="ms-auto"><SaveStatus status={status} dirty={dirty} /></span>
-        <RecordLockButton record={active} saving={saving} onToggle={onToggleLock} />
-        <button onClick={onDelete} disabled={isRecordLocked(active)} className="ms-auto text-destructive-text border border-border rounded-md px-3 py-1.5 text-xs hover:bg-destructive/10 disabled:opacity-50">Delete</button>
-        <Button variant="primary" size="md" onClick={onSave} disabled={saving || isRecordLocked(active) || !dirty} title="Save (⌘/Ctrl+S)">
-          {saving ? 'Saving...' : 'Save'}
-        </Button>
-      </div>
-
-      <section className="border border-border rounded-md bg-card p-3 mb-4">
-        <h3 className="text-sm font-semibold mb-3">Repository Identity</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <FieldRow label="Name"><input value={values.name || ''} onChange={(e) => setValues({ ...values, name: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Website"><input value={values.website || ''} onChange={(e) => setValues({ ...values, website: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Phone"><input value={values.phone || ''} onChange={(e) => setValues({ ...values, phone: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Email"><input value={values.email || ''} onChange={(e) => setValues({ ...values, email: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Fax"><input value={values.fax || ''} onChange={(e) => setValues({ ...values, fax: e.target.value })} className={formClasses.input} /></FieldRow>
-        </div>
-      </section>
-
-      <section className="border border-border rounded-md bg-card p-3 mb-4">
-        <h3 className="text-sm font-semibold mb-3">Address</h3>
-        <FieldRow label="Full address"><textarea value={values.address || ''} rows={3} onChange={(e) => setValues({ ...values, address: e.target.value })} className={formClasses.textarea} /></FieldRow>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <FieldRow label="Address line 1"><input value={values.addressLine1 || ''} onChange={(e) => setValues({ ...values, addressLine1: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Address line 2"><input value={values.addressLine2 || ''} onChange={(e) => setValues({ ...values, addressLine2: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="City"><input value={values.city || ''} onChange={(e) => setValues({ ...values, city: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="State / Province"><input value={values.state || ''} onChange={(e) => setValues({ ...values, state: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Postal Code"><input value={values.postalCode || ''} onChange={(e) => setValues({ ...values, postalCode: e.target.value })} className={formClasses.input} /></FieldRow>
-          <FieldRow label="Country"><input value={values.country || ''} onChange={(e) => setValues({ ...values, country: e.target.value })} className={formClasses.input} /></FieldRow>
-        </div>
-      </section>
-
-      <section className="border border-border rounded-md bg-card p-3 mb-4">
-        <h3 className="text-sm font-semibold mb-3">Linked Sources</h3>
-        {linkedSources.length === 0 ? (
-          <div className="text-sm text-muted-foreground">No sources currently point to this repository.</div>
-        ) : (
-          <div className="space-y-2">
-            {linkedSources.map((source) => (
-              <div key={source.recordName} className="flex items-center gap-2 bg-secondary/40 rounded-md p-2">
-                <span className="text-sm flex-1 truncate">{sourceTitle(source)}</span>
-                <span className="text-xs text-muted-foreground">{source.fields?.cached_date?.value || source.fields?.date?.value || ''}</span>
-              </div>
+    <RecordPane
+      title={repoName(active) || t('repositoriesPage.untitled')}
+      record={active}
+      status={status}
+      dirty={dirty}
+      saving={saving}
+      onSave={onSave}
+      onDelete={onDelete}
+      onToggleLock={onToggleLock}
+    >
+      <fieldset disabled={locked} className="contents">
+        <PaneCard>
+          <PaneField label={t('repositoriesPage.name')}>{field('name')}</PaneField>
+          <PaneGrid>
+            {CONTACT_FIELDS.map(([name, type]) => (
+              <PaneField key={name} label={t(`repositoriesPage.${name}`)}>{field(name, { type, dir: 'ltr' })}</PaneField>
             ))}
-          </div>
-        )}
-      </section>
+          </PaneGrid>
+        </PaneCard>
+        <PaneCard title={t('repositoriesPage.address')}>
+          <PaneGrid>
+            {ADDRESS_FIELDS.map((name) => (
+              <PaneField key={name} label={t(`repositoriesPage.${name}`)}>{field(name)}</PaneField>
+            ))}
+          </PaneGrid>
+          <PaneField label={t('repositoriesPage.fullAddress')} hint={t('repositoriesPage.fullAddressHint')}>
+            <Textarea dir="auto" rows={3} value={values.address || ''} onChange={(event) => setValues({ ...values, address: event.target.value })} />
+          </PaneField>
+        </PaneCard>
+        <PaneCard title={t('editor.person.notes')}>
+          <Textarea dir="auto" rows={4} aria-label={t('editor.person.notes')} value={values.note || ''} onChange={(event) => setValues({ ...values, note: event.target.value })} />
+        </PaneCard>
+      </fieldset>
+      <PaneCard title={t('repositoriesPage.sources')}>
+        <PaneRows
+          items={linkedSources}
+          empty={t('repositoriesPage.noSources')}
+          renderItem={(source) => (
+            <PaneRow
+              key={source.recordName}
+              to={`/sources?sourceId=${encodeURIComponent(source.recordName)}`}
+              title={sourceTitle(source) || t('sourcePicker.untitled')}
+              meta={[formatEventDate(source.fields?.cached_date?.value || source.fields?.date?.value)].filter(Boolean)}
+            />
+          )}
+        />
+      </PaneCard>
+    </RecordPane>
+  ) : null;
 
-      <section className="border border-border rounded-md bg-card p-3">
-        <h3 className="text-sm font-semibold mb-3">Notes</h3>
-        <textarea value={values.note || ''} rows={5} onChange={(e) => setValues({ ...values, note: e.target.value })} className={formClasses.textarea} />
-      </section>
-    </div>
-  ) : <div className="p-10 text-muted-foreground">No repository selected.</div>;
+  if (loading && !rows.length) return <p className="p-10 text-sm text-muted-foreground">{t('common.loading')}</p>;
 
   return (
-    <div className="flex flex-col h-full">
-      <header className="flex items-center gap-3 px-5 py-3 border-b border-border bg-card">
-        <h2 className="text-base font-semibold">Source Repositories</h2>
-        <span className="text-xs text-muted-foreground">{repositories.length}</span>
-        <Button variant="primary" size="sm" onClick={onCreate} className="ms-auto">+ New</Button>
-      </header>
-      <div className="flex-1 min-h-0">
-        <MasterDetailList
-          items={repositories}
-          activeId={activeId}
-          onPick={setActiveId}
-          renderRow={renderRow}
-          placeholder="Search repositories..."
-          detail={detail}
-          emptyTitle="No repositories yet"
-          emptyHint="Tap + New to add a repository."
-        />
-      </div>
-    </div>
+    <MasterDetailList
+      title={t('repositoriesPage.title')}
+      items={repositories}
+      total={repositories.length}
+      activeId={activeId}
+      onPick={setActiveId}
+      openRequest={queryRepositoryId}
+      renderRow={(record) => <ListRowText title={repoName(record) || t('repositoriesPage.untitled')} meta={[place(record), countText(sourceCount(record))].filter(Boolean)} />}
+      searchText={searchText}
+      placeholder={t('repositoriesPage.search')}
+      exportColumns={[
+        ...REPOSITORY_FIELDS.filter((name) => name !== 'note').map((name) => ({
+          key: name,
+          label: t(`repositoriesPage.${name === 'address' ? 'fullAddress' : name}`),
+          exportValue: (record) => record.fields?.[name]?.value || '',
+        })),
+        { key: 'sources', label: t('repositoriesPage.sources'), exportValue: sourceCount },
+      ]}
+      exportName="repositories"
+      primaryAction={newRepository}
+      emptyIcon={Landmark}
+      emptyTitle={t('repositoriesPage.emptyTitle')}
+      emptyHint={t('repositoriesPage.emptyHint')}
+      emptyAction={newRepository}
+      detail={detail}
+    />
   );
 }

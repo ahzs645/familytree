@@ -20,6 +20,7 @@ import { useObjectDeepLink } from './lib/deepLinks.js';
 import { getShareTokenFromHash } from './lib/shareRoute.js';
 import { buttonClasses } from './components/ui/Button.jsx';
 import { SchemaMigrationSheet } from './components/SchemaMigrationSheet.jsx';
+import { OpenedFileHandler } from './components/OpenedFileHandler.jsx';
 import { RemoteDatasetProvider } from './components/RemoteDatasetLoader.jsx';
 import { ROUTE_MANIFEST, SHARE_PREVIEW_ROUTE, memoLazy } from './routes/manifest.js';
 
@@ -128,6 +129,7 @@ export function App() {
          <PageMetaProvider>
          <RemoteDatasetProvider>
           <DeepLinkHandler />
+          <OpenedFileHandler />
           <SchemaMigrationSheet />
           <SharePreviewGate>
           <Routes>

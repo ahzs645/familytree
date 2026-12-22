@@ -40,28 +40,28 @@ export default function PlausibilityList() {
       key: 'recordName',
       label: t('plausibilityList.record'),
       alwaysVisible: true,
-      value: (row) => row.details.name,
+      exportValue: (row) => row.details.name,
       sortValue: (row) => row.details.name,
       render: (row) => <bdi>{row.details.name}</bdi>,
     },
     {
       key: 'message',
       label: t('plausibilityList.message'),
-      value: (row) => plausibilityText(row, localization),
+      exportValue: (row) => plausibilityText(row, localization),
       render: (row) => plausibilityText(row, localization),
     },
     {
       key: 'severity',
       label: t('plausibilityList.severity'),
-      value: severityLabel,
+      exportValue: severityLabel,
       sortValue: (row) => SEVERITY_RANK[row.severity] || 0,
       render: severityLabel,
     },
-    { key: 'rule', label: t('plausibilityList.rule'), value: ruleLabel, sortValue: ruleLabel, render: ruleLabel, defaultVisible: false },
+    { key: 'rule', label: t('plausibilityList.rule'), exportValue: ruleLabel, sortValue: ruleLabel, render: ruleLabel, defaultVisible: false },
     {
       key: 'recordType',
       label: t('plausibilityList.recordType'),
-      value: (row) => recordTypeName(t, row.recordType),
+      exportValue: (row) => recordTypeName(t, row.recordType),
       render: (row) => recordTypeName(t, row.recordType),
       defaultVisible: false,
     },
@@ -85,7 +85,7 @@ export default function PlausibilityList() {
       initialSortDirection="desc"
       sortProfile={sortProfile}
       groupOptions={groupOptions}
-      searchPlaceholder={t('lists.searchRows')}
+      searchPlaceholder={t('plausibilityList.search')}
       rowHref={recordHref}
       rowTitle={(row) => row.details.name}
       rowSummary={(row) => plausibilityText(row, localization)}

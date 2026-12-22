@@ -39,9 +39,7 @@ export const MAC_FAMILY_GRAPH_LAYOUT = {
 };
 
 /**
- * The name under each figure, in scene units. Labels stand upright facing the
- * camera, so these are also proportional to their size on screen: at the
- * opening zoom (LEGIBLE_ZOOM) a name is about 13px high.
+ * The name under each figure, in units of the flat view.
  *
  * `minScale` stops a label from shrinking along with a minified figure; people
  * are still told apart by the size of the figure, but every name can be read.
@@ -59,9 +57,6 @@ export const PERSON_LABEL = {
 
 /** Siblings are drawn smaller than the people the lineage runs through. */
 export const COLLATERAL_SCALE = 0.7;
-
-/** Zoom at which names are comfortable to read; the opening view never goes below it. */
-export const LEGIBLE_ZOOM = 0.86;
 
 /** Strip along the top edge of a band that holds the generation's name. */
 export const BAND_LABEL_STRIP = 24;

@@ -1,3 +1,24 @@
+/** The app's green, as a fixed colour: MapLibre cannot read the theme's. */
+export const MAP_ACCENT = '#1e6b54';
+
+/** One colour per kind of event, in the order a legend lists them. */
+export const EVENT_COLORS = Object.freeze({
+  birth: '#3d78c2',
+  death: '#57606a',
+  marriage: '#7c5cc4',
+  residence: MAP_ACCENT,
+  other: '#c9862b',
+});
+
+export function eventOverlay(type) {
+  const value = String(type || '').toLowerCase();
+  if (/birth|christ|bapt/.test(value)) return 'birth';
+  if (/death|buri|crem/.test(value)) return 'death';
+  if (/marri|engag|divorc/.test(value)) return 'marriage';
+  if (/resid|occup|migra|immig|emig|census|arrival|depart/.test(value)) return 'residence';
+  return 'other';
+}
+
 const MAP_VISUAL_OPTION_PRESETS = Object.freeze({
   mapStory: {
     markerMode: 'pins',
@@ -328,12 +349,26 @@ export function usesHeatMap(options = {}) {
   return options.markerMode === 'heat' || options.markerMode === 'pins-heat';
 }
 
+/** The Map component's `heatmap` for these options. */
+export function heatmapOptions(options, enabled) {
+  return {
+    enabled,
+    radius: options.heatRadius,
+    opacity: options.heatOpacity,
+    amplification: options.heatAmplification,
+    autoRadius: options.heatAutoRadius,
+    fixedRadius: options.fixedHeatRadius,
+    gradient: options.heatGradient,
+    darkHeatMap: options.darkHeatMap,
+  };
+}
+
 export function colorForVisualEvent(event, options = {}, yearBounds = null) {
-  if (options.colorBy === 'uniform') return '#2563eb';
+  if (options.colorBy === 'uniform') return MAP_ACCENT;
   if (options.colorBy === 'time') return colorForYear(event?.year, yearBounds, options.dateColorsMode);
   if (options.colorBy === 'events-count') return colorForEventsCount(event?.eventsAtPlace, options.dateColorsMode);
   if (options.colorBy === 'person-group') return colorForPersonGroup(event?.personGroupId);
-  return colorForEventType(event?.overlayType || event?.conclusionType);
+  return EVENT_COLORS[eventOverlay(event?.conclusionType)];
 }
 
 function colorForPersonGroup(groupId) {
@@ -417,15 +452,6 @@ export function buildChronologicalConnections(events = [], enabled = false, opti
       else if (colorMode === 'event-date' && event.color) connection.color = event.color;
       return connection;
     });
-}
-
-function colorForEventType(type) {
-  const value = String(type || '').toLowerCase();
-  if (/birth|christ|bapt/.test(value)) return '#2563eb';
-  if (/death|buri|crem/.test(value)) return '#7f1d1d';
-  if (/marri|engag|divorc/.test(value)) return '#7c3aed';
-  if (/resid|occup|migra|immig|emig|census|arrival|depart/.test(value)) return '#0f766e';
-  return '#d97706';
 }
 
 function colorForYear(year, bounds, mode = 'blue-red') {

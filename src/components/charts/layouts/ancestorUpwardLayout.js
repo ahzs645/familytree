@@ -4,10 +4,13 @@
  * Hourglass and Symmetrical tree charts.
  */
 
+import { placeAncestors } from './compactAncestors.js';
+
 const VERTICAL_GAP = 60;
 const SIBLING_GAP = 24;
 
-export function layoutAncestorsUpward(tree, generations, theme) {
+export function layoutAncestorsUpward(tree, generations, theme, options = {}) {
+  if (options.compact) return layoutCompact(tree, generations, theme);
   const slotsAtTop = Math.pow(2, Math.max(0, generations - 1));
   const slotWidth = theme.nodeWidth + SIBLING_GAP;
   const rowHeight = theme.nodeHeight + VERTICAL_GAP;
@@ -41,4 +44,30 @@ export function layoutAncestorsUpward(tree, generations, theme) {
   const probandX = totalWidth / 2;
   const probandY = (generations - 1) * rowHeight;
   return { nodes, links, width: totalWidth, height: totalHeight, probandX, probandY };
+}
+
+/** Only the recorded part of the lattice; see compactAncestors.js. */
+function layoutCompact(tree, generations, theme) {
+  const rowHeight = theme.nodeHeight + VERTICAL_GAP;
+  const { items, size, depth } = placeAncestors(tree, generations, () => theme.nodeWidth + SIBLING_GAP);
+  const yOf = (gen) => (depth - 1 - gen) * rowHeight;
+  const nodes = items.map(({ gen, slot, person, centre }) => ({
+    id: `anc-${gen}-${slot}`,
+    x: centre - theme.nodeWidth / 2,
+    y: yOf(gen),
+    centerX: centre,
+    person,
+    placeholder: !person,
+  }));
+  const links = items.filter((item) => item.parents).flatMap(({ gen, centre, parents: [father, mother] }) => {
+    const parentBottomY = yOf(gen + 1) + theme.nodeHeight;
+    const midY = (yOf(gen) + parentBottomY) / 2;
+    return [
+      { d: `M ${centre} ${yOf(gen)} V ${midY}` },
+      { d: `M ${father.centre} ${parentBottomY} V ${midY}` },
+      { d: `M ${mother.centre} ${parentBottomY} V ${midY}` },
+      { d: `M ${father.centre} ${midY} H ${mother.centre}` },
+    ];
+  });
+  return { nodes, links, width: size, height: depth * rowHeight, probandX: items[0].centre, probandY: (depth - 1) * rowHeight };
 }

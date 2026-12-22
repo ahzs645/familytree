@@ -7,8 +7,10 @@ import { DEFAULT_THEME } from './theme.js';
 import { exportChartAsPdf, exportChartAsPng, exportChartAsSvg, printChart } from '../../lib/chartExport.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { useModal } from '../../contexts/ModalContext.jsx';
-import { Button } from '../ui/Button.jsx';
-import { CHART_FIT_MAX_SCALE, CHART_FIT_MIN_SCALE, computeFitView, fitSignature } from './fitView.js';
+import { CanvasControls } from '../ui/CanvasControls.jsx';
+import { CHART_FIT_MAX_SCALE, CHART_FIT_MIN_SCALE, computeFitView, computeFocusView, fitSignature } from './fitView.js';
+
+const NO_PANE = { width: 0, height: 0 };
 
 export const ChartCanvas = React.forwardRef(function ChartCanvas(
   {
@@ -26,6 +28,7 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
     selectedOverlayId,
     filename,
     exportSettings,
+    focusId = null,
     children,
   },
   ref
@@ -43,6 +46,10 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
   // framing" below) and the frame it is scheduled on.
   const fittedSignatureRef = useRef(null);
   const fitRafRef = useRef(0);
+  // The content the reader has moved or zoomed; a side panel opening beside it
+  // must not undo that.
+  const movedContentRef = useRef(null);
+  const contentSignatureRef = useRef('');
 
   const emitOverlays = useCallback((next, options = {}) => {
     const { finalize = false } = options;
@@ -56,6 +63,7 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
       e.preventDefault();
       const svg = svgRef.current;
       if (!svg) return;
+      movedContentRef.current = contentSignatureRef.current;
       const rect = svg.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
@@ -75,6 +83,18 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
     svg.addEventListener('wheel', onWheel, { passive: false });
     return () => svg.removeEventListener('wheel', onWheel);
   }, [onWheel]);
+
+  // The buttons keep the middle of the pane where it is.
+  const zoomBy = (factor) => {
+    movedContentRef.current = contentSignatureRef.current;
+    const rect = svgRef.current?.getBoundingClientRect();
+    const mx = (rect?.width || 0) / 2;
+    const my = (rect?.height || 0) / 2;
+    setView((v) => {
+      const k = Math.min(maxZoom, Math.max(minZoom, v.k * factor));
+      return { k, x: mx - (mx - v.x) * (k / v.k), y: my - (my - v.y) * (k / v.k) };
+    });
+  };
 
   const finalizeOverlayDrag = () => {
     if (!overlayDrag.current) return;
@@ -120,6 +140,7 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
       const cy = (a.y + b.y) / 2 - rect.top;
       const startCx = pinchState.cx - rect.left;
       const startCy = pinchState.cy - rect.top;
+      movedContentRef.current = contentSignatureRef.current;
       const nk = Math.min(maxZoom, Math.max(minZoom, pinchState.k * (dist / pinchState.dist)));
       const ratio = nk / pinchState.k;
       setView({
@@ -140,6 +161,7 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
     }
     const dragState = drag.current;
     if (!dragState) return;
+    if (Math.hypot(e.clientX - dragState.x, e.clientY - dragState.y) > 4) movedContentRef.current = contentSignatureRef.current;
     setView((v) => ({
       ...v,
       x: dragState.vx + (e.clientX - dragState.x),
@@ -193,6 +215,7 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
   const onReset = useCallback(() => {
     // A manual Reset always refits, and records what it framed so the
     // automatic pass below doesn't immediately repeat it.
+    movedContentRef.current = null;
     const measured = measure();
     fittedSignatureRef.current = measured ? fitSignature(measured.bbox, measured.viewport) : null;
     fitToContent();
@@ -215,8 +238,17 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
     const signature = fitSignature(measured.bbox, measured.viewport);
     if (signature === fittedSignatureRef.current) return;
     fittedSignatureRef.current = signature;
-    fitToContent(measured);
-  }, [fitToContent, measure]);
+    contentSignatureRef.current = fitSignature(measured.bbox, NO_PANE);
+    if (movedContentRef.current === contentSignatureRef.current) return;
+    movedContentRef.current = null;
+    const focusElement = focusId
+      && [...contentRef.current.querySelectorAll('[data-chart-object-kind="person"]')].find((element) => element.getAttribute('data-chart-object-id') === focusId);
+    // A chart with no box for that person (a list, a graph) starts at its corner.
+    const focus = (focusElement && boundsRelativeTo(focusElement, contentRef.current)) || { x: measured.bbox.x, y: measured.bbox.y, width: 0, height: 0 };
+    const focused = focusId && computeFocusView(measured.bbox, focus, measured.viewport);
+    if (focused) setView(focused);
+    else fitToContent(measured);
+  }, [fitToContent, focusId, measure]);
 
   const scheduleAutoFit = useCallback(() => {
     if (fitRafRef.current) return;
@@ -332,19 +364,18 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
           />
         </g>
       </svg>
-      {/* Zoom cluster only. SVG / PNG / Print used to sit here as well, which
-          made the canvas a third toolbar and put export under three different
-          names on one screen (here, the footer's "Export", and the More →
-          Export tab). The export actions now live in that tab alone; the
-          imperative handle still exposes every one of them to callers. */}
-      <div className="absolute end-3 top-3 flex gap-1.5">
-        <Button size="icon" onClick={() => setView((v) => ({ ...v, k: Math.min(maxZoom, v.k * 1.2) }))} aria-label={t('charts.zoomIn', { defaultValue: 'Zoom in' })} title={t('charts.zoomIn', { defaultValue: 'Zoom in' })}>＋</Button>
-        <Button size="icon" onClick={() => setView((v) => ({ ...v, k: Math.max(minZoom, v.k / 1.2) }))} aria-label={t('charts.zoomOut', { defaultValue: 'Zoom out' })} title={t('charts.zoomOut', { defaultValue: 'Zoom out' })}>－</Button>
-        <Button onClick={onReset}>{t('charts.reset', { defaultValue: 'Reset' })}</Button>
-      </div>
+      <CanvasControls
+        onZoomIn={() => zoomBy(1.2)}
+        onZoomOut={() => zoomBy(1 / 1.2)}
+        onFit={onReset}
+        zoomPercent={view.k * 100}
+      />
     </div>
   );
 });
+
+// Marks what is selected on screen; never part of an export.
+const SELECTION = 'hsl(var(--ring))';
 
 function OverlayLayer({ overlays, theme, onDragStart, onSelect, selectedOverlayId }) {
   if (!Array.isArray(overlays) || overlays.length === 0) return null;
@@ -354,8 +385,8 @@ function OverlayLayer({ overlays, theme, onDragStart, onSelect, selectedOverlayI
         const isSelected = overlay.id === selectedOverlayId;
         const opacity = overlayOpacity(overlay);
         if (overlay.type === 'line') {
-          const stroke = isSelected ? '#1e88e5' : (overlay.color || theme.text);
-          const strokeWidth = isSelected ? (overlay.strokeWidth || 2) + 1 : (overlay.strokeWidth || 2);
+          const stroke = overlay.color || theme.text;
+          const strokeWidth = overlay.strokeWidth || 2;
           const dashArray = strokeDashArray(overlay.strokeDash, strokeWidth);
           return (
             <g
@@ -369,6 +400,7 @@ function OverlayLayer({ overlays, theme, onDragStart, onSelect, selectedOverlayI
               }}
               style={{ cursor: 'move' }}
             >
+              {isSelected ? <line data-export-exclude="true" x1={overlay.x1} y1={overlay.y1} x2={overlay.x2} y2={overlay.y2} stroke={SELECTION} strokeWidth={strokeWidth + 6} strokeOpacity={0.35} strokeLinecap="round" /> : null}
               <line x1={overlay.x1} y1={overlay.y1} x2={overlay.x2} y2={overlay.y2} stroke={stroke} strokeWidth={strokeWidth} strokeDasharray={dashArray} />
               <line x1={overlay.x1} y1={overlay.y1} x2={overlay.x2} y2={overlay.y2} stroke="transparent" strokeWidth={12} />
             </g>
@@ -397,8 +429,9 @@ function OverlayLayer({ overlays, theme, onDragStart, onSelect, selectedOverlayI
                   y={overlay.y}
                   width={overlay.width || 180}
                   height={overlay.height || 120}
+                  data-export-exclude="true"
                   fill="none"
-                  stroke="#1e88e5"
+                  stroke={SELECTION}
                   strokeDasharray="4 3"
                   strokeWidth={1.5}
                 />
@@ -408,13 +441,24 @@ function OverlayLayer({ overlays, theme, onDragStart, onSelect, selectedOverlayI
         }
 
         return (
+          <React.Fragment key={overlay.id}>
+          {isSelected ? (
+            <line
+              data-export-exclude="true"
+              x1={overlay.x}
+              x2={overlay.x + String(overlay.text || '').length * (overlay.fontSize || 18) * 0.55}
+              y1={overlay.y + 5}
+              y2={overlay.y + 5}
+              stroke={SELECTION}
+              strokeWidth={2}
+            />
+          ) : null}
           <text
-            key={overlay.id}
             data-chart-object-kind="overlay"
             data-chart-object-id={overlay.id}
             x={overlay.x}
             y={overlay.y}
-            fill={isSelected ? '#1e88e5' : (overlay.color || theme.text)}
+            fill={overlay.color || theme.text}
             fontSize={overlay.fontSize || 18}
             fontFamily={theme.fontFamily}
             fontWeight={overlayFontWeight(overlay)}
@@ -425,8 +469,9 @@ function OverlayLayer({ overlays, theme, onDragStart, onSelect, selectedOverlayI
               onDragStart(event, overlay);
             }}
           >
-            {overlay.text || 'Text'}
+            {overlay.text}
           </text>
+          </React.Fragment>
         );
       })}
     </g>

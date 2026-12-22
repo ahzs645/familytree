@@ -43,11 +43,12 @@ import { MapPin } from 'lucide-react';
 import { Sheet } from '../ui/Sheet.jsx';
 import { Button } from '../ui/Button.jsx';
 import { Map as MapView } from '../ui/Map.jsx';
+import { Select } from '../ui/Select.jsx';
 import { formClasses } from '../ui/formClasses.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { useRecords } from '../../lib/data/useRecords.js';
 import { placeSummary } from '../../models/index.js';
-import { matchesSearchText } from '../../lib/i18n.js';
+import { compareStrings, formatInteger, matchesSearchText } from '../../lib/i18n.js';
 import { createRecordEnvelope, createWithChangeLog } from '../../lib/recordWrite.js';
 import { saveWithChangeLog } from '../../lib/changeLog.js';
 import { readRef } from '../../lib/schema.js';
@@ -115,12 +116,12 @@ function providerLabel(candidate, t) {
   const provider = String(candidate?.provider || '');
   if (provider === 'offline-geonames') {
     return candidate.packageId
-      ? t('placeSelector.providers.offlineNamed', { defaultValue: 'Installed package · {name}', name: candidate.packageId })
-      : t('placeSelector.providers.offline', { defaultValue: 'Installed geographic package' });
+      ? t('placeSelector.providers.offlineNamed', { name: candidate.packageId })
+      : t('placeSelector.providers.offline');
   }
-  if (provider === 'nominatim') return t('placeSelector.providers.nominatim', { defaultValue: 'OpenStreetMap · online' });
-  if (provider === 'geonames') return t('placeSelector.providers.geonames', { defaultValue: 'GeoNames · online' });
-  if (provider === 'manual') return t('placeSelector.providers.manual', { defaultValue: 'Set by hand' });
+  if (provider === 'nominatim') return t('placeSelector.providers.nominatim');
+  if (provider === 'geonames') return t('placeSelector.providers.geonames');
+  if (provider === 'manual') return t('placeSelector.providers.manual');
   return provider || t('placeLookup.candidates.notAvailable');
 }
 
@@ -264,8 +265,7 @@ export function PlaceSelector({
     return placeRecords
       .map((record) => ({ record, summary: placeSummary(record) }))
       .filter(({ summary }) => summary && (!query.trim() || matchesSearchText(`${summary.displayName} ${summary.name}`, query)))
-      .sort((a, b) => String(a.summary.displayName || a.summary.name)
-        .localeCompare(String(b.summary.displayName || b.summary.name)));
+      .sort((a, b) => compareStrings(a.summary.displayName || a.summary.name || '', b.summary.displayName || b.summary.name || ''));
   }, [allowExisting, placeRecords, query]);
 
   const setPinFromMap = useCallback(({ lng, lat }) => {
@@ -304,7 +304,7 @@ export function PlaceSelector({
   const runLookup = async () => {
     const search = query.trim();
     if (!search) {
-      setError(t('placeSelector.lookupNeedsName', { defaultValue: 'Type a place name first, then look it up.' }));
+      setError(t('placeSelector.lookupNeedsName'));
       return;
     }
     setInternalLookup({ query: search, candidates: [], loading: true, error: '' });
@@ -437,7 +437,7 @@ export function PlaceSelector({
       size: 20,
       color: 'hsl(var(--primary))',
       draggable: true,
-      popup: t('placeSelector.pinLabel', { defaultValue: 'Selected location' }),
+      popup: t('placeSelector.pinLabel'),
       onDragEnd: setPinFromMap,
     }];
     // chooseCandidate closes over render-scoped state but is only ever invoked
@@ -519,11 +519,8 @@ export function PlaceSelector({
       }
       await createWithChangeLog(place);
       onSubmit?.(buildPayload(place, coordinate));
-    } catch (caught) {
-      setError(t('placeSelector.saveFailed', {
-        defaultValue: 'The place could not be saved: {message}',
-        message: caught?.message || String(caught),
-      }));
+    } catch {
+      setError(t('placeSelector.saveError'));
     } finally {
       setBusy(false);
     }
@@ -531,17 +528,15 @@ export function PlaceSelector({
 
   const primaryLabel = submitLabel
     || (selectedPlaceId
-      ? t('placeSelector.useExisting', { defaultValue: 'Use this place' })
-      : t('placeSelector.createPlace', { defaultValue: 'Create place' }));
+      ? t('placeSelector.useExisting')
+      : t('placeSelector.createPlace'));
 
   return (
     <Sheet
       dialogRef={dialogRef}
-      ariaLabel={ariaLabel || title || t('placeSelector.title', { defaultValue: 'Select a place' })}
-      title={title || t('placeSelector.title', { defaultValue: 'Select a place' })}
-      subtitle={subtitle ?? t('placeSelector.subtitle', {
-        defaultValue: 'Search the places already in your tree, or name a new one — then set its position by dropping a pin on the map.',
-      })}
+      ariaLabel={ariaLabel || title || t('placeSelector.title')}
+      title={title || t('placeSelector.title')}
+      subtitle={subtitle ?? t('placeSelector.subtitle')}
       maxWidth="max-w-4xl"
       maxHeight="max-h-[90vh]"
       offset="pt-[4vh]"
@@ -549,10 +544,10 @@ export function PlaceSelector({
       bodyClassName="grid min-h-0 grid-cols-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.9fr)]"
       footer={(
         <>
-          <Button variant="outline" size="sm" onClick={onCancel}>
+          <Button size="md" onClick={onCancel}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" size="sm" disabled={!canSubmit} onClick={submit}>
+          <Button variant="primary" size="md" disabled={!canSubmit} onClick={submit}>
             {busy ? t('common.saving') : primaryLabel}
           </Button>
         </>
@@ -560,10 +555,10 @@ export function PlaceSelector({
     >
       <div className="min-w-0 space-y-4">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-muted-foreground" htmlFor="place-selector-name">
+          <label className="mb-1 block text-xs text-muted-foreground" htmlFor="place-selector-name">
             {allowExisting
-              ? t('placeSelector.nameLabel', { defaultValue: 'Place name — search existing, or type a new one' })
-              : t('placeSelector.nameLabelSimple', { defaultValue: 'Place name' })}
+              ? t('placeSelector.nameLabel')
+              : t('placeSelector.nameLabelSimple')}
           </label>
           <input
             id="place-selector-name"
@@ -576,24 +571,24 @@ export function PlaceSelector({
               // place", not "rename that one".
               setSelectedPlaceId(null);
             }}
-            placeholder={t('placePicker.searchPlaceholder')}
+            placeholder={allowExisting ? t('placePicker.searchPlaceholder') : undefined}
             className={formClasses.input}
           />
-          <p className="mt-1 text-2xs text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             {selectedPlaceId
-              ? t('placeSelector.usingExisting', { defaultValue: 'Using the existing place selected below.' })
+              ? t('placeSelector.usingExisting')
               : displayName
-                ? t('placeSelector.willCreate', { defaultValue: 'No place selected — “{name}” will be created.', name: displayName })
-                : t('placeSelector.nothingChosen', { defaultValue: 'Choose a place below, or type a name to create one.' })}
+                ? t('placeSelector.willCreate', { name: displayName })
+                : t('placeSelector.nothingChosen')}
           </p>
         </div>
 
         {allowExisting && (
           <div>
-            <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
-              {t('placeSelector.existingHeading', { defaultValue: 'Places already in this tree' })}
+            <h3 className="mb-1 text-sm font-medium">
+              {t('placeSelector.existingHeading')}
             </h3>
-            <div role="listbox" aria-label={t('placePicker.results')} className="max-h-64 divide-y divide-border overflow-y-auto rounded-md border border-border">
+            <div role="listbox" aria-label={t('placePicker.results')} className="-mx-2 max-h-64 overflow-y-auto">
               {placesLoading ? (
                 <p className="p-3 text-xs text-muted-foreground">{t('placePicker.loading')}</p>
               ) : visiblePlaces.length === 0 ? (
@@ -608,44 +603,43 @@ export function PlaceSelector({
                     role="option"
                     aria-selected={selected}
                     onClick={() => applyExistingPlace(record)}
-                    className={`block w-full px-3 py-2 text-start ${selected ? 'bg-primary/10' : 'hover:bg-accent'}`}
+                    className={`block min-h-11 w-full rounded-md px-2 py-1.5 text-start ${selected ? 'bg-selected' : 'hover:bg-accent'}`}
                   >
                     <span dir="auto" className="block text-sm">{summary.displayName || summary.name || t('placePicker.untitled')}</span>
-                    <span className={`mt-0.5 block text-2xs ${known ? 'text-success-text' : 'text-muted-foreground'}`}>
+                    <span className="block text-xs text-muted-foreground">
                       {known
                         ? formatCoordinatePair(known.latitude, known.longitude)
-                        : t('placeSelector.noCoordinates', { defaultValue: 'No coordinates yet' })}
+                        : t('placeSelector.noCoordinates')}
                     </span>
                   </button>
                 );
               })}
             </div>
             {visiblePlaces.length > MAX_VISIBLE_PLACES && (
-              <p className="mt-1 text-2xs text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {t('placeSelector.moreResults', {
-                  defaultValue: 'Showing the first {shown} of {total} places — keep typing to narrow the list.',
-                  shown: MAX_VISIBLE_PLACES,
-                  total: visiblePlaces.length,
+                  shown: formatInteger(MAX_VISIBLE_PLACES),
+                  total: formatInteger(visiblePlaces.length),
                 })}
               </p>
             )}
           </div>
         )}
 
-        <div className="border-t border-border pt-3">
+        <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={runLookup} disabled={lookup.loading || !query.trim()}>
+            <Button size="md" onClick={runLookup} disabled={lookup.loading || !query.trim()}>
               {lookup.loading
                 ? t('placeLookup.candidates.loading')
-                : t('placeSelector.lookup', { defaultValue: 'Look up coordinates by name' })}
+                : t('placeSelector.lookup')}
             </Button>
           </div>
           {lookup.error ? (
-            <p role="alert" className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive-text">{lookup.error}</p>
+            <p role="alert" className="mt-2 text-sm text-destructive-text">{lookup.error}</p>
           ) : null}
           {candidates.length > 0 && (
             <fieldset className="mt-3">
-              <legend className="mb-2 text-xs font-semibold text-muted-foreground">
+              <legend className="mb-2 text-sm font-medium">
                 {lookup.query
                   ? t('placeLookup.candidates.subtitle', { query: lookup.query })
                   : t('placeLookup.candidates.results', { count: candidates.length })}
@@ -664,7 +658,7 @@ export function PlaceSelector({
                       onMouseLeave={() => setHoveredCandidateId((current) => (current === candidate.candidateId ? '' : current))}
                       onFocus={() => setHoveredCandidateId(candidate.candidateId)}
                       onBlur={() => setHoveredCandidateId((current) => (current === candidate.candidateId ? '' : current))}
-                      className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${checked ? 'border-primary bg-primary/10' : highlighted ? 'border-interactive bg-accent' : 'border-border hover:bg-accent'}`}
+                      className={`flex cursor-pointer gap-3 rounded-lg p-3 ${checked ? 'bg-selected' : highlighted ? 'bg-accent' : 'bg-secondary hover:bg-accent'}`}
                     >
                       <input
                         type="radio"
@@ -675,12 +669,12 @@ export function PlaceSelector({
                         className="mt-1"
                       />
                       <span className="min-w-0 flex-1">
-                        <span dir="auto" className="block text-sm font-semibold">{candidate.name || candidate.displayName}</span>
+                        <span dir="auto" className="block text-sm font-medium">{candidate.name || candidate.displayName}</span>
                         <span dir="auto" className="mt-0.5 block text-xs text-muted-foreground">{candidate.displayName}</span>
-                        <span className="mt-1 block text-2xs text-muted-foreground">
+                        <span className="mt-1 block text-xs text-muted-foreground">
                           {featureLabel(candidate, t)} · {formatCoordinatePair(candidate.latitude, candidate.longitude)}
                         </span>
-                        <span className="mt-0.5 block text-2xs text-muted-foreground">
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
                           {providerLabel(candidate, t)}
                         </span>
                       </span>
@@ -693,21 +687,21 @@ export function PlaceSelector({
         </div>
 
         {showDetailFields && (
-          <details className="border-t border-border pt-3">
-            <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
-              {t('placeSelector.detailsToggle', { defaultValue: 'Locality, region and country' })}
+          <details>
+            <summary className="cursor-pointer py-2 text-sm font-medium">
+              {t('placeSelector.detailsToggle')}
             </summary>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <DetailField id="locality" label={t('placeSelector.fields.locality', { defaultValue: 'Locality (city / town)' })} details={details} setDetails={setDetails} />
-              <DetailField id="postalCode" label={t('placeSelector.fields.postalCode', { defaultValue: 'Postal code' })} details={details} setDetails={setDetails} />
-              <DetailField id="adminLevel3" label={t('placeSelector.fields.adminLevel3', { defaultValue: 'County / district' })} details={details} setDetails={setDetails} />
-              <DetailField id="adminLevel2" label={t('placeSelector.fields.adminLevel2', { defaultValue: 'State / province' })} details={details} setDetails={setDetails} />
-              <DetailField id="adminLevel1" label={t('placeSelector.fields.adminLevel1', { defaultValue: 'Region' })} details={details} setDetails={setDetails} />
-              <DetailField id="country" label={t('placeSelector.fields.country', { defaultValue: 'Country' })} details={details} setDetails={setDetails} />
-              <DetailField id="countryCode" label={t('placeSelector.fields.countryCode', { defaultValue: 'ISO code (US, GB…)' })} details={details} setDetails={setDetails} maxLength={3} />
+              <DetailField id="locality" label={t('placeSelector.fields.locality')} details={details} setDetails={setDetails} />
+              <DetailField id="postalCode" label={t('placeSelector.fields.postalCode')} details={details} setDetails={setDetails} />
+              <DetailField id="adminLevel3" label={t('placeSelector.fields.adminLevel3')} details={details} setDetails={setDetails} />
+              <DetailField id="adminLevel2" label={t('placeSelector.fields.adminLevel2')} details={details} setDetails={setDetails} />
+              <DetailField id="adminLevel1" label={t('placeSelector.fields.adminLevel1')} details={details} setDetails={setDetails} />
+              <DetailField id="country" label={t('placeSelector.fields.country')} details={details} setDetails={setDetails} />
+              <DetailField id="countryCode" label={t('placeSelector.fields.countryCode')} details={details} setDetails={setDetails} maxLength={3} />
             </div>
             <label className="mt-2 block">
-              <span className="text-xs text-muted-foreground">{t('placeSelector.fields.notes', { defaultValue: 'Notes' })}</span>
+              <span className="text-xs text-muted-foreground">{t('placeSelector.fields.notes')}</span>
               <textarea
                 rows={2}
                 dir="auto"
@@ -723,21 +717,21 @@ export function PlaceSelector({
       <div className="min-w-0 space-y-3">
         <div>
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold text-muted-foreground">
-              {t('placeSelector.positionHeading', { defaultValue: 'Position' })}
+            <h3 className="text-sm font-medium">
+              {t('placeSelector.positionHeading')}
             </h3>
-            <span className={`inline-flex items-center gap-1 text-2xs ${hasPin ? 'text-success-text' : 'text-muted-foreground'}`}>
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <MapPin className="h-3 w-3" aria-hidden="true" />
               {hasPin
-                ? t('placeSelector.hasCoordinates', { defaultValue: 'Coordinates set' })
-                : t('placeSelector.noCoordinates', { defaultValue: 'No coordinates yet' })}
+                ? t('placeSelector.hasCoordinates')
+                : t('placeSelector.noCoordinates')}
             </span>
           </div>
           {/* A deliberate height, not an aspect ratio: this sheet scrolls, and
               on a 390px phone a percentage-height map inside a scrolling card
               collapses to nothing. 224px is enough to aim a pin with a thumb
               without pushing the coordinate readout off screen. */}
-          <div className="h-56 overflow-hidden rounded-md border border-border sm:h-72" data-testid="place-selector-map">
+          <div className="h-56 overflow-hidden rounded-lg sm:h-72" data-testid="place-selector-map">
             <MapView
               center={mapView.center}
               zoom={mapView.zoom}
@@ -745,7 +739,7 @@ export function PlaceSelector({
               markers={markers}
               onClick={setPinFromMap}
               showControls={false}
-              emptyMessage={hasPin || candidates.length ? '' : t('placeSelector.mapEmpty', { defaultValue: 'Click anywhere on the map to drop a pin here.' })}
+              emptyMessage={hasPin || candidates.length ? '' : t('placeSelector.mapEmpty')}
             />
           </div>
           {/* The legend sits below the map, in normal flow. Everything floating
@@ -753,29 +747,27 @@ export function PlaceSelector({
               top-anchored stack, and the bottom-right corner is MapLibre's
               attribution and zoom cluster. */}
           {candidates.length > 0 && (
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-2.5 w-2.5 rounded-full border border-background" style={{ background: 'hsl(var(--interactive) / 0.45)' }} aria-hidden="true" />
-                {t('placeSelector.legendSuggestion', { defaultValue: 'Suggestion — click to choose it' })}
+                {t('placeSelector.legendSuggestion')}
               </span>
               {hasPin && (
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-3 w-3 rounded-full border border-background" style={{ background: 'hsl(var(--primary))' }} aria-hidden="true" />
-                  {t('placeSelector.legendPin', { defaultValue: 'The position that will be saved' })}
+                  {t('placeSelector.legendPin')}
                 </span>
               )}
             </p>
           )}
-          <p className="mt-1 text-2xs text-muted-foreground">
-            {t('placeSelector.mapHint', {
-              defaultValue: 'Click the map to drop a pin, drag it to fine-tune. The pin works even when the background map cannot load — the numbers below are what gets saved.',
-            })}
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t('placeSelector.mapHint')}
           </p>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
           <label className="block">
-            <span className="mb-1 block text-xs text-muted-foreground">{t('placeSelector.latitude', { defaultValue: 'Latitude' })}</span>
+            <span className="mb-1 block text-xs text-muted-foreground">{t('placeSelector.latitude')}</span>
             <input
               inputMode="decimal"
               value={latitudeValue}
@@ -784,7 +776,7 @@ export function PlaceSelector({
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-muted-foreground">{t('placeSelector.longitude', { defaultValue: 'Longitude' })}</span>
+            <span className="mb-1 block text-xs text-muted-foreground">{t('placeSelector.longitude')}</span>
             <input
               inputMode="decimal"
               value={longitudeValue}
@@ -794,16 +786,16 @@ export function PlaceSelector({
           </label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-2xs text-muted-foreground" data-testid="place-selector-dms">
+          <span className="text-xs tabular-nums text-muted-foreground" data-testid="place-selector-dms">
             {hasPin ? `${formatDms(pin.latitude, 'N', 'S')} ${formatDms(pin.longitude, 'E', 'W')}` : ''}
           </span>
-          <Button variant="outline" size="sm" onClick={clearPin} disabled={!hasPin}>
-            {t('placeSelector.clearCoordinates', { defaultValue: 'Clear coordinates' })}
+          <Button variant="ghost" size="md" onClick={clearPin} disabled={!hasPin}>
+            {t('placeSelector.clearCoordinates')}
           </Button>
         </div>
 
         {error ? (
-          <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive-text">{error}</p>
+          <p role="alert" className="text-sm text-destructive-text">{error}</p>
         ) : null}
 
         {selectedCandidate && (
@@ -830,7 +822,7 @@ function DetailField({ id, label, details, setDetails, maxLength }) {
         maxLength={maxLength}
         value={details[id]}
         onChange={(event) => setDetails((current) => ({ ...current, [id]: event.target.value }))}
-        className={formClasses.inputCompact}
+        className={formClasses.input}
       />
     </label>
   );
@@ -847,25 +839,24 @@ function CandidateDetails({ candidate, nameForms, nameFormIndex, onChooseNameFor
     : '';
   return (
     <div className="space-y-3">
-      <label className="block">
-        <span className="mb-1 block text-xs font-semibold text-muted-foreground">{t('placeLookup.candidates.nameForm')}</span>
-        <select
-          value={String(nameFormIndex)}
-          onChange={(event) => onChooseNameForm(Number(event.target.value))}
-          className={formClasses.input}
-        >
-          {nameForms.map((form, index) => (
-            <option key={`${form.name}-${form.language}-${index}`} value={String(index)}>
-              {form.name} — {nameFormDescription(form, t)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg border border-border p-3 text-xs">
+      <div>
+        <span className="mb-1 block text-xs text-muted-foreground">{t('placeLookup.candidates.nameForm')}</span>
+        <Select
+          value={nameFormIndex}
+          onChange={onChooseNameForm}
+          ariaLabel={t('placeLookup.candidates.nameForm')}
+          options={nameForms.map((form, index) => ({ value: index, label: `${form.name} (${nameFormDescription(form, t)})` }))}
+        />
+      </div>
+      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted-foreground">{t('placeLookup.candidates.feature')}</dt>
-        <dd>{featureLabel(candidate, t)} ({candidate.featureClass || '—'} / {candidate.featureCode || '—'})</dd>
-        <dt className="text-muted-foreground">{t('placeLookup.candidates.population')}</dt>
-        <dd>{population || t('placeLookup.candidates.notAvailable')}</dd>
+        <dd>{featureLabel(candidate, t)}</dd>
+        {population ? (
+          <>
+            <dt className="text-muted-foreground">{t('placeLookup.candidates.population')}</dt>
+            <dd>{population}</dd>
+          </>
+        ) : null}
         <dt className="text-muted-foreground">{t('placeLookup.candidates.provider')}</dt>
         <dd>{providerLabel(candidate, t)}</dd>
         {candidate.geoNameID ? (
@@ -877,8 +868,8 @@ function CandidateDetails({ candidate, nameForms, nameFormIndex, onChooseNameFor
       </dl>
       {candidate.hierarchy?.length ? (
         <section>
-          <h3 className="mb-1 text-xs font-semibold text-muted-foreground">{t('placeLookup.candidates.hierarchy')}</h3>
-          <ol className="space-y-1 rounded-lg border border-border p-3 text-xs">
+          <h3 className="mb-1 text-sm font-medium">{t('placeLookup.candidates.hierarchy')}</h3>
+          <ol className="space-y-1 text-sm">
             {candidate.hierarchy.map((item, index) => (
               <li key={`${item.level}-${item.value}-${index}`} className="flex gap-2">
                 <span className="min-w-24 text-muted-foreground">{hierarchyLabel(item.level, t)}</span>

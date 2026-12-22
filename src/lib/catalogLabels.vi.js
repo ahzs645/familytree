@@ -11,7 +11,7 @@ export const VIETNAMESE_CATALOG_LABELS = {
   MarriedName: 'Tên sau kết hôn',
   NameVariation: 'Biến thể tên',
   Kunya: 'Kunya',
-  Laqab: 'Laqab',
+  Laqab: 'Laqab (danh hiệu)',
   Nickname: 'Biệt danh',
   NickName: 'Biệt danh',
   ProfessionalName: 'Tên nghề nghiệp',

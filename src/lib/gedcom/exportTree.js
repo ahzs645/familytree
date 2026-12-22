@@ -253,7 +253,7 @@ export function buildGedcomTree(data, { maskedPersonIds = new Set(), author = nu
       return node('ASSO', pointer(readRef(relation.fields.targetPerson)), [
         node('RELA', { role: roleFor(id, typeLabel('Associate', id)) }),
         optional('NOTE', text(relation, 'notes', 'note')),
-        text(relation, 'date') && node('_DATE', { date: text(relation, 'date') }),
+        optional('_DATE', text(relation, 'date')),
         ...attachments(relation),
       ]);
     });
@@ -270,7 +270,6 @@ export function buildGedcomTree(data, { maskedPersonIds = new Set(), author = nu
     const hasFather = personIds.has(father);
     const start = text(relation, 'startDate');
     const end = text(relation, 'endDate');
-    const period = periodText(start, end);
     const associate = (id, label, children) => node('ASSO', pointer(id), [
       node('RELA', { role: { text: label, value: 'OTHER', phrase: label } }),
       children,
@@ -279,9 +278,8 @@ export function buildGedcomTree(data, { maskedPersonIds = new Set(), author = nu
       optional('NOTE', text(relation, 'notes')),
       node('_MILK', '', [
         hasMother && hasFather && node('_FATH', pointer(father)),
-        period && node('DATE', { date: period }),
-        !period && optional('_STRT', start),
-        !period && optional('_END', end),
+        optional('_STRT', start),
+        optional('_END', end),
         relation.fields?.isActive?.value === false && node('_ACTV', 'N'),
       ]),
       ...attachments(relation),

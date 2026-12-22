@@ -9,6 +9,7 @@ import { evidenceStateForRecord, loadResearchCompleteness } from './researchComp
 import { getCurrentLocalization } from './i18n.js';
 import { isPrimaryChildRelation } from './childRelationshipTypes.js';
 import { refToRecordName } from './recordRef.js';
+import { familyReader } from './data/familyReader.js';
 import { buildKinshipGraph, childLinkNature, createKinshipCalculator, kinshipName, siblingKindFromParents } from './kinship/index.js';
 
 export async function findRelationshipPath(startRecordName, endRecordName) {
@@ -26,7 +27,7 @@ export async function findRelationshipPaths(startRecordName, endRecordName, opti
     excludeNonBiological = false,
     localization = getCurrentLocalization(),
   } = options;
-  const db = getAppDataClient().records;
+  const db = familyReader(getAppDataClient().records);
   const [start, end, analysis] = await Promise.all([
     db.get(startRecordName),
     db.get(endRecordName),
@@ -99,7 +100,7 @@ export async function buildRelationshipMatrix(personIds = [], options = {}) {
     localization = getCurrentLocalization(),
   } = options;
   const ids = [...new Set((personIds || []).filter(Boolean))].slice(0, maxPeople);
-  const db = getAppDataClient().records;
+  const db = familyReader(getAppDataClient().records);
   const people = new Map();
   for (const id of ids) {
     const record = await db.get(id);
@@ -152,7 +153,7 @@ export async function computeKinshipCoefficient(recordA, recordB, options = {}) 
     includePrivate = false,
   } = options;
   if (!recordA || !recordB) return null;
-  const db = getAppDataClient().records;
+  const db = familyReader(getAppDataClient().records);
   const [personA, personB, familiesResult, relationsResult, personsResult] = await Promise.all([
     db.get(recordA),
     db.get(recordB),
@@ -186,7 +187,7 @@ export async function computeKinshipCoefficient(recordA, recordB, options = {}) 
  * so callers can `relationshipLabel(steps)` to build a kinship roster.
  */
 export async function collectRelatives(rootId, { maxDepth = 12, includeSpouses = true } = {}) {
-  const db = getAppDataClient().records;
+  const db = familyReader(getAppDataClient().records);
   const root = rootId ? await db.get(rootId) : null;
   if (!root || !isPublicRecord(root)) return [];
   const rootStep = { recordName: rootId, edgeFromPrev: null, person: personSummary(root) };

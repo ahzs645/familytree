@@ -70,7 +70,7 @@ export function useChartsBootstrap({
       }
 
       if (requestedDoc) {
-        applyDocumentState(requestedDoc, { fromImport: Boolean(importedRecord) });
+        applyDocumentState(requestedDoc, { fromImport: Boolean(importedRecord), asLayout: Boolean(requestedTemplateId && !importedRecord && !requestedDocId) });
       }
       if (list.length === 0) {
         setEmpty(true);

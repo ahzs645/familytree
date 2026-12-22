@@ -28,6 +28,7 @@ import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { useModal } from '../contexts/ModalContext.jsx';
 import { importErrorMessage, useTreeImport } from '../components/useTreeImport.jsx';
+import { useFileLock } from '../components/useFileLock.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
@@ -39,6 +40,7 @@ export default function Backup() {
   const modal = useModal();
   const { hasData, summary, refresh } = useDatabaseStatus();
   const { importTree, sheets } = useTreeImport();
+  const lock = useFileLock();
   const [searchParams] = useSearchParams();
   const fileRef = useRef(null);
   const [busy, setBusy] = useState('');
@@ -84,10 +86,13 @@ export default function Backup() {
     window.dispatchEvent(new CustomEvent('cloudtreeweb:backup-settings-changed'));
   };
 
-  const onDownload = () => run('download', async () => {
-    await downloadBackup();
-    return t('backupPage.downloaded');
-  });
+  const onDownload = () => {
+    if (!lock.check()) return;
+    run('download', async () => {
+      await downloadBackup({ password: lock.password });
+      return t('backupPage.downloaded');
+    });
+  };
 
   const onFile = (event) => {
     const file = event.target.files?.[0];
@@ -162,6 +167,7 @@ export default function Backup() {
             <p className="mt-1 text-sm text-muted-foreground">
               {hasData ? t('backupPage.fileBody', { records: recordCount(summary?.total || 0) }) : t('backupPage.fileEmpty')}
             </p>
+            {hasData ? lock.field : null}
             <div id="restore-backup" className="mt-3 flex flex-wrap gap-2">
               <Button variant="primary" size="md" onClick={onDownload} disabled={Boolean(busy) || !hasData}>
                 <Download size={16} aria-hidden="true" />
@@ -174,7 +180,7 @@ export default function Backup() {
               <input
                 ref={fileRef}
                 type="file"
-                accept=".json,application/json"
+                accept=".json,.locked,application/json"
                 className="hidden"
                 aria-label={t('backupPage.restoreFile')}
                 onChange={onFile}

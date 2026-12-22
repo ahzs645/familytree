@@ -1,20 +1,26 @@
 /** Screens, sections, rows and overlays. */
 import { useEffect, type ReactNode } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
+  ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
   type StyleProp, type ViewStyle,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useShortcuts } from '@/platform/shortcuts';
+import { keyboardBehavior } from '@/platform/system';
 import { useApp } from '@/state/preferences';
 import { HIT, radius, space } from '@/theme/type';
-import { Button, Icon, IconButton } from './controls';
+import { Button, Icon, IconButton, type Touch } from './controls';
 import { ChevronBack, ChevronForward, Close, type LucideIcon } from './icons';
 import { Text } from './Text';
 
 export const CONTENT_WIDTH = 760;
+/** Room for the navigation beside the page: tablets, phones on their side, desktop windows. */
+export const RAIL = 700;
+/** Room for a list beside its detail as well. */
 export const WIDE = 900;
 
+export const useRail = () => useWindowDimensions().width >= RAIL;
 export const useWide = () => useWindowDimensions().width >= WIDE;
 
 /** Goes back, or home when the screen was opened directly from a link. */
@@ -41,16 +47,21 @@ export function Header({ title, back = true, actions, onBack, large }: {
 }
 
 /** A page with a header. Content keeps a readable width on wide windows. */
-export function Screen({ title, back, actions, onBack, large, children, scroll = true, footer }: {
+export function Screen({ title, back, actions, onBack, large, children, scroll = true, footer, onSubmit }: {
   title: string; back?: boolean; actions?: ReactNode; onBack?: () => void; large?: boolean;
   children: ReactNode; scroll?: boolean; footer?: ReactNode;
+  /** Saves the form; Enter does the same on a keyboard. */
+  onSubmit?: () => void;
 }) {
   const { colors } = useApp();
   const insets = useSafeAreaInsets();
+  const goBack = useGoBack();
+  const showing = useIsFocused();
+  useShortcuts({ ...(back !== false && { Escape: onBack ?? goBack }), ...(onSubmit && { Enter: onSubmit }) }, { enabled: showing });
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]}>
       <Header title={title} back={back} actions={actions} onBack={onBack} large={large} />
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.fill} behavior={keyboardBehavior}>
         {scroll ? (
           <ScrollView
             style={styles.fill}
@@ -115,7 +126,7 @@ export function Row({ title, subtitle, detail, icon, iconColor, leading, trailin
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, selected && { backgroundColor: colors.accentTint }, pressed && { backgroundColor: colors.sunken }]}
+      style={({ pressed, hovered }: Touch) => [styles.row, hovered && { backgroundColor: colors.hover }, selected && { backgroundColor: colors.accentTint }, pressed && { backgroundColor: colors.sunken }]}
     >
       {body}
     </Pressable>
@@ -151,22 +162,14 @@ export function Sheet({ visible, onClose, title, children, footer, tall }: {
   const { colors, rtl, t } = useApp();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const wide = useWide();
-
-  useEffect(() => {
-    if (!visible || Platform.OS !== 'web') return undefined;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
-  }, [visible, onClose]);
+  const wide = useRail();
+  useShortcuts({ Escape: onClose }, { enabled: visible, modal: true });
 
   return (
     <Modal visible={visible} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       {/* A modal is a tree of its own, so the reading direction is set again. */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={keyboardBehavior}
         style={[styles.sheetRoot, wide && styles.sheetRootWide, { direction: rtl ? 'rtl' : 'ltr' }]}
       >
         <Pressable accessibilityLabel={t('close')} accessibilityRole="button" style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} onPress={onClose} />
@@ -218,7 +221,7 @@ export const styles = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flex: 1, minWidth: 0 },
   shrink: { flexShrink: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingHorizontal: space.xs, gap: space.xs },
+  header: { width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingHorizontal: space.xs, gap: space.xs },
   headerRoot: { paddingStart: space.lg },
   page: { width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center', paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.xl },
   footer: { width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center', paddingHorizontal: space.lg, paddingTop: space.md },

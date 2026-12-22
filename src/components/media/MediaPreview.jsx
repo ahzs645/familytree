@@ -1,44 +1,35 @@
-/**
- * Render a media record's first asset inline:
- *   - MediaURL    → external <a>
- *   - MediaPicture → <img>
- *   - MediaPDF    → <iframe>
- *   - MediaAudio  → <audio controls>
- *   - MediaVideo  → <video controls>
- *
- * Falls back to a "no asset" message when the record is missing data.
- */
+/** One media record's file, shown in place: picture, PDF, sound, film or link. */
 import React from 'react';
+import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { mediaAssetSrc } from '../../lib/mediaPresentation.js';
+import { mediaTitle } from '../../lib/mediaManagement.js';
 
-export function MediaPreview({ record, assets }) {
+export function MediaPreview({ record, assets, readOnly = false }) {
+  const { t } = useTranslation();
   const asset = assets[0];
-  if (record.recordType === 'MediaURL' && record.fields?.url?.value) {
+  const link = record.recordType === 'MediaURL' && record.fields?.url?.value;
+  if (link) {
     return (
-      <a
-        href={record.fields.url.value}
-        target="_blank"
-        rel="noreferrer"
-        className="text-interactive text-xs break-all hover:underline"
-      >
-        {record.fields.url.value}
+      <a href={link} target="_blank" rel="noreferrer" dir="ltr" className="break-all text-sm text-interactive hover:underline">
+        {link}
       </a>
     );
   }
-  if (!asset?.dataBase64) {
-    return <div className="text-muted-foreground text-xs">No local asset stored for this media record.</div>;
+  const src = mediaAssetSrc(asset);
+  if (!src) {
+    return <p className="text-sm text-muted-foreground">{t(readOnly ? 'mediaManager.previewMissingReadOnly' : 'mediaManager.previewMissing')}</p>;
   }
-  const src = `data:${asset.mimeType || 'application/octet-stream'};base64,${asset.dataBase64}`;
-  if (record.recordType === 'MediaPicture') {
-    return <img src={src} alt="" className="max-w-full rounded-md border border-border" />;
+  const title = mediaTitle(record);
+  switch (record.recordType) {
+    case 'MediaPicture':
+      return <img src={src} alt={title} className="mx-auto max-h-[60vh] max-w-full rounded-lg" />;
+    case 'MediaPDF':
+      return <iframe title={title} src={src} className="h-96 w-full rounded-lg bg-white" />;
+    case 'MediaAudio':
+      return <audio controls src={src} aria-label={title} className="w-full" />;
+    case 'MediaVideo':
+      return <video controls src={src} aria-label={title} className="w-full rounded-lg" />;
+    default:
+      return <p className="text-sm text-muted-foreground"><bdi>{asset.filename || title}</bdi></p>;
   }
-  if (record.recordType === 'MediaPDF') {
-    return <iframe title={asset.filename || record.recordName} src={src} className="w-full h-72 border border-border rounded-md" />;
-  }
-  if (record.recordType === 'MediaAudio') {
-    return <audio controls src={src} className="w-full" />;
-  }
-  if (record.recordType === 'MediaVideo') {
-    return <video controls src={src} className="w-full rounded-md" />;
-  }
-  return <div className="text-muted-foreground text-xs">{asset.filename || asset.assetId}</div>;
 }

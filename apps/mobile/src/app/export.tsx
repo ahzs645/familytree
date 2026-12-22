@@ -6,7 +6,7 @@ import { Button, Segmented } from '@/components/controls';
 import { Share } from '@/components/icons';
 import { Screen, Section } from '@/components/layout';
 import { Text } from '@/components/Text';
-import { shareFile } from '@/data/files';
+import { shareFile } from '@/platform/files';
 import { useFailure } from '@/state/failure';
 import { useApp } from '@/state/preferences';
 import { useTree } from '@/state/tree';

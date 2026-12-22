@@ -185,6 +185,13 @@ function localizedLabels() {
   return language === 'vi' ? VIETNAMESE_CATALOG_LABELS : ENGLISH;
 }
 
+/** Type names in one language, keyed by type id, whatever the app's own language is. */
+export function catalogLabelsIn(locale) {
+  const language = String(locale || 'en').toLowerCase().split(/[-_]/)[0];
+  if (language === 'ar') return ARABIC_CATALOG_LABELS;
+  return language === 'vi' ? VIETNAMESE_CATALOG_LABELS : ENGLISH;
+}
+
 /** Localized label for one catalog entry (`{ id, label }`). */
 export function catalogTypeLabel(type, fallback = '') {
   if (!type) return fallback;
@@ -402,8 +409,21 @@ export function normalizeConclusionTypeId(raw) {
   return head;
 }
 
-export function labelForCatalogType(types, raw, fallback = '') {
+/**
+ * The catalog id behind a type stored as English text: "Civil Marriage" (its
+ * label) and "Marriage Civil" (its id, spaced out) are both `MarriageCivil`.
+ */
+function catalogIdFor(types, raw) {
   const id = normalizeConclusionTypeId(raw);
+  if (types.some((type) => type.id === id)) return id;
+  const text = id.toLowerCase();
+  const known = types.find((type) => type.label.toLowerCase() === text)
+    || types.find((type) => type.id.toLowerCase() === text.replace(/\s+/g, ''));
+  return known?.id || id;
+}
+
+export function labelForCatalogType(types, raw, fallback = '') {
+  const id = catalogIdFor(types, raw);
   return localizedLabels()[id] || types.find((t) => t.id === id)?.label || fallback || id;
 }
 
@@ -418,10 +438,9 @@ export function labelForCatalogType(types, raw, fallback = '') {
  * shown to the user (timelines, focus panes, reports) so labels stay uniform.
  */
 export function eventTypeLabel(raw, fallback = 'Event') {
-  const id = normalizeConclusionTypeId(raw);
-  const catalogLabel = localizedLabels()[id]
-    || PERSON_EVENT_TYPES.find((t) => t.id === id)?.label
-    || FAMILY_EVENT_TYPES.find((t) => t.id === id)?.label;
+  const types = [...PERSON_EVENT_TYPES, ...FAMILY_EVENT_TYPES];
+  const id = catalogIdFor(types, raw);
+  const catalogLabel = localizedLabels()[id] || types.find((type) => type.id === id)?.label;
   if (catalogLabel) return catalogLabel;
   return humanizeType(raw) || fallback;
 }

@@ -1,29 +1,29 @@
-/**
- * Modal dialog showing the QR code for a chart share link.
- * `qrShare` is the payload built by useChartSharing's onShowShareQr:
- * { url, dataUrl, title }.
- */
+/** The QR code of a chart's link. `qrShare` is { url, dataUrl, title }. */
 import React from 'react';
+import { useTranslation } from '../../../contexts/LocalizationContext.jsx';
 import { copyTextToClipboard } from '../../../lib/clipboard.js';
+import { BdiText } from '../../BdiText.jsx';
+import { Button } from '../../ui/Button.jsx';
+import { Sheet } from '../../ui/Sheet.jsx';
 
 export function ChartShareQrDialog({ qrShare, onClose }) {
+  const { t } = useTranslation();
   if (!qrShare) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-6" onClick={onClose}>
-      <div className="rounded-lg border border-border bg-card p-5 shadow-xl w-full max-w-sm" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <div className="text-sm font-semibold truncate">{qrShare.title}</div>
-          <button type="button" onClick={onClose} className="text-xs text-muted-foreground hover:text-foreground">Close</button>
-        </div>
-        <img src={qrShare.dataUrl} alt="Chart share QR code" className="w-60 h-60 mx-auto bg-white rounded-md p-2" />
-        <button
-          type="button"
-          onClick={() => copyTextToClipboard(qrShare.url)}
-          className="mt-4 w-full rounded-md bg-secondary px-3 py-2 text-sm hover:bg-accent"
-        >
-          Copy link
-        </button>
-      </div>
-    </div>
+    <Sheet
+      title={<BdiText>{qrShare.title}</BdiText>}
+      ariaLabel={t('chartFile.qr')}
+      maxWidth="max-w-sm"
+      footer={(
+        <>
+          <Button onClick={() => copyTextToClipboard(qrShare.url)}>{t('chartFile.copyLink')}</Button>
+          <Button variant="primary" onClick={onClose}>{t('common.close')}</Button>
+        </>
+      )}
+    >
+      {/* White whatever the theme: a scanner needs the contrast. */}
+      <img src={qrShare.dataUrl} alt={t('chartFile.qrAlt')} className="mx-auto h-60 w-60 rounded-lg bg-white p-2" />
+      <p className="text-xs text-muted-foreground">{t('chartFile.shareHint')}</p>
+    </Sheet>
   );
 }

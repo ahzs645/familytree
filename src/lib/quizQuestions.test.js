@@ -6,6 +6,7 @@ import {
   readQuizStats,
   writeQuizStats,
 } from './quizQuestions.js';
+import { loadCatalog } from './translate.js';
 
 function field(value) {
   return { value, type: 'STRING' };
@@ -133,6 +134,44 @@ describe('quizQuestions', () => {
       random: () => 0.4,
     });
     expect(marriageResult.questions.some((question) => question.category === 'marriage')).toBe(true);
+  });
+
+  it('counts every question that could be asked, not the ones in one quiz', () => {
+    const letters = [...'abcdefghijklmnopqrstuvwxyz'];
+    const persons = letters.flatMap((first) => ['a', 'b', 'c'].map((last, i) => (
+      person(`${first}${last}`, `P${first}`, `F${last}`, i % 2, String(1800 + letters.indexOf(first)), '')
+    )));
+    const few = buildQuizQuestionsFromRecords({ persons }, { questionCount: 5, categories: ['parents', 'birthDate'], random: () => 0.4 });
+    expect(few.counts.birthDate).toBe(78);
+    expect(few.available).toBe(78);
+    expect(few.questions).toHaveLength(5);
+  });
+
+  it('asks nothing about people without a name', () => {
+    const records = fixture();
+    records.persons.push(person('p14', '', '', 1, '1950', ''));
+    records.persons.at(-1).fields.cached_fullName = field('');
+    const named = buildQuizQuestionsFromRecords(fixture()).counts.birthDate;
+    expect(buildQuizQuestionsFromRecords(records).counts.birthDate).toBe(named);
+  });
+
+  it('asks in the reader’s language', async () => {
+    await loadCatalog('ar');
+    const { questions } = buildQuizQuestionsFromRecords(fixture(), {
+      categories: ['parents'], random: () => 0.4, localization: { locale: 'ar' },
+    });
+    expect(questions[0].prompt).toMatch(/^من (والد|والدة) /);
+  });
+
+  it('finds a birth place in the birth event', () => {
+    const records = fixture();
+    for (const item of records.persons) delete item.fields.birthPlace;
+    records.events = records.persons.slice(0, 5).map((item, i) => ({
+      recordName: `e${i}`,
+      recordType: 'PersonEvent',
+      fields: { person: ref(item.recordName, 'Person'), conclusionType: ref('Birth', 'ConclusionPersonEventType'), place: ref(`pl${i + 1}`, 'Place') },
+    }));
+    expect(buildQuizQuestionsFromRecords(records).counts.birthPlace).toBe(5);
   });
 
   it('honors enabled categories and normalized settings', () => {

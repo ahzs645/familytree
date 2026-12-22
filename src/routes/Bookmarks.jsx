@@ -1,176 +1,118 @@
 /**
- * Bookmarks — quick-jump list of every record with isBookmarked = true,
- * grouped by record type. Supports per-group manual reordering persisted to
- * localStorage.
+ * Bookmarks: every bookmarked person, family, place and source, in an order
+ * that can be changed and is remembered in this browser.
  */
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
-import { Star } from 'lucide-react';
+import { BookmarkX, ChevronDown, ChevronUp, Star } from 'lucide-react';
+import { PaneCard, PaneRow } from '../components/editors/RecordPane.jsx';
+import { describeRecord, recordLink } from '../components/search/SearchResults.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { saveWithChangeLog } from '../lib/changeLog.js';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import { useRecords } from '../lib/data/useRecords.js';
-import { saveWithChangeLog } from '../lib/changeLog.js';
-import { personSummary, familySummary, placeSummary, sourceSummary } from '../models/index.js';
-import { useTranslation } from '../contexts/LocalizationContext.jsx';
-import { BdiText, LtrText } from '../components/BdiText.jsx';
-import { PageTitle } from '../components/ui/PageTitle.jsx';
-import { EmptyState } from '../components/ui/EmptyState.jsx';
+import { formatInteger } from '../lib/i18n.js';
 
-const TYPE_DEFS = [
-  { id: 'Person', labelKey: 'bookmarks.people', route: 'person', summarize: personSummary },
-  { id: 'Family', labelKey: 'bookmarks.families', route: 'family', summarize: familySummary },
-  { id: 'Place', labelKey: 'bookmarks.places', route: 'places', summarize: placeSummary },
-  { id: 'Source', labelKey: 'bookmarks.sources', route: 'sources', summarize: sourceSummary },
-];
-
+const TYPES = [['Person', 'people'], ['Family', 'families'], ['Place', 'places'], ['Source', 'sources']];
 const ORDER_KEY = 'bookmarks.order';
 
 function loadOrder() {
   try {
-    const raw = localStorage.getItem(ORDER_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch { return {}; }
+    return JSON.parse(localStorage.getItem(ORDER_KEY)) || {};
+  } catch {
+    return {};
+  }
 }
 
 function saveOrder(order) {
-  try { localStorage.setItem(ORDER_KEY, JSON.stringify(order)); } catch {}
+  try {
+    localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+  } catch {
+    // Private browsing: the order lasts as long as the page does.
+  }
 }
 
-function applyOrder(records, savedOrder) {
-  if (!Array.isArray(savedOrder) || savedOrder.length === 0) return records;
-  const byName = new Map(records.map((r) => [r.recordName, r]));
-  const ordered = [];
-  for (const id of savedOrder) {
-    const rec = byName.get(id);
-    if (rec) { ordered.push(rec); byName.delete(id); }
-  }
-  return [...ordered, ...byName.values()];
+/** The remembered order first, then whatever was bookmarked since. */
+function inOrder(records, ids = []) {
+  const place = new Map(ids.map((id, index) => [id, index]));
+  return [...records].sort((a, b) => (place.get(a.recordName) ?? Infinity) - (place.get(b.recordName) ?? Infinity) || 0);
 }
 
 export default function Bookmarks() {
-  const { t } = useTranslation();
-  const [order, setOrder] = useState(() => loadOrder());
-  const [editMode, setEditMode] = useState(false);
-  const navigate = useNavigate();
+  const { t, localization } = useTranslation();
+  const [order, setOrder] = useState(loadOrder);
+  const [reordering, setReordering] = useState(false);
+  const persons = useRecords('Person');
+  const families = useRecords('Family');
+  const places = useRecords('Place');
+  const sources = useRecords('Source');
+  const loading = [persons, families, places, sources].some((query) => query.loading);
 
-  // Fixed hook order mirrors TYPE_DEFS: Person, Family, Place, Source.
-  const personQuery = useRecords('Person');
-  const familyQuery = useRecords('Family');
-  const placeQuery = useRecords('Place');
-  const sourceQuery = useRecords('Source');
-  const typeQueries = [personQuery, familyQuery, placeQuery, sourceQuery];
-  const loading = typeQueries.some((query) => query.loading);
+  const people = useMemo(() => new Map(persons.records.map((person) => [person.recordName, person])), [persons.records]);
+  const groups = useMemo(() => [persons.records, families.records, places.records, sources.records].map((records, index) => ({
+    type: TYPES[index][0],
+    label: t(`bookmarks.${TYPES[index][1]}`),
+    records: inOrder(records.filter((record) => record.fields?.isBookmarked?.value), order[TYPES[index][0]]),
+  })).filter((group) => group.records.length), [persons.records, families.records, places.records, sources.records, order, t]);
+  const total = groups.reduce((sum, group) => sum + group.records.length, 0);
 
-  const groups = useMemo(() => {
-    const result = {};
-    TYPE_DEFS.forEach((def, index) => {
-      result[def.id] = typeQueries[index].records.filter((r) => r.fields?.isBookmarked?.value);
-    });
-    return result;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [personQuery.records, familyQuery.records, placeQuery.records, sourceQuery.records]);
-
-  const removeBookmark = async (recordName) => {
-    const record = await getAppDataClient().records.get(recordName);
-    if (!record) return;
-    const next = { ...record, fields: { ...record.fields, isBookmarked: { value: false, type: 'BOOLEAN' } } };
-    // saveWithChangeLog emits a record-change event, so the cached type list
-    // refreshes and the removed bookmark drops out of `groups`.
-    await saveWithChangeLog(next);
+  const remove = async (id) => {
+    const record = await getAppDataClient().records.get(id);
+    if (record) await saveWithChangeLog({ ...record, fields: { ...record.fields, isBookmarked: { value: false, type: 'BOOLEAN' } } });
+  };
+  const move = (group, index, delta) => {
+    const ids = group.records.map((record) => record.recordName);
+    [ids[index], ids[index + delta]] = [ids[index + delta], ids[index]];
+    const next = { ...order, [group.type]: ids };
+    setOrder(next);
+    saveOrder(next);
   };
 
-  const move = (typeId, recordName, delta) => {
-    const list = (groups[typeId] || []);
-    const applied = applyOrder(list, order[typeId]);
-    const index = applied.findIndex((r) => r.recordName === recordName);
-    const target = index + delta;
-    if (index < 0 || target < 0 || target >= applied.length) return;
-    const next = [...applied];
-    [next[index], next[target]] = [next[target], next[index]];
-    const nextOrder = { ...order, [typeId]: next.map((r) => r.recordName) };
-    setOrder(nextOrder);
-    saveOrder(nextOrder);
-  };
-
-  const total = Object.values(groups).reduce((n, list) => n + list.length, 0);
-  if (loading && total === 0) return <div className="p-10 text-muted-foreground">{t('bookmarks.loading')}</div>;
+  const iconButton = (label, Icon, props) => (
+    <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-muted-foreground max-md:h-11 max-md:w-11" aria-label={label} title={label} {...props}>
+      <Icon size={17} aria-hidden="true" />
+    </Button>
+  );
 
   return (
-    <div className="h-full overflow-auto bg-background">
-      <div className="flex min-h-full flex-col max-w-4xl mx-auto p-5">
-        <header className="mb-5 flex items-center gap-3">
-          <div className="flex-1">
-            <PageTitle className="text-xl font-bold">{t('bookmarks.title')}</PageTitle>
-            {total > 0 ? (
-              <p className="text-sm text-muted-foreground mt-1">
-                {t('bookmarks.count', { count: total })}
-              </p>
-            ) : null}
-          </div>
-          {total > 0 ? (
-            <button
-              type="button"
-              onClick={() => setEditMode((v) => !v)}
-              className="border border-border rounded-md px-3 py-1.5 text-xs hover:bg-accent"
-            >
-              {editMode ? t('bookmarks.done') : t('bookmarks.reorder')}
-            </button>
-          ) : null}
-        </header>
-
-        {total === 0 ? (
-          <EmptyState
-            className="flex-1"
-            icon={Star}
-            title={t('bookmarks.emptyTitle', { defaultValue: 'Nothing bookmarked yet' })}
-            description={t('bookmarks.emptyBody', {
-              defaultValue: 'Bookmarks are the handful of records you keep coming back to. Turn on the Bookmark switch in any person, family, place or source editor and it lands here, ready to jump straight back to.',
-            })}
-            action={{ label: t('bookmarks.emptyAction', { defaultValue: 'Browse people' }), to: '/persons' }}
-          />
+    <div className="flex h-full flex-col">
+      <PageHeader
+        title={t('nav.bookmarks')}
+        summary={total ? t('lists.entries', { count: total, shown: formatInteger(total, localization) }) : null}
+        actions={total > 1 ? (
+          <Button size="md" className="max-md:min-h-11" aria-pressed={reordering} onClick={() => setReordering((value) => !value)}>
+            {t(reordering ? 'bookmarks.done' : 'bookmarks.reorder')}
+          </Button>
         ) : null}
-
-        {TYPE_DEFS.map((typ) => {
-          const items = applyOrder(groups[typ.id] || [], order[typ.id]);
-          if (items.length === 0) return null;
-          return (
-            <section key={typ.id} className="mb-6">
-              <h2 className="text-xs font-semibold text-muted-foreground mb-2">{t(typ.labelKey)} · {items.length}</h2>
-              <div className="grid grid-cols-1 wide:grid-cols-2 gap-2">
-                {items.map((r, index) => {
-                  const s = typ.summarize(r) || {};
-                  const label = s.fullName || s.familyName || s.displayName || s.name || s.title || r.recordName;
-                  const href = typ.route === 'person' || typ.route === 'family' ? `/${typ.route}/${r.recordName}` : `/${typ.route}`;
-                  return (
-                    <div key={r.recordName} className="flex items-center gap-2 p-3 rounded-md border border-border bg-card hover:bg-secondary/40 transition-colors">
-                      {editMode ? (
-                        <div className="flex flex-col gap-1">
-                          <button type="button" onClick={() => move(typ.id, r.recordName, -1)} disabled={index === 0} className="text-xs border border-border rounded px-1 disabled:opacity-40" aria-label={t('bookmarks.moveUp')}>↑</button>
-                          <button type="button" onClick={() => move(typ.id, r.recordName, 1)} disabled={index === items.length - 1} className="text-xs border border-border rounded px-1 disabled:opacity-40" aria-label={t('bookmarks.moveDown')}>↓</button>
-                        </div>
-                      ) : null}
-                      <button onClick={() => !editMode && navigate(href)}
-                        className="flex-1 text-start min-w-0">
-                        <div className="text-sm font-medium truncate">★ <BdiText>{label}</BdiText></div>
-                        <div className="text-2xs text-muted-foreground mt-0.5 truncate"><LtrText>{r.recordName}</LtrText></div>
-                      </button>
-                      {!editMode ? (
-                        <button
-                          type="button"
-                          onClick={() => removeBookmark(r.recordName)}
-                          className="shrink-0 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive-text"
-                          title={t('bookmarks.remove')}
-                          aria-label={t('bookmarks.remove')}
-                        >
-                          ★✕
-                        </button>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
+      />
+      <div className="min-h-0 flex-1 overflow-auto">
+        {!total && !loading ? (
+          <EmptyState icon={Star} title={t('bookmarks.emptyTitle')} description={t('bookmarks.emptyBody')} action={{ label: t('bookmarks.emptyAction'), to: '/persons' }} />
+        ) : (
+          <div className="flex max-w-3xl flex-col gap-4 px-4 pb-8 pt-1 md:px-6">
+            {groups.map((group) => (
+              <PaneCard key={group.type} title={group.label}>
+                <ul className="-my-1.5 flex flex-col">
+                  {group.records.map((record, index) => (
+                    <PaneRow
+                      key={record.recordName}
+                      to={reordering ? null : recordLink(record)}
+                      {...describeRecord(record, people, t)}
+                      actions={reordering ? (
+                        <>
+                          {iconButton(t('bookmarks.moveUp'), ChevronUp, { disabled: index === 0, onClick: () => move(group, index, -1) })}
+                          {iconButton(t('bookmarks.moveDown'), ChevronDown, { disabled: index === group.records.length - 1, onClick: () => move(group, index, 1) })}
+                        </>
+                      ) : iconButton(t('bookmarks.remove'), BookmarkX, { onClick: () => remove(record.recordName) })}
+                    />
+                  ))}
+                </ul>
+              </PaneCard>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

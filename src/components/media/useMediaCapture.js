@@ -1,226 +1,163 @@
 /**
- * Camera + microphone capture state for the Media gallery.
+ * Camera and microphone for the Media page: gets a stream, shows it in the
+ * <video> behind `videoRef`, records it, and lets go of the device when done,
+ * cancelled or unmounted.
  *
- * The hook owns all of the device lifecycle: getting a stream, attaching
- * it to a <video> ref, recording with MediaRecorder, and tearing the
- * stream down on cancel/save/unmount. Callers provide:
+ *   notify(message, kind)   tells the user how it went
+ *   onCaptured(record)      runs after the new media record is stored
  *
- * - setStatus    — short status string for the gallery toolbar
- * - reload       — re-fetches the media list after a save
- * - setActiveId  — selects the newly-created record after a save
- *
- * Returns the inputs the gallery JSX needs (`videoRef`, `captureMode`,
- * `recording`, plus the `onStartCamera/onCapturePhoto/onStartAudioRecording
- * /onStopAudioRecording/onCancelCapture` actions). The video tag in the
- * JSX is wired up via `videoRef`.
+ * `captureMode` is null, 'camera', 'audio' or 'video'.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { createMediaRecordFromBlob } from '../../lib/mediaFolderMatch.js';
 import { canvasToBlob, stopStream } from './mediaHelpers.js';
 
-export function useMediaCapture({ setStatus, reload, setActiveId }) {
+const RECORDINGS = {
+  audio: { constraints: { audio: true, video: false }, recordType: 'MediaAudio', caption: 'mediaManager.capture.audioTitle', denied: 'mediaManager.capture.micDenied', fallbackType: 'audio/webm' },
+  video: { constraints: { audio: true, video: true }, recordType: 'MediaVideo', caption: 'mediaManager.capture.videoTitle', denied: 'mediaManager.capture.cameraDenied', fallbackType: 'video/webm' },
+};
+
+function extensionFor(kind, type) {
+  if (type.includes('mp4') || type.includes('m4a')) return kind === 'audio' ? 'm4a' : 'mp4';
+  return type.includes('mpeg') ? 'mp3' : 'webm';
+}
+
+const timeStamp = () => new Date().toISOString().replace(/[:.]/g, '-');
+
+export function useMediaCapture({ notify, onCaptured }) {
+  const { t } = useTranslation();
   const [captureMode, setCaptureMode] = useState(null);
   const [captureStream, setCaptureStream] = useState(null);
   const [recording, setRecording] = useState(false);
   const videoRef = useRef(null);
-  const mediaRecorderRef = useRef(null);
-  const recorderChunksRef = useRef([]);
-  const audioCanceledRef = useRef(false);
+  const recorderRef = useRef(null);
+  const cancelledRef = useRef(false);
 
-  // Wire the active stream to the <video> element for camera + video modes.
   useEffect(() => {
     if ((captureMode !== 'camera' && captureMode !== 'video') || !videoRef.current || !captureStream) return;
     videoRef.current.srcObject = captureStream;
     videoRef.current.play().catch(() => {});
   }, [captureMode, captureStream]);
 
-  // On unmount or stream change, release the prior stream.
+  useEffect(() => () => stopStream(captureStream), [captureStream]);
+
+  // Leaving the page mid-recording throws the recording away.
   useEffect(() => () => {
-    stopStream(captureStream);
-  }, [captureStream]);
+    cancelledRef.current = true;
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop();
+  }, []);
+
+  const close = useCallback(() => {
+    setCaptureStream(null);
+    setCaptureMode(null);
+    setRecording(false);
+  }, []);
 
   const onStartCamera = useCallback(async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      setStatus('Camera capture is not available in this browser.');
+      notify(t('mediaManager.capture.unavailable'), 'error');
       return;
     }
-    setStatus('Starting camera…');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      setCaptureStream(stream);
+      setCaptureStream(await navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
       setCaptureMode('camera');
-      setStatus('Camera ready.');
-    } catch (error) {
-      setStatus(`Camera failed: ${error.message}`);
+    } catch {
+      notify(t('mediaManager.capture.cameraDenied'), 'error');
     }
-  }, [setStatus]);
+  }, [notify, t]);
 
   const onCapturePhoto = useCallback(async () => {
     const video = videoRef.current;
     if (!video?.videoWidth || !video?.videoHeight) {
-      setStatus('Camera preview is not ready yet.');
+      notify(t('mediaManager.capture.notReady'));
       return;
     }
-    setStatus('Capturing photo…');
     try {
       const canvas = document.createElement('canvas');
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
-      const context = canvas.getContext('2d');
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const blob = await canvasToBlob(canvas, 'image/png');
-      const record = await createMediaRecordFromBlob(blob, {
-        filename: `camera-${new Date().toISOString().replace(/[:.]/g, '-')}.png`,
-        caption: 'Camera capture',
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const record = await createMediaRecordFromBlob(await canvasToBlob(canvas, 'image/png'), {
+        filename: `camera-${timeStamp()}.png`,
+        caption: t('mediaManager.capture.photoTitle'),
         recordType: 'MediaPicture',
       });
       stopStream(captureStream);
-      setCaptureStream(null);
-      setCaptureMode(null);
-      await reload();
-      setActiveId(record.recordName);
-      setStatus('Photo captured.');
-    } catch (error) {
-      setStatus(`Photo capture failed: ${error.message}`);
+      close();
+      await onCaptured(record);
+      notify(t('mediaManager.capture.photoSaved'), 'success');
+    } catch {
+      notify(t('mediaManager.capture.saveFailed'), 'error');
     }
-  }, [captureStream, reload, setActiveId, setStatus]);
+  }, [captureStream, close, notify, onCaptured, t]);
 
-  const onStartAudioRecording = useCallback(async () => {
+  const startRecording = useCallback(async (kind) => {
+    const { constraints, recordType, caption, denied, fallbackType } = RECORDINGS[kind];
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      setStatus('Audio recording is not available in this browser.');
+      notify(t('mediaManager.capture.unavailable'), 'error');
       return;
     }
-    setStatus('Starting audio recorder…');
+    let stream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
       const recorder = new MediaRecorder(stream);
-      recorderChunksRef.current = [];
-      audioCanceledRef.current = false;
-      recorder.ondataavailable = (event) => {
-        if (event.data?.size) recorderChunksRef.current.push(event.data);
-      };
+      const chunks = [];
+      cancelledRef.current = false;
+      recorder.ondataavailable = (event) => { if (event.data?.size) chunks.push(event.data); };
       recorder.onstop = async () => {
-        const canceled = audioCanceledRef.current;
         stopStream(stream);
-        setCaptureStream(null);
-        setCaptureMode(null);
-        setRecording(false);
-        if (canceled) {
-          setStatus('Audio recording canceled.');
-          return;
-        }
+        close();
+        if (cancelledRef.current) return;
         try {
-          const type = recorder.mimeType || 'audio/webm';
-          const blob = new Blob(recorderChunksRef.current, { type });
-          const extension = type.includes('mp4') || type.includes('m4a') ? 'm4a' : type.includes('mpeg') ? 'mp3' : 'webm';
-          const record = await createMediaRecordFromBlob(blob, {
-            filename: `recording-${new Date().toISOString().replace(/[:.]/g, '-')}.${extension}`,
-            caption: 'Audio recording',
-            recordType: 'MediaAudio',
+          const type = recorder.mimeType || fallbackType;
+          const record = await createMediaRecordFromBlob(new Blob(chunks, { type }), {
+            filename: `${kind === 'audio' ? 'recording' : 'video'}-${timeStamp()}.${extensionFor(kind, type)}`,
+            caption: t(caption),
+            recordType,
           });
-          await reload();
-          setActiveId(record.recordName);
-          setStatus('Audio recording saved.');
-        } catch (error) {
-          setStatus(`Audio save failed: ${error.message}`);
+          await onCaptured(record);
+          notify(t('mediaManager.capture.recordingSaved'), 'success');
+        } catch {
+          notify(t('mediaManager.capture.saveFailed'), 'error');
         }
       };
-      mediaRecorderRef.current = recorder;
+      recorderRef.current = recorder;
       setCaptureStream(stream);
-      setCaptureMode('audio');
+      setCaptureMode(kind);
       setRecording(true);
       recorder.start();
-      setStatus('Recording audio…');
-    } catch (error) {
-      setStatus(`Audio recording failed: ${error.message}`);
+    } catch {
+      stopStream(stream);
+      close();
+      notify(t(denied), 'error');
     }
-  }, [reload, setActiveId, setStatus]);
+  }, [close, notify, onCaptured, t]);
 
-  const onStopAudioRecording = useCallback(() => {
-    audioCanceledRef.current = false;
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
-    }
+  const onStopRecording = useCallback(() => {
+    cancelledRef.current = false;
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop();
   }, []);
 
-  const onStartVideoRecording = useCallback(async () => {
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      setStatus('Video recording is not available in this browser.');
-      return;
-    }
-    setStatus('Starting video recorder…');
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      const recorder = new MediaRecorder(stream);
-      recorderChunksRef.current = [];
-      audioCanceledRef.current = false;
-      recorder.ondataavailable = (event) => {
-        if (event.data?.size) recorderChunksRef.current.push(event.data);
-      };
-      recorder.onstop = async () => {
-        const canceled = audioCanceledRef.current;
-        stopStream(stream);
-        setCaptureStream(null);
-        setCaptureMode(null);
-        setRecording(false);
-        if (canceled) {
-          setStatus('Video recording canceled.');
-          return;
-        }
-        try {
-          const type = recorder.mimeType || 'video/webm';
-          const extension = type.includes('mp4') ? 'mp4' : 'webm';
-          const blob = new Blob(recorderChunksRef.current, { type });
-          const record = await createMediaRecordFromBlob(blob, {
-            filename: `video-${new Date().toISOString().replace(/[:.]/g, '-')}.${extension}`,
-            caption: 'Video recording',
-            recordType: 'MediaVideo',
-          });
-          await reload();
-          setActiveId(record.recordName);
-          setStatus('Video recording saved.');
-        } catch (error) {
-          setStatus(`Video save failed: ${error.message}`);
-        }
-      };
-      mediaRecorderRef.current = recorder;
-      setCaptureStream(stream);
-      setCaptureMode('video');
-      setRecording(true);
-      recorder.start();
-      setStatus('Recording video…');
-    } catch (error) {
-      setStatus(`Video recording failed: ${error.message}`);
-    }
-  }, [reload, setActiveId, setStatus]);
-
-  // Video uses the same recorder-stop path as audio.
-  const onStopVideoRecording = onStopAudioRecording;
-
   const onCancelCapture = useCallback(() => {
-    audioCanceledRef.current = true;
-    if (mediaRecorderRef.current?.state && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
+    cancelledRef.current = true;
+    if (recorderRef.current?.state && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
       return;
     }
     stopStream(captureStream);
-    setCaptureStream(null);
-    setCaptureMode(null);
-    setRecording(false);
-    setStatus('Capture canceled.');
-  }, [captureStream, setStatus]);
+    close();
+  }, [captureStream, close]);
 
   return {
     captureMode,
-    captureStream,
     recording,
     videoRef,
     onStartCamera,
     onCapturePhoto,
-    onStartAudioRecording,
-    onStopAudioRecording,
-    onStartVideoRecording,
-    onStopVideoRecording,
+    onStartAudioRecording: useCallback(() => startRecording('audio'), [startRecording]),
+    onStartVideoRecording: useCallback(() => startRecording('video'), [startRecording]),
+    onStopRecording,
     onCancelCapture,
   };
 }

@@ -11,6 +11,13 @@ import { personDisplayName } from '../../lib/personDisplayName.js';
 import { lifeSpanLabel } from '../../models/index.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 
+/** Under the button, from its inline start, wide enough to read a name and never off the screen. */
+function popoverBox(rect, direction) {
+  const width = Math.min(Math.max(rect.width, 300), window.innerWidth - 16);
+  const start = direction === 'rtl' ? rect.right - width : rect.left;
+  return { top: rect.bottom + 6, width, left: Math.max(8, Math.min(start, window.innerWidth - width - 8)) };
+}
+
 /**
  * `note` is an optional per-person annotation rendered under the lifespan —
  * for callers that need to flag something about a row (the heritage tree marks
@@ -106,8 +113,8 @@ export function PersonPicker({ persons, value, onChange, triggerClassName, class
         // (and being clipped by) the trigger's section.
         <div
           ref={popoverRef}
-          className="fixed z-[1000] overflow-hidden rounded-md border border-border bg-muted shadow-xl"
-          style={{ top: rect.bottom + 6, left: rect.left, width: rect.width }}
+          className="fixed z-[1000] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
+          style={popoverBox(rect, localization.direction)}
         >
           <input
             autoFocus
@@ -122,7 +129,7 @@ export function PersonPicker({ persons, value, onChange, triggerClassName, class
             }}
             placeholder={t('persons.search')}
             aria-label={searchAriaLabel || t('persons.searchPicker')}
-            className="w-full border-0 border-b border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none"
+            className="w-full border-0 border-b border-border bg-transparent px-3 py-2.5 text-sm outline-none"
           />
           <div id={listboxId} role="listbox" aria-label={ariaLabel || placeholder || t('persons.choosePerson')} className="max-h-80 overflow-y-auto">
             {filtered.length === 0 && (
@@ -140,8 +147,8 @@ export function PersonPicker({ persons, value, onChange, triggerClassName, class
                   setQuery('');
                 }}
                 className={cn(
-                  'block w-full cursor-pointer border-b border-border px-3 py-2 text-start hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-                  p.recordName === value && 'bg-secondary'
+                  'block w-full cursor-pointer px-3 py-2 text-start hover:bg-accent max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                  p.recordName === value && 'bg-selected'
                 )}
               >
                 <div className="text-sm text-foreground"><BdiText>{personDisplayName(p)}</BdiText></div>

@@ -17,20 +17,12 @@ import {
 
 const PADDING = 30;
 
-export function VirtualTreeDiagram({ tree, source = 'descendant', virtualTreeData, onPersonClick, theme = DEFAULT_THEME, options = {}, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
+export function VirtualTreeDiagram({ tree, source = 'descendant', onPersonClick, theme = DEFAULT_THEME, options = {}, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
   const hierarchy = useMemo(() => {
     if (!tree) return null;
     return source === 'ancestor' ? hierarchyFromAncestors(tree) : hierarchyFromDescendants(tree);
   }, [tree, source]);
   const { nodes, links } = useMemo(() => layoutVirtualTree(hierarchy, theme, options), [hierarchy, theme, options]);
-
-  // virtualTreeData is the record-backed count of people/connections reachable
-  // from the root (via buildVirtualTreeData). We render it as a small badge
-  // so the user can see how much of the underlying graph this 2D SVG layout
-  // is displaying — useful when the layout caps generations but records keep
-  // extending further.
-  const recordNodeCount = Array.isArray(virtualTreeData?.nodes) ? virtualTreeData.nodes.length : null;
-  const recordConnectionCount = Array.isArray(virtualTreeData?.connections) ? virtualTreeData.connections.length : null;
 
   if (!tree) return <ChartEmptyState theme={theme} />;
 
@@ -44,11 +36,6 @@ export function VirtualTreeDiagram({ tree, source = 'descendant', virtualTreeDat
       {...overlayProps}
     >
       <g transform={`translate(${PADDING},${PADDING})`}>
-        {recordNodeCount != null && (
-          <text x={0} y={-8} fill={theme.textMuted} fontSize={11} fontFamily={theme.fontFamily}>
-            {recordNodeCount} people · {recordConnectionCount} connections (from records)
-          </text>
-        )}
         {links.map((l, i) => (
           <ChartConnection key={i} id={`virtual-${i}`} d={l.d} theme={theme} />
         ))}

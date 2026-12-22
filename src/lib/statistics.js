@@ -2,6 +2,7 @@ import { computeRichStatistics, loadGenealogyMetricRecords, parseMetricYear } fr
 import { Gender, familySummary, personSummary, placeSummary } from '../models/index.js';
 import { readField, readRef } from './schema.js';
 import { gregorianDateText } from './genealogyDate.js';
+import { placeCountry } from './placeCountry.js';
 
 export async function computeStatistics(inputRecords = null) {
   const records = inputRecords || await loadGenealogyMetricRecords();
@@ -145,11 +146,4 @@ function genderBucket(gender) {
   if (gender === Gender.Female) return 'female';
   if (gender === Gender.Intersex) return 'intersex';
   return 'unknown';
-}
-
-function placeCountry(place) {
-  const direct = readField(place, ['country'], '');
-  if (direct) return String(direct).trim();
-  const value = readField(place, ['cached_normallocationString', 'cached_normalLocationString', 'cached_standardizedLocationString', 'placeName'], '');
-  return String(value).split(',').map((part) => part.trim()).filter(Boolean).at(-1) || '';
 }

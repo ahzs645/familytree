@@ -1,97 +1,87 @@
-/**
- * One row of a multi-criteria filter: field + op + value(s) + remove button.
- */
+/** One condition: which detail, how it compares, and with what. */
 import React from 'react';
-import { SEARCH_FIELDS, FILTER_OPS } from '../../lib/search.js';
-import { DatePicker } from '../ui/DatePicker.jsx';
-import { Select } from '../ui/Select.jsx';
+import { X } from 'lucide-react';
+import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { FAMILY_EVENT_TYPES, PERSON_EVENT_TYPES, localizeTypeOptions } from '../../lib/catalogs.js';
+import { fieldValueText } from '../../lib/recordText.js';
+import { EVENT_TYPE_FIELD, conditionOn, operatorsFor, searchableFields } from '../../lib/searchQuery.js';
 import { Button } from '../ui/Button.jsx';
+import { DatePicker } from '../ui/DatePicker.jsx';
 import { Input } from '../ui/Input.jsx';
+import { Select } from '../ui/Select.jsx';
+
+const EVENT_TYPES = { PersonEvent: PERSON_EVENT_TYPES, FamilyEvent: FAMILY_EVENT_TYPES };
+
+/** "MarriageCivil" is read back from a record as "Marriage Civil". */
+const storedTypeName = (id) => id.replace(/([a-z])([A-Z])/g, '$1 $2');
 
 export function FilterRow({ entityType, filter, onChange, onRemove }) {
-  const fields = SEARCH_FIELDS[entityType] || [];
-  const fieldDef = fields.find((f) => f.id === filter.field) || fields[0];
-  const ops = FILTER_OPS[fieldDef?.type || 'text'];
+  const { t } = useTranslation();
+  const fields = searchableFields(entityType);
+  const definition = fields.find((field) => field.id === filter.field) || fields[0];
+  const isEventType = definition.id === EVENT_TYPE_FIELD;
+  const operators = operatorsFor(definition);
 
-  function update(patch) {
-    const next = { ...filter, ...patch };
-    if (patch.field) {
-      const newFieldDef = fields.find((f) => f.id === patch.field);
-      next.fieldType = newFieldDef?.type || 'text';
-      next.op = (FILTER_OPS[next.fieldType] || ['contains'])[0];
-      next.value = '';
-      next.value2 = '';
+  const chooseField = (id) => onChange(conditionOn(fields.find((field) => field.id === id)));
+  const set = (key) => (value) => onChange({ ...filter, [key]: value });
+  const valueLabel = t('common.value');
+
+  const valueControl = (key) => {
+    if (definition.type === 'date') return <DatePicker value={filter[key] ?? ''} onChange={set(key)} ariaLabel={valueLabel} />;
+    if (definition.type === 'enum') {
+      return (
+        <Select
+          className="w-full"
+          ariaLabel={valueLabel}
+          value={filter[key] ?? ''}
+          onChange={set(key)}
+          options={[{ value: '', label: t('templatesPage.notChosen') }, ...definition.options.map(({ value }) => ({ value, label: fieldValueText(t, definition.id, value) }))]}
+        />
+      );
     }
-    onChange(next);
-  }
+    if (isEventType) {
+      return (
+        <Select
+          className="w-full"
+          ariaLabel={valueLabel}
+          value={filter[key] ?? ''}
+          onChange={set(key)}
+          options={[{ value: '', label: t('templatesPage.notChosen') }, ...localizeTypeOptions(EVENT_TYPES[entityType]).map(({ id, label }) => ({ value: storedTypeName(id), label }))]}
+        />
+      );
+    }
+    return <Input dir={filter[key] ? 'auto' : undefined} value={filter[key] ?? ''} onChange={(event) => set(key)(event.target.value)} aria-label={valueLabel} placeholder={valueLabel} />;
+  };
 
   return (
-    <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-      <Select
-        value={filter.field}
-        onChange={(field) => update({ field })}
-        options={fields.map((f) => ({ value: f.id, label: f.label }))}
-        triggerClassName="h-10"
-      />
-      <Select
-        value={filter.op}
-        onChange={(op) => update({ op })}
-        options={ops.map((op) => ({ value: op, label: op }))}
-        triggerClassName="h-10"
-      />
-      {fieldDef.type === 'enum' && filter.op === 'equals' && (
+    <div className="flex items-start gap-1">
+      <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 lg:grid-cols-3">
         <Select
-          value={String(filter.value ?? '')}
-          onChange={(value) => update({ value: parseValueForType(fieldDef, value) })}
-          options={[{ value: '', label: '—' }, ...fieldDef.options.map((o) => ({ value: String(o.value), label: o.label }))]}
-          triggerClassName="h-10"
+          className="w-full"
+          ariaLabel={t('search.detail')}
+          value={definition.id}
+          onChange={chooseField}
+          options={fields.map(({ id }) => ({ value: id, label: t(`search.fields.${id}`) }))}
         />
-      )}
-      {fieldDef.type === 'date' && (
-        <div className="w-[180px]">
-          <DatePicker
-            value={filter.value ?? ''}
-            onChange={(value) => update({ value })}
-            placeholder="YYYY, YYYY-MM, or YYYY-MM-DD"
-          />
-        </div>
-      )}
-      {fieldDef.type !== 'enum' && fieldDef.type !== 'presence' && fieldDef.type !== 'date' && (
-        <Input
-          value={filter.value ?? ''}
-          onChange={(e) => update({ value: e.target.value })}
-          placeholder="value"
-          className="w-auto px-2.5 py-1.5"
+        <Select
+          className="w-full"
+          ariaLabel={t('search.comparison')}
+          value={filter.op}
+          onChange={set('op')}
+          options={operators.map((op) => ({ value: op, label: t(`search.ops.${op}`) }))}
         />
-      )}
-      {filter.op === 'between' && fieldDef.type === 'date' && (
-        <div className="w-[180px]">
-          <DatePicker
-            value={filter.value2 ?? ''}
-            onChange={(value2) => update({ value2 })}
-            placeholder="YYYY, YYYY-MM, or YYYY-MM-DD"
-          />
-        </div>
-      )}
-      {filter.op === 'between' && fieldDef.type !== 'date' && (
-        <Input
-          value={filter.value2 ?? ''}
-          onChange={(e) => update({ value2: e.target.value })}
-          placeholder="value"
-          className="w-auto px-2.5 py-1.5"
-        />
-      )}
-      <Button variant="destructiveOutline" onClick={onRemove} aria-label="Remove filter">×</Button>
+        {definition.type === 'presence' ? null : (
+          <div className="col-span-2 flex flex-col gap-2 lg:col-span-1">
+            {valueControl('value')}
+            {filter.op === 'between' ? valueControl('value2') : null}
+          </div>
+        )}
+      </div>
+      <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-muted-foreground" onClick={onRemove} aria-label={t('search.removeCondition')} title={t('search.removeCondition')}>
+        <X size={17} aria-hidden="true" />
+      </Button>
     </div>
   );
-}
-
-function parseValueForType(fieldDef, raw) {
-  if (fieldDef.type === 'enum') {
-    const opt = fieldDef.options.find((o) => String(o.value) === raw);
-    return opt ? opt.value : raw;
-  }
-  return raw;
 }
 
 export default FilterRow;

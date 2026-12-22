@@ -1,12 +1,12 @@
 /**
- * Schema migration confirmation — mirrors MacFamilyTree's DatabaseMigration
- * prompt. Shown when the stored dataset schema is older than the runtime.
- *
- * Offers "Backup first, then migrate" or "Open read-only" (memory-only; not
- * persisted) so users never lose data to a silent upgrade.
+ * Asked when the stored tree was saved by an older version of the app: save a
+ * backup and update it, update it as it is, or leave it for later. "Later" only
+ * lasts for this visit, and nothing stops the tree being edited meanwhile.
  */
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { Button } from './ui/Button.jsx';
+import { Sheet } from './ui/Sheet.jsx';
 import {
   DATASET_SCHEMA_VERSION,
   describeMigrationPlan,
@@ -17,12 +17,13 @@ import { useModal } from '../contexts/ModalContext.jsx';
 import { exportBackup } from '../lib/backup.js';
 
 export function SchemaMigrationSheet() {
+  const { t } = useTranslation();
   const modal = useModal();
   const [state, setState] = useState({ loading: true, fromVersion: null, steps: [] });
-  const [readOnly, setReadOnly] = useState(false);
+  const [later, setLater] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const [dismissed, setDismissed] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,106 +37,61 @@ export function SchemaMigrationSheet() {
         const steps = await describeMigrationPlan(from);
         if (!cancelled) setState({ loading: false, fromVersion: from, steps });
       } catch (err) {
-        if (!cancelled) setError(err);
+        console.error('Could not read the tree version', err);
       }
     })();
     return () => { cancelled = true; };
   }, []);
 
-  const needsMigration = !state.loading && state.steps.length > 0 && !dismissed;
-  if (!needsMigration) return null;
-  if (readOnly) {
+  if (state.loading || !state.steps.length || done) return null;
+
+  const update = async ({ backup }) => {
+    if (!backup) {
+      const confirmed = await modal.confirm(t('treeUpdate.noBackupConfirm'), { title: t('treeUpdate.noBackupTitle'), okLabel: t('treeUpdate.updateOnly'), destructive: true });
+      if (!confirmed) return;
+    }
+    setBusy(true);
+    setFailed(false);
+    try {
+      if (backup) await snapshotBackup();
+      await runMigrations(state.fromVersion);
+      setDone(true);
+    } catch (error) {
+      console.error('Tree update failed', error);
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (later) {
     return (
-      <Banner>
-        Read-only mode — dataset is at schema v{state.fromVersion}, runtime expects v{DATASET_SCHEMA_VERSION}. Writes are disabled for this session.
-        <button onClick={() => setReadOnly(false)} className="ms-2 underline">Change my mind</button>
-      </Banner>
+      <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-secondary px-4 py-2 text-sm">
+        {t('treeUpdate.waiting')}
+        <Button onClick={() => setLater(false)}>{t('treeUpdate.open')}</Button>
+      </div>
     );
   }
 
-  const onBackupThenMigrate = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await snapshotBackup();
-      await runMigrations(state.fromVersion);
-      setDismissed(true);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const onMigrateWithoutBackup = async () => {
-    if (!(await modal.confirm('Migrate without a backup? If something goes wrong the old data will not be recoverable.', { title: 'Migrate without backup', okLabel: 'Proceed', destructive: true }))) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await runMigrations(state.fromVersion);
-      setDismissed(true);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-background/80 backdrop-blur-sm p-6">
-      <div className="bg-card border border-border rounded-xl w-full max-w-lg shadow-lg">
-        <header className="px-5 py-3 border-b border-border">
-          <h2 className="text-base font-semibold">Family Tree Migration</h2>
-        </header>
-        <div className="px-5 py-4 space-y-3 text-sm">
-          <p className="text-muted-foreground leading-relaxed">
-            Your local data is at schema v{state.fromVersion}; this build expects v{DATASET_SCHEMA_VERSION}.
-            A backup will be created automatically if you proceed.
-          </p>
-          <div className="bg-secondary rounded-md p-3 text-xs space-y-1.5">
-            <div className="font-semibold text-foreground">Planned steps</div>
-            {state.steps.map((s) => (
-              <div key={`${s.from}-${s.to}`} className="text-muted-foreground">
-                v{s.from} → v{s.to}: {s.description}
-              </div>
-            ))}
-          </div>
-          {error && <div className="text-xs text-destructive-text">Migration error: {String(error?.message || error)}</div>}
-        </div>
-        <footer className="px-5 py-3 border-t border-border flex gap-2 justify-end flex-wrap">
-          <button
-            onClick={() => setReadOnly(true)}
-            className="text-sm bg-secondary rounded-md px-3 py-1.5"
-            disabled={busy}
-          >
-            Open read-only
-          </button>
-          <button
-            onClick={onMigrateWithoutBackup}
-            className="text-sm bg-secondary rounded-md px-3 py-1.5"
-            disabled={busy}
-          >
-            Migrate without backup
-          </button>
-          <Button
-            variant="primary"
-            size="md"
-            onClick={onBackupThenMigrate}
-            disabled={busy}
-          >
-            {busy ? 'Working…' : 'Backup then migrate'}
+    <Sheet
+      align="center"
+      ariaLabel={t('treeUpdate.title')}
+      title={t('treeUpdate.title')}
+      footerClassName="flex flex-wrap items-center justify-end gap-2"
+      footer={(
+        <>
+          <Button size="md" variant="ghost" onClick={() => setLater(true)} disabled={busy}>{t('treeUpdate.later')}</Button>
+          <Button size="md" onClick={() => update({ backup: false })} disabled={busy}>{t('treeUpdate.updateOnly')}</Button>
+          <Button size="md" variant="primary" onClick={() => update({ backup: true })} disabled={busy}>
+            {busy ? t('treeUpdate.busy') : t('treeUpdate.backupAndUpdate')}
           </Button>
-        </footer>
-      </div>
-    </div>
-  );
-}
-
-function Banner({ children }) {
-  return (
-    <div className="bg-amber-500/10 text-amber-600 dark:text-amber-300 border-b border-amber-500/30 text-xs px-4 py-2 text-center">
-      {children}
-    </div>
+        </>
+      )}
+    >
+      <p className="text-sm">{t('treeUpdate.body')}</p>
+      {failed ? <p role="alert" className="text-sm text-destructive-text">{t('treeUpdate.failed')}</p> : null}
+    </Sheet>
   );
 }
 

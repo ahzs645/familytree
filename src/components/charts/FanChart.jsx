@@ -6,7 +6,7 @@ import { ChartCanvas } from './ChartCanvas.jsx';
 import { ChartEmptyState } from './ChartEmptyState.jsx';
 import { DEFAULT_THEME } from './theme.js';
 import { layoutFan } from './layouts/fanLayout.js';
-import { formatVitalDateParts } from '../../lib/vitalFormat.js';
+import { lifeSpanLabel } from '../../models/index.js';
 import { localizeNoName, noNameLabel } from '../../lib/personDisplayName.js';
 
 const PADDING = 40;
@@ -21,21 +21,11 @@ function fitFontSize(name, availableWidth, maxSize) {
   return Math.max(MIN_FONT_SIZE, Math.min(maxSize, ideal));
 }
 
-function formatDate(d) {
-  if (!d) return '';
-  if (typeof d === 'string') return d;
-  if (d.year) {
-    const parts = [d.day, d.month, d.year].filter(Boolean);
-    return parts.join('.');
-  }
-  return '';
-}
-
 function personSubtext(person, gen) {
   if (!person) return [];
   const lines = [];
-  const birth = formatDate(person.birthDate || person.birth);
-  if (birth) lines.push(formatVitalDateParts({ birthDate: birth })[0]);
+  const span = lifeSpanLabel(person);
+  if (span) lines.push(span);
   if (gen <= 2 && person.birthPlace) lines.push(String(person.birthPlace).slice(0, 34));
   return lines;
 }
@@ -98,7 +88,7 @@ export function FanChart({ tree, generations = 5, mode = 'ancestor', startAngle,
             // Outer rings (gen >= 3): wedges are too narrow — render text radially.
             const useArc = s.gen <= 2;
             const pathId = `fan-arc-${s.gen}-${s.slot}`;
-            const label = s.person?.fullName || '';
+            const label = s.person ? localizeNoName(s.person.fullName) : '';
             const arcSpan = Math.abs(s.a1 - s.a0);
             // Available width for label: along the arc for curved text, along the
             // ring radial span minus a small margin for radial text.

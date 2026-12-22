@@ -7,6 +7,7 @@
  */
 const LANE = 7;
 const LANES = 4;
+const UNDER = 8;
 
 const centreX = (card) => card.x + card.width / 2;
 
@@ -22,7 +23,16 @@ export function familyLines(families, nodes) {
     const [left] = parents;
     const right = parents[parents.length - 1];
     let from = { x: centreX(left), y: left.y + left.height };
-    if (right !== left && right.y === left.y) {
+    const between = right !== left && [...nodes.values()].some((card) => (
+      card.y === left.y && card.x > left.x && card.x < right.x && !parents.includes(card)
+    ));
+    if (between) {
+      // Someone stands between them: join the couple underneath, so that the
+      // line does not seem to belong to that person.
+      const y = left.y + left.height + UNDER;
+      path.push(`M${centreX(left)} ${left.y + left.height}V${y}H${centreX(right)}V${right.y + right.height}`);
+      from = { x: (centreX(left) + centreX(right)) / 2, y };
+    } else if (right !== left && right.y === left.y) {
       const y = left.y + left.height / 2;
       path.push(`M${left.x + left.width} ${y}H${right.x}`);
       from = { x: (left.x + left.width + right.x) / 2, y };

@@ -36,15 +36,14 @@ export function SharedPlaceEditSheet({ oldName, newName, otherReferenceCount, on
       maxWidth="max-w-lg"
       align="center"
       bodyClassName="p-4 space-y-3 text-sm"
+      footerClassName="flex flex-wrap items-center justify-end gap-2"
       footer={(
         <>
-          <button type="button" onClick={onCancel} className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-accent">
-            {t('common.cancel')}
-          </button>
-          <Button variant="outline" size="sm" onClick={onRename}>
+          <Button size="md" onClick={onCancel}>{t('common.cancel')}</Button>
+          <Button size="md" onClick={onRename}>
             {t('eventEditor.sharedPlace.renameEverywhere')}
           </Button>
-          <Button ref={createButtonRef} variant="primary" size="sm" onClick={onCreateNew}>
+          <Button ref={createButtonRef} variant="primary" size="md" onClick={onCreateNew}>
             {t('eventEditor.sharedPlace.createForEvent')}
           </Button>
         </>

@@ -9,7 +9,9 @@ import { FileUp, FolderOpen } from 'lucide-react';
 import { IMPORT_ACCEPT, analyzeGedcomEncoding, isGedcomFileName } from '../lib/genealogyFileFormats.js';
 import { cn } from '../lib/utils.js';
 import { formatInteger } from '../lib/i18n.js';
+import { isLockedFile } from '../lib/lockedFile.js';
 import { IMPORT_TARGET } from '../lib/treeImport.js';
+import { onOpenedFile } from '../lib/openedFiles.js';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { useModal } from '../contexts/ModalContext.jsx';
 import { GedcomImportReviewSheet } from './GedcomImportReviewSheet.jsx';
@@ -99,8 +101,8 @@ export function ImportDropZone({ onImported, className }) {
         ]);
         const preferred = await getPreferredGedcomEncoding();
         if (!preferred || preferred === 'auto') {
-          const analysis = analyzeGedcomEncoding(bytes, file.name);
-          if (analysis.ambiguous) {
+          const analysis = isLockedFile(bytes) ? null : analyzeGedcomEncoding(bytes, file.name);
+          if (analysis?.ambiguous) {
             setEncodingPrompt({ file, bytes, charTag: analysis.charTag });
             return;
           }
@@ -181,6 +183,11 @@ export function ImportDropZone({ onImported, className }) {
       window.removeEventListener('drop', drop);
     };
   }, [busy, onDrop]);
+
+  // A file opened from the desktop arrives here as if it had been dropped.
+  const openRef = useRef(null);
+  openRef.current = busy ? null : handleFile;
+  useEffect(() => onOpenedFile((file) => openRef.current?.(file)), []);
 
   return (
     <div className={cn('rounded-xl p-4 transition-colors', dragOver ? 'bg-selected' : 'bg-card', className)}>

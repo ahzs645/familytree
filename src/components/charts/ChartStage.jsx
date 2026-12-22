@@ -1,36 +1,37 @@
 /**
- * ChartStage — renders the chart component matching the selected chart type,
- * wired to the trees/builder data produced by useChartData. Everything here is
- * a controlled pass-through from ChartsApp: prop names match the ChartsApp
- * value names one-to-one, and `virtualOptions` is the useVirtualTreeOptions()
- * result object spread into the Virtual Tree renderers.
+ * ChartStage — draws the chart that matches the selected type. `selection` is
+ * the useChartSelection() result, `data` the useChartData() result.
  */
 import React from 'react';
+import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { AncestorChart } from './AncestorChart.jsx';
 import { DescendantChart } from './DescendantChart.jsx';
-import { HourglassChart } from './HourglassChart.jsx';
-import { TreeChart } from './TreeChart.jsx';
-import { FamilyChartView } from './FamilyChartView.jsx';
 import { DoubleAncestorChart } from './DoubleAncestorChart.jsx';
+import { FamilyChartView } from './FamilyChartView.jsx';
 import { FanChart } from './FanChart.jsx';
+import { HourglassChart } from './HourglassChart.jsx';
 import { RelationshipPathChart } from './RelationshipPathChart.jsx';
-import { VirtualTreeDiagram } from './VirtualTreeDiagram.jsx';
-import { VirtualTree3D } from './VirtualTree3D.jsx';
 import {
   CircularAncestorChart,
   DistributionChart,
-  TimelineChart,
-  RadialDescendantTimelineChart,
-  LifespanDescendantChart,
-  GenogramChart,
-  SociogramChart,
   FractalAncestorChart,
+  GenogramChart,
+  LifespanDescendantChart,
+  RadialDescendantTimelineChart,
+  SociogramChart,
+  TimelineChart,
 } from './SpecializedCharts.jsx';
 import { StatisticsChart } from './StatisticsChart.jsx';
-import { VirtualTreeOptionsPanel } from './parts/VirtualTreeOptionsPanel.jsx';
+import { TreeChart } from './TreeChart.jsx';
+import { VirtualTree3D } from './VirtualTree3D.jsx';
+import { VirtualTreeDiagram } from './VirtualTreeDiagram.jsx';
+
+const FRACTAL_VARIANTS = { 'fractal-h-tree': 'h-tree', 'square-tree': 'square', 'fractal-tree': 'fractal' };
+
+/** Charts that show little for someone without children. */
+const CHILDREN_NEEDED = new Set(['descendant', 'radial-descendant', 'lifespan', 'genogram']);
 
 export function ChartStage({
-  chartType,
   chartCanvasRef,
   theme,
   chartPage,
@@ -40,346 +41,161 @@ export function ChartStage({
   onPersonClick,
   openPersonInPanel,
   onEditPerson,
-  rootId,
-  secondId,
-  generations,
-  hourglassAncestorGens,
-  doubleAncestorLeftGens,
-  doubleAncestorRightGens,
-  fanArcDegrees,
-  ancestorTree,
-  descendantTree,
-  secondAncestorTree,
-  partnerAncestorTree,
-  completeTreeData,
-  ancestorConfig,
-  descendantConfig,
-  treeConfig,
-  fanConfig,
-  hourglassConfig,
-  genogramConfig,
-  chartPersons,
-  distributionData,
-  distributionType,
-  timelineData,
-  genogramData,
-  sociogramData,
-  selectedRelationshipResult,
+  selection,
+  data,
+  compact,
+  mirrored,
   relationshipPaths,
-  relationshipPathIds,
   chartSpacing,
   showKinships,
   collapseDuplicates,
   isReadOnly,
   virtualOptions,
-  virtualLayoutOptions,
 }) {
-  const {
-    virtualSource,
-    virtualOrientation,
-    virtualHSpacing,
-    virtualVSpacing,
-    virtualTreeData,
-    virtualViewMode,
-    virtualSymbolMode,
-    virtualColorMode,
-    virtualShowGenerationBands,
-    virtualDof,
-  } = virtualOptions;
+  const { t } = useTranslation();
+  const { chartType, rootId, secondId, generations, fanConfig } = selection;
+  const { ancestorTree, descendantTree } = data;
+  // What every drawing takes.
+  const common = { focusId: rootId, chartCanvasRef, theme, page: chartPage, overlays, colorForPerson, onPersonClick, ...overlayChartProps };
+
+  const chart = () => {
+    switch (chartType) {
+      case 'ancestor':
+        return <AncestorChart {...common} tree={ancestorTree} options={selection.ancestorConfig} generations={generations} compact={compact} mirrored={mirrored} />;
+      case 'descendant':
+        return <DescendantChart {...common} tree={descendantTree} options={selection.descendantConfig} mirrored={mirrored} />;
+      case 'hourglass':
+        return (
+          <HourglassChart
+            {...common}
+            ancestorTree={ancestorTree}
+            descendantTree={descendantTree}
+            partnerAncestorTree={data.partnerAncestorTree}
+            options={selection.hourglassConfig}
+            generations={selection.hourglassAncestorGens}
+            compact={compact}
+            mirrored={mirrored}
+          />
+        );
+      case 'tree':
+      case 'symmetrical':
+        return (
+          <TreeChart
+            {...common}
+            ancestorTree={ancestorTree}
+            descendantTree={descendantTree}
+            completeTreeData={data.completeTreeData}
+            options={selection.treeConfig}
+            generations={generations}
+            compact={compact}
+            mirrored={mirrored}
+            variant={chartType === 'symmetrical' ? 'symmetrical' : 'horizontal'}
+          />
+        );
+      case 'family-chart':
+        return (
+          <FamilyChartView
+            {...common}
+            ancestorTree={ancestorTree}
+            descendantTree={descendantTree}
+            rootId={rootId}
+            onInspectPerson={openPersonInPanel}
+            onEditPerson={onEditPerson}
+            spacing={chartSpacing}
+            showKinships={showKinships}
+            collapseDuplicates={collapseDuplicates}
+            editable={!isReadOnly}
+          />
+        );
+      case 'double-ancestor':
+        return (
+          <DoubleAncestorChart
+            {...common}
+            leftTree={ancestorTree}
+            rightTree={data.secondAncestorTree}
+            leftGenerations={selection.doubleAncestorLeftGens}
+            rightGenerations={selection.doubleAncestorRightGens}
+            compact={compact}
+          />
+        );
+      case 'fan':
+        return (
+          <FanChart
+            {...common}
+            tree={fanConfig.mode === 'descendant' ? descendantTree : ancestorTree}
+            generations={generations}
+            arcDegrees={selection.fanArcDegrees}
+            mode={fanConfig.mode}
+            startAngle={fanConfig.startAngle}
+            expandSmallSlices={fanConfig.expandSmallSlices}
+          />
+        );
+      case 'circular':
+        return <CircularAncestorChart {...common} tree={ancestorTree} generations={generations} compact={compact} mirrored={mirrored} />;
+      case 'fractal-h-tree':
+      case 'square-tree':
+      case 'fractal-tree':
+        return <FractalAncestorChart {...common} tree={ancestorTree} generations={generations} variant={FRACTAL_VARIANTS[chartType]} />;
+      case 'radial-descendant':
+        return <RadialDescendantTimelineChart {...common} tree={descendantTree} />;
+      case 'lifespan':
+        return <LifespanDescendantChart {...common} tree={descendantTree} />;
+      case 'timeline':
+        return <TimelineChart {...common} ancestorTree={ancestorTree} descendantTree={descendantTree} timelineData={data.timelineData} />;
+      case 'genogram':
+        return (
+          <GenogramChart
+            {...common}
+            tree={descendantTree}
+            genogramData={data.genogramData}
+            options={selection.genogramConfig}
+            // Like `compact`: charts saved before it keep the spacing their
+            // drawings were placed on.
+            roomy={compact}
+            mirrored={mirrored}
+          />
+        );
+      case 'sociogram':
+        return <SociogramChart {...common} sociogramData={data.sociogramData} />;
+      case 'relationship':
+        return <RelationshipPathChart {...common} result={data.selectedRelationshipResult} pathCount={relationshipPaths.length} secondPicked={!!secondId} />;
+      case 'statistics':
+        return <StatisticsChart {...common} />;
+      case 'distribution':
+        return <DistributionChart {...common} distributionData={data.distributionData} distributionType={selection.distributionType} />;
+      case 'virtual':
+        return virtualOptions.virtualViewMode === '3d' ? (
+          <VirtualTree3D
+            virtualTreeData={virtualOptions.virtualTreeData}
+            symbolMode={virtualOptions.virtualSymbolMode}
+            colorMode={virtualOptions.virtualColorMode}
+            relationshipPathIds={data.relationshipPathIds}
+            dof={virtualOptions.virtualDof}
+            layoutOptions={data.virtualLayoutOptions}
+            showGenerationBands={virtualOptions.virtualShowGenerationBands}
+            onPick={(id) => openPersonInPanel({ recordName: id })}
+          />
+        ) : (
+          <VirtualTreeDiagram
+            {...common}
+            tree={virtualOptions.virtualSource === 'ancestor' ? ancestorTree : descendantTree}
+            source={virtualOptions.virtualSource}
+            options={{ orientation: virtualOptions.virtualOrientation, hSpacing: virtualOptions.virtualHSpacing, vSpacing: virtualOptions.virtualVSpacing }}
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
+  const childless = CHILDREN_NEEDED.has(chartType) && descendantTree && !descendantTree.unions?.some((union) => union.children?.length);
+
   return (
     <div className="relative min-w-0 flex-1 overflow-hidden">
-      {chartType === 'ancestor' && (
-        <AncestorChart
-          chartCanvasRef={chartCanvasRef}
-          tree={ancestorTree}
-          options={ancestorConfig}
-          generations={generations}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'descendant' && (
-        <DescendantChart
-          chartCanvasRef={chartCanvasRef}
-          tree={descendantTree}
-          options={descendantConfig}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'hourglass' && (
-        <HourglassChart
-          chartCanvasRef={chartCanvasRef}
-          ancestorTree={ancestorTree}
-          descendantTree={descendantTree}
-          partnerAncestorTree={partnerAncestorTree}
-          options={hourglassConfig}
-          generations={hourglassAncestorGens}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {(chartType === 'tree' || chartType === 'symmetrical') && (
-        <TreeChart
-          chartCanvasRef={chartCanvasRef}
-          ancestorTree={ancestorTree}
-          descendantTree={descendantTree}
-          completeTreeData={completeTreeData}
-          options={treeConfig}
-          generations={generations}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-          variant={chartType === 'symmetrical' ? 'symmetrical' : 'horizontal'}
-        />
-      )}
-      {chartType === 'family-chart' && (
-        <FamilyChartView
-          chartCanvasRef={chartCanvasRef}
-          ancestorTree={ancestorTree}
-          descendantTree={descendantTree}
-          rootId={rootId}
-          onPersonClick={onPersonClick}
-          onInspectPerson={openPersonInPanel}
-          onEditPerson={onEditPerson}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          spacing={chartSpacing}
-          showKinships={showKinships}
-          collapseDuplicates={collapseDuplicates}
-          editable={!isReadOnly}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'double-ancestor' && (
-        <DoubleAncestorChart
-          chartCanvasRef={chartCanvasRef}
-          leftTree={ancestorTree}
-          rightTree={secondAncestorTree}
-          leftGenerations={doubleAncestorLeftGens}
-          rightGenerations={doubleAncestorRightGens}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'fan' && (
-        <FanChart
-          chartCanvasRef={chartCanvasRef}
-          tree={fanConfig?.mode === 'descendant' ? descendantTree : ancestorTree}
-          generations={generations}
-          arcDegrees={fanArcDegrees}
-          mode={fanConfig?.mode}
-          startAngle={fanConfig?.startAngle}
-          expandSmallSlices={fanConfig?.expandSmallSlices}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'circular' && (
-        <CircularAncestorChart
-          chartCanvasRef={chartCanvasRef}
-          tree={ancestorTree}
-          generations={generations}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'radial-descendant' && (
-        <RadialDescendantTimelineChart
-          chartCanvasRef={chartCanvasRef}
-          tree={descendantTree}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'distribution' && (
-        <DistributionChart
-          chartCanvasRef={chartCanvasRef}
-          persons={chartPersons}
-          distributionData={distributionData}
-          distributionType={distributionType}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'statistics' && (
-        <StatisticsChart chartCanvasRef={chartCanvasRef} theme={theme} />
-      )}
-      {chartType === 'lifespan' && (
-        <LifespanDescendantChart
-          chartCanvasRef={chartCanvasRef}
-          tree={descendantTree}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'timeline' && (
-        <TimelineChart
-          chartCanvasRef={chartCanvasRef}
-          ancestorTree={ancestorTree}
-          descendantTree={descendantTree}
-          timelineData={timelineData}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'genogram' && (
-        <GenogramChart
-          chartCanvasRef={chartCanvasRef}
-          tree={descendantTree}
-          genogramData={genogramData}
-          options={genogramConfig}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'sociogram' && (
-        <SociogramChart
-          chartCanvasRef={chartCanvasRef}
-          sociogramData={sociogramData}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'fractal-h-tree' && (
-        <FractalAncestorChart
-          chartCanvasRef={chartCanvasRef}
-          tree={ancestorTree}
-          generations={generations}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          variant="h-tree"
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'square-tree' && (
-        <FractalAncestorChart
-          chartCanvasRef={chartCanvasRef}
-          tree={ancestorTree}
-          generations={generations}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          variant="square"
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'fractal-tree' && (
-        <FractalAncestorChart
-          chartCanvasRef={chartCanvasRef}
-          tree={ancestorTree}
-          generations={generations}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          variant="fractal"
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'relationship' && (
-        <RelationshipPathChart
-          chartCanvasRef={chartCanvasRef}
-          result={selectedRelationshipResult}
-          pathCount={relationshipPaths.length}
-          secondPicked={!!secondId}
-          onPersonClick={onPersonClick}
-          theme={theme}
-          page={chartPage}
-          overlays={overlays}
-          colorForPerson={colorForPerson}
-          {...overlayChartProps}
-        />
-      )}
-      {chartType === 'virtual' && (
-        <div className="flex h-full min-w-0">
-          <VirtualTreeOptionsPanel {...virtualOptions} />
-          <div className="relative flex-1">
-            {virtualViewMode === '3d' ? (
-              <VirtualTree3D
-                virtualTreeData={virtualTreeData}
-                symbolMode={virtualSymbolMode}
-                colorMode={virtualColorMode}
-                relationshipPathIds={relationshipPathIds}
-                dof={virtualDof}
-                layoutOptions={virtualLayoutOptions}
-                showGenerationBands={virtualShowGenerationBands}
-                onPick={(id) => openPersonInPanel({ recordName: id })}
-              />
-            ) : (
-              <VirtualTreeDiagram
-                chartCanvasRef={chartCanvasRef}
-                tree={virtualSource === 'ancestor' ? ancestorTree : descendantTree}
-                source={virtualSource}
-                virtualTreeData={virtualTreeData}
-                onPersonClick={onPersonClick}
-                theme={theme}
-                page={chartPage}
-                overlays={overlays}
-                colorForPerson={colorForPerson}
-                {...overlayChartProps}
-                options={{ orientation: virtualOrientation, hSpacing: virtualHSpacing, vSpacing: virtualVSpacing }}
-              />
-            )}
-          </div>
-        </div>
-      )}
+      {chart()}
+      {childless ? (
+        <p className="pointer-events-none absolute inset-x-4 top-3 text-center text-sm text-muted-foreground">{t('chartText.noChildren')}</p>
+      ) : null}
     </div>
   );
 }

@@ -1,348 +1,184 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
-import { PersonPicker } from '../components/charts/PersonPicker.jsx';
+/** Web search — look a person up on other sites, and write down what you find. */
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { ExternalLink } from 'lucide-react';
 import { getAppPreferences, saveAppPreferences } from '../lib/appPreferences.js';
-import { formClasses } from '../components/ui/formClasses.js';
-import { buttonClasses } from '../components/ui/Button.jsx';
-import { generateId } from '../lib/ids.js';
-import { saveWithChangeLog } from '../lib/changeLog.js';
-import { createRecordEnvelope, createWithChangeLog } from '../lib/recordWrite.js';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
-import { useRecords } from '../lib/data/useRecords.js';
-import { refValue } from '../lib/recordRef.js';
-import { readField, readRef } from '../lib/schema.js';
-import { listAllPersons } from '../lib/treeQuery.js';
-import { PageTitle } from '../components/ui/PageTitle.jsx';
-import { gregorianDateText } from '../lib/genealogyDate.js';
+import { formatDateTime } from '../lib/i18n.js';
+import { FOUND_KINDS, SEARCH_SITES, saveFound, searchUrl } from '../lib/webSearch.js';
+import { findStartPerson, listAllPersons } from '../lib/treeQuery.js';
+import { fieldName, recordTypeName } from '../lib/recordText.js';
+import { useActivePerson } from '../contexts/ActivePersonContext.jsx';
+import { useModal } from '../contexts/ModalContext.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { PersonPicker } from '../components/charts/PersonPicker.jsx';
+import { NoDataYet } from '../components/NoDataYet.jsx';
+import { Button, buttonClasses } from '../components/ui/Button.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { Select } from '../components/ui/Select.jsx';
 
-const PROVIDERS = [
-  { id: 'familysearch', label: 'FamilySearch' },
-  { id: 'ancestry', label: 'Ancestry' },
-  { id: 'findagrave', label: 'Find a Grave' },
-  { id: 'google', label: 'Google' },
-  { id: 'custom', label: 'Custom' },
-];
-
-const INSERT_ACTIONS = [
-  { id: 'firstName', label: 'First Name' },
-  { id: 'nameMiddle', label: 'Middle Name' },
-  { id: 'lastName', label: 'Surname' },
-  { id: 'birthDate', label: 'Date Of Birth' },
-  { id: 'birthPlace', label: 'Place Of Birth' },
-  { id: 'deathDate', label: 'Date Of Death' },
-  { id: 'deathPlace', label: 'Place Of Death' },
-  { id: 'note', label: 'Note' },
-];
+const HISTORY = 'webSearchHistory';
 
 export default function WebSearch() {
+  const { t, localization } = useTranslation();
+  const modal = useModal();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const [persons, setPersons] = useState([]);
-  const [personId, setPersonId] = useState(searchParams.get('personId') || '');
-  const [provider, setProvider] = useState(searchParams.get('provider') || 'familysearch');
+  const { recordName: activePersonId } = useActivePerson();
+  const [persons, setPersons] = useState(null);
+  const [pickedId, setPickedId] = useState(searchParams.get('personId') || '');
+  const [startId, setStartId] = useState('');
+  const [site, setSite] = useState(searchParams.get('provider') || 'familysearch');
   const [customUrl, setCustomUrl] = useState('');
-  const [openInNewTab, setOpenInNewTab] = useState(true);
-  const [insertAction, setInsertAction] = useState('note');
-  const [insertValue, setInsertValue] = useState('');
-  const [status, setStatus] = useState('');
+  const [newTab, setNewTab] = useState(true);
+  const [foundKind, setFoundKind] = useState('note');
+  const [found, setFound] = useState('');
   const [history, setHistory] = useState([]);
-  const { records: rawPeople } = useRecords('Person');
-  const personFields = useMemo(
-    () => new Map(rawPeople.map((record) => [record.recordName, record.fields || {}])),
-    [rawPeople],
-  );
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const [list, prefs] = await Promise.all([
-        listAllPersons(),
-        getAppPreferences(),
-      ]);
-      if (cancelled) return;
-      setPersons(list);
-      setProvider(searchParams.get('provider') || prefs.webSearch.provider || 'familysearch');
-      setCustomUrl(prefs.webSearch.customUrl || '');
-      setOpenInNewTab(prefs.webSearch.openInNewTab !== false);
-      setHistory((await getAppDataClient().meta.get('webSearchHistory')) || []);
-      setPersonId((current) => current || searchParams.get('personId') || list[0]?.recordName || '');
-    })();
-    return () => { cancelled = true; };
-    // Initial load only; route query params seed the first state.
+    let current = true;
+    Promise.all([listAllPersons(), getAppPreferences(), findStartPerson(), getAppDataClient().meta.get(HISTORY)])
+      .then(([list, preferences, start, searches]) => {
+        if (!current) return;
+        setPersons(list);
+        setStartId(start?.recordName || '');
+        if (!searchParams.get('provider')) setSite(preferences.webSearch.provider || 'familysearch');
+        setCustomUrl(preferences.webSearch.customUrl || '');
+        setNewTab(preferences.webSearch.openInNewTab !== false);
+        setHistory(searches || []);
+      });
+    return () => { current = false; };
+    // The address only sets the first state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const selected = persons.find((person) => person.recordName === personId);
-  const searchUrl = useMemo(() => buildSearchUrl(provider, customUrl, selected), [customUrl, provider, selected]);
+  // Whoever the reader was just looking at, not the first name in the alphabet.
+  const known = (id) => persons?.some((person) => person.recordName === id);
+  const personId = [pickedId, activePersonId, startId].find(known) || '';
+  const person = persons?.find((item) => item.recordName === personId);
+  const url = useMemo(() => searchUrl(site, customUrl, person), [customUrl, person, site]);
 
-  const openSearch = useCallback(async () => {
-    if (!searchUrl || !selected) return;
-    window.open(searchUrl, openInNewTab ? '_blank' : '_self', 'noopener,noreferrer');
-    const nextHistory = [
-      { at: new Date().toISOString(), provider, personId, label: selected.fullName, url: searchUrl },
-      ...history,
-    ].slice(0, 25);
-    await getAppDataClient().meta.set('webSearchHistory', nextHistory);
-    setHistory(nextHistory);
-  }, [history, openInNewTab, personId, provider, searchUrl, selected]);
+  const remember = async (patch) => {
+    const preferences = await getAppPreferences();
+    await saveAppPreferences({ ...preferences, webSearch: { ...preferences.webSearch, ...patch } });
+  };
+  const onSite = (next) => {
+    setSite(next);
+    remember({ provider: next });
+  };
 
-  const saveProvider = useCallback(async () => {
-    const prefs = await getAppPreferences();
-    await saveAppPreferences({
-      ...prefs,
-      webSearch: {
-        ...prefs.webSearch,
-        provider,
-        customUrl,
-      },
-    });
-    setStatus('Saved provider');
-    setTimeout(() => setStatus(''), 1500);
-  }, [customUrl, provider]);
+  const onOpen = async () => {
+    const next = [{ at: new Date().toISOString(), provider: site, personId, label: person.fullName, url }, ...history].slice(0, 25);
+    setHistory(next);
+    await getAppDataClient().meta.set(HISTORY, next);
+  };
 
-  const insertIntoPerson = useCallback(async () => {
-    if (!selected || !insertValue.trim()) return;
-    await applyInsert(personId, insertAction, insertValue.trim());
-    setStatus('Inserted');
-    setInsertValue('');
-    setTimeout(() => setStatus(''), 1500);
-  }, [insertAction, insertValue, personId, selected]);
+  const onSave = async (event) => {
+    event.preventDefault();
+    try {
+      await saveFound(personId, foundKind, found.trim(), { noteTitle: t('nav.webSearch') });
+      setFound('');
+      setPersons(await listAllPersons());
+      modal.toast(t('webSearch.saved', { name: person.fullName }), { kind: 'success' });
+    } catch (error) {
+      modal.toast(t('webSearch.saveFailed', { message: error?.message || String(error) }), { kind: 'error' });
+    }
+  };
 
-  if (persons.length === 0) {
-    return (
-      <div className="h-full flex items-center justify-center text-muted-foreground">
-        No person data. Import a family tree first.
-      </div>
-    );
-  }
+  if (persons && !persons.length) return <NoDataYet />;
+  const siteName = (id) => SEARCH_SITES[id] || t('webSearch.customSite');
+  const target = newTab ? '_blank' : '_self';
 
   return (
-    <div className="h-full overflow-auto bg-background">
-      <div className="max-w-5xl mx-auto p-5">
-        <header className="flex items-center gap-3 mb-5">
-          <div>
-            <PageTitle className="text-xl font-bold">Web Search</PageTitle>
-            <p className="text-sm text-muted-foreground mt-1">Person-aware search links and quick inserts back into the local tree.</p>
-          </div>
-          {status && <span className="ms-auto text-xs text-success-text">{status}</span>}
-        </header>
+    <div className="flex h-full flex-col">
+      <PageHeader title={t('nav.webSearch')} />
+      <div className="min-h-0 flex-1 overflow-auto px-4 pb-8 pt-1 md:px-6">
+        <div className="mx-auto max-w-2xl space-y-4">
+          <section className="space-y-3 rounded-xl bg-card p-4">
+            <div>
+              <span className="mb-1 block text-sm">{t('webSearch.person')}</span>
+              <PersonPicker persons={persons || []} value={personId} onChange={setPickedId} ariaLabel={t('webSearch.person')} />
+            </div>
+            <label className="block">
+              <span className="mb-1 block text-sm">{t('webSearch.site')}</span>
+              <Select
+                value={site}
+                onChange={onSite}
+                ariaLabel={t('webSearch.site')}
+                options={Object.keys(SEARCH_SITES).map((id) => ({ value: id, label: siteName(id) }))}
+              />
+            </label>
+            {site === 'custom' ? (
+              <label className="block">
+                <span className="mb-1 block text-sm">{t('webSearch.address')}</span>
+                <Input
+                  dir="ltr"
+                  type="url"
+                  value={customUrl}
+                  onChange={(event) => setCustomUrl(event.target.value)}
+                  onBlur={() => remember({ customUrl })}
+                  placeholder="https://example.org/?q={fullName}"
+                />
+                <span className="mt-1 block text-sm text-muted-foreground">
+                  {t('webSearch.addressHint')} <bdi dir="ltr">{'{fullName} {firstName} {lastName} {birthYear} {deathYear}'}</bdi>
+                </span>
+              </label>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {url ? (
+                <a href={url} target={target} rel="noopener noreferrer" onClick={onOpen} className={buttonClasses({ variant: 'primary', size: 'md' })}>
+                  <ExternalLink size={16} aria-hidden="true" />
+                  {t('webSearch.open', { site: siteName(site) })}
+                </a>
+              ) : <Button variant="primary" size="md" disabled>{t('webSearch.open', { site: siteName(site) })}</Button>}
+              {person ? <Link to={`/person/${personId}`} className={buttonClasses({ size: 'md' })}>{t('webSearch.openPerson')}</Link> : null}
+            </div>
+            <p className="text-sm text-muted-foreground">{t('webSearch.privacy')}</p>
+          </section>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5">
-          <div className="space-y-5">
-            <section className="rounded-lg border border-border bg-card p-5">
-              <h2 className="text-base font-semibold mb-4">Search Parameters</h2>
-              <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
-                <Field label="Person">
-                  <PersonPicker persons={persons} value={personId} onChange={setPersonId} />
-                </Field>
-                <Field label="Provider">
-                  <select value={provider} onChange={(event) => setProvider(event.target.value)} className={inputClass}>
-                    {PROVIDERS.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
-                  </select>
-                </Field>
-                <Field label="Custom URL">
-                  <input value={customUrl} onChange={(event) => setCustomUrl(event.target.value)} className={inputClass} />
-                </Field>
-                <Field label="Generated URL">
-                  <input value={searchUrl || ''} readOnly className={inputClass} />
-                </Field>
-              </div>
-              <div className="flex gap-2 mt-4">
-                <button onClick={openSearch} disabled={!searchUrl} className={primaryButton}>Open Search</button>
-                <button onClick={saveProvider} className={secondaryButton}>Save Provider</button>
-                <button onClick={() => selected && navigate(`/person/${selected.recordName}`)} className={secondaryButton}>Open Person</button>
-              </div>
-            </section>
+          <section className="rounded-xl bg-card p-4">
+            <h2 className="text-base font-semibold">{t('webSearch.foundTitle')}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t('webSearch.foundBody')}</p>
+            <form onSubmit={onSave} className="mt-3 grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)_auto] sm:items-end">
+              <label className="block">
+                <span className="mb-1 block text-sm">{t('webSearch.kind')}</span>
+                <Select
+                  value={foundKind}
+                  onChange={setFoundKind}
+                  ariaLabel={t('webSearch.kind')}
+                  options={FOUND_KINDS.map((id) => ({ value: id, label: id === 'note' ? recordTypeName(t, 'Note') : fieldName(t, id) }))}
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm">{t('common.value')}</span>
+                <Input dir="auto" value={found} onChange={(event) => setFound(event.target.value)} />
+              </label>
+              <Button type="submit" size="md" disabled={!found.trim() || !person}>{t('common.save')}</Button>
+            </form>
+          </section>
 
-            <section className="rounded-lg border border-border bg-card p-5">
-              <h2 className="text-base font-semibold mb-4">Insert Result</h2>
-              <div className="grid grid-cols-1 wide:grid-cols-[220px_1fr] gap-4">
-                <Field label="Target">
-                  <select value={insertAction} onChange={(event) => setInsertAction(event.target.value)} className={inputClass}>
-                    {INSERT_ACTIONS.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
-                  </select>
-                </Field>
-                <Field label="Value">
-                  <input value={insertValue} onChange={(event) => setInsertValue(event.target.value)} className={inputClass} />
-                </Field>
-              </div>
-              <button onClick={insertIntoPerson} disabled={!insertValue.trim()} className={`${primaryButton} mt-4`}>Insert</button>
-            </section>
-          </div>
-
-          <aside className="rounded-lg border border-border bg-card p-5 h-fit">
-            <h2 className="text-base font-semibold mb-3">{selected?.fullName || 'Selected Person'}</h2>
-            <Info label="Birth" value={selected?.birthDate || 'Unknown'} />
-            <Info label="Death" value={selected?.deathDate || 'Unknown'} />
-            <Info label="FamilySearch ID" value={selected ? selectedRecordField(selected.recordName, personFields, 'familySearchID') : ''} />
-            <h3 className="text-xs font-semibold text-muted-foreground mt-5 mb-2">Recent Searches</h3>
-            {history.length === 0 ? (
-              <div className="text-sm text-muted-foreground">No searches yet.</div>
-            ) : (
-              <div className="space-y-2">
+          {history.length ? (
+            <section>
+              <h2 className="mb-2 text-base font-semibold">{t('webSearch.recent')}</h2>
+              <ul className="divide-y divide-border rounded-xl bg-card">
                 {history.slice(0, 8).map((entry) => (
-                  <a key={`${entry.at}-${entry.url}`} href={entry.url} target={openInNewTab ? '_blank' : '_self'} rel="noreferrer" className="block rounded-md border border-border bg-background p-2 hover:bg-secondary">
-                    <div className="text-sm truncate">{entry.label}</div>
-                    <div className="text-2xs text-muted-foreground">{providerLabel(entry.provider)} · {new Date(entry.at).toLocaleDateString()}</div>
-                  </a>
+                  <li key={`${entry.at}-${entry.url}`}>
+                    <a href={entry.url} target={target} rel="noopener noreferrer" className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-accent">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium"><bdi>{entry.label}</bdi></span>
+                        <span className="block text-xs text-muted-foreground">
+                          {siteName(entry.provider)} · {formatDateTime(entry.at, localization, { dateStyle: 'medium' })}
+                        </span>
+                      </span>
+                      <ExternalLink size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+                    </a>
+                  </li>
                 ))}
-              </div>
-            )}
-          </aside>
+              </ul>
+            </section>
+          ) : null}
         </div>
       </div>
     </div>
   );
 }
-
-async function applyInsert(personId, action, value) {
-  const person = await getAppDataClient().records.get(personId);
-  if (!person) throw new Error('Person not found.');
-  if (['firstName', 'nameMiddle', 'lastName'].includes(action)) {
-    const next = {
-      ...person,
-      fields: {
-        ...(person.fields || {}),
-        [action]: { value, type: 'STRING' },
-      },
-    };
-    await saveWithChangeLog(next);
-    return;
-  }
-  if (action === 'note') {
-    const record = {
-      recordName: uuid('note'),
-      recordType: 'Note',
-      fields: {
-        person: { value: refValue(personId, 'Person'), type: 'REFERENCE' },
-        target: { value: refValue(personId, 'Person'), type: 'REFERENCE' },
-        targetType: { value: 'Person', type: 'STRING' },
-        title: { value: 'Web Search', type: 'STRING' },
-        text: { value, type: 'STRING' },
-        note: { value, type: 'STRING' },
-      },
-    };
-    await createWithChangeLog(record);
-    return;
-  }
-  if (action === 'birthDate') return upsertPersonEvent(personId, 'Birth', { date: value });
-  if (action === 'deathDate') return upsertPersonEvent(personId, 'Death', { date: value });
-  if (action === 'birthPlace') return upsertPersonEvent(personId, 'Birth', { placeName: value });
-  if (action === 'deathPlace') return upsertPersonEvent(personId, 'Death', { placeName: value });
-}
-
-async function upsertPersonEvent(personId, typeId, patch) {
-  const { records } = await getAppDataClient().records.query('PersonEvent', { referenceField: 'person', referenceValue: personId, limit: 100000 });
-  let event = records.find((record) => (
-    readRef(record.fields?.conclusionType) === typeId ||
-    readField(record, ['eventType', 'type', 'conclusionType']) === typeId
-  ));
-  const creating = !event;
-  if (!event) {
-    event = {
-      recordName: uuid('pe'),
-      recordType: 'PersonEvent',
-      fields: {
-        person: { value: refValue(personId, 'Person'), type: 'REFERENCE' },
-        conclusionType: { value: refValue(typeId, 'ConclusionPersonEventType'), type: 'REFERENCE' },
-      },
-    };
-  }
-  const fields = { ...(event.fields || {}) };
-  if (patch.date) fields.date = { value: patch.date, type: 'STRING' };
-  if (patch.placeName) {
-    const place = await findOrCreatePlace(patch.placeName);
-    fields.place = { value: refValue(place.recordName, 'Place'), type: 'REFERENCE' };
-  }
-  const next = { ...event, fields };
-  if (creating) {
-    await createWithChangeLog(next);
-  } else {
-    await saveWithChangeLog(next);
-  }
-}
-
-async function findOrCreatePlace(name) {
-  const { records } = await getAppDataClient().records.query('Place', { limit: 100000 });
-  const found = records.find((record) => {
-    const label = readField(record, ['placeName', 'cached_standardizedLocationString', 'cached_displayName', 'name'], '');
-    return label.toLowerCase() === name.toLowerCase();
-  });
-  if (found) return found;
-  const record = createRecordEnvelope('Place', 'place', {
-    placeName: name,
-    cached_standardizedLocationString: name,
-  });
-  await createWithChangeLog(record);
-  return record;
-}
-
-function buildSearchUrl(provider, customUrl, person) {
-  if (!person) return '';
-  const data = {
-    firstName: person.firstName || '',
-    lastName: person.lastName || '',
-    fullName: person.fullName || '',
-    birthYear: year(person.birthDate),
-    deathYear: year(person.deathDate),
-  };
-  if (provider === 'custom') return template(customUrl, data);
-  if (provider === 'familysearch') {
-    return `https://www.familysearch.org/search/record/results?q.givenName=${enc(data.firstName)}&q.surname=${enc(data.lastName)}${data.birthYear ? `&q.birthLikeDate.from=${data.birthYear}&q.birthLikeDate.to=${data.birthYear}` : ''}`;
-  }
-  if (provider === 'ancestry') {
-    return `https://www.ancestry.com/search/?name=${enc(`${data.firstName} ${data.lastName}`)}`;
-  }
-  if (provider === 'findagrave') {
-    return `https://www.findagrave.com/memorial/search?firstname=${enc(data.firstName)}&lastname=${enc(data.lastName)}`;
-  }
-  return `https://www.google.com/search?q=${enc(`${data.fullName} genealogy ${data.birthYear || ''}`)}`;
-}
-
-function template(raw, data) {
-  return String(raw || '').replace(/\{(\w+)\}/g, (_match, key) => enc(data[key] || ''));
-}
-
-function enc(value) {
-  return encodeURIComponent(String(value || '').trim());
-}
-
-function year(value) {
-  const match = gregorianDateText(value).match(/\d{4}/);
-  return match ? match[0] : '';
-}
-
-function providerLabel(id) {
-  return PROVIDERS.find((entry) => entry.id === id)?.label || id;
-}
-
-function selectedRecordField(recordName, personFields, field) {
-  const fields = personFields.get(recordName) || {};
-  return fields[field]?.value || fields.familySearchId?.value || '';
-}
-
-function uuid(prefix) {
-  return generateId(prefix);
-}
-
-function Field({ label, children }) {
-  return (
-    <label className="block">
-      <span className="block text-2xs font-semibold text-muted-foreground mb-1">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Info({ label, value }) {
-  return (
-    <div className="flex justify-between gap-3 border-b border-border py-2 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="text-end">{value || 'Unknown'}</span>
-    </div>
-  );
-}
-
-const inputClass = formClasses.input;
-const primaryButton = buttonClasses({ variant: 'primary', size: 'md' });
-const secondaryButton = 'rounded-md bg-secondary px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-60';

@@ -1,133 +1,242 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+/**
+ * Data rules of your own: what a person's record has to hold, and a check of
+ * the whole tree against it.
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ListChecks, Play, Plus } from 'lucide-react';
+import { MasterDetailList } from '../components/editors/MasterDetailList.jsx';
+import { PaneCard, PaneField, PaneGrid, PaneRow, PaneRows, RecordPane } from '../components/editors/RecordPane.jsx';
+import { ListRowText } from '../components/lists/ListHeader.jsx';
+import { Disclosure } from '../components/ui/Disclosure.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
+import { Input, Textarea } from '../components/ui/Input.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { Select } from '../components/ui/Select.jsx';
+import { Switch } from '../components/ui/Switch.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { useModal } from '../contexts/ModalContext.jsx';
+import { confirmDelete } from '../lib/confirmDelete.js';
+import { REQUIRED_CHOICES, formToRule, newRuleForm, ruleIssue, ruleToForm } from '../lib/customRuleText.js';
 import {
   deleteCustomValidationSchema,
   listCustomValidationSchemas,
   runCustomValidationSchemas,
   saveCustomValidationSchema,
 } from '../lib/customValidationSchemas.js';
-import { useModal } from '../contexts/ModalContext.jsx';
-import { PageTitle } from '../components/ui/PageTitle.jsx';
+import { useRecords } from '../lib/data/useRecords.js';
+import { formatInteger } from '../lib/i18n.js';
+import { localizeNoName } from '../lib/personDisplayName.js';
+import { fieldName } from '../lib/recordText.js';
+import { readField } from '../lib/schema.js';
+import { personSummary } from '../models/index.js';
 
-const starter = {
-  name: 'Core person fields',
-  enabled: true,
-  severity: 'medium',
-  scopeType: 'all',
-  scopeValue: '',
-  requiredFieldsText: 'firstName,lastName',
-  propertiesText: '{\n  "cached_birthDate": { "type": "date" },\n  "gender": { "type": "enum", "values": ["0", "1", "2", "3"] }\n}',
-  constraintsText: '[\n  { "type": "after", "field": "cached_deathDate", "afterField": "cached_birthDate" }\n]',
-};
+const SEVERITIES = ['high', 'medium', 'low'];
+const SCOPES = ['all', 'group', 'field'];
 
 export default function CustomValidationSchemas() {
+  const { t, localization } = useTranslation();
   const modal = useModal();
-  const navigate = useNavigate();
-  const [schemas, setSchemas] = useState([]);
+  const [rules, setRules] = useState(null);
   const [activeId, setActiveId] = useState(null);
-  const [form, setForm] = useState(starter);
-  const [issues, setIssues] = useState([]);
+  const [form, setForm] = useState(null);
+  const [issues, setIssues] = useState(null);
   const [status, setStatus] = useState('');
+  const { records: persons } = useRecords('Person');
+  const { records: groups } = useRecords('PersonGroup');
 
-  const reload = async () => {
-    const list = await listCustomValidationSchemas();
-    setSchemas(list);
-    if (!activeId && list[0]) setActiveId(list[0].id);
-  };
-  useEffect(() => { reload(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const active = schemas.find((schema) => schema.id === activeId);
-    if (!active) return;
-    setForm({
-      ...active,
-      requiredFieldsText: (active.requiredFields || []).join(','),
-      propertiesText: JSON.stringify(active.properties || {}, null, 2),
-      constraintsText: JSON.stringify(active.constraints || [], null, 2),
-    });
-  }, [schemas, activeId]);
+  const active = rules?.find((rule) => rule.id === activeId) || null;
+  const saved = useMemo(() => (active ? ruleToForm(active) : null), [active]);
+  const dirty = saved ? JSON.stringify(saved) !== JSON.stringify(form) : undefined;
+  const personById = useMemo(() => new Map(persons.map((person) => [person.recordName, person])), [persons]);
 
-  const save = async () => {
-    try {
-      const saved = await saveCustomValidationSchema({
-        ...form,
-        id: activeId,
-        requiredFields: form.requiredFieldsText.split(',').map((item) => item.trim()).filter(Boolean),
-        properties: JSON.parse(form.propertiesText || '{}'),
-        constraints: JSON.parse(form.constraintsText || '[]'),
-      });
-      setActiveId(saved.id);
-      await reload();
-      setStatus('Rule saved.');
-    } catch (error) {
-      setStatus(`Save failed: ${error.message}`);
-    }
-  };
-
-  const run = async () => {
-    setIssues(await runCustomValidationSchemas());
-    setStatus('Validation complete.');
-  };
-
-  const create = () => {
-    setActiveId(null);
-    setForm(starter);
+  const open = (rule) => {
+    setActiveId(rule.id);
+    setForm(ruleToForm(rule));
     setStatus('');
   };
 
-  const remove = async () => {
-    if (!activeId) return;
-    if (!(await modal.confirm('Delete this custom data rule?', { title: 'Delete rule', okLabel: 'Delete', destructive: true }))) return;
-    await deleteCustomValidationSchema(activeId);
-    setActiveId(null);
-    await reload();
+  const reload = useCallback(async () => {
+    const list = await listCustomValidationSchemas();
+    setRules(list);
+    return list;
+  }, []);
+
+  useEffect(() => { reload().then(([first]) => { if (first) open(first); }); }, [reload]);
+
+  const create = () => {
+    setActiveId('new');
+    setForm(newRuleForm(t('customRules.newName')));
+    setStatus('');
   };
 
-  return (
-    <div className="grid h-full min-h-0 grid-cols-1 grid-rows-[minmax(9rem,min(38dvh,18rem))_minmax(0,1fr)] bg-background lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-1">
-      <aside className="min-h-0 overflow-auto border-b border-border bg-card lg:border-b-0 lg:border-e">
-        <header className="flex items-center gap-2 p-3 border-b border-border">
-          <PageTitle className="text-sm font-semibold">Custom Data Rules</PageTitle>
-          <button onClick={create} className="ms-auto inline-flex h-8 items-center rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground">New</button>
-        </header>
-        {schemas.map((schema) => (
-          <button key={schema.id} onClick={() => setActiveId(schema.id)} className={`block w-full text-start px-3 py-2 border-b border-border text-sm ${schema.id === activeId ? 'bg-primary/10' : 'hover:bg-accent'}`}>
-            <div className="font-medium truncate">{schema.name}</div>
-            <div className="text-xs text-muted-foreground">{schema.enabled === false ? 'disabled' : schema.scopeType}</div>
-          </button>
-        ))}
-      </aside>
-      <div className="min-w-0 overflow-auto p-3 sm:p-5">
-        <div className="max-w-5xl">
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 flex-1 text-xl font-bold">{activeId ? 'Edit rule' : 'New rule'}</h2>
-            {status ? <span className="text-xs text-muted-foreground">{status}</span> : null}
-            <div className="flex w-full flex-wrap gap-2 sm:ms-auto sm:w-auto">
-              <button onClick={run} className="rounded-md border border-border px-4 py-2 text-sm hover:bg-accent">Run all</button>
-              <button onClick={save} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Save</button>
-              {activeId ? <button onClick={remove} className="rounded-md border border-destructive px-4 py-2 text-sm text-destructive-text hover:bg-destructive/10">Delete</button> : null}
-            </div>
-          </div>
-          <section className="grid grid-cols-1 wide:grid-cols-2 gap-3 rounded-md border border-border bg-card p-4 mb-4">
-            <label className="text-xs font-semibold text-muted-foreground">Name<input value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label>
-            <label className="text-xs font-semibold text-muted-foreground">Severity<select value={form.severity || 'medium'} onChange={(e) => setForm({ ...form, severity: e.target.value })} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
-            <label className="text-xs font-semibold text-muted-foreground">Scope<select value={form.scopeType || 'all'} onChange={(e) => setForm({ ...form, scopeType: e.target.value })} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal"><option value="all">All persons</option><option value="group">Person group</option><option value="field">Field match</option></select></label>
-            <label className="text-xs font-semibold text-muted-foreground">Scope value<input value={form.scopeValue || ''} onChange={(e) => setForm({ ...form, scopeValue: e.target.value })} placeholder="Group name or field=value" className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label>
-            <label className="md:col-span-2 text-xs font-semibold text-muted-foreground">Required fields<input value={form.requiredFieldsText || ''} onChange={(e) => setForm({ ...form, requiredFieldsText: e.target.value })} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm normal-case font-normal" /></label>
-            <label className="text-xs font-semibold text-muted-foreground">Properties JSON<textarea rows={10} value={form.propertiesText || '{}'} onChange={(e) => setForm({ ...form, propertiesText: e.target.value })} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm font-mono normal-case font-normal" /></label>
-            <label className="text-xs font-semibold text-muted-foreground">Constraints JSON<textarea rows={10} value={form.constraintsText || '[]'} onChange={(e) => setForm({ ...form, constraintsText: e.target.value })} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm font-mono normal-case font-normal" /></label>
-          </section>
-          <section className="rounded-md border border-border bg-card overflow-hidden">
-            <header className="p-3 border-b border-border text-sm font-semibold">Results · {issues.length}</header>
-            {issues.map((issue, index) => (
-              <div key={`${issue.schemaId}-${issue.recordName}-${index}`} className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-sm sm:gap-3">
-                <span className="w-16 shrink-0 text-xs text-muted-foreground">{issue.severity}</span>
-                <span className="min-w-0 flex-1 basis-[12rem] break-words">{issue.message}</span>
-                <button onClick={() => navigate(`/person/${issue.recordName}`)} className="rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">Open</button>
-              </div>
-            ))}
-          </section>
-        </div>
+  const save = async () => {
+    let rule;
+    try {
+      rule = formToRule(form);
+    } catch {
+      setStatus(t('customRules.unreadable'));
+      return;
+    }
+    const stored = await saveCustomValidationSchema({ ...rule, name: rule.name || t('customRules.newName'), id: active?.id });
+    await reload();
+    open(stored);
+    setStatus(t('common.saved'));
+    // What the rule found before it changed no longer holds.
+    setIssues(null);
+  };
+
+  const remove = async () => {
+    if (!(await confirmDelete(modal, t('customRules.deleteConfirm'), { title: t('customRules.deleteTitle'), okLabel: t('common.delete') }))) return;
+    await deleteCustomValidationSchema(active.id);
+    setIssues(null);
+    const [first] = await reload();
+    if (first) open(first);
+    else setActiveId(null);
+  };
+
+  const check = async () => setIssues(await runCustomValidationSchemas());
+
+  if (!rules) return <div className="p-10 text-muted-foreground">{t('common.loading')}</div>;
+
+  if (!rules.length && activeId !== 'new') {
+    return (
+      <div className="flex h-full flex-col">
+        <PageHeader title={t('nav.customValidation')} />
+        <EmptyState
+          icon={ListChecks}
+          title={t('customRules.emptyTitle')}
+          description={t('customRules.emptyBody')}
+          action={{ label: t('customRules.newName'), onClick: create, icon: Plus }}
+        />
       </div>
-    </div>
+    );
+  }
+
+  const set = (field) => (value) => setForm((current) => ({ ...current, [field]: value }));
+  // Kept in the order of the choices, so ticking a box twice is no change.
+  const toggleRequired = (field) => set('required')(REQUIRED_CHOICES.filter((item) => (item === field) !== form.required.includes(item)));
+  const issueText = (issue) => {
+    const { key, fields } = ruleIssue(issue);
+    const [first = '', second = ''] = fields.map((field) => fieldName(t, field));
+    return t(`customRules.results.${key}`, { first, second });
+  };
+  const scopeName = (rule) => (rule.scopeType === 'all' ? t('customRules.scopes.all') : `${t(`customRules.scopes.${rule.scopeType}`)}: ${rule.scopeValue}`);
+  const found = (list) => t('customRules.found', { count: list.length, total: formatInteger(list.length, localization) });
+  const issuesOf = (rule) => (issues || []).filter((issue) => issue.schemaId === rule?.id);
+
+  return (
+    <MasterDetailList
+      title={t('nav.customValidation')}
+      items={activeId === 'new' ? [{ ...form, id: 'new' }, ...rules] : rules}
+      activeId={activeId}
+      onPick={(id) => { if (id !== 'new') open(rules.find((rule) => rule.id === id)); }}
+      openRequest={activeId === 'new' ? 'new' : null}
+      searchText={(rule) => rule.name}
+      placeholder={t('customRules.search')}
+      primaryAction={{ label: t('customRules.newName'), icon: Plus, onClick: create }}
+      menuItems={[{ key: 'run', label: t('customRules.checkAll'), icon: Play, onSelect: check }]}
+      renderRow={(rule) => (
+        <ListRowText
+          title={rule.name}
+          meta={rule.enabled === false ? t('customRules.off') : [scopeName(rule), issues ? found(issuesOf(rule)) : null]}
+        />
+      )}
+      detail={form ? (
+        <RecordPane
+          title={active?.name || t('customRules.newName')}
+          meta={active ? null : t('lineages.notSaved')}
+          status={status}
+          dirty={dirty}
+          onSave={save}
+          onDelete={active ? remove : null}
+          menuItems={[{ label: t('customRules.checkAll'), icon: Play, onClick: check, disabled: !active }]}
+        >
+          <PaneCard>
+            <PaneGrid>
+              <PaneField label={t('reports.terms.name')}>
+                <Input dir="auto" value={form.name} onChange={(event) => set('name')(event.target.value)} />
+              </PaneField>
+              <PaneField label={t('customRules.severity')}>
+                <Select className="w-full" ariaLabel={t('customRules.severity')} value={form.severity} onChange={set('severity')} options={SEVERITIES.map((id) => ({ value: id, label: t(`customRules.severities.${id}`) }))} />
+              </PaneField>
+              <PaneField label={t('customRules.appliesTo')}>
+                <Select
+                  className="w-full"
+                  ariaLabel={t('customRules.appliesTo')}
+                  value={form.scopeType}
+                  onChange={(value) => setForm((current) => ({ ...current, scopeType: value, scopeValue: '' }))}
+                  options={SCOPES.map((id) => ({ value: id, label: t(`customRules.scopes.${id}`) }))}
+                />
+              </PaneField>
+              {form.scopeType === 'group' ? (
+                <PaneField label={t('customRules.group')}>
+                  <Select className="w-full" ariaLabel={t('customRules.group')} value={form.scopeValue} onChange={set('scopeValue')} options={groupOptions(groups, form.scopeValue, t('customRules.chooseGroup'))} />
+                </PaneField>
+              ) : null}
+              {form.scopeType === 'field' ? (
+                <PaneField label={t('customRules.condition')} hint={t('customRules.conditionHint')}>
+                  <Input dir="ltr" value={form.scopeValue} onChange={(event) => set('scopeValue')(event.target.value)} />
+                </PaneField>
+              ) : null}
+            </PaneGrid>
+            <Switch className="border-0 bg-transparent px-0 hover:bg-transparent" label={t('customRules.on')} checked={form.enabled} onChange={set('enabled')} />
+          </PaneCard>
+
+          <PaneCard title={t('customRules.mustHave')}>
+            <div className="grid grid-cols-1 sm:grid-cols-2">
+              {REQUIRED_CHOICES.map((field) => (
+                <label key={field} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
+                  <input type="checkbox" checked={form.required.includes(field)} onChange={() => toggleRequired(field)} />
+                  {fieldName(t, field)}
+                </label>
+              ))}
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
+                <input type="checkbox" checked={form.deathAfterBirth} onChange={(event) => set('deathAfterBirth')(event.target.checked)} />
+                {t('customRules.deathAfterBirth')}
+              </label>
+            </div>
+          </PaneCard>
+
+          {issues && active ? (
+            <PaneCard title={found(issuesOf(active))}>
+              <PaneRows
+                items={issuesOf(active)}
+                empty={t('customRules.nothingFound')}
+                renderItem={(issue) => (
+                  <PaneRow
+                    key={`${issue.recordName}-${issue.rule}`}
+                    to={`/person/${issue.recordName}`}
+                    title={localizeNoName(personSummary(personById.get(issue.recordName))?.fullName || '')}
+                    meta={issueText(issue)}
+                  />
+                )}
+              />
+            </PaneCard>
+          ) : null}
+
+          <Disclosure title={t('customRules.advanced')}>
+            <div className="flex flex-col gap-4">
+              <p className="max-w-prose text-sm text-muted-foreground">{t('customRules.advancedHint')}</p>
+              <PaneField label={t('customRules.otherRequired')}>
+                <Input dir="ltr" value={form.otherRequired} onChange={(event) => set('otherRequired')(event.target.value)} />
+              </PaneField>
+              <PaneField label={t('customRules.allowedValues')}>
+                <Textarea dir="ltr" rows={6} className="font-mono" value={form.propertiesText} onChange={(event) => set('propertiesText')(event.target.value)} />
+              </PaneField>
+              <PaneField label={t('customRules.conditions')}>
+                <Textarea dir="ltr" rows={6} className="font-mono" value={form.constraintsText} onChange={(event) => set('constraintsText')(event.target.value)} />
+              </PaneField>
+            </div>
+          </Disclosure>
+        </RecordPane>
+      ) : null}
+    />
   );
+}
+
+/** A rule names its group; one that has since been renamed still shows. */
+function groupOptions(groups, current, chooseLabel) {
+  const names = groups.map((group) => readField(group, ['name', 'title'], '')).filter(Boolean);
+  if (current && !names.includes(current)) names.push(current);
+  return [{ value: '', label: chooseLabel }, ...names.map((name) => ({ value: name, label: name }))];
 }

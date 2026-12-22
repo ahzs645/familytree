@@ -7,10 +7,12 @@
 import { useCallback, useState } from 'react';
 import { buildShareUrl } from '../../../lib/chartShareLink.js';
 import { copyTextToClipboard } from '../../../lib/clipboard.js';
+import { useTranslation } from '../../../contexts/LocalizationContext.jsx';
 import { useModal } from '../../../contexts/ModalContext.jsx';
 
 export function useChartSharing({ rootId, chartTitle, currentDocumentId, currentDocumentName, currentDocumentState }) {
   const modal = useModal();
+  const { t } = useTranslation();
   const [qrShare, setQrShare] = useState(null);
 
   const buildChartShareUrl = useCallback(async () => {
@@ -21,88 +23,46 @@ export function useChartSharing({ rootId, chartTitle, currentDocumentId, current
     });
   }, [currentDocumentState, currentDocumentName, currentDocumentId]);
 
-  const onCopyShareLink = useCallback(async () => {
-    if (!rootId) {
-      await modal.alert('Select a root person before creating a share link.');
-      return;
-    }
-    try {
-      const { url, token } = await buildChartShareUrl();
-      const copied = await copyTextToClipboard(url);
-      if (!copied) {
-        // Clipboard unavailable (insecure origin / permission denied) — show
-        // the link so the user can copy it manually.
-        await modal.prompt('Copy the share link:', url, { title: 'Share link' });
-        return;
-      }
-      const size = Math.round(token.length / 1024 * 10) / 10;
-      modal.toast(`Token size: ~${size}KB\nLink length: ${url.length.toLocaleString()} characters`, {
-        title: 'Share link copied',
-        kind: 'success',
-      });
-    } catch (error) {
-      console.error('[ChartsApp] share-link failed', error);
-      await modal.alert(`Share link failed: ${error.message}`, { title: 'Share link failed' });
-    }
-  }, [rootId, buildChartShareUrl, modal]);
+  const title = currentDocumentName || chartTitle || t('chartFile.defaultTitle');
 
-  const onShareChart = useCallback(async () => {
+  /** Build the link and hand it to `use`; says so when there is nobody to draw or it fails. */
+  const withLink = useCallback(async (use) => {
     if (!rootId) {
-      await modal.alert('Select a root person before sharing.');
+      await modal.alert(t('chartFile.shareNeedsPerson'));
       return;
     }
     try {
       const { url } = await buildChartShareUrl();
-      const title = currentDocumentName || chartTitle || 'Family chart';
-      if (navigator.share) {
-        await navigator.share({ title, text: `View ${title}`, url });
-        return;
-      }
-      const copied = await copyTextToClipboard(url);
-      await modal.alert(
-        copied
-          ? `Share dialog not supported on this browser. Link copied:\n\n${url}`
-          : `Share dialog not supported on this browser. Copy the link manually:\n\n${url}`,
-        { title: 'Share' }
-      );
+      await use(url);
     } catch (error) {
       if (error?.name === 'AbortError') return;
-      console.error('[ChartsApp] share failed', error);
-      await modal.alert(`Share failed: ${error.message}`, { title: 'Share failed' });
+      console.error('[ChartsApp] sharing failed', error);
+      await modal.alert(t('chartFile.shareFailed'));
     }
-  }, [rootId, buildChartShareUrl, currentDocumentName, chartTitle, modal]);
+  }, [rootId, buildChartShareUrl, modal, t]);
 
-  const onShareByEmail = useCallback(async () => {
-    if (!rootId) {
-      await modal.alert('Select a root person before sharing.');
-      return;
-    }
-    try {
-      const { url } = await buildChartShareUrl();
-      const title = currentDocumentName || chartTitle || 'Family chart';
-      const subject = encodeURIComponent(title);
-      const body = encodeURIComponent(`${title}\n\n${url}`);
-      window.location.href = `mailto:?subject=${subject}&body=${body}`;
-    } catch (error) {
-      console.error('[ChartsApp] share-email failed', error);
-      await modal.alert(`Email share failed: ${error.message}`, { title: 'Email share failed' });
-    }
-  }, [rootId, buildChartShareUrl, currentDocumentName, chartTitle, modal]);
+  const copyLink = useCallback(async (url) => {
+    if (await copyTextToClipboard(url)) modal.toast(t('chartFile.linkCopied'), { kind: 'success' });
+    // The clipboard is not available everywhere; show the link instead.
+    else await modal.prompt(t('chartFile.linkManual'), url, { title: t('chartFile.copyLink') });
+  }, [modal, t]);
 
-  const onShowShareQr = useCallback(async () => {
-    if (!rootId) {
-      await modal.alert('Select a root person before creating a QR code.');
-      return;
-    }
-    try {
-      const { url } = await buildChartShareUrl();
-      const QRCode = (await import('qrcode')).default;
-      const dataUrl = await QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 2, width: 240 });
-      setQrShare({ url, dataUrl, title: currentDocumentName || chartTitle || 'Family chart' });
-    } catch (error) {
-      await modal.alert(`QR code failed: ${error.message}`, { title: 'QR code failed' });
-    }
-  }, [rootId, buildChartShareUrl, currentDocumentName, chartTitle, modal]);
+  const onCopyShareLink = useCallback(() => withLink(copyLink), [withLink, copyLink]);
+
+  const onShareChart = useCallback(() => withLink(async (url) => {
+    if (navigator.share) await navigator.share({ title, text: t('chartFile.shareText', { title }), url });
+    else await copyLink(url);
+  }), [withLink, copyLink, title, t]);
+
+  const onShareByEmail = useCallback(() => withLink((url) => {
+    window.location.href = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(`${title}\n\n${url}`)}`;
+  }), [withLink, title]);
+
+  const onShowShareQr = useCallback(() => withLink(async (url) => {
+    const QRCode = (await import('qrcode')).default;
+    const dataUrl = await QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 2, width: 240 });
+    setQrShare({ url, dataUrl, title });
+  }), [withLink, title]);
 
   return {
     qrShare,

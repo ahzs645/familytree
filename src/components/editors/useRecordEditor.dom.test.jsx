@@ -93,6 +93,18 @@ describe('useRecordEditor', () => {
     expect(log.records.length).toBeGreaterThan(0);
   });
 
+  it('does not count values that load late as an edit', async () => {
+    await seedLabel('label-a', 'Alpha');
+    const editor = renderEditor();
+    await waitFor(() => expect(editor.current.values.title).toBe('Alpha'));
+    // Any key press ends the grace period in which late values used to be forgiven.
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); });
+    act(() => editor.current.hydrate({ labels: { star: true } }));
+    expect(editor.current.dirty).toBe(false);
+    act(() => editor.current.setValues((current) => ({ ...current, labels: { star: false } })));
+    expect(editor.current.dirty).toBe(true);
+  });
+
   it('refuses to save a locked record', async () => {
     await getAppDataClient().records.save({
       recordName: 'label-a',

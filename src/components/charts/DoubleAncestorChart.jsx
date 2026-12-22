@@ -4,6 +4,8 @@
  * connector links the two probands.
  */
 import React, { useMemo } from 'react';
+import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { ChartEmptyState } from './ChartEmptyState.jsx';
 import { ChartCanvas } from './ChartCanvas.jsx';
 import { PersonNode } from './PersonNode.jsx';
 import { ChartConnection } from './ChartConnection.jsx';
@@ -21,6 +23,7 @@ export function DoubleAncestorChart({
   rightGenerations,
   onPersonClick,
   theme = DEFAULT_THEME,
+  compact = false,
   page,
   overlays,
   onOverlaysChange,
@@ -28,11 +31,27 @@ export function DoubleAncestorChart({
   colorForPerson,
   ...overlayProps
 }) {
+  const { t } = useTranslation();
   const leftCount = Number.isFinite(leftGenerations) ? leftGenerations : generations;
   const rightCount = Number.isFinite(rightGenerations) ? rightGenerations : generations;
   const layout = useMemo(() => {
-    const left = layoutAncestors(leftTree, leftCount, theme);
-    const right = layoutAncestors(rightTree, rightCount, theme);
+    const left = layoutAncestors(leftTree, leftCount, theme, { compact });
+    const right = layoutAncestors(rightTree, rightCount, theme, { compact });
+
+    // Compact trees have their own heights; line the couple up.
+    const rootY = (side) => side.nodes[0].y;
+    const drop = Math.max(rootY(left), rootY(right));
+    for (const side of [left, right]) {
+      const dy = drop - rootY(side);
+      if (!dy) continue;
+      side.nodes = side.nodes.map((n) => ({ ...n, y: n.y + dy }));
+      side.links = side.links.map((l) => ({
+        ...l,
+        from: { ...l.from, y: l.from.y + dy },
+        toFather: { ...l.toFather, y: l.toFather.y + dy },
+        toMother: { ...l.toMother, y: l.toMother.y + dy },
+      }));
+    }
 
     // Both layouts grow left→right. Mirror the LEFT one so it grows right→left.
     const leftMirrored = {
@@ -66,10 +85,10 @@ export function DoubleAncestorChart({
         : null;
 
     return { left: leftMirrored, right: rightShifted, marriage };
-  }, [leftTree, rightTree, leftCount, rightCount, theme]);
+  }, [leftTree, rightTree, leftCount, rightCount, theme, compact]);
 
   if (!leftTree || !rightTree) {
-    return <div className="p-6" style={{ color: theme.textMuted }}>Pick two persons (a couple) to chart.</div>;
+    return <ChartEmptyState theme={theme}>{t('chartText.pickSecond')}</ChartEmptyState>;
   }
 
   return (

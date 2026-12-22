@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EVENT_COLORS,
+  MAP_ACCENT,
   buildChronologicalConnections,
   colorForVisualEvent,
   connectionColorHex,
@@ -93,12 +95,12 @@ describe('visual view options', () => {
   });
 
   it('colors event and time modes deterministically', () => {
-    expect(colorForVisualEvent({ conclusionType: 'Birth' }, { colorBy: 'event' })).toBe('#2563eb');
+    expect(colorForVisualEvent({ conclusionType: 'Birth' }, { colorBy: 'event' })).toBe(EVENT_COLORS.birth);
     // Time mode interpolates the selected Event Date Colors gradient
     // (default Blue to Red): range endpoints land on the pure gradient ends.
     expect(colorForVisualEvent({ year: 1900 }, { colorBy: 'time' }, [1900, 2000])).toBe('#2563eb');
     expect(colorForVisualEvent({ year: 2000 }, { colorBy: 'time' }, [1900, 2000])).toBe('#dc2626');
     expect(colorForVisualEvent({ year: 2000 }, { colorBy: 'time', dateColorsMode: 'turquoise-red' }, [1900, 2000])).toBe('#dc2626');
-    expect(colorForVisualEvent({}, { colorBy: 'uniform' })).toBe('#2563eb');
+    expect(colorForVisualEvent({}, { colorBy: 'uniform' })).toBe(MAP_ACCENT);
   });
 });

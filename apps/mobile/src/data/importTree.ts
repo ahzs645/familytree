@@ -11,7 +11,7 @@ import { analyzeGedcomText, buildGedcomDataset, canImportGedcomAnalysis } from '
 import { parseSource } from '@core/import/parseSource.js';
 import { extractMFTPKGDataset } from '@core/mftpkgExtractor.js';
 import { DATASET_SCHEMA_VERSION } from '@core/datasetSchemaVersion.js';
-import { openPackageDatabase } from './platform';
+import { openPackageDatabase } from '../platform/database';
 import type { PackageReader } from './driver';
 import type { TreeDataset } from './records';
 

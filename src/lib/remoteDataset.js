@@ -13,6 +13,7 @@
  * over it; failures reached the user as nothing at all.
  */
 import { getAppDataClient } from './data/index.js';
+import { isLockedFile } from './lockedFile.js';
 import { getShareTokenFromHash } from './shareRoute.js';
 
 const LOADED_URL_KEY = 'cloudtreeweb-loaded-url';
@@ -148,6 +149,7 @@ export async function readRemoteDataset(url, importer, { onStage } = {}) {
 
   const contentType = res.headers.get('content-type') || '';
   const sourceName = remoteDatasetName(url) || 'remote-import';
+  // The server's type describes the locked file's contents at best; the bytes decide.
   const isJson = contentType.includes('application/json') || sourceName.endsWith('.json');
 
   const bytes = await readAllWithProgress(res, ({ loaded, total }) => {
@@ -155,7 +157,7 @@ export async function readRemoteDataset(url, importer, { onStage } = {}) {
   });
 
   onStage?.({ stage: 'importing', loaded: bytes.byteLength, total: bytes.byteLength });
-  return isJson
+  return isJson && !isLockedFile(bytes)
     ? importer.importFromJSON(JSON.parse(new TextDecoder().decode(bytes)))
     : importer.importFromBytes(bytes, sourceName);
 }

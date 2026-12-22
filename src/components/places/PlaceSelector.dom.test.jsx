@@ -302,7 +302,7 @@ describe('picking an existing place', () => {
     ]);
     // The gap this feature exists to close is visible in the list itself.
     expect(options[0].textContent).toContain(`33°20'26"N 44°24'02"E`);
-    expect(options[1].textContent).toContain('No coordinates yet');
+    expect(options[1].textContent).toContain('Not on the map yet');
   });
 
   it('loads the selected place\'s position onto the pin', async () => {
@@ -433,10 +433,10 @@ describe('setting the position by hand', () => {
     const { view, map } = await renderSelector({});
     await loadMap(map);
     await emit(map, 'click', { lngLat: { lng: BAGHDAD.longitude, lat: BAGHDAD.latitude } });
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Clear coordinates' })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Remove from the map' })); });
 
     expect(view.getByTestId('place-selector-dms').textContent).toBe('');
-    expect(view.getByText('No coordinates yet')).toBeTruthy();
+    expect(view.getByText('Not on the map yet')).toBeTruthy();
   });
 });
 
@@ -450,7 +450,7 @@ describe('geocoding by name', () => {
     lookupPlaceCandidates.mockResolvedValue(results);
     const { view, map } = await renderSelector({ allowExisting: false, initialName: 'Kut' });
     await loadMap(map);
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Look up coordinates/ })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Find it by name/ })); });
 
     // Two provisional markers, plus the auto-applied pin.
     const positions = pinMarkers().map((marker) => marker.lngLat);
@@ -464,20 +464,20 @@ describe('geocoding by name', () => {
   it('names the service behind each candidate', async () => {
     lookupPlaceCandidates.mockResolvedValue(results);
     const { view } = await renderSelector({ allowExisting: false, initialName: 'Kut' });
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Look up coordinates/ })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Find it by name/ })); });
 
     // The row for the online guess, and the row for the installed-package hit.
     // (The highlighted candidate also names its provider in the detail panel,
     // hence getAllByText for the first one.)
-    expect(view.getAllByText('OpenStreetMap · online').length).toBeGreaterThan(0);
-    expect(view.getByText('Installed package · in-cities')).toBeTruthy();
+    expect(view.getAllByText('OpenStreetMap').length).toBeGreaterThan(0);
+    expect(view.getByText('Downloaded place list, in-cities')).toBeTruthy();
   });
 
   it('moves the pin to the candidate the user picks', async () => {
     lookupPlaceCandidates.mockResolvedValue(results);
     const { view, map } = await renderSelector({ allowExisting: false, initialName: 'Kut' });
     await loadMap(map);
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Look up coordinates/ })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Find it by name/ })); });
     await act(async () => { fireEvent.click(view.getAllByRole('radio')[1]); });
 
     expect(view.getByTestId('place-selector-dms').textContent).toBe(`27°42'00"N 78°30'00"E`);
@@ -487,7 +487,7 @@ describe('geocoding by name', () => {
     lookupPlaceCandidates.mockResolvedValue(results);
     const { view, map } = await renderSelector({ allowExisting: false, initialName: 'Kut' });
     await loadMap(map);
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Look up coordinates/ })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Find it by name/ })); });
 
     // Preview markers are added before the committed pin, so the first live
     // marker at a position is the suggestion and the last is the pin.
@@ -519,7 +519,7 @@ describe('geocoding by name', () => {
     lookupPlaceCandidates.mockResolvedValue(results);
     const { view, map } = await renderSelector({ allowExisting: false, initialName: 'Kut' });
     await loadMap(map);
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Look up coordinates/ })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Find it by name/ })); });
 
     const preview = markerInstances.find((marker) => !marker.removed && marker.lngLat?.[0] === 78.5);
     await act(async () => { fireEvent.click(preview.element); });
@@ -532,7 +532,7 @@ describe('geocoding by name', () => {
     lookupPlaceCandidates.mockResolvedValue(results);
     const { view, map } = await renderSelector({ allowExisting: false, initialName: 'Kut' });
     await breakBasemap(map);
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Look up coordinates/ })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Find it by name/ })); });
 
     expect(view.getByText(BASEMAP_FAILURE)).toBeTruthy();
     const positions = pinMarkers().map((marker) => marker.lngLat);
@@ -544,7 +544,7 @@ describe('geocoding by name', () => {
     const { view, map } = await renderSelector({ allowExisting: false, initialName: 'Kut' });
     await loadMap(map);
     await emit(map, 'click', { lngLat: { lng: 10, lat: 20 } });
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Look up coordinates/ })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Find it by name/ })); });
 
     // Suggestions are on the map, but the committed position is still theirs.
     expect(view.getByTestId('place-selector-dms').textContent).toBe(`20°00'00"N 10°00'00"E`);
@@ -555,7 +555,7 @@ describe('geocoding by name', () => {
     const { view, map } = await renderSelector({ allowExisting: false, initialName: 'Kut' });
     await loadMap(map);
     await emit(map, 'click', { lngLat: { lng: 10, lat: 20 } });
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Look up coordinates/ })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Find it by name/ })); });
 
     expect(view.getByRole('alert').textContent).toMatch(/failed/i);
     expect(view.getByTestId('place-selector-dms').textContent).toBe(`20°00'00"N 10°00'00"E`);
@@ -565,7 +565,7 @@ describe('geocoding by name', () => {
     lookupPlaceCandidates.mockResolvedValue(results);
     const { view, map } = await renderSelector({ allowExisting: false, initialName: 'Kut', persist: true, onSubmit: () => {} });
     await loadMap(map);
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Look up coordinates/ })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: /Find it by name/ })); });
     await act(async () => { fireEvent.click(view.getAllByRole('radio')[1]); });
 
     expect(created).toEqual([]);

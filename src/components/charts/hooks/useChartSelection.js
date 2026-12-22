@@ -9,13 +9,21 @@
  * params; the URL-sync effect itself stays in ChartsApp.
  */
 import { useState } from 'react';
+import { chartTypeInfo } from '../chartCatalog.js';
+
+/**
+ * `compact` leaves out the empty places of ancestors nobody recorded. Charts
+ * saved before it existed do not have it and keep every place; `direction` is
+ * only set on a saved chart (see mirrorsChart).
+ */
+export const DEFAULT_ANCESTOR_CONFIG = Object.freeze({ showRootSiblings: false, showAncestorSiblings: false, siblingScale: 0.5, compact: true });
 
 export function useChartSelection(searchParams, sharedRootId) {
   const [rootId, setRootId] = useState(searchParams.get('person') || sharedRootId);
   const [secondId, setSecondId] = useState(searchParams.get('second') || null);
-  const [chartType, setChartType] = useState(searchParams.get('type') || 'ancestor');
+  const [chartType, setChartType] = useState(() => chartTypeInfo(searchParams.get('type')).id);
   const [generations, setGenerations] = useState(Math.min(8, Math.max(2, Number(searchParams.get('gen')) || 5)));
-  const [chartClickAction, setChartClickAction] = useState(searchParams.get('click') || 'reroot');
+  const [chartClickAction, setChartClickAction] = useState(searchParams.get('click') === 'reroot' ? 'reroot' : 'panel');
   const [descendantGenerations, setDescendantGenerations] = useState(5);
   const [hourglassAncestorGens, setHourglassAncestorGens] = useState(4);
   const [hourglassDescendantGens, setHourglassDescendantGens] = useState(3);
@@ -23,10 +31,10 @@ export function useChartSelection(searchParams, sharedRootId) {
   const [doubleAncestorRightGens, setDoubleAncestorRightGens] = useState(4);
   const [fanArcDegrees, setFanArcDegrees] = useState(180);
   const [ancestorBranch, setAncestorBranch] = useState('both');
-  const [ancestorConfig, setAncestorConfig] = useState({ showRootSiblings: false, showAncestorSiblings: false, siblingScale: 0.5 });
+  const [ancestorConfig, setAncestorConfig] = useState(DEFAULT_ANCESTOR_CONFIG);
   const [descendantConfig, setDescendantConfig] = useState({ showPartners: true, indentPartners: false, partnerIndent: 32 });
   const [treeConfig, setTreeConfig] = useState({ subtreeAlignment: 'top' });
-  const [fanConfig, setFanConfig] = useState({ mode: 'ancestor', startAngle: -90, expandSmallSlices: false });
+  const [fanConfig, setFanConfig] = useState({ mode: 'ancestor', startAngle: -180, expandSmallSlices: false });
   const [hourglassConfig, setHourglassConfig] = useState({ partnerAncestorGenerations: 0, alignment: 'center', connectionWidth: 2, connectionCorners: 'rounded' });
   const [genogramConfig, setGenogramConfig] = useState({ eventPosition: 'right', eventBackground: 'none' });
   const [distributionType, setDistributionType] = useState('gender');

@@ -37,8 +37,8 @@ export function useScopedRows(rows, {
       .then((next) => {
         if (!cancelled) setScopes(next);
       })
-      .catch((err) => {
-        if (!cancelled) setError(err?.message || t('smartScopes.loadError'));
+      .catch(() => {
+        if (!cancelled) setError(t('smartScopes.loadError'));
       })
       .finally(() => {
         if (!cancelled) setLoadingScopes(false);
@@ -62,10 +62,10 @@ export function useScopedRows(rows, {
         if (cancelled) return;
         setMatchedIds(new Set((result.records || []).map((record) => String(record.recordName))));
       })
-      .catch((err) => {
+      .catch(() => {
         if (cancelled) return;
         setMatchedIds(null);
-        setError(err?.message || t('smartScopes.applyError'));
+        setError(t('smartScopes.applyError'));
       })
       .finally(() => {
         if (!cancelled) setApplyingScope(false);

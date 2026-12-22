@@ -199,8 +199,8 @@ describe('FreeformPlaceLookupSheet', () => {
     });
     // The structured fields the old sheet owned are the selector's detail block.
     await act(async () => {
-      fireEvent.change(view.getByLabelText(/Country/), { target: { value: 'Iraq' } });
-      fireEvent.change(view.getByLabelText(/ISO code/), { target: { value: 'iq' } });
+      fireEvent.change(view.getByLabelText('Country'), { target: { value: 'Iraq' } });
+      fireEvent.change(view.getByLabelText(/Country code/), { target: { value: 'iq' } });
     });
     // …and the position can now come from the map instead of two typed numbers.
     await act(async () => { map.emit('click', { lngLat: { lng: 43.874578, lat: 34.198442 } }); });
@@ -243,7 +243,7 @@ describe('PlaceLookupCandidateSheet', () => {
       <PlaceLookupCandidateSheet query="Kut" candidates={[candidate]} onApply={onApply} onCancel={() => {}} />,
     );
 
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Apply Candidate' })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Use this place' })); });
 
     expect(onApply).toHaveBeenCalledWith({
       candidate: expect.objectContaining({ candidateId: 'c1', latitude: 32.512363, longitude: 45.818928 }),
@@ -258,7 +258,7 @@ describe('PlaceLookupCandidateSheet', () => {
     );
 
     await act(async () => { livePin().dragTo(45.9, 32.6); });
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Apply Candidate' })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Use this place' })); });
 
     const applied = onApply.mock.calls[0][0].candidate;
     expect(applied.latitude).toBe(32.6);
@@ -275,7 +275,7 @@ describe('PlaceLookupCandidateSheet', () => {
     );
 
     await act(async () => { map.emit('click', { lngLat: { lng: 46.043611, lat: 32.171389 } }); });
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Apply Candidate' })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Use this place' })); });
 
     expect(onApply).toHaveBeenCalledWith({
       candidate: expect.objectContaining({ provider: 'manual', latitude: 32.171389, longitude: 46.043611 }),

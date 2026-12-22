@@ -1,184 +1,126 @@
+/**
+ * People who stand out: very long or short lives, many children, unusual ages
+ * at marriage. Each row says why the person is on the list.
+ */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { ListPageHeader } from '../components/lists/SortableListTable.jsx';
+import { Award } from 'lucide-react';
 import { ConfigurableListTable } from '../components/lists/ConfigurableListTable.jsx';
+import { FilterField, FilterSelect } from '../components/lists/listFilterFields.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
-import { listToolbarButtonClass, listToolbarSelectTriggerClass } from '../components/lists/listToolbarClasses.js';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
-import { loadDistinctivePersonRows } from '../lib/listData.js';
-import { Gender } from '../models/index.js';
-import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { useSortProfile } from '../components/lists/useSortProfile.js';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { decadeDescriptor } from '../lib/listGrouping.js';
+import { loadDistinctivePersonRows } from '../lib/listData.js';
+import { HIGHLIGHT_CRITERIA, defaultHighlightIds, filterByHighlights, withHighlights } from '../lib/personHighlights.js';
+import { localizeNoName } from '../lib/personDisplayName.js';
+import { lifeSpanLabel } from '../models/index.js';
+import { formatEventDate } from '../utils/formatDate.js';
 
-const CRITERIA_DEFS = [
-  // MacFamilyTree's DistinctivePersonsAnalyzer superlatives (CoreDistinctivePersonsAnalyzer.strings).
-  { id: 'manyChildren', test: (row) => row.gender === Gender.Female && row.childrenCount > 4 },
-  { id: 'diedOld', test: (row) => row.birthYear && row.deathYear && row.deathYear - row.birthYear >= 80 },
-  { id: 'diedYoung', test: (row) => row.birthYear && row.deathYear && row.deathYear - row.birthYear < 10 },
-  { id: 'earlyMarriage', test: (row) => row.marriageAge != null && row.marriageAge < 18 },
-  { id: 'lateMarriage', test: (row) => row.marriageAge != null && row.marriageAge > 40 },
-  { id: 'youngParents', test: (row) => (row.fatherAgeAtBirth != null && row.fatherAgeAtBirth < 18) || (row.motherAgeAtBirth != null && row.motherAgeAtBirth < 18) },
-  { id: 'oldParents', test: (row) => (row.fatherAgeAtBirth != null && row.fatherAgeAtBirth > 40) || (row.motherAgeAtBirth != null && row.motherAgeAtBirth > 40) },
-  // Retained data-quality signals.
-  { id: 'marker', test: (row) => !!row.markerField },
-  { id: 'bookmarked', test: (row) => row.bookmarked },
-  { id: 'startPerson', test: (row) => row.startPerson },
-  { id: 'missingBirth', test: (row) => !row.birthDate },
-  { id: 'missingDeath', test: (row) => !row.deathDate },
-  { id: 'missingSurname', test: (row) => !row.lastName },
-  { id: 'hasPhoto', test: (row) => row.hasPhoto },
-];
+const DEFAULT_IDS = defaultHighlightIds();
 
 export default function DistinctivePersons() {
   const { t } = useTranslation();
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState(null);
   const [matchMode, setMatchMode] = useState('any');
-  const [selectedCriteria, setSelectedCriteria] = useState(() => new Set(['marker']));
-  const sortOptions = useMemo(() => [
-    { key: 'signals', label: t('distinctivePersons.signals') },
-    { key: 'fullName', label: t('distinctivePersons.name') },
-    { key: 'birthDate', label: t('distinctivePersons.born') },
-    { key: 'deathDate', label: t('distinctivePersons.died') },
-  ], [t]);
-  const sortProfile = useSortProfile('distinctive-persons', sortOptions, 'signals');
+  const [chosen, setChosen] = useState(DEFAULT_IDS);
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const next = await loadDistinctivePersonRows();
-      if (!cancelled) {
-        setRows(next);
-        if (!next.some((row) => row.markerField)) setSelectedCriteria(new Set(['bookmarked', 'startPerson', 'missingBirth']));
-        setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    loadDistinctivePersonRows().then((next) => { if (!cancelled) setRows(withHighlights(next)); });
+    return () => { cancelled = true; };
   }, []);
 
-  const hasMarker = rows.some((row) => row.markerField);
-  const filteredRows = useMemo(() => {
-    const active = CRITERIA_DEFS.filter((criterion) => selectedCriteria.has(criterion.id));
-    if (active.length === 0) return rows;
-    return rows.filter((row) => {
-      const matches = active.map((criterion) => criterion.test(row));
-      return matchMode === 'all' ? matches.every(Boolean) : matches.some(Boolean);
-    });
-  }, [rows, selectedCriteria, matchMode]);
-  const scoped = useScopedRows(filteredRows, {
-    entityType: 'Person',
-  });
+  const filtered = useMemo(() => filterByHighlights(rows || [], chosen, matchMode), [rows, chosen, matchMode]);
+  const scoped = useScopedRows(filtered, { entityType: 'Person' });
+
+  const reasons = useMemo(() => {
+    const label = (id) => t(`distinctivePersons.criteria.${id}`);
+    // Only what was asked for: everyone lacks something.
+    return (row) => row.highlights.filter((id) => chosen.includes(id) || DEFAULT_IDS.includes(id)).map(label).join(' · ');
+  }, [t, chosen]);
+
+  const sortOptions = useMemo(() => [
+    { key: 'signals', labelText: t('distinctivePersons.reasonCount') },
+    { key: 'fullName', labelText: t('distinctivePersons.name') },
+    { key: 'birthDate', labelText: t('distinctivePersons.born') },
+    { key: 'deathDate', labelText: t('distinctivePersons.died') },
+  ], [t]);
+  const sortProfile = useSortProfile('distinctive-persons', sortOptions, 'fullName');
 
   const columns = useMemo(() => [
     {
       key: 'fullName',
       label: t('distinctivePersons.name'),
-      render: (row) => <Link to={`/person/${row.id}`} className="text-interactive hover:underline">{row.fullName}</Link>,
+      alwaysVisible: true,
+      render: (row) => <Link to={`/person/${row.id}`} className="text-interactive hover:underline"><bdi>{localizeNoName(row.fullName)}</bdi></Link>,
     },
-    { key: 'genderLabel', label: t('distinctivePersons.gender') },
-    {
-      key: 'birthDate',
-      label: t('distinctivePersons.born'),
-      render: (row) => row.birthDate || <span className="text-muted-foreground">{t('distinctivePersons.noDate')}</span>,
-    },
-    {
-      key: 'deathDate',
-      label: t('distinctivePersons.died'),
-      render: (row) => row.deathDate || <span className="text-muted-foreground">{t('distinctivePersons.noDate')}</span>,
-    },
-    {
-      key: 'signals',
-      label: t('distinctivePersons.signals'),
-      sortValue: (row) => row.tags.length,
-      searchValue: (row) => row.tags.join(' '),
-      render: (row) => (
-        <div className="flex flex-wrap gap-1.5">
-          {row.tags.length ? row.tags.map((tag) => (
-            <span key={tag} className="rounded bg-secondary px-2 py-0.5 text-2xs text-muted-foreground">{tag}</span>
-          )) : <span className="text-muted-foreground">{t('distinctivePersons.noSignals')}</span>}
-        </div>
-      ),
-    },
-    {
-      key: 'action',
-      label: t('distinctivePersons.action'),
-      sortable: false,
-      export: false,
-      render: (row) => <Link to={`/person/${row.id}`} className="text-xs text-interactive hover:underline">{t('distinctivePersons.openPerson')}</Link>,
-    },
-  ], [t]);
+    { key: 'signals', label: t('distinctivePersons.why'), sortValue: (row) => -row.highlights.length, searchValue: reasons, exportValue: reasons, render: reasons },
+    { key: 'birthDate', label: t('distinctivePersons.born'), render: (row) => (row.birthDate ? formatEventDate(row.birthDate) : '') },
+    { key: 'deathDate', label: t('distinctivePersons.died'), render: (row) => (row.deathDate ? formatEventDate(row.deathDate) : '') },
+    { key: 'genderLabel', label: t('distinctivePersons.gender'), defaultVisible: false },
+  ], [t, reasons]);
   const groupOptions = useMemo(() => [
     { key: 'none', label: t('lists.groups.none') },
     { key: 'gender', label: t('distinctivePersons.gender'), getGroup: (row) => row.genderLabel },
-    { key: 'birthDecade', label: t('lists.groups.birthDecade'), getGroup: (row) => {
-      const decade = decadeDescriptor(row.birthYear);
-      return decade ? { key: decade.key, label: t('lists.groups.decade', { year: decade.year }) } : t('lists.groups.unknownBirth');
-    } },
+    {
+      key: 'birthDecade',
+      label: t('lists.groups.birthDecade'),
+      getGroup: (row) => {
+        const decade = decadeDescriptor(row.birthYear);
+        return decade ? { key: decade.key, label: t('lists.groups.decade', { year: decade.year }) } : t('lists.groups.unknownBirth');
+      },
+    },
   ], [t]);
 
-  const toggleCriterion = (id) => {
-    setSelectedCriteria((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  if (!rows) return <div className="p-10 text-muted-foreground">{t('common.loading')}</div>;
 
-  if (loading) return <div className="p-10 text-muted-foreground">{t('distinctivePersons.loading')}</div>;
-
-  const filters = (
-    <div className="ms-auto flex flex-wrap items-center gap-2">
-      <ScopeFilterSelect
-        value={scoped.scopeId}
-        onChange={scoped.setScopeId}
-        scopes={scoped.scopes}
-        loading={scoped.loading}
-        error={scoped.error}
-        label={t('distinctivePersons.personScope')}
-      />
-      <select
-        value={matchMode}
-        onChange={(event) => setMatchMode(event.target.value)}
-        aria-label={t('distinctivePersons.matchMode', { defaultValue: 'Match mode' })}
-        className={listToolbarSelectTriggerClass}
-      >
-        <option value="any">{t('distinctivePersons.matchAny')}</option>
-        <option value="all">{t('distinctivePersons.matchAll')}</option>
-      </select>
-      {CRITERIA_DEFS.map((criterion) => (
-        <label key={criterion.id} className={`${listToolbarButtonClass} text-muted-foreground`}>
-          <input type="checkbox" checked={selectedCriteria.has(criterion.id)} onChange={() => toggleCriterion(criterion.id)} />
-          {t(`distinctivePersons.criteria.${criterion.id}`)}
-        </label>
-      ))}
-    </div>
-  );
+  const toggle = (id) => setChosen((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]));
+  const changed = chosen.length !== DEFAULT_IDS.length || chosen.some((id) => !DEFAULT_IDS.includes(id)) || matchMode !== 'any';
+  const reset = () => { setChosen(DEFAULT_IDS); setMatchMode('any'); scoped.setScopeId(''); };
+  // A marker column only exists in some imported trees.
+  const offered = HIGHLIGHT_CRITERIA.filter((criterion) => criterion.id !== 'marker' || rows.some((row) => row.markerField));
 
   return (
-    <div className="flex flex-col h-full">
-      <ListPageHeader
-        title={t('distinctivePersons.title')}
-        subtitle={hasMarker ? t('distinctivePersons.subtitleWithMarker') : t('distinctivePersons.subtitleNoMarker')}
-        count={scoped.rows.length}
-        total={rows.length}
-      />
-      <ConfigurableListTable
-        listId="distinctive-persons"
-        rows={scoped.rows}
-        columns={columns}
-        initialSortKey="signals"
-        initialSortDirection="desc"
-        sortProfile={sortProfile}
-        groupOptions={groupOptions}
-        searchPlaceholder={t('distinctivePersons.searchPlaceholder')}
-        toolbar={filters}
-        emptyTitle={t('distinctivePersons.emptyTitle')}
-        emptyHint={t('distinctivePersons.emptyHint')}
-      />
-    </div>
+    <ConfigurableListTable
+      listId="distinctive-persons"
+      title={t('nav.distinctivePersons')}
+      total={rows.length}
+      rows={scoped.rows}
+      columns={columns}
+      sortProfile={sortProfile}
+      groupOptions={groupOptions}
+      filters={(
+        <>
+          <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} label={t('distinctivePersons.personScope')} />
+          <FilterField label={t('distinctivePersons.lookFor')}>
+            <div>
+              {offered.map(({ id }) => (
+                <label key={id} className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm hover:bg-accent max-md:min-h-11">
+                  <input type="checkbox" checked={chosen.includes(id)} onChange={() => toggle(id)} />
+                  <span className="min-w-0 flex-1">{t(`distinctivePersons.criteria.${id}`)}</span>
+                </label>
+              ))}
+            </div>
+          </FilterField>
+          <FilterSelect
+            label={t('distinctivePersons.matchMode')}
+            value={matchMode}
+            onChange={setMatchMode}
+            options={[{ value: 'any', label: t('distinctivePersons.matchAny') }, { value: 'all', label: t('distinctivePersons.matchAll') }]}
+          />
+        </>
+      )}
+      filterCount={(changed ? 1 : 0) + (scoped.scopeId ? 1 : 0)}
+      onResetFilters={reset}
+      searchPlaceholder={t('distinctivePersons.searchPlaceholder')}
+      emptyIcon={Award}
+      emptyTitle={t('distinctivePersons.emptyTitle')}
+      emptyHint={t('distinctivePersons.emptyHint')}
+      rowHref={(row) => `/person/${row.id}`}
+      rowTitle={(row) => localizeNoName(row.fullName)}
+      rowSummary={(row) => [lifeSpanLabel(row), reasons(row)].filter(Boolean).join(' · ')}
+    />
   );
 }

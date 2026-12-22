@@ -26,14 +26,13 @@ export function UnsavedReportSheet({ onChoose }) {
       footerClassName="flex flex-wrap items-center justify-end gap-2"
       footer={(
         <>
-          <Button ref={cancelRef} variant="secondary" onClick={() => onChoose('cancel')}>{t('common.cancel')}</Button>
-          <Button variant="destructiveOutline" onClick={() => onChoose('discard')}>{t('reports.dirty.discard')}</Button>
-          <Button variant="primary" onClick={() => onChoose('save')}>{t('reports.dirty.save')}</Button>
+          <Button ref={cancelRef} size="md" onClick={() => onChoose('cancel')}>{t('common.cancel')}</Button>
+          <Button size="md" onClick={() => onChoose('discard')}>{t('reports.dirty.discard')}</Button>
+          <Button size="md" variant="primary" onClick={() => onChoose('save')}>{t('reports.dirty.save')}</Button>
         </>
       )}
-    >
-      <p className="text-sm text-muted-foreground">{t('reports.dirty.hint')}</p>
-    </Sheet>
+      bodyClassName="hidden"
+    />
   );
 }
 

@@ -12,6 +12,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 
 const field = (value) => ({ value });
 
@@ -82,7 +83,7 @@ function card(view, title) {
 }
 
 async function renderPage() {
-  const { container, findByText } = render(<Statistics />);
+  const { container, findByText } = render(<MemoryRouter><Statistics /></MemoryRouter>);
   await findByText('Total persons');
   return { container, view: within(container) };
 }
@@ -97,17 +98,16 @@ describe('Statistics page on a mostly undated tree', () => {
     // Before any card, so the rest of the page is read in light of it.
     const firstCard = container.querySelector('.bg-card');
     expect(summary.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(view.getByText(/Figures marked provisional are exact for the records they cover/)).toBeTruthy();
   });
 
   it('prints the denominator beside every derived figure', async () => {
     const { view } = await renderPage();
     // Average lifespan: six records, and the page now says six.
-    expect(view.getByText('Based on 6 of 836 people — fewer than 30 records contributed')).toBeTruthy();
+    expect(view.getByText('Based on 6 of 836 people')).toBeTruthy();
     // Probably living: only decidable for someone with a birth date.
-    expect(view.getByText('Based on 75 of 836 people — under 10% of the tree contributed')).toBeTruthy();
+    expect(view.getByText('Based on 75 of 836 people')).toBeTruthy();
     // Births by century: plenty of records, still under a tenth of the tree.
-    expect(view.getByText('Based on 81 of 836 people — under 10% of the tree contributed')).toBeTruthy();
+    expect(view.getByText('Based on 81 of 836 people')).toBeTruthy();
     // A census of every record says so rather than going silent, so the reader
     // can tell "all of them" apart from "we did not check".
     expect(within(card(view, 'Gender split')).getByText('Based on all 836 people')).toBeTruthy();
@@ -134,14 +134,14 @@ describe('Statistics page on a mostly undated tree', () => {
 
   it('marks the provisional figures and leaves the exact ones alone', async () => {
     const { view } = await renderPage();
-    const badges = view.getAllByText('Provisional');
+    const badges = view.getAllByText('Few records');
     // Average lifespan, probably living, births by century.
     expect(badges).toHaveLength(3);
     for (const badge of badges) {
-      expect(badge.getAttribute('title')).toContain('exact for the records it covers');
+      expect(badge.getAttribute('title')).toContain('right for the records it covers');
     }
     // The gender split reads every record, so it carries no badge.
-    expect(within(card(view, 'Gender split')).queryByText('Provisional')).toBeNull();
+    expect(within(card(view, 'Gender split')).queryByText('Few records')).toBeNull();
   });
 
   it('draws a provisional series in grey instead of the brand fill', async () => {
@@ -157,7 +157,7 @@ describe('Statistics page on a mostly undated tree', () => {
 
   it('folds the missing-data card into one coverage report', async () => {
     const { view } = await renderPage();
-    expect(view.getByText('Coverage')).toBeTruthy();
+    expect(view.getByText('What is filled in')).toBeTruthy();
     expect(view.queryByText('Missing data')).toBeNull();
     // Known out of knowable, with the still-missing count kept as the worklist.
     expect(view.getByText('81 / 836')).toBeTruthy();

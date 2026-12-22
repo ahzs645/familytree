@@ -6,6 +6,7 @@
 import { getAppDataClient } from './data/index.js';
 import { getStoredDatasetSchemaVersion } from './datasetMigration.js';
 import { generateId } from './ids.js';
+import { saveFile } from './saveFile.js';
 
 export async function exportBackup() {
   const client = getAppDataClient();
@@ -134,13 +135,14 @@ async function namedBackup() {
   return data;
 }
 
-export async function downloadBackup() {
+/** `password` locks the file (lib/lockedFile.js). */
+export async function downloadBackup({ password } = {}) {
   const data = await namedBackup();
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  downloadBlob(blob, `${await exportBaseName()}-backup.json`);
+  await saveFile(blob, `${await exportBaseName()}-backup.json`, { password });
 }
 
-export async function downloadMFTPackage() {
+export async function downloadMFTPackage({ password } = {}) {
   const data = await namedBackup();
   const JSZip = (await import('jszip')).default;
   const zip = new JSZip();
@@ -176,18 +178,7 @@ export async function downloadMFTPackage() {
     compression: 'DEFLATE',
     compressionOptions: { level: 6 },
   });
-  downloadBlob(blob, `${await exportBaseName()}.mftpkg`);
-}
-
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 200);
+  await saveFile(blob, `${await exportBaseName()}.mftpkg`, { password });
 }
 
 function safePackageName(name) {

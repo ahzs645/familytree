@@ -10,7 +10,7 @@ import { destinationName } from '../destinationName.js';
 const NO_EVENT = '';
 
 export default function GeneralPanel() {
-  const { prefs, update, exportPrefs, importPrefs, reset, t } = useSettings();
+  const { prefs, update, alwaysEdit, setAlwaysEdit, exportPrefs, importPrefs, reset, t } = useSettings();
   const fileRef = useRef(null);
   const { applyDefaultEvents, defaultEventType } = prefs.editControllers;
   const eventOptions = localizeTypeOptions(PERSON_EVENT_TYPES).map((type) => ({ value: type.id, label: type.label }));
@@ -55,6 +55,12 @@ export default function GeneralPanel() {
             update('editControllers', 'applyDefaultEvents', value !== NO_EVENT);
           }}
           options={[{ value: NO_EVENT, label: t('settingsPage.none') }, ...eventOptions]}
+        />
+        <SwitchRow
+          label={t('settingsPage.general.alwaysEdit')}
+          hint={t('settingsPage.general.alwaysEditHint')}
+          checked={alwaysEdit}
+          onChange={setAlwaysEdit}
         />
         <SwitchRow
           label={t('settingsPage.general.askBeforeDelete')}

@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Appearance, I18nManager, Platform, useColorScheme } from 'react-native';
+import { useColorScheme } from 'react-native';
 import { getLocales } from 'expo-localization';
 import * as SystemUI from 'expo-system-ui';
 import { applyDocumentLocalization, DEFAULT_LOCALIZATION, detectPreferredLocale } from '@core/i18n.js';
 import { setCatalogLabelPreferences } from '@core/catalogs.js';
 import type { NameStyle } from '@/data/family';
+import { setSystemDirection, setSystemTheme } from '@/platform/system';
 import { readPreference, writePreference } from '@/data/treeLibrary';
 import { createFormatter, type Formatter, type Localization } from '@/i18n/format';
 import type { Language } from '@/i18n/messages';
@@ -72,15 +73,11 @@ export function PreferencesProvider({ initial, children }: { initial: Preference
   }, [preferences.language, preferences.digits, preferences.calendar]);
 
   useEffect(() => {
-    // The interface mirrors at once through styles. This makes system-drawn
-    // parts (text selection menus, native transitions) follow at next launch.
-    if (Platform.OS === 'web') return;
-    I18nManager.allowRTL(true);
-    I18nManager.forceRTL(formatter.rtl);
+    setSystemDirection(formatter.rtl);
   }, [formatter.rtl]);
 
   useEffect(() => {
-    if (Platform.OS !== 'web') Appearance.setColorScheme(preferences.theme === 'system' ? 'unspecified' : preferences.theme);
+    setSystemTheme(preferences.theme);
     SystemUI.setBackgroundColorAsync(colors.bg).catch(() => undefined);
   }, [preferences.theme, colors.bg]);
 

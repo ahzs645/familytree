@@ -17,7 +17,9 @@ import { useCallback, useEffect } from 'react';
 import { normalizeChartDocument } from '../../../lib/chartDocumentSchema.js';
 import { newChartDocumentId } from '../../../lib/chartDocuments.js';
 import { DEFAULT_CHART_CONTENT } from '../ChartContentContext.jsx';
+import { useTranslation } from '../../../contexts/LocalizationContext.jsx';
 import { useModal } from '../../../contexts/ModalContext.jsx';
+import { mirrorsChart } from '../chartCatalog.js';
 
 export function useChartDocumentIO({
   selection,
@@ -31,6 +33,7 @@ export function useChartDocumentIO({
   setActivePerson,
 }) {
   const modal = useModal();
+  const { t, localization } = useTranslation();
   const {
     rootId, setRootId,
     secondId, setSecondId,
@@ -181,7 +184,10 @@ export function useChartDocumentIO({
     setColoringMode(normalized.builderConfig.common?.coloringMode || 'gender');
     setChartContent({ ...DEFAULT_CHART_CONTENT, ...(normalized.builderConfig.common?.chartContent || {}) });
     const common = normalized.builderConfig.common || {};
-    setAncestorConfig(normalized.builderConfig.ancestor);
+    // A layout has nothing placed on it, so it is drawn the way a new chart is.
+    setAncestorConfig(options.asLayout
+      ? { ...normalized.builderConfig.ancestor, compact: true, direction: undefined }
+      : normalized.builderConfig.ancestor);
     setDescendantConfig(normalized.builderConfig.descendant);
     setDescendantGenerations(normalized.builderConfig.descendant.generations);
     setTreeConfig(normalized.builderConfig.tree);
@@ -249,11 +255,10 @@ export function useChartDocumentIO({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setActivePerson, setFromSource]);
 
-  const confirmDiscardIfDirty = useCallback(async (action = 'load') => {
+  const confirmDiscardIfDirty = useCallback(async () => {
     if (!isDirty) return true;
-    const verb = action === 'new' ? 'start a new chart' : action === 'load' ? 'load this chart' : 'continue';
-    return await modal.confirm(`You have unsaved changes. Save changes to chart?\n\nClick Cancel to keep editing, OK to discard changes and ${verb}.`, { title: 'Unsaved changes', okLabel: 'Discard changes' });
-  }, [isDirty, modal]);
+    return modal.confirm(t('chartFile.unsavedMessage'), { title: t('chartFile.unsaved'), okLabel: t('chartFile.discardChanges') });
+  }, [isDirty, modal, t]);
 
   const currentDocumentState = useCallback((name, id = newChartDocumentId()) => normalizeChartDocument({
     id,
@@ -282,7 +287,11 @@ export function useChartDocumentIO({
         bloodlineOnly: relationshipBloodlineOnly,
         selectedPathId: selectedRelationshipPathId,
       },
-      ancestor: { ...ancestorConfig, branch: ancestorBranch },
+      ancestor: {
+        ...ancestorConfig,
+        direction: mirrorsChart(ancestorConfig, localization) ? 'rtl' : 'ltr',
+        branch: ancestorBranch,
+      },
       descendant: { ...descendantConfig, generations: descendantGenerations },
       tree: treeConfig,
       fan: { ...fanConfig, arcDegrees: fanArcDegrees },
@@ -324,7 +333,7 @@ export function useChartDocumentIO({
       jpegQuality: exportJpegQuality,
       fileNameTemplate: exportFileNameTemplate,
     },
-  }), [chartType, rootId, secondId, themeId, generations, descendantGenerations, hourglassAncestorGens, hourglassDescendantGens, doubleAncestorLeftGens, doubleAncestorRightGens, virtualSource, virtualOrientation, virtualHSpacing, virtualVSpacing, chartTitle, chartNote, pageSize, pageOrientation, chartBackground, relationshipBloodlineOnly, selectedRelationshipPathId, overlays, objectStyles, connectionStyles, selectedOverlayId, selectedObject, pageMargins, pagePrintMargins, pageOverlap, pageCutMarks, pagePrintPageNumbers, pageOmitEmptyPages, pageWatermark, exportFormat, exportScale, exportIncludeBackground, exportJpegQuality, exportFileNameTemplate, coloringMode, chartContent, distributionType, distributionRelativeValues, distributionGraphType, distributionFromYear, distributionToYear, sociogramConfig, timelineGrouping, timelineCollapse, timelineMarkerMode, ancestorConfig, ancestorBranch, descendantConfig, treeConfig, fanConfig, fanArcDegrees, hourglassConfig, genogramConfig]);
+  }), [chartType, rootId, secondId, themeId, generations, descendantGenerations, hourglassAncestorGens, hourglassDescendantGens, doubleAncestorLeftGens, doubleAncestorRightGens, virtualSource, virtualOrientation, virtualHSpacing, virtualVSpacing, chartTitle, chartNote, pageSize, pageOrientation, chartBackground, relationshipBloodlineOnly, selectedRelationshipPathId, overlays, objectStyles, connectionStyles, selectedOverlayId, selectedObject, pageMargins, pagePrintMargins, pageOverlap, pageCutMarks, pagePrintPageNumbers, pageOmitEmptyPages, pageWatermark, exportFormat, exportScale, exportIncludeBackground, exportJpegQuality, exportFileNameTemplate, coloringMode, chartContent, distributionType, distributionRelativeValues, distributionGraphType, distributionFromYear, distributionToYear, sociogramConfig, timelineGrouping, timelineCollapse, timelineMarkerMode, ancestorConfig, ancestorBranch, descendantConfig, treeConfig, fanConfig, fanArcDegrees, hourglassConfig, genogramConfig, localization]);
 
   return {
     suppressDirtyOnce,

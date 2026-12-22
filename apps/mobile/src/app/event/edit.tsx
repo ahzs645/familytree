@@ -48,10 +48,13 @@ function Form({ params, model }: { params: Params; model: FamilyModel }) {
     if (await guard(work)) goBack();
   };
 
+  const save = () => finish(() => saveEvent({ ...values, id: event?.id, kind, subjectId }));
+
   return (
     <Screen
       title={t(event ? 'event.edit' : 'event.add')}
-      footer={<Button label={t('save')} busy={busy} disabled={problem || !subjectId} onPress={() => finish(() => saveEvent({ ...values, id: event?.id, kind, subjectId }))} />}
+      footer={<Button label={t('save')} busy={busy} disabled={problem || !subjectId} onPress={save} />}
+      onSubmit={problem || !subjectId || busy ? undefined : save}
     >
       <Section>
         <Row

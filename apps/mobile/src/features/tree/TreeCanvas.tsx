@@ -6,8 +6,8 @@
  * cases: when the view nears the edge of the cards drawn so far, and when the
  * zoom crosses a level of detail. Names stay text, not pixels, at every zoom.
  */
-import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
-import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation, Easing, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withDecay, withTiming, type SharedValue,
@@ -16,9 +16,12 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Avatar, personSpan } from '@/components/person';
 import { Text } from '@/components/Text';
 import type { FamilyModel, Person } from '@/data/family';
+import { dragSurface, keyboardPress } from '@/platform/system';
+import { useWheel } from '@/platform/wheel';
 import { useApp } from '@/state/preferences';
 import { radius } from '@/theme/type';
 import { bandIndex, LINE, type TreeBand, type TreeLayout, type TreeLink, type TreeNode } from './layout';
+import type { TreeSelection, TreeViewProps } from './views';
 
 const MIN_SCALE = 0.05;
 const MAX_SCALE = 1.7;
@@ -34,37 +37,13 @@ const detailFor = (scale: number): Detail => {
   return scale >= 0.52 ? 'full' : scale >= 0.2 ? 'names' : 'blocks';
 };
 
-export interface TreeCanvasHandle {
-  fit(animated?: boolean): void;
-  centre(key: string, scale?: number): void;
-  zoomBy(factor: number): void;
-}
-
-export interface Insets {
-  top: number;
-  bottom: number;
-}
-
-interface Props {
-  ref?: Ref<TreeCanvasHandle>;
-  layout: TreeLayout;
-  model: FamilyModel;
-  selectedKey: string | null;
-  /** Space covered by the controls above and the panel below. */
-  insets: Insets;
-  /** Changes when the tree is about someone or something else and should be framed anew. */
-  frame: string;
-  onSelect(node: TreeNode | null): void;
-  onFocus(node: TreeNode): void;
-  onToggle(node: TreeNode, side: 'up' | 'down'): void;
-}
-
 const clamp = (value: number, low: number, high: number) => {
   'worklet';
   return Math.min(high, Math.max(low, value));
 };
 
-export function TreeCanvas({ ref, layout, model, selectedKey, insets, frame, onSelect, onFocus, onToggle }: Props) {
+export function TreeCanvas({ ref, layout, model, selected, insets, frame, onSelect, onRefocus, onToggle }: TreeViewProps) {
+  const selectedKey = selected ? selected.key ?? layout.nodes.find((node) => node.personId === selected.personId)?.key ?? null : null;
   const { colors } = useApp();
   const still = useReducedMotion();
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -75,6 +54,8 @@ export function TreeCanvas({ ref, layout, model, selectedKey, insets, frame, onS
   const y = useSharedValue(0);
   const scale = useSharedValue(1);
   const start = useSharedValue({ x: 0, y: 0, scale: 1, focalX: 0, focalY: 0 });
+  /** Whether someone has moved the tree since it was framed. */
+  const moved = useSharedValue(false);
   const view = useSharedValue({ width: 0, height: 0 });
   const plane = useSharedValue({ width: layout.width, height: layout.height });
   /** The part of the plane currently drawn, and whether that is all of it. */
@@ -102,31 +83,44 @@ export function TreeCanvas({ ref, layout, model, selectedKey, insets, frame, onS
     moveTo(size.width / 2 - point.x * nextScale, insets.top + usableHeight / 2 - point.y * nextScale, nextScale, animated);
   }, [size.width, usableHeight, insets.top, moveTo]);
 
-  const centre = useCallback((key: string, nextScale?: number) => {
-    const node = layout.nodes.find((entry) => entry.key === key);
+  const centre = useCallback((target?: string, nextScale?: number) => {
+    const node = layout.nodes.find((entry) => (target ? entry.key === target : entry.role === 'root'))
+      ?? layout.nodes.find((entry) => entry.personId === target);
     if (!node) return;
+    moved.set(true);
     centreAt({ x: node.x + layout.card.width / 2, y: node.y + layout.card.height / 2 }, nextScale ?? clamp(scale.get(), 0.75, MAX_SCALE));
-  }, [layout, centreAt, scale]);
+  }, [layout, centreAt, moved, scale]);
 
   const zoomBy = useCallback((factor: number) => {
+    moved.set(true);
     const next = clamp(scale.get() * factor, MIN_SCALE, MAX_SCALE);
     const ratio = next / scale.get();
     const cx = size.width / 2;
     const cy = insets.top + usableHeight / 2;
     moveTo(cx - (cx - x.get()) * ratio, cy - (cy - y.get()) * ratio, next, true);
-  }, [scale, size.width, insets.top, usableHeight, moveTo, x, y]);
+  }, [scale, size.width, insets.top, usableHeight, moveTo, moved, x, y]);
 
   useImperativeHandle(ref, () => ({ fit, centre, zoomBy }), [fit, centre, zoomBy]);
 
   // Frame a new tree: everything if it stays readable, otherwise around the root.
-  const framed = useRef<{ frame: string; layout: TreeLayout } | null>(null);
+  const framed = useRef<{ frame: string; layout: TreeLayout; size: typeof size } | null>(null);
   useEffect(() => {
     if (!size.width) return;
     const previous = framed.current;
-    framed.current = { frame, layout };
+    framed.current = { frame, layout, size };
     plane.set({ width: layout.width, height: layout.height });
-    if (previous?.frame === frame) {
+    const resized = previous && (previous.size.width !== size.width || previous.size.height !== size.height);
+    if (resized && previous.frame === frame && moved.get()) {
+      // Turned or resized while looking at something: keep it in the middle.
+      cancelAnimation(x);
+      cancelAnimation(y);
+      x.set(x.get() + (size.width - previous.size.width) / 2);
+      y.set(y.get() + (size.height - previous.size.height) / 2);
+      return;
+    }
+    if (previous?.frame === frame && !resized) {
       if (previous.layout === layout) return;
+      moved.set(true);
       // A branch opened or closed: hold the root (or the selected card) in place.
       const at = (from: TreeLayout) => {
         const node = from.nodes.find((entry) => entry.key === selectedKey);
@@ -141,6 +135,7 @@ export function TreeCanvas({ ref, layout, model, selectedKey, insets, frame, onS
       y.set(y.get() + (before.y - after.y) * s);
       return;
     }
+    moved.set(false);
     const whole = Math.min(size.width / (layout.width - 88), usableHeight / (layout.height - 88));
     if (whole >= 0.62) fit(false);
     else {
@@ -155,7 +150,7 @@ export function TreeCanvas({ ref, layout, model, selectedKey, insets, frame, onS
       };
       moveTo(along(layout.root.x, layout.width, 0, size.width), along(layout.root.y, layout.height, insets.top, usableHeight), s, false);
     }
-  }, [frame, layout, size.width]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [frame, layout, size]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // -- What to draw --
 
@@ -226,12 +221,12 @@ export function TreeCanvas({ ref, layout, model, selectedKey, insets, frame, onS
     const now = Date.now();
     if (lastTap.current?.key === node.key && now - lastTap.current.at < 350) {
       lastTap.current = null;
-      onFocus(node);
+      onRefocus(node.personId);
       return;
     }
     lastTap.current = { key: node.key, at: now };
     onSelect(node);
-  }, [layout, selectedKey, onToggle, onSelect, onFocus, scale, x, y]);
+  }, [layout, selectedKey, onToggle, onSelect, onRefocus, scale, x, y]);
 
   const gesture = useMemo(() => {
     // Keeps some of the tree in sight however far it is thrown.
@@ -249,6 +244,7 @@ export function TreeCanvas({ ref, layout, model, selectedKey, insets, frame, onS
       .averageTouches(true)
       .minDistance(4)
       .onStart(() => {
+        moved.set(true);
         cancelAnimation(x);
         cancelAnimation(y);
       })
@@ -262,6 +258,7 @@ export function TreeCanvas({ ref, layout, model, selectedKey, insets, frame, onS
       });
     const pinch = Gesture.Pinch()
       .onStart((event) => {
+        moved.set(true);
         cancelAnimation(x);
         cancelAnimation(y);
         cancelAnimation(scale);
@@ -278,35 +275,20 @@ export function TreeCanvas({ ref, layout, model, selectedKey, insets, frame, onS
       if (success) scheduleOnRN(tapped, event.x, event.y);
     });
     return Gesture.Race(tap, Gesture.Simultaneous(pan, pinch));
-  }, [tapped, x, y, scale, start, view, plane]);
+  }, [tapped, x, y, scale, start, view, plane, moved]);
 
-  // Mouse wheel and trackpad, for browsers and desktop windows.
   const surface = useRef<ComponentRef<typeof View>>(null);
-  useEffect(() => {
-    if (Platform.OS !== 'web') return undefined;
-    const element = surface.current as unknown as HTMLElement | null;
-    const wheel = (event: WheelEvent) => {
-      event.preventDefault();
-      cancelAnimation(x);
-      cancelAnimation(y);
-      cancelAnimation(scale);
-      if (event.ctrlKey || event.metaKey) {
-        const box = element!.getBoundingClientRect();
-        const next = clamp(scale.get() * Math.exp(-event.deltaY * 0.006), MIN_SCALE, MAX_SCALE);
-        const ratio = next / scale.get();
-        const px = event.clientX - box.left;
-        const py = event.clientY - box.top;
-        x.set(px - (px - x.get()) * ratio);
-        y.set(py - (py - y.get()) * ratio);
-        scale.set(next);
-      } else {
-        x.set(x.get() - (event.shiftKey ? event.deltaY : event.deltaX));
-        y.set(y.get() - (event.shiftKey ? 0 : event.deltaY));
-      }
-    };
-    element?.addEventListener('wheel', wheel, { passive: false });
-    return () => element?.removeEventListener('wheel', wheel);
-  }, [x, y, scale]);
+  useWheel(surface, (move) => {
+    moved.set(true);
+    cancelAnimation(x);
+    cancelAnimation(y);
+    cancelAnimation(scale);
+    const next = clamp(scale.get() * move.zoom, MIN_SCALE, MAX_SCALE);
+    const ratio = next / scale.get();
+    x.set(move.x - (move.x - x.get()) * ratio - move.dx);
+    y.set(move.y - (move.y - y.get()) * ratio - move.dy);
+    scale.set(next);
+  });
 
   const planeStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: scale.get() }],
@@ -399,7 +381,7 @@ const Link = memo(function Link({ link, color, thick }: { link: TreeLink; color:
 });
 
 const Card = memo(function Card({ node, person, width, height, sideways, detail, selected, onSelect }: {
-  node: TreeNode; person: Person; width: number; height: number; sideways: boolean; detail: Detail; selected: boolean; onSelect: (node: TreeNode) => void;
+  node: TreeNode; person: Person; width: number; height: number; sideways: boolean; detail: Detail; selected: boolean; onSelect: (selection: TreeSelection) => void;
 }) {
   const app = useApp();
   const { colors, rtl, t } = app;
@@ -424,14 +406,7 @@ const Card = memo(function Card({ node, person, width, height, sideways, detail,
       accessibilityLabel={[person.name, span].filter(Boolean).join(t('list.separator'))}
       accessibilityState={{ selected }}
       onAccessibilityTap={() => onSelect(node)}
-      {...(Platform.OS === 'web' ? {
-        tabIndex: 0,
-        onKeyDown: (event: { key: string; preventDefault: () => void }) => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          event.preventDefault();
-          onSelect(node);
-        },
-      } as object : {})}
+      {...keyboardPress(() => onSelect(node))}
       style={[styles.card, sideways || detail === 'names' ? styles.cardRow : styles.cardColumn, box, selected && [styles.selected, { borderColor: root ? colors.bands[3] : colors.accent }]]}
     >
       {detail === 'names' ? (
@@ -494,7 +469,7 @@ function Bands({ layout, x, y, scale, size }: BandProps & { size: { width: numbe
   );
 }
 
-function BandLabels({ layout, x, y, scale, insets }: BandProps & { insets: Insets }) {
+function BandLabels({ layout, x, y, scale, insets }: BandProps & { insets: TreeViewProps['insets'] }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {layout.bands.filter((band) => band.generation !== 0).map((band) => (
@@ -524,7 +499,7 @@ function BandLabel({ band, vertical, x, y, scale, top }: Omit<BandProps, 'layout
 }
 
 const styles = StyleSheet.create({
-  surface: { flex: 1, overflow: 'hidden', direction: 'ltr', ...(Platform.OS === 'web' ? { touchAction: 'none', userSelect: 'none', cursor: 'grab' } as object : {}) },
+  surface: { flex: 1, overflow: 'hidden', direction: 'ltr', ...dragSurface },
   plane: { position: 'absolute', left: 0, top: 0, transformOrigin: 'top left' },
   band: { position: 'absolute' },
   card: { position: 'absolute', borderRadius: radius.md },

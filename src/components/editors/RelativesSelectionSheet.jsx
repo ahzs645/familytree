@@ -7,6 +7,8 @@ import { PersonPicker } from '../charts/PersonPicker.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
 import { Button } from '../ui/Button.jsx';
 import { Input } from '../ui/Input.jsx';
+import { Select } from '../ui/Select.jsx';
+import { PaneField } from './RecordPane.jsx';
 
 export function RelativesSelectionSheet({ open, onClose, onApply, persons: suppliedPersons = null, initialPersonId = '', initialRelationSet = 'ancestors', initialGenerations = 5 }) {
   const { t } = useTranslation();
@@ -54,8 +56,8 @@ export function RelativesSelectionSheet({ open, onClose, onApply, persons: suppl
       const ids = await resolveRelativeSelection(personId, { relationSet, generations, includeRoot: true });
       await onApply?.(ids, { personId, relationSet, generations });
       onClose?.();
-    } catch (caught) {
-      setError(t('relativeSelection.failed', { message: caught?.message || String(caught) }));
+    } catch {
+      setError(t('relativeSelection.error'));
     } finally {
       setBusy(false);
     }
@@ -69,29 +71,24 @@ export function RelativesSelectionSheet({ open, onClose, onApply, persons: suppl
       maxWidth="max-w-xl"
       footer={(
         <>
-          <Button variant="outline" size="sm" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" size="sm" disabled={busy || !personId} onClick={apply}>
+          <Button size="md" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="primary" size="md" disabled={busy || !personId} onClick={apply}>
             {busy ? t('relativeSelection.collecting') : t('relativeSelection.choose')}
           </Button>
         </>
       )}
     >
       <div ref={headingRef} tabIndex={-1} className="sr-only">{t('relativeSelection.title')}</div>
-      <label className="block text-xs font-medium">
-        <span className="mb-1 block">{t('relativeSelection.person')}</span>
+      <PaneField label={t('relativeSelection.person')}>
         <PersonPicker persons={persons} value={personId} onChange={setPersonId} ariaLabel={t('relativeSelection.person')} />
-      </label>
-      <label className="block text-xs font-medium">
-        <span className="mb-1 block">{t('relativeSelection.relationSet')}</span>
-        <select value={relationSet} onChange={(event) => setRelationSet(event.target.value)} className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm">
-          {RELATION_SET_IDS.map((id) => <option key={id} value={id}>{t(`relativeSelection.set.${id}`)}</option>)}
-        </select>
-      </label>
-      <label className="block text-xs font-medium">
-        <span className="mb-1 block">{t('relativeSelection.generations')}</span>
+      </PaneField>
+      <PaneField label={t('relativeSelection.relationSet')}>
+        <Select value={relationSet} onChange={setRelationSet} options={RELATION_SET_IDS.map((id) => ({ value: id, label: t(`relativeSelection.set.${id}`) }))} />
+      </PaneField>
+      <PaneField label={t('relativeSelection.generations')}>
         <Input type="number" min={1} max={15} value={generations} onChange={(event) => setGenerations(Math.max(1, Math.min(15, Number(event.target.value) || 1)))} />
-      </label>
-      {error ? <p role="alert" className="text-xs text-destructive-text">{error}</p> : null}
+      </PaneField>
+      {error ? <p role="alert" className="text-sm text-destructive-text">{error}</p> : null}
     </Sheet>
   );
 }

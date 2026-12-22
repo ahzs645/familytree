@@ -19,11 +19,10 @@ import {
   readBirthYear,
   readDeathYear,
   readEventYear,
-  readEventType,
   readEventPlaceRef,
   readPlaceName,
 } from './recordQueries.js';
-import { readField, readRef, FIELD_ALIASES } from '../schema.js';
+import { readConclusionType, readField, readRef, FIELD_ALIASES } from '../schema.js';
 import { Gender } from '../../models/index.js';
 
 const GROUPING_MODES = new Set([
@@ -142,7 +141,7 @@ export async function buildTimelineData(config = {}) {
     const place = placeRef ? placeIndex.get(placeRef) : null;
     row.events.push({
       id: event.recordName,
-      type: readEventType(event) || 'event',
+      type: readConclusionType(event) || 'event',
       year,
       placeName: readPlaceName(place) || null,
     });
@@ -162,7 +161,7 @@ export async function buildTimelineData(config = {}) {
         if (!row) continue;
         row.events.push({
           id: `${event.recordName}::${ref}`,
-          type: readEventType(event) || 'familyEvent',
+          type: readConclusionType(event) || 'familyEvent',
           year,
           placeName: null,
         });

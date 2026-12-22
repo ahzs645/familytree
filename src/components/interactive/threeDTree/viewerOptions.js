@@ -48,7 +48,7 @@ export function defaultViewerOptions({ compact = false } = {}) {
 
     // General
     personStyle: 'simplified',
-    personImageStyle: 'round',
+    personImageStyle: 'rectangleRaised',
 
     // Generations (drives layout traversal depth)
     ...(compact ? EXTENT.compact : EXTENT.wide),
@@ -60,12 +60,12 @@ export function defaultViewerOptions({ compact = false } = {}) {
     parentsChildrenSpacing: 1.1, // native default (decompiled config)
     partnerSpacing: 1.0,
     branchSpacing: 1.0,
-    // Reciprocal scaling (1/2, 1/3…) starts beyond the generations that open by
-    // default, so nothing is drawn too small to read before anyone asks for more.
-    ancestorScaleStartLevel: 4,
-    descendantScaleStartLevel: 3,
-    siblingMinification: 0,
-    otherSiblingMinification: 0,
+    // People get smaller (1/2, 1/3…) from these generations on. Their names stop
+    // shrinking at a size that can still be read.
+    ancestorScaleStartLevel: 3,
+    descendantScaleStartLevel: 2,
+    siblingMinification: 0.4,
+    otherSiblingMinification: 0.4,
     personWidth: 1.0,
     personSaturation: 1.0,
 
@@ -87,18 +87,21 @@ export function defaultViewerOptions({ compact = false } = {}) {
     highlightLivingPersons: false,
     personColoringMode: 'byGender',
     personCustomColor: DEFAULT_PERSON_CUSTOM_COLOR,
-    desaturatePartnerAncestors: false,
+    desaturatePartnerAncestors: true,
     childSortingMode: 'byBirthAsc',
     fontSize: 1.0,
 
     // Connections
     connectionThickness: 1.0,
-    connectionColorMode: 'calm',
+    connectionColorMode: 'byGenerationLight',
     connectionCustomColor: '#7b5af6',
 
     // Generation Bands
     generationBandStyle: 'pedestalProminent', // native default mode 5 (decompiled config)
+    // The flat view and the 3D stage are coloured apart: the first belongs to the
+    // page, the second is a picture of its own.
     generationBandColorMode: 'calm',
+    stageBandColorMode: 'byGeneration',
     generationBandCustomColor: DEFAULT_GENERATION_BAND_CUSTOM_COLOR,
     generationBandOpacity: 0.62,
     generationBandsFullWidth: true,
@@ -107,10 +110,7 @@ export function defaultViewerOptions({ compact = false } = {}) {
     generationBandsSegmentByPedigree: true,
     keepLabelsVisible: true,
 
-    // Camera — "Top Down, tilted" (orthographic, pitch -49.5°). Flatter than
-    // topDownSlight so the generation depth-stagger reads as nested/overlapping
-    // bands and the figures stand more head-on, matching the Mac view.
-    cameraMode: 'topDownTilted',
+    cameraMode: 'topDownSlight',
 
     // Lighting
     lightingMode: 'normal',
@@ -121,7 +121,7 @@ export function defaultViewerOptions({ compact = false } = {}) {
     shadowAngle: 315,
 
     // Ground
-    bottomPlaneMode: 'grid',
+    bottomPlaneMode: 'smallDots',
     groundColorMode: 'auto',
     groundCustomColor: DEFAULT_GROUND_CUSTOM_COLOR,
 
@@ -179,12 +179,33 @@ const V10_DEFAULTS = {
   keepLabelsVisible: false,
 };
 
+// The same for v11: until then the 3D tree was tinted like the page and seen
+// from lower down.
+const V11_DEFAULTS = {
+  personImageStyle: 'round',
+  ancestorScaleStartLevel: 4,
+  descendantScaleStartLevel: 3,
+  siblingMinification: 0,
+  otherSiblingMinification: 0,
+  desaturatePartnerAncestors: false,
+  connectionColorMode: 'calm',
+  cameraMode: 'topDownTilted',
+  bottomPlaneMode: 'grid',
+};
+
 function migrateAndValidate(stored, fallback) {
   const parsed = { ...stored };
   if ((Number(parsed.version) || 0) < 11) {
     for (const [key, value] of Object.entries(V10_DEFAULTS)) {
       if (parsed[key] === value) parsed[key] = fallback[key];
     }
+  }
+  if ((Number(parsed.version) || 0) < 12) {
+    for (const [key, value] of Object.entries(V11_DEFAULTS)) {
+      if (parsed[key] === value) parsed[key] = fallback[key];
+    }
+    // One setting coloured the bands of both views; a colour somebody chose stays in both.
+    if (parsed.generationBandColorMode !== 'calm') parsed.stageBandColorMode = parsed.generationBandColorMode;
   }
 
   // Migrate legacy camera mode ids.
@@ -254,6 +275,7 @@ function migrateAndValidate(stored, fallback) {
 
     generationBandStyle: resetLook ? fallback.generationBandStyle : pickFrom(GENERATION_BAND_STYLES, parsed.generationBandStyle, fallback.generationBandStyle),
     generationBandColorMode: resetLook ? fallback.generationBandColorMode : pickFrom(GENERATION_BAND_COLOR_MODES, parsed.generationBandColorMode, fallback.generationBandColorMode),
+    stageBandColorMode: pickFrom(GENERATION_BAND_COLOR_MODES, parsed.stageBandColorMode, fallback.stageBandColorMode),
     generationBandCustomColor: pickHex(parsed.generationBandCustomColor, fallback.generationBandCustomColor),
     generationBandOpacity: clampNumber(parsed.generationBandOpacity, 0, 1, fallback.generationBandOpacity),
     generationBandsFullWidth: pickBool(parsed.generationBandsFullWidth, fallback.generationBandsFullWidth),

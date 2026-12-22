@@ -88,7 +88,7 @@
     "openPerson": "Open person",
     "person": "Person",
     "personScope": "People",
-    "searchPlaceholder": "Search anniversaries...",
+    "searchPlaceholder": "Search anniversaries",
     "subtitle": "Birth and death anniversaries with month/day filtering and readable years.",
     "title": "Anniversaries",
     "type": "Type",
@@ -164,7 +164,7 @@
     "/statistics": "Statistics",
     "/stories": "Edit Stories",
     "/subtree": "Subtree",
-    "/todos": "Edit ToDo List",
+    "/todos": "Edit the to-do list",
     "/tree": "Interactive Tree",
     "/views/family-quiz": "Family Quiz",
     "/views/media-gallery": "Media Gallery",
@@ -175,27 +175,27 @@
     "/websites": "Websites"
   },
   "books": {
-    "addElements": "Add Book Elements…",
+    "addElements": "Add a section",
     "assistant": {
-      "chooseType": "Choose the kind of family tree book to create",
-      "create": "Create Book",
+      "chooseType": "What should the book be about?",
+      "create": "Create book",
       "creating": "Creating…",
       "emptyHelp": "An empty book starts with a cover and table of contents. Add and configure sections in the editor.",
       "generationCount": {
-        "one": "{count} generation",
-        "other": "{count} generations"
+        "one": "{formatted} generation",
+        "other": "{formatted} generations"
       },
-      "generationsDown": "Generations down",
-      "generationsUp": "Generations up",
-      "outputLanguage": "Output language",
+      "generationsDown": "How many generations on",
+      "generationsUp": "How many generations back",
+      "outputLanguage": "Language of the book",
       "progress": "New book assistant progress",
       "stepOf": "Step {current} of {total}: {name}",
       "steps": {
-        "type": "Book type",
-        "subject": "Subject",
-        "scope": "Scope",
-        "presentation": "Presentation",
-        "plan": "Plan"
+        "type": "Subject",
+        "subject": "Who",
+        "scope": "How much",
+        "presentation": "Look",
+        "plan": "Contents"
       },
       "subjectHelp": {
         "ancestor": "Choose the person whose ancestors will form the book.",
@@ -204,25 +204,25 @@
         "family": "Choose the family that will form the book.",
         "person": "Choose the person at the center of the book."
       },
-      "title": "Create New Family Tree Book",
+      "title": "New book",
       "typeDescriptions": {
-        "ancestor": "Ahnentafel and narrative chapters for a person's ancestors.",
-        "descendant": "Register and narrative chapters for a person's descendants.",
-        "empty": "A cover and contents page ready for your own sections.",
-        "family": "A family group chapter with person, media, and source sections.",
-        "person": "A biographical book centered on one person and close family."
+        "ancestor": "Parents, grandparents and further back",
+        "descendant": "Children, grandchildren and further on",
+        "empty": "A cover and a table of contents, ready for your own sections",
+        "family": "A couple, their children, pictures and sources",
+        "person": "Their life and close family"
       },
       "types": {
-        "ancestor": "Ancestor Book",
-        "descendant": "Descendant Book",
-        "empty": "Empty Book",
-        "family": "Family Book",
-        "person": "Person Book"
+        "ancestor": "Ancestors",
+        "descendant": "Descendants",
+        "empty": "Start empty",
+        "family": "One family",
+        "person": "One person"
       }
     },
     "bookBundle": "Book bundle",
     "bookSettings": "Book Settings",
-    "bookTheme": "Book Theme",
+    "bookTheme": "Theme",
     "bookTitle": "Book title",
     "bundleBook": "Bundle book",
     "chaptersAndSections": "Chapters and Sections",
@@ -291,16 +291,16 @@
       "sources": "Sources",
       "startPerson": "Start person",
       "subtitle": "Subtitle",
-      "targetFamily": "Target family",
-      "targetMedia": "Target media",
-      "targetPerson": "Target person",
+      "targetFamily": "Family",
+      "targetMedia": "Picture or file",
+      "targetPerson": "Person",
       "title": "Title",
       "titleImage": "Title Page Image",
       "titlePageContents": "Title Page Contents",
       "tocStyle": "Table of contents style"
     },
     "configure": "Configure",
-    "configureSection": "Configure section",
+    "configureSection": "Section settings",
     "defaultTitle": "My Family Book",
     "deleteAction": "Delete…",
     "deleteBook": "Delete Book",
@@ -318,16 +318,17 @@
         "other": "Errors ({count})"
       },
       "exportAnyway": "Export anyway",
-      "fixBeforeExport": "Fix the errors below before exporting.",
+      "fixBeforeExport": "Finish these before you export the book.",
       "jumpToSection": "Jump to section {number}",
       "none": "No issues found.",
-      "title": "Book has errors",
+      "title": "Some sections are not finished",
       "warningCount": {
         "one": "Warning ({count})",
         "other": "Warnings ({count})"
       },
-      "warningHelp": "The book will export, but these items may need your attention.",
-      "warningTitle": "Book has warnings"
+      "warningHelp": "The book can be exported as it is.",
+      "warningTitle": "Worth a look first",
+      "show": "Show"
     },
     "export": "Export",
     "exportAs": "Export as {format}",
@@ -338,12 +339,12 @@
       "rtf": "RTF",
       "text": "Plain Text"
     },
-    "includeWebsite": "Include website",
+    "includeWebsite": "Put a website of the tree in the ZIP too",
     "loadSaved": "Load saved…",
     "loadSavedAria": "Load a saved book",
     "moveDown": "Move section down",
     "moveUp": "Move section up",
-    "newBook": "New Book…",
+    "newBook": "New book",
     "newFromTemplate": "New from template…",
     "newFromTemplateAria": "Start a new book from a template",
     "newSection": "New Section",
@@ -368,30 +369,30 @@
     },
     "sectionNumber": "SECTION {number}",
     "sections": {
-      "ahnentafelReport": "Ahnentafel Report",
-      "ancestorNarrative": "Ancestor Narrative",
+      "ahnentafelReport": "Numbered ancestors (Ahnentafel)",
+      "ancestorNarrative": "Story of the ancestors",
       "bibliography": "Bibliography (long citations)",
       "chapter": "Chapter",
-      "cover": "Cover Page",
-      "customPage": "Text / Custom Page",
-      "descendancyReport": "Descendancy Report",
-      "descendantNarrative": "Descendant Narrative",
-      "familyGroupSheet": "Family Group Sheet",
+      "cover": "Cover",
+      "customPage": "Your own text",
+      "descendancyReport": "List of descendants",
+      "descendantNarrative": "Story of the descendants",
+      "familyGroupSheet": "Family sheet",
       "footnotes": "Footnotes (short citations)",
-      "mediaGallery": "Media Gallery",
-      "mediaPage": "Media Page (single image)",
-      "narrativeReport": "Narrative Report",
-      "personGroup": "Person Group Insert",
-      "personSummary": "Person Summary",
-      "personsList": "Persons List",
-      "placesList": "Places List",
-      "registerReport": "Register Report",
-      "savedChart": "Saved Chart Embed",
-      "savedReport": "Saved Report Embed",
-      "sourceInsert": "Source Insert",
-      "sourcesList": "Sources List",
-      "title": "Title Page",
-      "toc": "Table of Contents"
+      "mediaGallery": "Picture gallery",
+      "mediaPage": "One picture",
+      "narrativeReport": "Life story",
+      "personGroup": "Group of people",
+      "personSummary": "Person summary",
+      "personsList": "List of people",
+      "placesList": "List of places",
+      "registerReport": "Register of descendants",
+      "savedChart": "Saved chart",
+      "savedReport": "Saved report",
+      "sourceInsert": "One source",
+      "sourcesList": "List of sources",
+      "title": "Title page",
+      "toc": "Table of contents"
     },
     "status": {
       "buildingBundle": "Building publish bundle…",
@@ -414,12 +415,12 @@
       "family": "Family book"
     },
     "themes": {
-      "blackAndWhite": "Black and White",
+      "blackAndWhite": "Black and white",
       "forest": "Forest",
-      "largePicture": "Large Picture",
+      "largePicture": "Large picture",
       "magenta": "Magenta",
       "modern": "Modern",
-      "pure": "Pure"
+      "pure": "Plain"
     },
     "titlePresets": {
       "crestTitleSubtitleAuthorDate": "Family Crest · Title · Subtitle · Author · Date",
@@ -439,28 +440,64 @@
       "noGroup": "{section}: no group selected.",
       "noMedia": "{section}: no media selected.",
       "noPerson": "{section}: no person selected.",
-      "noSavedChart": "Saved Chart Embed: no saved chart selected.",
-      "noSavedReport": "Saved Report Embed: no saved report selected.",
+      "noSavedChart": "Saved chart: none chosen yet.",
+      "noSavedReport": "Saved report: none chosen yet.",
       "noSections": "Book has no sections.",
       "noSource": "{section}: no source selected.",
-      "personMissing": "{section}: person {person} no longer exists.",
-      "savedChartMissing": "Saved Chart Embed: saved chart no longer exists.",
-      "savedReportMissing": "Saved Report Embed: saved report no longer exists.",
+      "personMissing": "{section}: the person is no longer in the tree.",
+      "savedChartMissing": "Saved chart: it no longer exists.",
+      "savedReportMissing": "Saved report: it no longer exists.",
       "sourceMissing": "{section}: source missing.",
       "unknownKind": "Unknown section kind: {kind}",
       "verifySections": {
-        "one": "Please verify {count} section",
-        "other": "Please verify {count} sections"
+        "one": "{formatted} section is not finished",
+        "other": "{formatted} sections are not finished"
       },
       "warningCount": {
-        "one": "{count} warning",
-        "other": "{count} warnings"
+        "one": "{formatted} thing to check",
+        "other": "{formatted} things to check"
       }
     },
     "webHtml": "Web HTML",
     "webHtmlExport": "Web HTML export",
     "websiteBundle": "Website/book bundle",
-    "yourBook": "YOUR BOOK"
+    "yourBook": "YOUR BOOK",
+    "closeSetup": "Done",
+    "openBook": "Open a saved book",
+    "pageSetup": "Page setup",
+    "outline": "Outline",
+    "show": "What to show",
+    "saved": "Book saved",
+    "deleteNamed": "Delete {title}",
+    "exportTitle": "Export the book",
+    "exporting": "Preparing the file…",
+    "exportFailed": "The book could not be exported: {message}",
+    "formats": {
+      "pdf": {
+        "label": "PDF or print",
+        "hint": "Opens the print window, where you can also save a PDF"
+      },
+      "html": {
+        "label": "Web page",
+        "hint": "One file that opens in any browser"
+      },
+      "rtf": {
+        "label": "Word processor (RTF)",
+        "hint": "To edit in Word, Pages or LibreOffice"
+      },
+      "text": {
+        "label": "Plain text",
+        "hint": "Words only"
+      },
+      "csv": {
+        "label": "Spreadsheet (CSV)",
+        "hint": "The tables only"
+      },
+      "bundle": {
+        "label": "Everything in one ZIP",
+        "hint": "The book as a web page and as text"
+      }
+    }
   },
   "bookmarks": {
     "count": {
@@ -479,7 +516,7 @@
     "sources": "Sources",
     "title": "Bookmarks",
     "emptyAction": "Browse people",
-    "emptyBody": "Bookmarks are the handful of records you keep coming back to. Turn on the Bookmark switch in any person, family, place or source editor and it lands here, ready to jump straight back to.",
+    "emptyBody": "Bookmark a person, family, place or source and it is listed here.",
     "emptyTitle": "Nothing bookmarked yet"
   },
   "categories": {
@@ -519,8 +556,8 @@
       "statistics": "Statistics",
       "symmetrical": "Symmetrical Tree",
       "timeline": "Timeline",
-      "tree": "Tree (horizontal)",
-      "virtual": "Virtual Tree (configurable)"
+      "tree": "Whole tree",
+      "virtual": "Virtual tree"
     },
     "find": "Find",
     "exportFailed": "The chart could not be exported.",
@@ -536,9 +573,9 @@
         "top": "Top"
       },
       "ancestor": {
-        "showAncestorSiblings": "Show Brothers and Sisters of Ancestors",
-        "showRootSiblings": "Show Brothers and Sisters of the selected person",
-        "siblingScale": "Scaling of Brothers and Sisters (%)"
+        "showAncestorSiblings": "Show ancestors' brothers and sisters",
+        "showRootSiblings": "Show this person's brothers and sisters",
+        "siblingScale": "Size of brothers and sisters (%)"
       },
       "descendant": {
         "indentPartners": "Indent Partners",
@@ -609,10 +646,10 @@
       "text": "Text",
       "textColor": "Text Color",
       "themeDefault": "Theme Default",
-      "title": "Object Inspector",
-      "titleConnection": "OBJECT INSPECTOR — CONNECTION",
-      "titleOverlay": "OBJECT INSPECTOR — {type}",
-      "titlePerson": "OBJECT INSPECTOR — {name}",
+      "title": "Selected item",
+      "titleConnection": "Line between people",
+      "titleOverlay": "{type}",
+      "titlePerson": "{name}",
       "weight": "Weight",
       "width": "Width",
       "x": "X",
@@ -623,10 +660,10 @@
       "y2": "Y2"
     },
     "overlays": {
-      "moveAway": "Move Objects away from Page Breaks",
+      "moveAway": "Move off page breaks",
       "moveAwayHint": "Shift person boxes and overlays that cross a page boundary so they fit on one page where possible.",
-      "readOnlyTitle": "Overlays (read-only)",
-      "title": "Overlays"
+      "readOnlyTitle": "This chart is locked",
+      "title": "Drawings"
     },
     "pageSetup": {
       "backgroundColor": "Background color",
@@ -699,7 +736,63 @@
       "title": "No ancestors recorded"
     },
     "zoomIn": "Zoom in",
-    "zoomOut": "Zoom out"
+    "zoomOut": "Zoom out",
+    "group": {
+      "ancestors": "Ancestors",
+      "descendants": "Descendants",
+      "both": "Ancestors and descendants",
+      "relationships": "Relationships",
+      "time": "Time",
+      "other": "Numbers"
+    },
+    "lastUsed": "Last used",
+    "allCharts": "All charts",
+    "about": {
+      "ancestor": "Parents, grandparents and further back, in columns",
+      "fan": "Ancestors in rings around one person",
+      "circular": "Ancestors in full circles",
+      "double-ancestor": "The ancestors of two people, side by side",
+      "square-tree": "Ancestors packed into a square",
+      "fractal-tree": "Ancestors as branches of a tree",
+      "fractal-h-tree": "Many generations in little space",
+      "descendant": "Children, grandchildren and their partners",
+      "radial-descendant": "Descendants around one person",
+      "hourglass": "Ancestors above, descendants below",
+      "symmetrical": "One person in the middle of their family",
+      "family-chart": "Couples and children, with both families",
+      "tree": "Everyone in the tree on one page",
+      "virtual": "A tree you can turn in space",
+      "relationship": "How two people are related",
+      "genogram": "Descendants with events and facts",
+      "sociogram": "Relatives and associates of one person",
+      "lifespan": "How long descendants lived, on one scale",
+      "timeline": "Lives and events by year",
+      "statistics": "Names, ages, places and more",
+      "distribution": "How often each value occurs"
+    },
+    "changeType": "Change chart",
+    "secondPerson": "Second person",
+    "partner": "Partner",
+    "generationsLabel": "Generations",
+    "generationsValue": "{count} generations",
+    "ancestorGenerations": "Ancestors",
+    "descendantGenerations": "Descendants",
+    "firstPersonGenerations": "First person",
+    "secondPersonGenerations": "Second person",
+    "exportAs": "Save as {format}",
+    "exportSettings": "Export settings",
+    "savedPanel": "Save and share",
+    "pagePanel": "Title and page",
+    "drawPanel": "Draw on the chart",
+    "loading": "Loading the chart",
+    "useThisPerson": "Draw for this person",
+    "styleBox": "Change how this box looks",
+    "born": "Born",
+    "died": "Died",
+    "gender": "Gender",
+    "facts": "Facts",
+    "onlyBookmarked": "Only bookmarked people",
+    "missingParent": "Not recorded"
   },
   "savedCharts": {
     "copy": "Copy",
@@ -723,10 +816,10 @@
       "other": "{count} generations"
     },
     "importStatus": {
-      "archived": "archived layout preserved",
-      "binary": "archived binary layout preserved",
-      "decoded": "decoded Mac layout",
-      "metadataOnly": "metadata only; no Mac layout payload in this file"
+      "archived": "Opens as a new drawing; its original layout is kept",
+      "binary": "Opens as a new drawing; its original layout is kept",
+      "decoded": "Opens with its original layout",
+      "metadataOnly": "Opens as a new drawing"
     },
     "importedBadge": "Saved Chart",
     "importedTitle": "Imported MacFamilyTree Saved Charts",
@@ -742,7 +835,15 @@
     "renamePrompt": "Please enter a new name for the saved chart.",
     "renameTitle": "Rename Saved Chart",
     "savedDate": "saved {date}",
-    "title": "Saved Charts"
+    "title": "Saved Charts",
+    "emptyTitle": "No saved charts yet",
+    "emptyHint": "Open a chart and choose Save to keep it here.",
+    "charts": "Charts",
+    "layouts": "Layouts",
+    "imported": "From MacFamilyTree",
+    "actionsFor": "Actions for {name}",
+    "renameAction": "Rename",
+    "duplicate": "Duplicate"
   },
   "commandPalette": {
     "ariaLabel": "Find a person or page",
@@ -863,7 +964,21 @@
     "builtinHeading": "Built-in types",
     "moveDown": "Move down",
     "moveUp": "Move up",
-    "yourTypesHeading": "Your types"
+    "yourTypesHeading": "Your types",
+    "kind": "Kind of type",
+    "kinds": {
+      "event": "Event types",
+      "fact": "Fact types",
+      "additionalName": "Types of additional name",
+      "todo": "To-do types",
+      "todoStatus": "To-do statuses",
+      "todoPriority": "To-do priorities"
+    },
+    "none": "None yet. Add one and it is offered wherever a type is chosen.",
+    "newName": "New type",
+    "newHint": "Note (optional)",
+    "deleteTitle": "Delete type",
+    "deleteConfirm": "Delete “{name}”? Records that use it keep it."
   },
   "distinctivePersons": {
     "action": "Action",
@@ -886,12 +1001,12 @@
       "youngParents": "Born to a parent under 18"
     },
     "died": "Died",
-    "emptyHint": "No person matches the current criteria. Adjust the rule checkboxes or match mode.",
-    "emptyTitle": "No distinctive persons",
+    "emptyHint": "Birth, death and marriage dates are what this page goes by. Add some, or look for something else in Filters.",
+    "emptyTitle": "Nobody stands out yet",
     "gender": "Gender",
     "loading": "Loading distinctive persons...",
-    "matchAll": "Match all rules",
-    "matchAny": "Match any rule",
+    "matchAll": "All of these",
+    "matchAny": "Any of these",
     "name": "Name",
     "noDate": "No date",
     "noSignals": "No signals",
@@ -902,7 +1017,10 @@
     "subtitleNoMarker": "No distinctive marker field was detected; use manual criteria to define the list.",
     "subtitleWithMarker": "Using imported distinctive markers plus optional rule filters.",
     "title": "Distinctive Persons",
-    "matchMode": "Match mode"
+    "matchMode": "Show people who meet",
+    "reasonCount": "Most reasons first",
+    "why": "Why",
+    "lookFor": "Look for"
   },
   "duplicatesPage": {
     "candidateCount": {
@@ -959,7 +1077,30 @@
       "startBody": "A scan compares the records you pick — by name, dates, places and relatives — and lists the pairs that look like one record entered twice, so you can merge them or mark them as different people. It runs in this browser and takes a few seconds on a family-sized tree.",
       "startTitle": "Find records you entered twice"
     },
-    "entityLabel": "Records to compare"
+    "entityLabel": "Records to compare",
+    "position": "{current} of {total}",
+    "looking": "Looking for records entered twice…",
+    "none": "Nothing here looks like the same record entered twice.",
+    "noneLeft": "You have been through them all. The pairs you marked as different stay hidden.",
+    "showDifferent": {
+      "one": "Show {formatted} pair marked as different",
+      "other": "Show {formatted} pairs marked as different"
+    },
+    "merged": "Merged into one record",
+    "mergeFailed": "These could not be merged: {message}",
+    "mergeAction": "Merge",
+    "different": "Not a duplicate",
+    "previous": "Previous pair",
+    "next": "Next pair",
+    "choose": "Choose what to keep",
+    "same": "The same in both",
+    "leaveEmpty": "Leave empty",
+    "nothing": "Not recorded",
+    "keepsLinks": "Events, relatives, sources and pictures of both are kept.",
+    "parents": "Parents",
+    "partners": "Partners",
+    "children": "Children",
+    "listSeparator": ", "
   },
   "contextActions": {
     "action": {
@@ -995,25 +1136,25 @@
     "family": "Family",
     "jump": "Jump to family",
     "results": "Matching families",
-    "search": "Search by partners' names…",
+    "search": "Search by partners' names",
     "subtitle": "Search families using either partner's name.",
     "title": "Choose Family"
   },
   "relativeSelection": {
     "addSet": "Add Relative Set…",
-    "addSetToGroup": "Add Relative Set to Group…",
+    "addSetToGroup": "Add relatives of someone",
     "addedToGroup": "Added {count} people to the group.",
     "addedToSubtree": "Added {count} people to the subtree selection.",
-    "changeSet": "Change relative set…",
+    "changeSet": "Change who",
     "chartButton": "Relative Set…",
-    "choose": "Choose Relatives",
-    "chooseSet": "Choose relative set…",
+    "choose": "Choose",
+    "chooseSet": "Choose who",
     "collecting": "Collecting…",
     "failed": "Could not collect relatives: {message}",
     "generations": "Generations",
-    "person": "Start person",
+    "person": "Starting from",
     "pickPersonError": "Choose a start person.",
-    "relationSet": "Relative set",
+    "relationSet": "Who to include",
     "set": {
       "ancestors": "Ancestors",
       "ancestorsAndDescendants": "Ancestors and descendants",
@@ -1023,7 +1164,8 @@
       "wholeBranch": "Whole branch"
     },
     "subtitle": "Choose a person and the family branch to include.",
-    "title": "Choose Relatives"
+    "title": "Choose relatives",
+    "error": "The relatives could not be collected."
   },
   "editor": {
     "allChangesSaved": "All changes saved",
@@ -1146,7 +1288,7 @@
       "noParents": "No parents recorded",
       "noParentsHint": "Add parents via the family editor.",
       "noRelatedRecords": "No related records",
-      "noRelatedRecordsHint": "Imported ToDos, stories, and groups linked to this person appear here.",
+      "noRelatedRecordsHint": "Imported to-dos, stories, and groups linked to this person appear here.",
       "noTribalAffiliations": "No tribal affiliations",
       "noTribalAffiliationsHint": "Add clan, tribe, branch, or house membership from the Tribal Affiliations page.",
       "notFound": "Person not found.",
@@ -1178,7 +1320,7 @@
       "relativeLinked": "Relative linked",
       "sourceCitations": "Source Citations",
       "startPerson": "Marked as Start Person",
-      "todosStoriesGroups": "ToDos, Stories & Groups",
+      "todosStoriesGroups": "To-dos, stories and groups",
       "tribalAffiliations": "Tribal Affiliations",
       "unknownPartner": "Unknown partner",
       "vitalStatus": "Vital Status",
@@ -1198,12 +1340,12 @@
       },
       "childrenCount": "Children · {count}",
       "man": "Man",
-      "married": "Married (no further information)",
-      "marriedHint": "Records that the couple married even without a date — exports as 1 MARR Y.",
+      "married": "Married, date unknown",
+      "marriedHint": "Says they married even when the date is unknown.",
       "noChildrenHint": "Use the picker above to add a child.",
       "noEvents": "No family events",
       "notFound": "Family not found.",
-      "openInEvents": "open in Events",
+      "openInEvents": "Open",
       "openPersonEditor": "Open person editor",
       "privateHint": "Hidden from charts and reports when set.",
       "relationToFather": "Relationship to father",
@@ -1218,7 +1360,9 @@
         "mother": "Pick the existing person to set as the mother below.",
         "partner": "Pick the existing person to set as a partner below.",
         "child": "Pick the existing person to add as a child below."
-      }
+      },
+      "moveUp": "Move up",
+      "moveDown": "Move down"
     },
     "unsavedShort": "Not saved",
     "pickRecord": "Pick one from the list to see it here.",
@@ -1226,7 +1370,13 @@
     "unlockBeforeDeleting": "Unlock it before deleting.",
     "deleteNamedConfirm": "Delete “{name}”?",
     "changedOn": "Changed {date}",
-    "createdOn": "Added {date}"
+    "createdOn": "Added {date}",
+    "detailsNotSaved": "Some details could not be saved. Please try again.",
+    "leave": {
+      "title": "Unsaved changes",
+      "message": "Your changes are not saved. Leave without saving?",
+      "confirm": "Leave without saving"
+    }
   },
   "exportPage": {
     "backup": {
@@ -1447,8 +1597,8 @@
         "body": "Opens in every family tree program. Without pictures."
       },
       "gdz": {
-        "title": "GEDCOM with pictures (.gdz)",
-        "body": "For newer programs that read GedZip."
+        "title": "GEDCOM with pictures",
+        "body": "The GEDCOM file and its pictures packed together."
       },
       "mftpkg": {
         "title": "Package for this app (.mftpkg)",
@@ -1480,6 +1630,24 @@
       "open": "Open a link",
       "prompt": "Paste the link you were sent",
       "invalid": "This is not a link to a shared tree. Paste the whole link."
+    },
+    "gedcom": {
+      "version": "GEDCOM version",
+      "v551": "5.5.1 opens in nearly every program.",
+      "v70": "7.0 is the current standard. Older programs cannot open it.",
+      "leavesOut": {
+        "title": "What this file leaves out",
+        "pictures": "Pictures and other attached files",
+        "app": "Labels, groups, to-dos, stories, DNA results and saved charts",
+        "places": "Places that no event uses, and place details other than name and position",
+        "sources": "Source templates and how reliable each citation is",
+        "extras": "Milk kinship is included, but other programs may ignore it. Hijri dates are written as Gregorian dates with the original wording beside them."
+      }
+    },
+    "version": {
+      "label": "GEDCOM version",
+      "v551": "5.5.1, for most programs",
+      "v70": "7.0, for newer programs"
     }
   },
   "factsList": {
@@ -1498,7 +1666,7 @@
     "openPerson": "Open person",
     "person": "Person",
     "personScope": "People",
-    "searchPlaceholder": "Search facts...",
+    "searchPlaceholder": "Search facts",
     "subtitle": "Report-compatible person facts with type and date filtering.",
     "title": "Facts",
     "value": "Value",
@@ -1517,7 +1685,7 @@
     "openFamily": "Open family",
     "partner1": "Partner 1",
     "partner2": "Partner 2",
-    "searchPlaceholder": "Search families...",
+    "searchPlaceholder": "Search families",
     "subtitle": "Dedicated family list matching partner-pair and marriage data.",
     "title": "Families",
     "unknown": "Unknown",
@@ -1853,7 +2021,7 @@
     },
     "canceled": "Nothing was imported.",
     "dropNow": "Drop to import",
-    "formats": "MacFamilyTree (.mftpkg, .mftsql), GEDCOM (.ged), GedZip (.zip, .gdz) or a backup (.json). Files stay in this browser.",
+    "formats": "MacFamilyTree (.mftpkg, .mftsql), GEDCOM (.ged), GedZip (.zip, .gdz), a backup (.json) or a locked file (.locked). Files stay in this browser.",
     "review": {
       "title": "What could not be read",
       "subtitle": {
@@ -2011,7 +2179,10 @@
     "deletePersonTitle": "Delete person",
     "deletePersonMessage": "Delete {name}? They are removed from their families. Their descendants are kept.",
     "deleteFamilyTitle": "Delete family",
-    "deleteFamilyMessage": "Delete this family? The relationship and its events are removed. The parents and children are kept."
+    "deleteFamilyMessage": "Delete this family? The relationship and its events are removed. The parents and children are kept.",
+    "graphicsMissing": "This browser cannot show 3D pictures. The flat tree shows the same people.",
+    "graphicsLost": "The 3D picture was interrupted. It comes back by itself in a moment, or you can use the flat tree.",
+    "openFlatTree": "Open the flat tree"
   },
   "labels": {
     "Important": "Important",
@@ -2029,11 +2200,11 @@
     "detailEmpty": "Select an ordinance to view or edit.",
     "detectedSchemaPrefix": "Detected schema: {schema}",
     "emptyHint": "Schema-like fields exist, but no listable ordinance rows were found.",
-    "emptyTitle": "No LDS ordinance rows",
+    "emptyTitle": "No ordinances yet",
     "gatedSubtitle": "This list is gated until LDS-related fields or record types are present in the imported model.",
     "loading": "Checking LDS ordinance schema...",
     "noDate": "No date",
-    "noPerson": "No person linked",
+    "noPerson": "No person chosen",
     "noSchemaBody": "The current database does not expose fields or record types for LDS ordinances, temples, endowments, confirmations, or sealings. Import a tree that includes those fields, or map the source model fields before using this route.",
     "noSchemaTitle": "No LDS ordinance schema detected",
     "noStatus": "No status",
@@ -2041,7 +2212,7 @@
     "ordinance": "Ordinance",
     "owner": "Owner",
     "person": "Person",
-    "readOnlyNote": "This ordinance is stored on a Person or Family record. Open the linked record to edit it.",
+    "readOnlyNote": "Open the person or family to change this",
     "recordId": "Record ID",
     "recordType": "Record Type",
     "save": "Save",
@@ -2052,7 +2223,26 @@
     "templePlace": "Temple / Place",
     "title": "LDS Ordinances",
     "unlockDelete": "Unlock this record before deleting.",
-    "unlockSave": "Unlock this record before saving."
+    "unlockSave": "Unlock this record before saving.",
+    "add": "Add an ordinance",
+    "emptyBody": "Keep track of baptisms, endowments and sealings of The Church of Jesus Christ of Latter-day Saints.",
+    "types": {
+      "baptism": "Baptism",
+      "confirmation": "Confirmation",
+      "initiatory": "Initiatory",
+      "endowment": "Endowment",
+      "sealingSpouse": "Sealing to spouse",
+      "sealingParents": "Sealing to parents"
+    },
+    "statuses": {
+      "completed": "Completed",
+      "submitted": "Submitted",
+      "reserved": "Reserved",
+      "inProgress": "In progress",
+      "ready": "Ready",
+      "notReady": "Not ready",
+      "cancelled": "Cancelled"
+    }
   },
   "lists": {
     "assignLabel": "Assign label",
@@ -2243,18 +2433,18 @@
     "openFamily": "Open family",
     "partner1": "Partner 1",
     "partner2": "Partner 2",
-    "searchPlaceholder": "Search partners or dates...",
+    "searchPlaceholder": "Search partners or dates",
     "subtitle": "Report-compatible list of family partner pairs and marriage dates.",
     "title": "Marriages",
     "unknown": "Unknown"
   },
   "mediaManager": {
     "actions": {
-      "addMedia": "Add Media…",
-      "addUrl": "Add URL",
+      "addMedia": "Add media",
+      "addUrl": "Add a web link",
       "back": "Back",
       "backToGallery": "Back to gallery",
-      "camera": "Camera",
+      "camera": "Take a photo",
       "cancel": "Cancel",
       "clearSelection": "Clear selection",
       "clearSubject": "Clear subject",
@@ -2265,7 +2455,7 @@
       "editRecords": "Edit records",
       "exportSelected": "Export selected Media…",
       "galleryReport": "Gallery report",
-      "matchFolder": "Match media folder",
+      "matchFolder": "Match files in a folder",
       "more": "Actions…",
       "openMedia": "Open Media…",
       "recordAudio": "Record audio",
@@ -2278,7 +2468,15 @@
       "selectVisible": "Select visible",
       "slideshow": "Slideshow",
       "slideshowCount": "Slideshow ({count})",
-      "useEntryImage": "Use as Entry Image"
+      "useEntryImage": "Use as Entry Image",
+      "viewOnly": "View only",
+      "open": "Open in a new tab",
+      "entryImage": "Use as the main picture of…",
+      "replaceFile": "Replace the file",
+      "rotateRight": "Rotate right",
+      "cropSquare": "Crop to a square",
+      "editPicture": "Edit picture",
+      "exportFiles": "Export files"
     },
     "add": {
       "addButton": {
@@ -2286,64 +2484,80 @@
         "other": "Add {count} files"
       },
       "adding": "Adding…",
-      "chooseContainer": "Choose a record…",
-      "container": "Target record",
-      "containerType": "Record type",
-      "dropMessage": "Drag files here or click to select files…",
+      "chooseContainer": "Choose who or what it belongs to",
+      "container": "Add to",
+      "containerType": "Kind of record",
+      "dropMessage": "Drop files here or press to choose them",
       "fileTypes": "Pictures, PDFs, audio, and video",
       "filesChosen": {
         "one": "{count} file selected",
         "other": "{count} files selected"
       },
       "selected": "Media to add to “{name}”",
-      "subtitle": "Choose the record that will contain the new media, then select files.",
-      "title": "Add Media"
+      "subtitle": "Choose who or what the files belong to, then the files.",
+      "title": "Add media"
     },
     "addUrl": {
-      "prompt": "Media URL:",
-      "title": "Add media URL"
+      "prompt": "Web address",
+      "title": "Add a web link"
     },
     "capture": {
-      "audio": "Audio recording",
+      "audio": "Record audio",
       "audioReady": "Audio recorder is ready.",
-      "camera": "Camera capture",
+      "camera": "Take a photo",
       "photo": "Capture photo",
       "preparing": "Preparing recorder…",
-      "recordingAudio": "Recording from the selected microphone.",
-      "recordingVideo": "Recording video and audio…",
+      "recordingAudio": "Recording…",
+      "recordingVideo": "Recording…",
       "stopSave": "Stop and save",
-      "video": "Video recording"
+      "video": "Record video",
+      "unavailable": "This browser cannot record. Add a file instead.",
+      "cameraDenied": "The camera could not be started. Check that it is connected and that you allowed its use.",
+      "micDenied": "The microphone could not be started. Check that it is connected and that you allowed its use.",
+      "notReady": "The camera is still starting. Try again in a moment.",
+      "saveFailed": "The recording could not be saved.",
+      "photoSaved": "Photo added.",
+      "recordingSaved": "Recording added.",
+      "photoTitle": "Photo",
+      "audioTitle": "Audio recording",
+      "videoTitle": "Video recording"
     },
     "delete": {
       "choice": "Removal choice",
-      "deleteButton": "Delete everywhere",
-      "detach": "Remove from this record only",
-      "detachButton": "Remove relation",
-      "detachHint": "Keeps the media record and its file available everywhere else.",
-      "everywhere": "Delete media record and file everywhere",
-      "everywhereHint": "Removes every relation, the stored file, and the media record. This cannot be undone.",
-      "fromRecord": "Remove from record",
+      "deleteButton": "Delete",
+      "detach": "Remove from one record",
+      "detachButton": "Remove",
+      "detachHint": "The media and its file stay in the tree.",
+      "everywhere": "Delete for good",
+      "everywhereHint": "Deletes the media and its file, and removes it from every record. This cannot be undone.",
+      "fromRecord": "Remove from",
       "summary": "Media records: {mediaCount}. References: {referenceCount}.",
-      "title": "Delete Media…",
-      "working": "Updating…"
+      "title": "Delete media",
+      "working": "Updating…",
+      "linkCount": {
+        "one": "Linked to {count} record.",
+        "other": "Linked to {count} records."
+      }
     },
     "editor": "Editor",
     "empty": {
       "related": "No related media for {name}.",
       "relatedType": "No related media of type “{type}” for {name}.",
-      "relatedEntries": "No related entries.",
+      "relatedEntries": "Not linked to anyone or anything yet.",
       "tree": "There is no media in this family tree. Use Add Media to attach files to records.",
-      "type": "No media of type “{type}” in this tree."
+      "type": "No media of type “{type}” in this tree.",
+      "treeTitle": "No media yet",
+      "treeBody": "Photos, documents, recordings and web links you add to people, families, places and sources show up here."
     },
     "entryImage": {
-      "apply": "Use as Entry Image",
+      "apply": "Use picture",
       "applying": "Applying…",
-      "attachHint": "If the picture is not attached yet, CloudTree will attach it to the chosen record.",
-      "attached": "Attached",
-      "chooseTarget": "Choose a person, family, source, or place…",
-      "subtitle": "Choose the record whose primary/profile image should use this picture.",
-      "target": "Target record",
-      "title": "Use as Entry Image"
+      "attachHint": "If the picture does not belong to that record yet, it is added to it too.",
+      "attached": "Already linked",
+      "chooseTarget": "Choose a record",
+      "subtitle": "Choose the person, family, source or place that should show this picture.",
+      "target": "Main picture of",
+      "title": "Use as the main picture"
     },
     "export": {
       "filename": "selected-media.zip"
@@ -2351,10 +2565,11 @@
     "fields": {
       "caption": "Title",
       "description": "Description",
-      "filename": "Filename",
+      "filename": "File name",
       "preview": "Preview",
       "relatedEntries": "Related Entries",
-      "url": "URL"
+      "url": "Web address",
+      "usedIn": "Used in"
     },
     "filterAria": "Filter media by type",
     "filteredBy": "filtered by {name}",
@@ -2362,20 +2577,20 @@
       "button": "Grouping & Style",
       "decadeLabel": "{year}s",
       "group": "Grouping of Media",
-      "groupDecade": "By decade",
+      "groupDecade": "Decade",
       "groupNone": "No grouping",
-      "groupType": "By media type",
-      "groupYear": "By year",
+      "groupType": "Type",
+      "groupYear": "Year",
       "sizeLarge": "Large",
       "sizeMedium": "Medium",
       "sizeSmall": "Small",
       "sort": "Sort media",
-      "sortDate": "By date",
-      "sortTitle": "By title",
-      "thumbnailSize": "Thumbnail Size",
+      "sortDate": "Date, newest first",
+      "sortTitle": "Title",
+      "thumbnailSize": "Picture size",
       "unknownDate": "Unknown date"
     },
-    "imageEditorTitle": "Edit & Enhance Picture",
+    "imageEditorTitle": "Edit picture",
     "itemCount": {
       "one": "{count} item",
       "other": "{count} items"
@@ -2386,24 +2601,24 @@
     "selectedVisible": "{visible}/{count} selected visible",
     "status": {
       "added": {
-        "one": "Added {count} media record to {name}.",
-        "other": "Added {count} media records to {name}."
+        "one": "Added {count} item to {name}.",
+        "other": "Added {count} items to {name}."
       },
-      "addedUrl": "Added URL media record.",
+      "addedUrl": "Web link added.",
       "adding": "Adding media files…",
       "addingUrl": "Adding URL…",
       "cropped": "Image cropped.",
       "cropping": "Cropping image…",
       "deleted": {
-        "one": "Deleted {count} media record everywhere.",
-        "other": "Deleted {count} media records everywhere."
+        "one": "Deleted {count} item.",
+        "other": "Deleted {count} items."
       },
       "detached": {
-        "one": "Removed {count} media relation.",
-        "other": "Removed {count} media relations."
+        "one": "Removed from the record.",
+        "other": "Removed {count} links."
       },
       "editReadFailed": "Edited image could not be read.",
-      "entryImageSet": "Set the entry image for {name}.",
+      "entryImageSet": "This is now the main picture of {name}.",
       "exported": {
         "one": "Exported {count} file.",
         "other": "Exported {count} files."
@@ -2412,12 +2627,12 @@
       "imageEditFailed": "Image edit failed: {message}",
       "imageUpdated": "Image updated.",
       "matched": {
-        "one": "Matched {count} media file.",
-        "other": "Matched {count} media files."
+        "one": "Found the file of {count} item.",
+        "other": "Found the files of {count} items."
       },
       "matching": "Matching media folder…",
-      "noExportableFiles": "The selected records have no exportable local files or URLs.",
-      "noLocalAsset": "No local media asset is available to open.",
+      "noExportableFiles": "None of the selected items has a file or link to export.",
+      "noLocalAsset": "The file itself is not stored with this tree.",
       "operationFailed": "Media operation failed: {message}",
       "replaced": "Media file replaced.",
       "replacing": "Replacing media file…",
@@ -2425,10 +2640,12 @@
       "rotating": "Rotating image…",
       "saved": "Saved",
       "savingEdit": "Saving edited image…",
-      "unlockDelete": "Unlock the selected media before deleting.",
-      "unlockEdit": "Unlock this media record before editing its image.",
-      "unlockReplace": "Unlock this media record before replacing its file.",
-      "unlockSave": "Unlock this media record before saving."
+      "unlockDelete": "Unlock the selected media first.",
+      "unlockEdit": "Unlock this first to change the picture.",
+      "unlockReplace": "Unlock this first to replace the file.",
+      "unlockSave": "Unlock this first to save changes.",
+      "failed": "That did not work. Please try again.",
+      "pictureFailed": "The picture could not be changed."
     },
     "subtitle": "Browse and edit media records",
     "targets": {
@@ -2439,12 +2656,12 @@
       "record": "Record",
       "source": "Source"
     },
-    "title": "Media Gallery",
+    "title": "Media",
     "types": {
       "MediaAudio": "Audio",
       "MediaPDF": "PDFs",
       "MediaPicture": "Pictures",
-      "MediaURL": "URLs",
+      "MediaURL": "Web links",
       "MediaVideo": "Video",
       "all": "All",
       "unknown": "Media"
@@ -2456,7 +2673,13 @@
       "MediaURL": "Link",
       "MediaAudio": "Audio",
       "MediaVideo": "Video"
-    }
+    },
+    "search": "Search media",
+    "ofSubject": "Media of {name}",
+    "showAll": "Show all media",
+    "previewMissing": "The file itself is not stored with this tree. Replace the file to add it.",
+    "previewMissingReadOnly": "The file itself is not stored with this tree.",
+    "typeFilter": "Type"
   },
   "merge": {
     "apply": "Merge",
@@ -2543,7 +2766,9 @@
     "deleteConfirm": "Delete this event?",
     "deleteTitle": "Delete event",
     "emptyTitle": "No events yet",
-    "emptyHint": "Births, moves, jobs, weddings: anything with a date or a place."
+    "emptyHint": "Births, moves, jobs, weddings: anything with a date or a place.",
+    "noPerson": "No person",
+    "noFamily": "No family"
   },
   "nav": {
     "actions": "Actions",
@@ -2620,7 +2845,7 @@
     "stories": "Stories",
     "subtree": "Part of the tree",
     "templates": "Templates",
-    "todos": "ToDos",
+    "todos": "To-dos",
     "tree": "Tree",
     "treeLayout": "Tree layout",
     "tribalAffiliations": "Tribal affiliations",
@@ -2698,25 +2923,28 @@
   "personAnalysis": {
     "action": "Action",
     "age": "Age",
-    "duplicateRisk": "Duplicate Risk",
-    "emptyHint": "No persons match the current analysis filter.",
-    "emptyTitle": "No analysis rows",
-    "evidence": "Evidence",
+    "duplicateRisk": "Chance of a duplicate",
+    "emptyHint": "No impossible dates, broken links or likely duplicates. Look at everyone to see what is still missing.",
+    "emptyTitle": "Nothing wrong here",
+    "evidence": "Sources",
     "filters": {
-      "all": "All persons",
-      "attention": "Needs attention",
-      "duplicates": "Duplicate risk",
-      "impossible": "Impossible ages",
+      "all": "Everyone",
+      "attention": "Something is wrong",
+      "duplicates": "May be a duplicate",
+      "impossible": "Impossible dates",
       "missing-dates": "Missing dates",
-      "orphaned": "Orphaned links",
-      "parents": "No parents",
-      "unplaced": "Unplaced events",
-      "unsourced": "Unsourced/weak"
+      "orphaned": "Links to a missing person or family",
+      "parents": "No parents recorded",
+      "unplaced": "Events without a place",
+      "unsourced": "Fewer than two sources"
     },
     "loading": "Analyzing persons...",
-    "matrixHint": "First {count} people in the current scoped result.",
+    "matrixHint": {
+      "one": "The first {count} person in the list",
+      "other": "The first {count} people in the list"
+    },
     "matrixLoading": "Building matrix...",
-    "matrixTitle": "Relationship Matrix",
+    "matrixTitle": "How these people are related",
     "missingDates": "Missing Dates",
     "noParents": "No parents",
     "noneShort": "None",
@@ -2732,10 +2960,10 @@
     "riskHigh": "High",
     "riskLow": "Low",
     "riskMedium": "Medium",
-    "searchPlaceholder": "Search person analysis...",
+    "searchPlaceholder": "Search people",
     "sourceLinks": {
-      "one": "{count} source link",
-      "other": "{count} source links"
+      "one": "{count} source",
+      "other": "{count} sources"
     },
     "stateSupported": "Supported",
     "stateUnsourced": "Unsourced",
@@ -2750,7 +2978,38 @@
       "unsourced": "Unsourced/weak"
     },
     "title": "Research Dashboard",
-    "unplaced": "{count} unplaced"
+    "unplaced": "{count} unplaced",
+    "show": "Show",
+    "showAll": "Show everyone",
+    "filterCount": "{name} ({total})",
+    "problems": {
+      "deathBeforeBirth": "Died before being born",
+      "over120": "Lived over 120 years",
+      "beforeBirth": "{event} before birth",
+      "afterDeath": "{event} after death",
+      "brokenLinks": {
+        "one": "{count} link leads nowhere",
+        "other": "{count} links lead nowhere"
+      },
+      "duplicate": "Same name and birth year as someone else",
+      "sameName": "Same name as someone else"
+    },
+    "gaps": {
+      "birth": "No birth date",
+      "death": "No death date",
+      "parents": "No parents",
+      "places": {
+        "one": "{count} event without a place",
+        "other": "{count} events without a place"
+      }
+    },
+    "wrong": "What is wrong",
+    "missing": "What is missing",
+    "notRelated": "Not related",
+    "steps": {
+      "one": "{total} step apart",
+      "other": "{total} steps apart"
+    }
   },
   "personFocus": {
     "editFamilyWith": "Edit family with",
@@ -2865,17 +3124,18 @@
     "severityLow": "low",
     "severityMedium": "medium",
     "subtitle": "Dedicated list route for the same checker output, with sortable columns and editor links.",
-    "title": "Plausibility List"
+    "title": "Plausibility List",
+    "search": "Search issues"
   },
   "presentation": {
-    "background": "Background",
-    "breaks": "Breaks",
+    "background": "Paper",
+    "breaks": "Start sections on a new page",
     "landscape": "Landscape",
     "legal": "Legal",
     "letter": "Letter",
-    "margin": "Margin",
+    "margin": "Margin (px)",
     "orientation": "Orientation",
-    "page": "Page",
+    "page": "Pages",
     "pageSize": "Page size",
     "portrait": "Portrait",
     "sepia": "Sepia",
@@ -2919,7 +3179,7 @@
     "SourceTemplateKey": "Source template keys",
     "SourceTemplateKeyRelation": "Source template key relations",
     "Story": "Stories",
-    "ToDo": "ToDos"
+    "ToDo": "To-dos"
   },
   "related": {
     "associateDate": "Associate relation date",
@@ -3020,7 +3280,7 @@
     "stageRemoval": "Stage removal",
     "transcription": "Transcription / excerpt",
     "viewLineage": "History",
-    "missingRecord": "Record not found",
+    "missingRecord": "No longer in this tree",
     "addNote": "Add note",
     "confidenceUnset": "Confidence not set",
     "evidenceDetails": "Transcription and quality",
@@ -3032,7 +3292,11 @@
       "Negative": "Missing where expected",
       "Indirect": "Implied",
       "Direct": "Stated outright"
-    }
+    },
+    "unlinkNamed": "Remove link to {name}",
+    "noneLinked": "Nothing linked yet.",
+    "linkType": "What to link",
+    "link": "Link…"
   },
   "relations": {
     "Brother": "Brother",
@@ -3051,38 +3315,38 @@
   },
   "reports": {
     "builders": {
-      "ahnentafel": "Ahnentafel Report",
-      "ancestor-narrative": "Ancestor Narrative",
-      "anniversary-list": "Anniversary List",
-      "changes-list": "Changes List",
-      "descendancy": "Descendancy Report",
-      "descendant-narrative": "Descendant Narrative",
-      "dna-report": "DNA Report",
-      "events-list": "Events List",
-      "facts-list": "Facts List",
-      "family-group-sheet": "Family Group Sheet",
-      "gia-pha-lineage": "Gia phả / Family Lineage Report",
-      "kinship-report": "Kinship Report",
-      "kinship-roster": "Kinship Roster",
-      "map-report": "Map Report",
-      "marriage-list": "Marriage List",
-      "media-gallery-report": "Media Gallery Report",
-      "narrative": "Narrative Report",
-      "person-analysis": "Person Analysis",
-      "person-events": "Person Events Report",
-      "person-summary": "Person Summary",
-      "persons-list": "Persons List",
-      "places-list": "Places List",
-      "plausibility-list": "Plausibility List",
-      "register": "Register Report",
-      "source-citation-audit": "Source Citation Audit",
-      "sources-list": "Sources List",
-      "status-report": "Status Report",
-      "story-report": "Story Report",
-      "timeline-report": "Timeline Report",
-      "today-report": "Today Report",
-      "todo-list": "ToDo List",
-      "related-couples": "Marriages Between Relatives"
+      "ahnentafel": "Numbered ancestors (Ahnentafel)",
+      "ancestor-narrative": "Story of the ancestors",
+      "anniversary-list": "Anniversaries",
+      "changes-list": "Changes",
+      "descendancy": "List of descendants",
+      "descendant-narrative": "Story of the descendants",
+      "dna-report": "DNA tests",
+      "events-list": "Events",
+      "facts-list": "Facts",
+      "family-group-sheet": "Family sheet",
+      "gia-pha-lineage": "Family lineage (Gia phả)",
+      "kinship-report": "How two people are related",
+      "kinship-roster": "Everyone related to a person",
+      "map-report": "Places on the map",
+      "marriage-list": "Marriages",
+      "media-gallery-report": "Pictures and files",
+      "narrative": "Life story",
+      "person-analysis": "What people have in common",
+      "person-events": "Events in a life",
+      "person-summary": "Person summary",
+      "persons-list": "People",
+      "places-list": "Places",
+      "plausibility-list": "Things that do not add up",
+      "register": "Register of descendants",
+      "source-citation-audit": "Sources used",
+      "sources-list": "Sources",
+      "status-report": "How complete the tree is",
+      "story-report": "A story",
+      "timeline-report": "Timeline",
+      "today-report": "On this day",
+      "todo-list": "To-do list",
+      "related-couples": "Marriages between relatives"
     },
     "categories": {
       "analysis": "Analysis",
@@ -3106,38 +3370,38 @@
     "generating": "Generating {label}...",
     "generations": "Generations",
     "helpText": {
-      "ahnentafel": "Numbers ancestors using the standard Ahnentafel sequence.",
-      "ancestor-narrative": "Builds a generation-by-generation ancestor narrative from the selected proband.",
-      "anniversary-list": "Lists birth and death anniversaries by month and day.",
-      "changes-list": "Lists recent change-log entries in reverse chronological order.",
-      "descendancy": "Creates a tabular descendant report with parent context.",
-      "descendant-narrative": "Builds a descendant narrative grouped by generation.",
-      "dna-report": "Summarizes DNA tests by person, kind, provider, result data, and raw-file references.",
-      "events-list": "Lists person and family events with owner and place context.",
-      "facts-list": "Lists recorded person facts with values and dates.",
-      "family-group-sheet": "Shows partner families and children for the selected person.",
-      "gia-pha-lineage": "Builds a Vietnamese-oriented lineage register with ancestor and descendant branch codes.",
-      "kinship-report": "Finds the shortest known family path between two selected people.",
-      "kinship-roster": "Lists every known relative of one person with their relationship.",
-      "map-report": "Lists places with latitude, longitude, and GeoName identifiers.",
-      "marriage-list": "Lists families and recorded marriage dates.",
-      "media-gallery-report": "Lists media records and their file or URL references.",
-      "narrative": "Combines family context and descendant narrative for the selected person.",
-      "person-analysis": "Frequency of occupations, education, illnesses, religion, physical traits, labels, and more across the tree.",
-      "person-events": "Lists the selected person's direct events and linked family events with context.",
-      "person-summary": "Summarizes the selected person, parents, families, children, and direct events.",
-      "persons-list": "Lists every public person with gender and life dates.",
-      "places-list": "Lists recorded places with short names and GeoName identifiers.",
-      "plausibility-list": "Runs plausibility checks and lists resulting warnings.",
-      "register": "Creates a register-style descendant report from the selected person.",
-      "source-citation-audit": "Lists source citations, referenced entries, citation text, and private lineage metadata.",
-      "sources-list": "Lists sources with dates and source text excerpts.",
-      "status-report": "Shows high-level database completeness and count metrics.",
-      "story-report": "Prints a selected story with metadata, sections, and related people, families, events, and media.",
-      "timeline-report": "Orders all person and family events by date.",
-      "today-report": "Shows recorded births and deaths that match a given month and day, with how many years ago.",
-      "todo-list": "Lists ToDo records with status, priority, due date, and description.",
-      "related-couples": "Lists couples who share a recorded ancestor, how they are related, and the inbreeding coefficient of their children."
+      "ahnentafel": "Each ancestor with their number, father's side and mother's side",
+      "ancestor-narrative": "In sentences, one generation at a time",
+      "anniversary-list": "Birthdays and days of death, by month",
+      "changes-list": "What was edited in the tree, and when",
+      "descendancy": "A table with each person's parents",
+      "descendant-narrative": "In sentences, one generation at a time",
+      "dna-report": "Every test, who took it and the result",
+      "events-list": "Everything that happened, to whom and where",
+      "facts-list": "Facts recorded about people",
+      "family-group-sheet": "Each partner and the children they had",
+      "gia-pha-lineage": "Vietnamese-style register with branch numbers",
+      "kinship-report": "The path between them and what to call it",
+      "kinship-roster": "All relatives and what they are to them",
+      "map-report": "Places that have coordinates",
+      "marriage-list": "Couples and when they married",
+      "media-gallery-report": "Every picture, recording and document",
+      "narrative": "Family and descendants, in sentences",
+      "person-analysis": "Occupations, education, illnesses, labels and more",
+      "person-events": "Their own events and those of their family",
+      "person-summary": "Parents, partners, children and events on one page",
+      "persons-list": "Everyone, with the dates they were born and died",
+      "places-list": "Every place in the tree",
+      "plausibility-list": "Dates and relationships that look wrong",
+      "register": "The numbered form used in printed genealogies",
+      "source-citation-audit": "Which source supports which entry",
+      "sources-list": "Every source, with its text",
+      "status-report": "How many people have dates, pictures and sources",
+      "story-report": "The text, with the people and pictures in it",
+      "timeline-report": "Everything in the tree, in order of date",
+      "today-report": "Who was born, married or died on a date",
+      "todo-list": "Your notes on what is left to do",
+      "related-couples": "Couples who share an ancestor"
     },
     "load": "Load...",
     "newBook": "New book: Family Reports",
@@ -3145,186 +3409,307 @@
     "noSaved": "No saved reports",
     "options": {
       "appendCitations": {
-        "checkbox": "Append source citations",
+        "checkbox": "Sources",
         "label": "Citations"
       },
       "enabled": "Enabled",
       "includeBurial": {
-        "checkbox": "Narrate burial",
+        "checkbox": "Burial",
         "label": "Burial"
       },
       "includeChristening": {
-        "checkbox": "Narrate christening / baptism",
+        "checkbox": "Christening or baptism",
         "label": "Christening"
       },
       "includeEducation": {
-        "checkbox": "Narrate education",
+        "checkbox": "Education",
         "label": "Education"
       },
       "includeFamilyEvents": {
-        "checkbox": "Include linked family events",
+        "checkbox": "Events of their family",
         "label": "Family events"
       },
       "includeOccupation": {
-        "checkbox": "Narrate occupation",
+        "checkbox": "Occupation",
         "label": "Occupation"
       },
       "includeResidence": {
-        "checkbox": "Narrate residence",
+        "checkbox": "Residence",
         "label": "Residence"
       },
       "includeSiblings": {
-        "checkbox": "Narrate siblings",
+        "checkbox": "Siblings",
         "label": "Siblings"
       },
       "lineType": {
         "checkbox": "",
-        "label": "Relationship lines"
+        "label": "Which ties"
       },
       "maxDepth": {
         "checkbox": "",
-        "label": "Maximum depth"
+        "label": "How far back to look"
       },
       "showCoefficients": {
-        "checkbox": "Show relationship coefficients",
+        "checkbox": "How closely related, as a number",
         "label": "Coefficients"
       },
       "showEvents": {
-        "checkbox": "Show events table",
+        "checkbox": "Events",
         "label": "Events"
       },
       "showFamilies": {
-        "checkbox": "Show families & children",
+        "checkbox": "Partners and children",
         "label": "Families"
       },
       "showLifeSpan": {
-        "checkbox": "Show life span column",
+        "checkbox": "Life dates",
         "label": "Life span column"
       },
       "showParents": {
-        "checkbox": "Show parents",
+        "checkbox": "Parents",
         "label": "Parents"
       },
       "showWorldHistory": {
-        "checkbox": "Show world history events",
+        "checkbox": "World history events",
         "label": "World history"
       },
       "groupByEventType": {
-        "checkbox": "Group by event type",
+        "checkbox": "Group by kind of event",
         "label": "Grouping"
       },
       "includeBirth": {
-        "checkbox": "Include births",
+        "checkbox": "Births",
         "label": "Birth"
       },
       "todayIncludeChristening": {
-        "checkbox": "Include christenings and baptisms",
+        "checkbox": "Christenings and baptisms",
         "label": "Christening"
       },
       "includeDeath": {
-        "checkbox": "Include deaths",
+        "checkbox": "Deaths",
         "label": "Death"
       },
       "todayIncludeBurial": {
-        "checkbox": "Include burials",
+        "checkbox": "Burials",
         "label": "Burial"
       },
       "includeMarriage": {
-        "checkbox": "Include marriages",
+        "checkbox": "Marriages",
         "label": "Marriage"
       },
       "includeEngagement": {
-        "checkbox": "Include engagements",
+        "checkbox": "Engagements",
         "label": "Engagement"
       },
       "includeDivorce": {
-        "checkbox": "Include divorces and separations",
+        "checkbox": "Divorces and separations",
         "label": "Divorce"
       },
       "includeOtherEvents": {
-        "checkbox": "Include other person and family events",
+        "checkbox": "Other events",
         "label": "Other events"
       },
       "includePersons": {
-        "checkbox": "Include persons",
+        "checkbox": "People",
         "label": "Persons"
       },
       "includeFamilies": {
-        "checkbox": "Include families",
+        "checkbox": "Families",
         "label": "Families"
       },
       "includeSources": {
-        "checkbox": "Include sources",
+        "checkbox": "Sources",
         "label": "Sources"
       },
       "includePlaces": {
-        "checkbox": "Include places",
+        "checkbox": "Places",
         "label": "Places"
       },
       "includeMedia": {
-        "checkbox": "Include media",
+        "checkbox": "Pictures and files",
         "label": "Media"
       },
       "includeOtherObjects": {
-        "checkbox": "Include other object types",
+        "checkbox": "Everything else",
         "label": "Other objects"
       },
       "showAuthor": {
-        "checkbox": "Show author of change",
+        "checkbox": "Who made the change",
         "label": "Author"
       },
       "showStillExists": {
-        "checkbox": "Display whether the entry is still in the database",
+        "checkbox": "Whether it is still in the tree",
         "label": "Still in database"
+      },
+      "forDate": {
+        "label": "Date"
+      },
+      "groupBy": {
+        "label": "Group by"
+      },
+      "search": {
+        "label": "Name"
+      },
+      "sortBy": {
+        "label": "Sort by"
+      },
+      "sortOrder": {
+        "label": "Order"
+      },
+      "type": {
+        "label": "Which dates"
+      },
+      "includeCompleted": {
+        "checkbox": "Finished to-dos"
+      },
+      "includeGender": {
+        "checkbox": "Gender"
+      },
+      "includeHistoryEvents": {
+        "checkbox": "World history events"
+      },
+      "includeText": {
+        "checkbox": "Text of the source"
+      },
+      "onlyFullDate": {
+        "checkbox": "Only events with a full date"
+      },
+      "onlyMissingGeoname": {
+        "checkbox": "Only places without a GeoNames number"
+      },
+      "onlyShowCount": {
+        "checkbox": "Only how many, without the lists"
+      },
+      "onlyWithDates": {
+        "checkbox": "Only people with a birth or death date"
+      },
+      "showAddress": {
+        "checkbox": "Address"
+      },
+      "showAge": {
+        "checkbox": "Age at the time"
+      },
+      "showAuthority": {
+        "checkbox": "Who recorded it"
+      },
+      "showBirthDate": {
+        "checkbox": "Birth date"
+      },
+      "showBirthPlace": {
+        "checkbox": "Birth place"
+      },
+      "showCause": {
+        "checkbox": "Cause"
+      },
+      "showDates": {
+        "checkbox": "Birth and death dates"
+      },
+      "showDeathDate": {
+        "checkbox": "Death date"
+      },
+      "showDeathPlace": {
+        "checkbox": "Death place"
+      },
+      "showDescription": {
+        "checkbox": "Description"
+      },
+      "showLifespan": {
+        "checkbox": "Age at death"
+      },
+      "showNotes": {
+        "checkbox": "Notes"
+      },
+      "showPlaceDetail": {
+        "checkbox": "Details of the place"
+      },
+      "showPlaces": {
+        "checkbox": "Birth places"
+      },
+      "showRecordId": {
+        "checkbox": "Record number"
+      },
+      "showText": {
+        "checkbox": "Description"
+      },
+      "showTime": {
+        "checkbox": "Time"
       }
     },
     "optionChoices": {
       "sortBy": {
-        "date": "By date",
-        "person": "By name"
+        "date": "Date",
+        "person": "Name",
+        "name": "Name",
+        "birth": "Birth date",
+        "death": "Death date",
+        "geoname": "GeoNames number",
+        "title": "Title",
+        "type": "Kind",
+        "owner": "Person or family",
+        "partner1": "First partner",
+        "partner2": "Second partner",
+        "monthDay": "Day of the year",
+        "year": "Year",
+        "due": "Due date",
+        "priority": "Priority",
+        "status": "Status"
       },
       "groupBy": {
-        "none": "No grouping",
-        "objectType": "Group by types",
-        "author": "Group by author"
+        "none": "Nothing",
+        "objectType": "Kind of record",
+        "author": "Who made the change",
+        "surname": "First letter of the surname",
+        "birthDecade": "Decade of birth",
+        "gender": "Gender",
+        "type": "Kind"
       },
       "sortOrder": {
-        "latest": "Latest change first",
-        "earliest": "Earliest change first"
+        "latest": "Newest first",
+        "earliest": "Oldest first"
+      },
+      "lineType": {
+        "any": "Any",
+        "blood": "Blood relatives only",
+        "biological": "Biological parents only"
+      },
+      "type": {
+        "all": "Births and deaths",
+        "Birth": "Births",
+        "Death": "Deaths"
       }
     },
     "presentation": {
       "language": "Report language",
       "appLanguage": "App language",
       "watermark": "Watermark",
-      "watermarkPlaceholder": "Optional watermark text",
-      "watermarkOpacity": "Watermark opacity",
-      "gridLines": "Table grid lines",
+      "watermarkPlaceholder": "For example: Draft",
+      "watermarkOpacity": "How strong the watermark is",
+      "gridLines": "Lines in tables",
       "gridNone": "None",
       "gridHorizontal": "Horizontal",
       "gridAll": "All",
-      "repeatHeader": "Repeat header row on each page",
-      "stripedRows": "Alternate row shading",
+      "repeatHeader": "Repeat column names on each page",
+      "stripedRows": "Shade every other row",
       "tableOptions": "Tables"
     },
     "csv": {
-      "title": "CSV export options",
-      "delimiter": "Delimiter",
+      "title": "Spreadsheet (CSV)",
+      "delimiter": "Between columns",
       "comma": "Comma",
       "semicolon": "Semicolon",
       "tab": "Tab",
-      "newline": "Line endings",
-      "lf": "LF (Unix/macOS)",
-      "crlf": "CRLF (Windows)",
-      "includeHeader": "Include header rows",
+      "newline": "End of each line",
+      "lf": "Mac and Linux",
+      "crlf": "Windows",
+      "includeHeader": "Column names in the first row",
       "export": "Export CSV"
     },
     "dirty": {
-      "title": "Unsaved report changes",
-      "message": "This report configuration has changed since it was last saved.",
+      "title": "Save your changes?",
+      "message": "You changed this saved report.",
       "hint": "Save the changes, discard them and continue, or cancel to keep editing.",
       "save": "Save changes",
-      "discard": "Discard changes"
+      "discard": "Do not save"
     },
     "prompts": {
       "name": "Name for this report:",
@@ -3333,8 +3718,8 @@
       "sectionName": "Name this report section:"
     },
     "errors": {
-      "loadSubjects": "Unable to load report subjects.",
-      "generation": "Report generation failed."
+      "loadSubjects": "The people and stories could not be loaded.",
+      "generation": "The report could not be made."
     },
     "book": {
       "defaultTitle": "Family Reports",
@@ -3352,22 +3737,22 @@
       "blockKind": "Block"
     },
     "preview": {
-      "zoom": "Preview zoom",
+      "zoom": "Size",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
-      "fitWidth": "Fit width",
+      "fitWidth": "Fit",
       "percent": "{count}%",
-      "empty": "Configure a report to see the preview.",
+      "empty": "Choose who the report is about.",
       "pageBreak": "page break"
     },
     "saveReport": "Save report",
-    "saved": "Saved",
+    "saved": "Saved reports",
     "selectRecord": "Select record...",
     "selectStory": "Select story...",
     "speak": "Speak",
     "subjects": {
       "lineageSubject": "Lineage subject",
-      "proband": "Proband",
+      "proband": "Main person",
       "rootPerson": "Root person",
       "story": "Story"
     },
@@ -3380,16 +3765,16 @@
       "label": "Label",
       "lifeSpan": "Life span",
       "line": "Line",
-      "lineage": "Lineage",
+      "lineage": "Origin",
       "marriageDate": "Marriage date",
       "name": "Name",
       "note": "Note",
       "occupation": "Occupation",
-      "partner1": "Partner 1",
-      "partner2": "Partner 2",
-      "personA": "Person A",
-      "personB": "Person B",
-      "persons": "Persons",
+      "partner1": "First partner",
+      "partner2": "Second partner",
+      "personA": "First person",
+      "personB": "Second person",
+      "persons": "People",
       "relationship": "Relationship",
       "residence": "Residence",
       "scope": "Scope",
@@ -3398,17 +3783,17 @@
       "year": "Year",
       "anniversary": "Anniversary",
       "author": "Author",
-      "personOrFamily": "Person / Family",
-      "markerData": "Markers / SNP Data",
-      "rawFile": "Raw File",
+      "personOrFamily": "Person or family",
+      "markerData": "Marker data",
+      "rawFile": "Data file",
       "test": "Test",
-      "testKind": "Test Kind",
+      "testKind": "Kind of test",
       "provider": "Provider",
       "haplogroup": "Haplogroup",
-      "objectType": "Object Type",
-      "changedEntry": "Changed Entry",
+      "objectType": "Kind of record",
+      "changedEntry": "What was changed",
       "changes": "Changes",
-      "stillInDatabase": "Still in Database",
+      "stillInDatabase": "Still in the tree",
       "add": "Add",
       "change": "Change",
       "delete": "Delete",
@@ -3424,34 +3809,127 @@
       "coefficientKinship": "Coefficient of kinship (φ)",
       "distanceA": "Distance A",
       "distanceB": "Distance B",
-      "contribution": "Contribution"
+      "contribution": "Contribution",
+      "ancestors": "Ancestors",
+      "children": "Children",
+      "notes": "Notes",
+      "parent": "Parent",
+      "descendants": "Descendants",
+      "citations": "Sources used",
+      "aboutStory": "About this story",
+      "field": "Detail",
+      "subtitle": "Subtitle",
+      "recordId": "Record number",
+      "uniqueId": "Original number",
+      "storyText": "The story",
+      "sections": "Chapters",
+      "section": "Chapter",
+      "story": "Story",
+      "relations": "In this story",
+      "target": "Name",
+      "step": "Step",
+      "connection": "Connection",
+      "start": "Start",
+      "self": "The person",
+      "related": "Related",
+      "parentOfPrevious": "Parent of the one before",
+      "childOfPrevious": "Child of the one before",
+      "spouseOfPrevious": "Partner of the one before",
+      "noPath": "Not related in this tree",
+      "metric": "What",
+      "count": "How many",
+      "entryCounts": "In this tree",
+      "labels": "Labels",
+      "occupations": "Occupations",
+      "personsPrivate": "People marked private",
+      "personEvents": "Events of people",
+      "personFacts": "Facts about people",
+      "remarried": "People who married more than once",
+      "averageLifespan": "Average age at death",
+      "ageAtMarriage": "Age at marriage",
+      "ageRange": "Age",
+      "childrenPerFamily": "Children in each family",
+      "ageGaps": "Years between parents and children",
+      "birthPlaces": "Birth places",
+      "marriagePlaces": "Marriage places",
+      "marriageMonths": "Months of marriage",
+      "month": "Month",
+      "noBirthDate": "People without a birth date",
+      "noDeathDate": "People without a death date",
+      "noCoordinates": "Places without a position on the map",
+      "pictures": "Pictures",
+      "picture": "Picture",
+      "openTodos": "To-dos still open",
+      "birthDate": "Birth date",
+      "deathDate": "Death date",
+      "birthPlace": "Birth place",
+      "deathPlace": "Death place",
+      "shortName": "Short name",
+      "geoname": "GeoNames number",
+      "text": "Text",
+      "usedBy": "Used for",
+      "page": "Page",
+      "batch": "Added with",
+      "unknownOrigin": "Not known",
+      "time": "Time",
+      "address": "Address",
+      "placeDetail": "Exact spot",
+      "authority": "Recorded by",
+      "cause": "Cause",
+      "context": "Whose event",
+      "personalEvent": "Their own",
+      "familyEvent": "Family event",
+      "monthDay": "Month and day",
+      "file": "File or link",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "priority": "Priority",
+      "due": "Due",
+      "severity": "How serious",
+      "rule": "Kind of problem",
+      "record": "Who",
+      "message": "What is wrong",
+      "worldHistory": "World history",
+      "world": "World",
+      "repeatedAncestors": "Ancestors who appear more than once",
+      "unknown": "Unknown",
+      "birthUnknown": "No birth date",
+      "coordinates": "Coordinates",
+      "audio": "Recording",
+      "video": "Video",
+      "accuracy": "Accuracy",
+      "noName": "No name recorded",
+      "branch": "Branch",
+      "bornColumn": "Born",
+      "diedColumn": "Died",
+      "partnersColumn": "Partners"
     },
     "theme": "Theme",
     "title": "Title",
     "type": "Type",
     "ui": {
-      "addToBook": "Add to Book",
+      "addToBook": "Add to a book",
       "addToBookHint": "Adds this report as a saved-report section so Books can compile it with other chapters and charts.",
       "blocksCount": "{count} blocks",
       "books": "Books",
-      "deleteBlock": "Delete block",
-      "deleteReport": "Delete Report…",
+      "deleteBlock": "Remove this part",
+      "deleteReport": "Delete",
       "discard": "Discard",
       "edit": "Edit",
-      "editHint": "Edits affect the current generated preview and export. Saved report recipes still regenerate from live data.",
-      "editReport": "Edit Report",
-      "findReport": "Find report",
+      "editHint": "Remove the parts you do not want.",
+      "editReport": "Leave parts out",
+      "findReport": "Search reports",
       "finish": "Finish",
-      "noMatches": "No reports match your search.",
+      "noMatches": "No reports match your search",
       "options": "Options",
       "play": "Play",
       "redo": "Redo",
-      "renameReport": "Rename Report…",
+      "renameReport": "Rename",
       "reportEditing": "Report Editing",
       "reportEyebrow": "Report",
       "reportsEyebrow": "Reports",
       "saveHint": "Save a report to reuse its type, subjects, style, and page settings.",
-      "saveReport": "Save Report",
+      "saveReport": "Save this report",
       "secondSubject": "Second subject",
       "stop": "Stop",
       "stylePage": "Style & Page",
@@ -3460,9 +3938,18 @@
       "undo": "Undo",
       "hideLibrary": "Hide report library",
       "showLibrary": "Show report library",
-      "stopSpeaking": "Stop speaking",
-      "readAloud": "Read this report aloud",
-      "contentOptions": "Report content"
+      "stopSpeaking": "Stop reading",
+      "readAloud": "Read aloud",
+      "contentOptions": "What to include",
+      "savedActions": "More for {name}",
+      "allReports": "All reports",
+      "saveAsNew": "Save as a new report",
+      "reportSaved": "Report saved",
+      "addedToBook": "Added to {title}",
+      "book": "Book",
+      "sectionName": "Name in the book",
+      "exportTitle": "Export the report",
+      "noStories": "There are no stories in this tree yet."
     },
     "relatedCouples": {
       "aboutFigures": "About These Figures",
@@ -3472,17 +3959,188 @@
       "none": "No couples with a recorded common ancestor were found.",
       "milkTitle": "Milk Kinship Between Spouses",
       "milkNote": "Milk kinship is recorded between these spouses. It is listed for information and does not change the coefficient."
+    },
+    "groups": {
+      "person": "One person",
+      "line": "Ancestors and descendants",
+      "related": "How people are related",
+      "dates": "Dates",
+      "lists": "Lists",
+      "stories": "Stories, pictures and DNA",
+      "check": "Checking the tree",
+      "other": "Other"
+    },
+    "optionPlaceholders": {
+      "search": "Part of a name",
+      "forDate": "YYYY-MM-DD, or leave empty for today"
+    },
+    "say": {
+      "where": " in {place}",
+      "onDate": " on {date}",
+      "inDate": " in {date}",
+      "born": {
+        "m": "{name} was born{when}{where}.",
+        "f": "{name} was born{when}{where}.",
+        "u": "{name} was born{when}{where}."
+      },
+      "christened": {
+        "m": "{name} was baptised{when}{where}.",
+        "f": "{name} was baptised{when}{where}.",
+        "u": "{name} was baptised{when}{where}."
+      },
+      "buried": {
+        "m": "{name} was buried{when}{where}.",
+        "f": "{name} was buried{when}{where}.",
+        "u": "{name} was buried{when}{where}."
+      },
+      "died": {
+        "m": "He died{when}{where}.",
+        "f": "She died{when}{where}.",
+        "u": "{name} died{when}{where}."
+      },
+      "diedAged": {
+        "m": "He died{when}{where}, aged {age}.",
+        "f": "She died{when}{where}, aged {age}.",
+        "u": "{name} died{when}{where}, aged {age}."
+      },
+      "educated": {
+        "m": "{name} studied{where}{detail}.",
+        "f": "{name} studied{where}{detail}.",
+        "u": "{name} studied{where}{detail}."
+      },
+      "lived": {
+        "m": "He lived{where}{when}.",
+        "f": "She lived{where}{when}.",
+        "u": "{name} lived{where}{when}."
+      },
+      "livedUnknown": {
+        "m": "A home was recorded for {name}{when}.",
+        "f": "A home was recorded for {name}{when}.",
+        "u": "A home was recorded for {name}{when}."
+      },
+      "worked": {
+        "m": "He worked as {work}{when}.",
+        "f": "She worked as {work}{when}.",
+        "u": "{name} worked as {work}{when}."
+      },
+      "workedUnknown": {
+        "m": "An occupation was recorded for {name}{when}.",
+        "f": "An occupation was recorded for {name}{when}.",
+        "u": "An occupation was recorded for {name}{when}."
+      },
+      "married": {
+        "m": "{name} married {partner}{when}.",
+        "f": "{name} married {partner}{when}.",
+        "u": "{name} married {partner}{when}."
+      },
+      "childOf": {
+        "m": "{name} was the son of {parents}.",
+        "f": "{name} was the daughter of {parents}.",
+        "u": "{name} was a child of {parents}."
+      },
+      "siblings": {
+        "m": "Brothers and sisters of {name}: {names}.",
+        "f": "Brothers and sisters of {name}: {names}.",
+        "u": "Brothers and sisters of {name}: {names}."
+      },
+      "children": "Children: {names}.",
+      "cause": "Cause of death: {cause}.",
+      "deathAgency": "The death was recorded by {agency}.",
+      "recordedBy": "recorded by {agency}",
+      "recordCause": "cause: {cause}",
+      "bornShort": "born {date}",
+      "diedShort": "died {date}"
+    },
+    "relation": {
+      "father": "Father",
+      "mother": "Mother",
+      "fatherOf": "{of}’s father",
+      "motherOf": "{of}’s mother",
+      "grandfather": "Grandfather",
+      "grandmother": "Grandmother",
+      "greatGrandfather": "Great-grandfather",
+      "greatGrandmother": "Great-grandmother",
+      "nthGreatGrandfather": "{formatted}× great-grandfather",
+      "nthGreatGrandmother": "{formatted}× great-grandmother",
+      "generationsLater": {
+        "one": "{formatted} generation down",
+        "other": "{formatted} generations down"
+      },
+      "ancestorOnFathersSide": "{formatted} generations up, father’s side",
+      "ancestorOnMothersSide": "{formatted} generations up, mother’s side"
+    },
+    "lines": {
+      "noChildren": "No children recorded.",
+      "noSections": "This story has no chapters.",
+      "noSectionText": "This chapter is empty.",
+      "selectTwo": "Choose two people to see how they are related.",
+      "nothingToday": "Nothing happened on this date.",
+      "mapCaption": "Places that have a position on the map",
+      "ancestorsOf": "Ancestors of {name}",
+      "descendantsOf": "Descendants of {name}",
+      "kinshipTitle": "{a} and {b}",
+      "noPathBetween": "{a} and {b} are not related in this tree.",
+      "with": "With {name}",
+      "familyWith": "Family with {name}",
+      "childInFamily": "Child of {name}",
+      "married": "Married {name}",
+      "spouses": "Partners: {name}",
+      "generation": "Generation {formatted}: {name}",
+      "persons": {
+        "one": "{formatted} person",
+        "other": "{formatted} people"
+      },
+      "events": {
+        "one": "{formatted} event",
+        "other": "{formatted} events"
+      },
+      "eventsFor": {
+        "one": "{formatted} event for {name}",
+        "other": "{formatted} events for {name}"
+      },
+      "relativesOf": {
+        "one": "{formatted} relative of {name}",
+        "other": "{formatted} relatives of {name}"
+      },
+      "places": {
+        "one": "{formatted} place",
+        "other": "{formatted} places"
+      },
+      "placesPlotted": {
+        "one": "{formatted} place on the map.",
+        "other": "{formatted} places on the map."
+      },
+      "sources": {
+        "one": "{formatted} source",
+        "other": "{formatted} sources"
+      },
+      "citations": {
+        "one": "{formatted} use of a source",
+        "other": "{formatted} uses of sources"
+      },
+      "warnings": {
+        "one": "{formatted} thing to check",
+        "other": "{formatted} things to check"
+      },
+      "years": {
+        "one": "{formatted} year",
+        "other": "{formatted} years"
+      },
+      "distinctValues": {
+        "one": "{formatted} different answer, from {people} people",
+        "other": "{formatted} different answers, from {people} people"
+      }
     }
   },
   "research": {
     "addFather": "Add father",
-    "addLogEntry": "Add log entry",
+    "addLogEntry": "Add to log",
     "addMother": "Add mother",
     "addPartner": "Add partner",
     "analyzing": "Analyzing tree…",
     "allCategories": "All categories",
-    "answerNote": "Answer note",
-    "answerNotePlaceholder": "Add what you checked or why this is unknown…",
+    "answerNote": "Note",
+    "answerNotePlaceholder": "What you checked, or why it is unknown",
     "answerSaved": "Answer saved.",
     "answerFailed": "Could not save the answer: {message}",
     "categories": {
@@ -3494,31 +4152,31 @@
       "sources": "Missing sources",
       "spouses": "Missing partners"
     },
-    "categoryFilter": "Question category",
-    "context": "Context",
+    "categoryFilter": "Show",
+    "context": "What the tree says",
     "contextEmpty": "Select a question to see the person’s current data.",
     "contextEvents": "Existing events",
     "contextRelatives": "Relatives",
     "contextSources": "Sources",
-    "createTodo": "Create ToDo",
-    "creating": "Creating…",
+    "createTodo": "Add a to-do",
+    "creating": "Adding…",
     "delete": "Delete",
     "deleteEntryConfirm": "Delete this research log entry?",
     "deleteEntryOk": "Delete",
     "deleteEntryTitle": "Delete entry",
     "doneShort": "Done",
-    "dontKnow": "Don't Know",
+    "dontKnow": "I don't know",
     "enterDate": "Enter a date",
     "event": "Event",
     "filterLabel": "Filter questions",
     "filterPlaceholder": "Filter…",
-    "generateCategories": "Questions to generate",
-    "generationScope": "Generation scope",
-    "ignore": "Ignore",
-    "ignoreAll": "Ignore all",
+    "generateCategories": "Questions to ask",
+    "generationScope": "Ask about",
+    "ignore": "Skip",
+    "ignoreAll": "Skip everything about this person",
     "ignoreAllTitle": "Ignore all questions for this person",
     "importedQuestions": "Imported MacFamilyTree Questions · {count}",
-    "logPlaceholder": "Checked 1891 census for Agnes McDonald — no match. Try Glasgow registry next.",
+    "logPlaceholder": "Checked the 1957 register, no match. Try the next district.",
     "later": "Later",
     "markDone": "Mark done",
     "moreImported": "… +{count} more imported questions",
@@ -3531,7 +4189,7 @@
     "noContextSources": "No sources attached to this person.",
     "noLifeDates": "No life dates recorded",
     "noMoreQuestions": "Currently, no more questions can be asked for this scope.",
-    "none": "No / None",
+    "none": "There was none",
     "openCount": "{count} open",
     "openQuestions": {
       "one": "{count} person with open questions",
@@ -3572,10 +4230,10 @@
       "parent": "Parent",
       "partner": "Partner"
     },
-    "resetQuestions": "Reset all question answers",
-    "restoreIgnored": "Restore ignored questions",
+    "resetQuestions": "Ask everything again",
+    "restoreIgnored": "Bring back skipped questions",
     "researchLog": "Research Log · {count}",
-    "researchLogBody": "Free-text journal of what you investigated, what you found, and what you concluded. Separate from ToDos — these are narrative notes, not tasks.",
+    "researchLogBody": "Free-text journal of what you investigated, what you found, and what you concluded. Separate from to-dos — these are narrative notes, not tasks.",
     "silencedReset": "{count} silenced · reset",
     "silencedResetTitle": "Restore all previously silenced persons",
     "saveAnswer": "Save answer",
@@ -3584,27 +4242,37 @@
       "personGroup": "Person group",
       "smartFilter": "Smart filter"
     },
-    "selectExistingPlace": "Select Existing Place…",
-    "selectExistingSource": "Select Existing Source…",
+    "selectExistingPlace": "Choose the place…",
+    "selectExistingSource": "Choose the source…",
     "selectPersonGroup": "Select a person group…",
     "selectSmartFilter": "Select a smart filter…",
     "sourceAnswerHint": "Attach an existing source or create a new source in the picker.",
     "sourceAttached": "Source attached",
     "placeAnswerHint": "Choose an existing place or create a new one, then it will be assigned to this event.",
-    "targetPerson": "Target person",
-    "title": "Research Assistant",
+    "targetPerson": "About",
+    "title": "Research",
     "todoForm": {
-      "subtitle": "Review and edit the defaults before creating this ToDo.",
+      "subtitle": "Change anything before adding it.",
       "text": "Text",
-      "title": "Create ToDo from question"
+      "title": "Add a to-do"
     },
-    "todoCreated": "Created ToDo.",
+    "todoCreated": "To-do added.",
     "todoDescription": "Created from Research Assistant for {name}.",
-    "todoFailed": "Create ToDo failed: {message}",
-    "todoShort": "ToDo",
+    "todoFailed": "Create to-do failed: {message}",
+    "todoShort": "To-do",
     "unknownPartner": "an unknown partner",
     "wholeTree": "Whole tree",
-    "options": "Options"
+    "options": "Options",
+    "search": "Search questions",
+    "openPerson": "Open person",
+    "openLog": "Research log…",
+    "log": "Research log",
+    "logHint": "What you looked up and what came of it.",
+    "emptyTitle": "No open questions",
+    "emptyHint": "The tree has an answer for everything asked here.",
+    "emptySkippedHint": "You answered or skipped all of them. Skipped ones can be brought back from the … menu.",
+    "todoError": "The to-do could not be added. Please try again.",
+    "answerError": "The answer could not be saved. Please try again."
   },
   "researchSuggestions": {
     "addPortraitPhoto": "Add a portrait photo",
@@ -3618,25 +4286,29 @@
   },
   "search": {
     "addFilter": "+ Filter",
-    "allCriteria": "All criteria",
-    "anyCriteria": "Any criteria",
+    "allCriteria": "All of these",
+    "anyCriteria": "Any of these",
     "anyGender": "Any gender",
     "chooseScope": "Choose a scope…",
     "deleteSaved": "Del…",
     "entity": "Entity",
     "entityType": {
       "Family": "Families",
-      "FamilyEvent": "Family Events",
+      "FamilyEvent": "Family events",
       "MediaPicture": "Pictures",
       "Note": "Notes",
-      "Person": "Persons",
-      "PersonEvent": "Person Events",
+      "Person": "People",
+      "PersonEvent": "Events",
       "Place": "Places",
-      "ResearchAssistantQuestionInfo": "Research Questions",
-      "SavedChart": "Saved Charts",
-      "Scope": "Scopes",
+      "ResearchAssistantQuestionInfo": "Research questions",
+      "SavedChart": "Saved charts",
+      "Scope": "Imported filters",
       "Source": "Sources",
-      "ToDo": "ToDos"
+      "ToDo": "To-dos",
+      "SourceRepository": "Repositories",
+      "Story": "Stories",
+      "Label": "Labels",
+      "PersonGroup": "Groups"
     },
     "freeText": "Free text",
     "genealogy": "Genealogy",
@@ -3653,7 +4325,118 @@
     "smartFilter": "Smart Filter",
     "smartFilterHint": "Open this search in the Smart Filter editor",
     "smartScope": "Smart Scope",
-    "moreOptions": "Search options"
+    "moreOptions": "Search options",
+    "placeholder": "Search names, places and notes",
+    "everything": "Everything",
+    "kind": "What to search",
+    "start": "Finds people, families, places, sources, events and notes by any word written in them.",
+    "conditions": "Conditions",
+    "conditionsOn": {
+      "one": "{count} condition",
+      "other": "{count} conditions"
+    },
+    "addCondition": "Add a condition",
+    "removeCondition": "Remove condition",
+    "detail": "Detail",
+    "comparison": "Comparison",
+    "nothingFound": "Nothing found",
+    "nothingFoundHint": "Try fewer words, or look in everything.",
+    "clear": "Start over",
+    "showMore": "Show more",
+    "save": "Save this search",
+    "saveName": "Name",
+    "deleteSavedTitle": "Delete saved search",
+    "deleteSavedConfirm": "Delete the search “{name}”?",
+    "makeSmartFilter": "Turn into a smart filter",
+    "smartFilterPartly": "Smart filters cannot hold every condition of this search. Dates, life events and “starts with” are left out.",
+    "fields": {
+      "firstName": "First name",
+      "lastName": "Last name",
+      "cached_fullName": "Full name",
+      "gender": "Gender",
+      "cached_birthDate": "Birth date",
+      "cached_deathDate": "Death date",
+      "thumbnailFileIdentifier": "Photo",
+      "cached_familyName": "Family name",
+      "cached_marriageDate": "Marriage date",
+      "placeName": "Name",
+      "cached_standardizedLocationString": "Full place name",
+      "geonameID": "GeoNames number",
+      "title": "Title",
+      "author": "Author",
+      "eventType": "Type of event",
+      "conclusionType": "Type of event",
+      "date": "Date",
+      "description": "Description",
+      "text": "Text",
+      "status": "Status",
+      "dueDate": "Due date",
+      "caption": "Caption",
+      "scopeName": "Name",
+      "infoKey": "Question",
+      "infoValue": "Answer"
+    },
+    "ops": {
+      "contains": "contains",
+      "equals": "is",
+      "startsWith": "starts with",
+      "before": "is before",
+      "after": "is after",
+      "between": "is between",
+      "exists": "is there",
+      "missing": "is missing"
+    },
+    "life": {
+      "title": "Names and life events",
+      "exact": "Exactly this",
+      "alias": "Other name",
+      "occupation": "Occupation",
+      "after": "After the year",
+      "before": "Before the year",
+      "birth": "Birth",
+      "marriage": "Marriage",
+      "death": "Death",
+      "baptism": "Baptism",
+      "burial": "Burial"
+    },
+    "replace": {
+      "in": "Change in",
+      "find": "Find",
+      "with": "Replace with",
+      "matchCase": "Match capital letters",
+      "wholeField": "Only when nothing else is written there",
+      "preview": "Show the changes",
+      "only": "Only in some records",
+      "action": "Replace",
+      "empty": "(empty)",
+      "undo": "Undo the last replacement",
+      "failed": "That did not work. Try again.",
+      "nothingHint": "No record has this text in that detail.",
+      "count": {
+        "one": "{total} change",
+        "other": "{total} changes"
+      },
+      "andMore": {
+        "one": "and {total} more",
+        "other": "and {total} more"
+      },
+      "apply": {
+        "one": "Replace in {total} record",
+        "other": "Replace in {total} records"
+      },
+      "confirm": {
+        "one": "Change {total} record? You can undo this afterwards.",
+        "other": "Change {total} records? You can undo this afterwards."
+      },
+      "done": {
+        "one": "Changed {total} record.",
+        "other": "Changed {total} records."
+      },
+      "undone": {
+        "one": "Put {total} record back.",
+        "other": "Put {total} records back."
+      }
+    }
   },
   "settings": {
     "englishInterface": "English interface",
@@ -3667,70 +4450,86 @@
       "ariaLabel": "Batch place lookup",
       "close": "Close",
       "complete": "Every place already has coordinates.",
-      "errorCount": "{count} errors",
+      "errorCount": "{count} failed",
       "loadFailed": "Failed to load places.",
       "loading": "Loading places…",
-      "lookupFailed": "Lookup failed.",
-      "lookingUp": "Looking up candidates…",
-      "matchedCount": "{count} matched",
-      "matchedMessage": "{coordinates} — {name}",
-      "noMatch": "No match found.",
-      "noMatchCount": "{count} without matches",
+      "lookupFailed": "The lookup failed.",
+      "lookingUp": "Looking it up…",
+      "matchedCount": "{count} found",
+      "matchedMessage": "{name}, {coordinates}",
+      "noMatch": "Nothing was found under this name.",
+      "noMatchCount": "{count} not found",
       "open": "Find missing coordinates…",
       "openHint": "Review candidates for places that do not have coordinates",
-      "recordMissing": "The place record is missing.",
-      "run": "Review {count} places",
-      "running": "Reviewing…",
+      "recordMissing": "This place is no longer in the tree.",
+      "run": {
+        "one": "Look up {count} place",
+        "other": "Look up {count} places"
+      },
+      "running": "Looking up…",
       "selectAll": "Select all",
       "selectNone": "Select none",
       "selectPlace": "Select {name}",
-      "skipped": "Skipped during review.",
+      "skipped": "You skipped it.",
       "skippedCount": "{count} skipped",
       "status": {
-        "error": "Error",
-        "matched": "Matched",
-        "no-match": "No match",
+        "error": "Failed",
+        "matched": "Found",
+        "no-match": "Not found",
         "running": "Looking up",
-        "skipped": "Skipped"
+        "skipped": "Skipped",
+        "waiting": "Waiting"
       },
-      "subtitle": "Review each candidate before coordinates and the chosen name are saved. Installed geographic packages are searched first, then the network provider.",
-      "summary": "{total} missing coordinates · {selected} selected",
-      "title": "Find Missing Coordinates",
-      "appliedRow": "{label} → {name} ({coordinates}) from {provider}",
-      "appliedTitle": "Coordinates written for {count} places",
+      "subtitle": "You check each match before anything is saved.",
+      "summary": "{selected} of {total} places selected",
+      "title": "Find missing coordinates",
+      "appliedRow": "{label} is {name} ({coordinates}), from {provider}",
+      "appliedTitle": {
+        "one": "Saved coordinates for {count} place",
+        "other": "Saved coordinates for {count} places"
+      },
       "noneNamed": "No place with a name is missing coordinates.",
-      "offlineHint": "This browser reports no network connection. Only installed geographic packages can be searched; anything not in them will fail until you are back online.",
+      "offlineHint": "You are offline, so only downloaded place lists can be searched.",
       "paced": "Waiting a moment — the lookup service allows about one place per second.",
       "progress": "Reviewed {done} of {total}",
-      "rateLimited": "The place lookup service is rate limiting this app and the run has stopped. Wait a few minutes before trying the rest — the places already reviewed are saved.",
-      "remoteNote": "Online lookups go to OpenStreetMap’s Nominatim service at about one place per second, and a match is a guess about a name — check each one before you accept it.",
-      "resume": "Continue with {count} places",
+      "rateLimited": "The place service asked us to slow down, so the lookup stopped. Wait a few minutes, then continue. What you already checked is saved.",
+      "remoteNote": "Names that are not in a downloaded place list are looked up with OpenStreetMap, about one a second. A match is a guess from the name, so check it before you accept it.",
+      "resume": {
+        "one": "Continue with {count} place",
+        "other": "Continue with {count} places"
+      },
       "showOnMap": "Show looked-up places on the map",
       "stop": "Stop",
-      "stopped": "Stopped after {done} places. The rest are untouched and still selected.",
-      "unnamed": "{count} more places have no coordinates and no name to search for. Give them a name in Places first.",
-      "unreachable": "Could not reach the place lookup service. Check your connection — the same block that stops map tiles loading also stops lookups — then try again. Nothing was changed."
+      "stopped": {
+        "one": "Stopped after {count} place. The rest are unchanged and still selected.",
+        "other": "Stopped after {count} places. The rest are unchanged and still selected."
+      },
+      "unnamed": {
+        "one": "{count} more place has no coordinates and no name to look up. Name it in Places first.",
+        "other": "{count} more places have no coordinates and no name to look up. Name them in Places first."
+      },
+      "unreachable": "The place service could not be reached. Check your connection and try again. Nothing was changed."
     },
     "candidates": {
       "appliedPreview": "Will apply: {name}",
-      "apply": "Apply Candidate",
-      "ariaLabel": "Place lookup candidates",
+      "apply": "Use this place",
+      "ariaLabel": "Matching places",
       "cancel": "Cancel",
       "coordinates": "Coordinates",
       "empty": "No matching places were found.",
-      "feature": "Feature",
-      "geoNameId": "GeoName ID",
-      "hierarchy": "Administrative hierarchy",
-      "loading": "Looking up place candidates…",
+      "feature": "Kind",
+      "geoNameId": "GeoNames number",
+      "hierarchy": "Part of",
+      "loading": "Looking it up…",
       "mapPreview": "Map preview of selected candidate",
-      "nameForm": "Name form to apply",
+      "nameForm": "Name to use",
       "nameKindLanguage": "{kind}, {language}",
       "notAvailable": "Not available",
       "population": "Population",
-      "provider": "Data source",
+      "provider": "Found with",
       "results": "{count} candidates",
       "subtitle": "Results for “{query}”",
-      "title": "Choose a Place Candidate"
+      "title": "Which place is it?"
     },
     "features": {
       "administrative": "Administrative area",
@@ -3754,8 +4553,8 @@
       "suburb": "Suburb"
     },
     "nameKinds": {
-      "alternate": "Alternate",
-      "ascii": "Latin / ASCII",
+      "alternate": "Other name",
+      "ascii": "Latin letters",
       "historical": "Historical",
       "preferred": "Preferred",
       "short": "Short"
@@ -3763,10 +4562,10 @@
     "status": {
       "cancelled": "Place lookup cancelled.",
       "chooseMatch": "Choose a place candidate.",
-      "failed": "Place lookup failed.",
+      "failed": "The lookup failed. Check your connection and try again.",
       "lookingUp": "Looking up place…",
       "matched": "Matched {name}",
-      "noMatch": "No lookup match"
+      "noMatch": "Nothing was found under this name."
     }
   },
   "simpleCrud": {
@@ -3783,51 +4582,100 @@
     "search": "Search"
   },
   "templatesPage": {
-    "deleteUnusedConfirm": "Delete this unused template key?",
-    "deleteUnusedTitle": "Delete Template Key",
+    "deleteUnusedConfirm": "Delete this? Nothing uses it.",
+    "deleteUnusedTitle": "Delete",
     "empty": "No {type} yet.",
     "migration": {
-      "abandonDescription": "Delete all stored values and template relations that use this key. This cannot be undone.",
-      "abandonTitle": "Abandon values",
-      "ariaLabel": "Template key migration",
+      "abandonDescription": "Everything filled in for it is lost. This cannot be undone.",
+      "abandonTitle": "Delete it all",
+      "ariaLabel": "This is in use",
       "cancel": "Cancel",
-      "chooseAction": "Choose how to handle existing uses",
-      "chooseTarget": "Choose a target key",
-      "collisionHint": "If a record already has the target key, both distinct values are preserved on separate lines.",
+      "chooseAction": "What should happen to what is already filled in?",
+      "chooseTarget": "Choose a detail",
+      "collisionHint": "Where both are filled in, both are kept, on separate lines.",
       "continue": "Continue",
-      "deleteTitle": "Migrate Before Deleting",
-      "failed": "Template key migration failed.",
-      "mapDescription": "Move values and template relations to another key, then delete this key.",
-      "mapTitle": "Map values to another key",
-      "migrating": "Migrating…",
-      "preserveDescription": "Keep the key identifier and its references. All linked records immediately use the new name.",
-      "preserveTitle": "Rename key on all linked records",
-      "renameTitle": "Rename Template Key Safely",
+      "deleteTitle": "Delete something in use",
+      "failed": "That did not work. Try again.",
+      "mapDescription": "What is filled in moves there, then this one is deleted.",
+      "mapTitle": "Move it to another detail",
+      "migrating": "Working…",
+      "preserveDescription": "What is filled in stays and shows the new name.",
+      "preserveTitle": "Rename it everywhere",
+      "renameTitle": "Rename something in use",
       "subtitle": "“{name}” is already in use.",
-      "targetKey": "Target template key"
+      "targetKey": "Move to"
     },
     "search": "Search {type}…",
     "tabs": {
-      "ConclusionAdditionalNameType": "Additional Name Types",
-      "ConclusionFamilyEventType": "Family Event Types",
-      "ConclusionPersonEventType": "Person Event Types",
-      "ConclusionPersonFactType": "Person Fact Types",
-      "PlaceTemplate": "Place Templates",
-      "PlaceTemplateKey": "Place Template Keys",
-      "PlaceTemplateKeyRelation": "Place Template Key Relations",
-      "SourceTemplate": "Source Templates",
-      "SourceTemplateKey": "Source Template Keys",
-      "SourceTemplateKeyRelation": "Source Template Key Relations"
+      "ConclusionAdditionalNameType": "Types of additional name",
+      "ConclusionFamilyEventType": "Family event types",
+      "ConclusionPersonEventType": "Event types",
+      "ConclusionPersonFactType": "Fact types",
+      "PlaceTemplate": "Place templates",
+      "PlaceTemplateKey": "Parts of a place name",
+      "PlaceTemplateKeyRelation": "Parts in each place template",
+      "SourceTemplate": "Source templates",
+      "SourceTemplateKey": "Source details",
+      "SourceTemplateKeyRelation": "Details in each source template"
     },
     "title": "Templates & Types",
     "usage": {
       "hint": "Renaming keeps these links intact. Deleting requires mapping or explicitly abandoning them.",
       "loading": "Counting uses…",
       "records": "Records",
-      "relations": "Relations",
+      "relations": "Places in templates",
       "templates": "Templates",
-      "title": "Current usage",
-      "values": "Stored values"
+      "title": "Used by",
+      "values": "Values"
+    },
+    "kind": "Kind of template",
+    "nothing": "Nothing of this kind yet",
+    "notChosen": "Not chosen",
+    "fields": {
+      "name": "Name",
+      "typeName": "Name of the type",
+      "title": "Name to show",
+      "order": "Position",
+      "description": "Description",
+      "countryIdentifier": "Country code",
+      "localizeableNameKey": "MacFamilyTree name",
+      "uniqueID": "MacFamilyTree name",
+      "citationFormat": "Citation",
+      "fullCitationFormat": "Full citation",
+      "shortCitationFormat": "Short citation",
+      "internationalName": "International name",
+      "localName": "Local name",
+      "placeholder": "Example shown when empty",
+      "gedcomTag": "GEDCOM tag",
+      "keyType": "Kind number",
+      "template": "Template",
+      "templateKey": "Detail",
+      "isTitleComponent": "Part of the title",
+      "isDateForDisplayComponent": "Used as the date",
+      "longCitationEnabled": "In the full citation",
+      "longCitationOrder": "Position in the full citation",
+      "shortCitationEnabled": "In the short citation",
+      "shortCitationOrder": "Position in the short citation",
+      "citationMode": "Length in citations",
+      "citationTrailingMode": "Followed by",
+      "citationBracketMode": "Enclosed in"
+    },
+    "choices": {
+      "Normal": "Full",
+      "VeryShort": "Very short",
+      "Short": "Short",
+      "Comma": "Comma",
+      "Period": "Period",
+      "Hyphen": "Hyphen",
+      "Space": "Space",
+      "Colon": "Colon",
+      "Semicolon": "Semicolon",
+      "None": "Nothing",
+      "Brackets": "Round brackets",
+      "CurlyBrackets": "Curly brackets",
+      "AngleBrackets": "Angle brackets",
+      "SingleQuotes": "Single quotes",
+      "DoubleQuotes": "Double quotes"
     }
   },
   "settingsPage": {
@@ -3986,7 +4834,9 @@
       "fileGroupHint": "Carry these settings to another browser. The file holds no family data.",
       "downloadSettings": "Download settings",
       "loadSettings": "Load settings",
-      "resetSettings": "Reset all settings"
+      "resetSettings": "Reset all settings",
+      "alwaysEdit": "Open records ready to edit",
+      "alwaysEditHint": "People, families and media open with their fields editable. Applies in this browser."
     },
     "history": {
       "categories": "Categories (comma-separated)",
@@ -4461,13 +5311,13 @@
   "sourcePicker": {
     "cite": "Cite",
     "cited": "Cited",
-    "createAndCite": "Create & cite",
-    "empty": "No sources yet — create one below.",
+    "createAndCite": "Create and cite",
+    "empty": "No sources yet. Create one below.",
     "loading": "Loading sources…",
     "manageAll": "Manage all citations…",
-    "newTitle": "New source title…",
+    "newTitle": "Title of a new source",
     "noMatches": "No matching sources.",
-    "search": "Search sources…",
+    "search": "Search sources",
     "subtitle": "Choose an existing source or create a new one.",
     "subtitleFor": "Cite a source for \"{label}\"",
     "title": "Add a source citation",
@@ -4481,9 +5331,9 @@
     "noMatches": "No matching places.",
     "results": "Places",
     "searchLabel": "Search places",
-    "searchPlaceholder": "Search places…",
+    "searchPlaceholder": "Search places",
     "subtitle": "Choose an existing place or create a new one.",
-    "title": "Select Existing Place",
+    "title": "Choose a place",
     "untitled": "Untitled place"
   },
   "statistics": {
@@ -4523,14 +5373,14 @@
     "missingData": "Missing data",
     "noBirthDate": "No birth date",
     "noBirthDates": "No birth dates yet.",
-    "noCountries": "No place countries recorded.",
+    "noCountries": "None of the places say which country they are in.",
     "noDeathDate": "No death date",
     "noPhoto": "No photo",
     "noSurnames": "No surnames recorded.",
     "people": "People",
     "placesByCountry": "Places by country",
     "probablyLiving": "Probably living",
-    "probablyLivingHint": "<110 yrs since birth, no death",
+    "probablyLivingHint": "Born less than 110 years ago, with no death recorded",
     "records": "Records",
     "subtitle": "A snapshot of what's in your tree right now.",
     "title": "Statistics",
@@ -4540,7 +5390,7 @@
     "years": "{count} yrs",
     "centuryLabel": "{century} c.",
     "basisWithReason": "{basis} — {reason}",
-    "coverage": "Coverage",
+    "coverage": "What is filled in",
     "coverageBirthDate": "Birth date",
     "coverageCaveat": "Anything below that depends on dates is derived from those records alone. Figures marked provisional are exact for the records they cover but describe too little of the tree to stand for it.",
     "coverageDeathDate": "Death date",
@@ -4549,18 +5399,18 @@
     "coveragePhoto": "Photo",
     "coverageSummary": "{birth} of {total} people have a birth date and {death} have a death date.",
     "coverageValue": "{have} / {total}",
-    "provisional": "Provisional",
+    "provisional": "Few records",
     "provisionalReasonSample": "fewer than {min} records contributed",
     "provisionalReasonShare": "under {min}% of the tree contributed",
-    "provisionalTitle": "This figure is exact for the records it covers, but too few of them contributed for it to describe the whole tree.",
+    "provisionalTitle": "This is right for the records it covers, but they are too few to speak for the whole tree.",
     "basisPeople": "Based on {sample} of {total} people",
     "basisPeopleAll": "Based on all {total} people",
     "basisPlaces": "Based on {sample} of {total} places",
     "basisPlacesAll": "Based on all {total} places"
   },
   "contactImport": {
-    "anchor": "Relationship anchor",
-    "help": "Choose how each contact is related to the anchor. CloudTreeWeb creates or reuses the corresponding spouse and parent families.",
+    "anchor": "Related to",
+    "help": "Each contact becomes a person. Families are created or reused to match.",
     "import": "Import contacts",
     "importing": "Importing…",
     "relationshipTo": "Relationship for {name}",
@@ -4574,9 +5424,12 @@
       "sibling": "Sibling",
       "in-law": "In-law"
     },
-    "selectAnchor": "Select an anchor person…",
-    "subtitle": "Assign relationships for {count} selected contacts",
-    "title": "Map contact relationships"
+    "selectAnchor": "Choose a person",
+    "subtitle": {
+      "one": "Say how the contact is related before it is added.",
+      "other": "Say how the {count} contacts are related before they are added."
+    },
+    "title": "Import contacts"
   },
   "changeLogPage": {
     "recordMissing": "no longer in this tree",
@@ -4683,13 +5536,13 @@
   "stories": {
     "addRelation": "Add",
     "addSection": "Add section",
-    "attachMedia": "Media attachment",
-    "attachSource": "Source reference",
+    "attachMedia": "Add a picture or file",
+    "attachSource": "Add a source",
     "createForEvent": "Create story for event",
     "delete": "Delete",
     "deleteConfirm": "Delete this story? Its sections and related-entry links are removed too.",
     "deleteOk": "Delete",
-    "deleteSection": "Delete",
+    "deleteSection": "Delete section",
     "deleteTitle": "Delete story",
     "emptyHint": "Tap + New to write your first story.",
     "emptyTitle": "No stories yet",
@@ -4705,8 +5558,8 @@
       "title": "Title"
     },
     "newButton": "+ New",
-    "newSection": "New Section",
-    "newTitle": "New Story",
+    "newSection": "New section",
+    "newTitle": "New story",
     "moveDown": "Move section down",
     "moveUp": "Move section up",
     "noRelatedEntries": "No related entries.",
@@ -4718,7 +5571,7 @@
     "removeSource": "Remove",
     "save": "Save",
     "saving": "Saving...",
-    "searchPlaceholder": "Search stories...",
+    "searchPlaceholder": "Search stories",
     "sections": "Sections",
     "sectionText": "Section text",
     "sectionTitle": "Section title",
@@ -4727,39 +5580,43 @@
     "selectTarget": "Select target...",
     "title": "Stories",
     "empty": {
-      "body": "Dates and places say what happened; a story says what it was like — the emigration, the family business, the letter someone kept — written in sections you can hang photos and sources from and attach to the people it is about.",
+      "body": "Write down what the dates cannot say, with pictures and sources beside the text.",
       "createAction": "Write a story",
       "filteredHint": "Clear the search box to see all your stories.",
       "filteredTitle": "No stories match",
       "title": "No stories written yet"
-    }
+    },
+    "untitled": "Untitled story",
+    "unlockFirst": "Unlock this story to change it.",
+    "about": "Who and what it is about",
+    "dragSection": "Drag to reorder"
   },
   "todosPage": {
-    "addPriorityPrompt": "New priority label",
-    "addPriorityTitle": "Add ToDo priority",
+    "addPriorityPrompt": "Name of the new priority",
+    "addPriorityTitle": "Add a priority",
     "addRelation": "Add",
-    "addStatusPrompt": "New status label",
-    "addStatusTitle": "Add ToDo status",
+    "addStatusPrompt": "Name of the new status",
+    "addStatusTitle": "Add a status",
     "addType": "Add type",
     "addTypePlaceholder": "Archive lookup",
-    "addTypePrompt": "ToDo type label:",
-    "addTypeTitle": "Add ToDo type",
+    "addTypePrompt": "Name of the new type",
+    "addTypeTitle": "Add a type",
     "delete": "Delete",
-    "deleteCompleted": "Delete completed",
+    "deleteCompleted": "Delete finished to-dos…",
     "deleteCompletedConfirm": {
-      "one": "Delete {count} completed ToDo?",
-      "other": "Delete {count} completed ToDos?"
+      "one": "Delete {count} finished to-do?",
+      "other": "Delete {count} finished to-dos?"
     },
-    "deleteCompletedOk": "Delete completed",
-    "deleteCompletedTitle": "Delete completed ToDos",
-    "deleteConfirm": "Delete this ToDo?",
+    "deleteCompletedOk": "Delete",
+    "deleteCompletedTitle": "Delete finished to-dos",
+    "deleteConfirm": "Delete this to-do?",
     "deleteOk": "Delete",
-    "deleteTitle": "Delete ToDo",
+    "deleteTitle": "Delete to-do",
     "deletedCompleted": {
-      "one": "Deleted {count} completed ToDo.",
-      "other": "Deleted {count} completed ToDos."
+      "one": "Deleted {count} finished to-do.",
+      "other": "Deleted {count} finished to-dos."
     },
-    "fallbackTitle": "ToDo",
+    "fallbackTitle": "To-do",
     "field": {
       "description": "Description",
       "dueDate": "Due date",
@@ -4769,8 +5626,8 @@
       "type": "Type"
     },
     "newButton": "+ New",
-    "newTitle": "New ToDo",
-    "noCompleted": "No completed ToDos to delete.",
+    "newTitle": "New to-do",
+    "noCompleted": "No finished to-dos to delete.",
     "noRelatedEntries": "No related entries.",
     "priority": {
       "High": "High",
@@ -4783,7 +5640,7 @@
     "save": "Save",
     "saved": "Saved",
     "saving": "Saving...",
-    "searchPlaceholder": "Search todos...",
+    "searchPlaceholder": "Search to-dos",
     "selectTarget": "Select target...",
     "status": {
       "Blocked": "Blocked",
@@ -4791,7 +5648,7 @@
       "InProgress": "In progress",
       "Open": "Open"
     },
-    "title": "ToDos",
+    "title": "To-dos",
     "todoType": {
       "Cleanup": "Cleanup",
       "Media": "Media",
@@ -4803,58 +5660,71 @@
       "analyzing": "Analyzing your tree…",
       "cancel": "Cancel",
       "count": {
-        "one": "{count} ToDo to create",
-        "other": "{count} ToDos to create",
+        "one": "{count} to-do to create",
+        "other": "{count} to-dos to create",
         "zero": "Nothing to create"
       },
       "create": {
-        "one": "Create {count} ToDo",
-        "other": "Create {count} ToDos"
+        "one": "Add {count} to-do",
+        "other": "Add {count} to-dos"
       },
       "created": {
-        "one": "Created {count} ToDo.",
-        "other": "Created {count} ToDos."
+        "one": "Added {count} to-do.",
+        "other": "Added {count} to-dos."
       },
-      "creating": "Creating…",
-      "emptyAll": "No open suggestions were found in this family tree.",
-      "defaultText": "Auto-generated from Research Assistant for {name}.",
+      "creating": "Adding…",
+      "emptyAll": "Nothing to suggest. Your tree has no obvious gaps.",
+      "defaultText": "Suggested for {name}.",
       "explanation": {
-        "addPortraitPhoto": "Adds a ToDo to attach a portrait photo for each person without one.",
-        "confirmFullName": "Adds a ToDo to confirm the full name for each person with an incomplete name.",
-        "findBirthRecord": "Adds a research ToDo for each person without a recorded birth date.",
-        "findDeathRecord": "Adds a research ToDo for older persons who have no recorded death.",
-        "findMarriageRecord": "Adds a research ToDo for each married person whose marriage has no recorded date.",
-        "findSourceCitation": "Adds a ToDo to find a source citation for each person with none.",
-        "identifyParents": "Adds a research ToDo for each person whose parents are unknown.",
-        "identifySpousesChildren": "Adds a research ToDo for each person with no recorded spouse or children."
+        "addPortraitPhoto": "People without a portrait.",
+        "confirmFullName": "People whose name is incomplete.",
+        "findBirthRecord": "People without a birth date.",
+        "findDeathRecord": "People who have probably died but have no death recorded.",
+        "findMarriageRecord": "Married people whose marriage has no date.",
+        "findSourceCitation": "People without a source.",
+        "identifyParents": "People whose parents are unknown.",
+        "identifySpousesChildren": "People with no partner or children recorded."
       },
-      "filterPlaceholder": "Filter persons…",
-      "failed": "Could not create ToDos: {message}",
+      "filterPlaceholder": "Search people",
+      "failed": "Could not create to-dos: {message}",
       "generatorsHeading": "Generator",
-      "noCreator": "Select a generator to preview the ToDos it would create.",
-      "noMatches": "No persons need this ToDo.",
+      "noCreator": "Select a generator to preview the to-dos it would create.",
+      "noMatches": "No one needs this.",
       "personsHeading": "Persons",
-      "pickOne": "Select at least one person to create ToDos for.",
-      "scopeAll": "Include all persons",
-      "scopePerson": "Selected person",
+      "pickOne": "Select at least one person.",
+      "scopeAll": "Everyone in the tree",
+      "scopePerson": "Relatives of one person",
       "selectPerson": "Select a person…",
-      "title": "ToDo Wizard",
-      "text": "Text for created ToDos",
-      "textPlaceholder": "Optional shared description…",
-      "toggleVisible": "Toggle visible"
+      "title": "Suggest to-dos",
+      "text": "Description",
+      "textPlaceholder": "Optional, the same for every to-do",
+      "toggleVisible": "Toggle visible",
+      "kind": "What to look for",
+      "kindCount": "{name} ({count})",
+      "scope": "Who to check",
+      "scopeOf": "Relatives of {name}",
+      "options": "Details of the new to-dos",
+      "error": "The to-dos could not be added. Please try again.",
+      "loadError": "Your tree could not be checked. Close this and try again."
     },
-    "wizardButton": "ToDo Wizard…",
+    "wizardButton": "To-do wizard…",
     "relationType": "Record type",
     "empty": {
-      "body": "A ToDo is the next step you owe a person or a family — order a certificate, check a date against the census, cite the source you found it in — kept where you can see what is still outstanding.",
-      "createAction": "Add a ToDo",
+      "body": "Note what is left to look up, check or tidy, and who it is about.",
+      "createAction": "Add a to-do",
       "filteredHint": "Clear the search box or set the smart filter back to All records.",
-      "filteredTitle": "No ToDos match",
-      "listHint": "New ToDos you add show up in this list.",
-      "listTitle": "No ToDos yet",
-      "title": "Nothing on your research list yet",
-      "wizardAction": "Suggest ToDos from my tree"
-    }
+      "filteredTitle": "No to-dos match",
+      "listHint": "New to-dos you add show up in this list.",
+      "listTitle": "No to-dos yet",
+      "title": "No to-dos yet",
+      "wizardAction": "Suggest to-dos from my tree"
+    },
+    "newTodo": "New to-do",
+    "untitled": "Untitled to-do",
+    "dueOn": "Due {date}",
+    "about": "Who and what it is about",
+    "addEntry": "Add your own…",
+    "suggest": "Suggest to-dos from my tree…"
   },
   "treeArtwork": {
     "crest": "Crest",
@@ -5006,7 +5876,7 @@
   },
   "dnaPage": {
     "empty": {
-      "body": "Keep each test beside the person who took it — lab, kit number, haplogroup, shared centimorgans — so a match you were sent two years ago still means something when a paper trail finally catches up with it.",
+      "body": "Record the lab, kit number, haplogroup and shared cM beside the person who took the test.",
       "createAction": "Add a DNA test",
       "filteredHint": "Clear the search box to see all your tests.",
       "filteredTitle": "No DNA results match",
@@ -5031,16 +5901,18 @@
       "terminalSnp": "Terminal SNP",
       "testDate": "Test date",
       "testName": "Test name",
-      "ystrMarkers": "Y-STR markers"
+      "ystrMarkers": "Y-STR markers",
+      "hvr1": "HVR1",
+      "hvr2": "HVR2"
     },
     "linkedTo": "Linked to {name}",
-    "newName": "New DNA Test",
+    "newName": "New DNA test",
     "rowSubtitleWithPerson": "{type} - {person}",
-    "searchPlaceholder": "Search DNA results...",
+    "searchPlaceholder": "Search DNA results",
     "section": {
       "atdna": "ATDNA Details",
       "mtdna": "MTDNA Details",
-      "resultSummary": "Result Summary",
+      "resultSummary": "Result",
       "ydna": "Y-DNA Details"
     },
     "testType": {
@@ -5053,7 +5925,8 @@
       "complete": "Complete",
       "needsReview": "Needs Review",
       "archived": "Archived"
-    }
+    },
+    "untitled": "Unnamed test"
   },
   "labelsPage": {
     "empty": {
@@ -5079,7 +5952,8 @@
     "newName": "New label",
     "noAssignments": "Nothing has this label yet. Add it from a person, family, place or source.",
     "searchPlaceholder": "Search labels...",
-    "unlockBeforeDelete": "Unlock this label before deleting."
+    "unlockBeforeDelete": "Unlock this label before deleting.",
+    "unused": "Not used yet"
   },
   "map": {
     "basemapError": {
@@ -5103,11 +5977,14 @@
       "nearCenterHint": "Recenter to the marker nearest the current map center",
       "reset": "Reset",
       "resetHint": "Reset zoom and center"
-    }
+    },
+    "settings": "Map settings",
+    "youAreHere": "You are here",
+    "marker": "Point on the map"
   },
   "personGroups": {
     "empty": {
-      "body": "A group gathers people your tree does not otherwise connect — everyone who sailed on the same passage, the households in one parish register, the cousins you are still trying to place — and colours them wherever they appear.",
+      "body": "Gather people who belong together, such as a household in one register or cousins you are still placing.",
       "createAction": "Create a group",
       "filteredHint": "Clear the search box to see all your groups.",
       "filteredTitle": "No groups match",
@@ -5135,7 +6012,8 @@
     "memberCount": {
       "one": "{count} person",
       "other": "{count} people"
-    }
+    },
+    "nobody": "Nobody yet"
   },
   "tribalAffiliations": {
     "empty": {
@@ -5230,54 +6108,55 @@
     "title": "Maps"
   },
   "placeSelector": {
-    "clearCoordinates": "Clear coordinates",
+    "clearCoordinates": "Remove from the map",
     "coordinatesMissing": "Not on the map yet. Tap the map to drop a pin, or search by name.",
     "coordinatesSet": "{coordinates}. Drag the pin or edit the numbers to move it.",
     "createPlace": "Create place",
-    "detailsToggle": "Locality, region and country",
-    "existingHeading": "Places already in this tree",
+    "detailsToggle": "Town, region and country",
+    "existingHeading": "Places in your tree",
     "fields": {
       "adminLevel1": "Region",
       "adminLevel2": "State / province",
       "adminLevel3": "County / district",
       "country": "Country",
-      "countryCode": "ISO code (US, GB…)",
-      "locality": "Locality (city / town)",
+      "countryCode": "Country code (US, GB…)",
+      "locality": "City, town or village",
       "notes": "Notes",
       "postalCode": "Postal code"
     },
-    "freeformSubtitle": "Name the place and fill in whatever details you know. Drop a pin on the map to record where it is.",
+    "freeformSubtitle": "Fill in what you know. Press the map to mark where it is.",
     "freeformTitle": "Add place",
-    "hasCoordinates": "Coordinates set",
+    "hasCoordinates": "Marked",
     "latitude": "Latitude",
-    "legendPin": "The position that will be saved",
-    "legendSuggestion": "Suggestion — click to choose it",
+    "legendPin": "Position to save",
+    "legendSuggestion": "Suggestion",
     "longitude": "Longitude",
-    "lookup": "Look up coordinates by name",
-    "lookupNeedsName": "Type a place name first, then look it up.",
-    "mapEmpty": "Click anywhere on the map to drop a pin here.",
-    "mapHint": "Click the map to drop a pin, drag it to fine-tune. The pin works even when the background map cannot load — the numbers below are what gets saved.",
-    "moreResults": "Showing the first {shown} of {total} places — keep typing to narrow the list.",
-    "nameLabel": "Place name — search existing, or type a new one",
+    "lookup": "Find it by name",
+    "lookupNeedsName": "Type a place name first.",
+    "mapEmpty": "Press anywhere on the map to place a pin.",
+    "mapHint": "Press the map to place the pin, or drag it.",
+    "moreResults": "Showing {shown} of {total}. Keep typing to find the rest.",
+    "nameLabel": "Place name",
     "nameLabelSimple": "Place name",
-    "noCoordinates": "No coordinates yet",
-    "nothingChosen": "Choose a place below, or type a name to create one.",
+    "noCoordinates": "Not on the map yet",
+    "nothingChosen": "Choose a place below, or type a name to add one.",
     "pinLabel": "Selected location",
-    "positionHeading": "Position",
+    "positionHeading": "On the map",
     "providers": {
-      "geonames": "GeoNames · online",
+      "geonames": "GeoNames",
       "manual": "Set by hand",
-      "nominatim": "OpenStreetMap · online",
-      "offline": "Installed geographic package",
-      "offlineNamed": "Installed package · {name}"
+      "nominatim": "OpenStreetMap",
+      "offline": "Downloaded place list",
+      "offlineNamed": "Downloaded place list, {name}"
     },
     "saveFailed": "The place could not be saved: {message}",
     "savePlace": "Save place",
-    "subtitle": "Search the places already in your tree, or name a new one — then set its position by dropping a pin on the map.",
+    "subtitle": "Choose a place in your tree, or type a new one.",
     "title": "Select a place",
     "useExisting": "Use this place",
-    "usingExisting": "Using the existing place selected below.",
-    "willCreate": "No place selected — “{name}” will be created."
+    "usingExisting": "This place is already in your tree.",
+    "willCreate": "“{name}” will be added as a new place.",
+    "saveError": "The place could not be saved. Please try again."
   },
   "dates": {
     "hijriMonths": {
@@ -5494,7 +6373,10 @@
       "parish": "Parish",
       "territory": "Territory",
       "municipality": "Municipality",
-      "prefecture": "Prefecture"
+      "prefecture": "Prefecture",
+      "birthPlace": "Birth place",
+      "deathPlace": "Death place",
+      "assignedPlace": "Place"
     },
     "changedData": "Changed data"
   },
@@ -5542,7 +6424,8 @@
       "scheduled": "Automatic",
       "save": "After a change",
       "before-restore": "Before going back",
-      "before-remove": "Before removing people"
+      "before-remove": "Before removing people",
+      "before-merge": "Before merging duplicates"
     },
     "trees": {
       "title": "Your trees",
@@ -5701,7 +6584,7 @@
       "none": "None"
     },
     "bandColors": {
-      "calm": "Soft",
+      "calm": "Colours of the app",
       "macPink": "Lilac to yellow",
       "byGeneration": "One per generation",
       "gray": "Grey",
@@ -5713,7 +6596,7 @@
       "customColor": "One colour"
     },
     "lineColors": {
-      "calm": "Soft",
+      "calm": "Colours of the app",
       "byGenerationLight": "By generation, light",
       "byGenerationDark": "By generation, dark",
       "byBlood": "By blood relationship",
@@ -5785,7 +6668,8 @@
       "blue": "Light blue",
       "green": "Light green",
       "violet": "Light violet"
-    }
+    },
+    "stageBandColorMode": "Colours"
   },
   "vital": {
     "bornShort": "b. {date}",
@@ -6031,6 +6915,1099 @@
       "other": "Added {count} spots."
     },
     "emptyTitle": "No places yet",
-    "emptyHint": "Places are shared: name one once and use it for every event that happened there."
+    "emptyHint": "Places are shared: name one once and use it for every event that happened there.",
+    "layout": {
+      "any": "Any country",
+      "onePart": "Any country, one part",
+      "twoParts": "Any country, two parts",
+      "threeParts": "Any country, three parts",
+      "England": "England",
+      "variant": "{country} ({variant})",
+      "Territory": "Territory",
+      "Province": "Province",
+      "Borough": "Borough",
+      "Parish": "Parish"
+    }
+  },
+  "lockedFile": {
+    "lock": "Lock with a password",
+    "password": "Password",
+    "passwordMinimum": {
+      "one": "Password (at least {formatted} character)",
+      "other": "Password (at least {formatted} characters)"
+    },
+    "tooShort": {
+      "one": "Use at least {formatted} character.",
+      "other": "Use at least {formatted} characters."
+    },
+    "lockHint": "A forgotten password cannot be recovered. Send the password separately from the file.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "openTitle": "This file is locked",
+    "openBody": "Enter the password you were given for it.",
+    "opening": "Opening…",
+    "wrongPassword": "That password does not open this file. Check it and try again. If it is right, the file may be damaged.",
+    "unavailable": "This file is locked with a password. Locked files can only be opened on a secure (https) address."
+  },
+  "recordPicker": {
+    "more": "Showing {shown} of {total}. Type to narrow the list."
+  },
+  "referenceNumbering": {
+    "number": "Number",
+    "generation": "Generation",
+    "startsWith": "Starts with",
+    "system": "Numbering system",
+    "systems": {
+      "ahnentafel": "Ancestors: Ahnentafel",
+      "daboville": "Descendants: d’Aboville",
+      "henry": "Descendants: Henry",
+      "generation": "Everyone, by generation"
+    },
+    "search": "Search names and numbers",
+    "emptyTitle": "No numbers to show",
+    "emptyHint": "Choose the person the numbers start with.",
+    "rowMeta": "{number} · Generation {generation}"
+  },
+  "authorInfo": {
+    "intro": "Printed on reports, books, websites and exported files.",
+    "author": "Author",
+    "address": "Address",
+    "tree": "Family tree",
+    "authorName": "Name",
+    "organization": "Organization",
+    "email": "Email",
+    "phone": "Phone",
+    "website": "Website",
+    "address1": "Street",
+    "address2": "Second line",
+    "city": "City",
+    "region": "State or region",
+    "postalCode": "Postal code",
+    "country": "Country",
+    "treeName": "Name of the tree",
+    "subtitle": "Subtitle",
+    "copyright": "Copyright",
+    "picture": "Picture",
+    "noPicture": "No picture"
+  },
+  "sourcesPage": {
+    "title": "Sources",
+    "newTitle": "New source",
+    "newSource": "New source",
+    "agency": "Agency",
+    "referenceType": "Reference type",
+    "noRepository": "No repository",
+    "noTemplate": "No template",
+    "templateHint": "Adds the fields that kind of source needs.",
+    "templateFields": "Template details",
+    "text": "Text of the source",
+    "textPlaceholder": "Type or paste what the source says",
+    "citedBy": "Cited by",
+    "emptyTitle": "No sources yet",
+    "emptyHint": "A source is where a fact came from: a certificate, a book, a conversation."
+  },
+  "repositoriesPage": {
+    "title": "Repositories",
+    "newName": "New repository",
+    "newRepository": "New repository",
+    "untitled": "Unnamed repository",
+    "search": "Search repositories",
+    "name": "Name",
+    "website": "Website",
+    "phone": "Phone",
+    "email": "Email",
+    "fax": "Fax",
+    "address": "Address",
+    "fullAddress": "Address as one block",
+    "fullAddressHint": "Use this instead of the separate lines if that is how you have it.",
+    "addressLine1": "Address line 1",
+    "addressLine2": "Address line 2",
+    "city": "City",
+    "state": "State or province",
+    "postalCode": "Postal code",
+    "country": "Country",
+    "sources": "Sources kept here",
+    "noSources": "No sources yet. Choose this repository on a source to see it here.",
+    "sourceCount": {
+      "zero": "No sources",
+      "one": "{shown} source",
+      "other": "{shown} sources"
+    },
+    "deleteTitle": "Delete repository",
+    "deleteConfirm": "Delete this repository?",
+    "deleteLinkedConfirm": {
+      "one": "Delete this repository? {count} source kept here stays, without a repository.",
+      "other": "Delete this repository? {count} sources kept here stay, without a repository."
+    },
+    "emptyTitle": "No repositories yet",
+    "emptyHint": "Add the archive, library or website where you found a source."
+  },
+  "sourceTemplate": {
+    "kind": {
+      "SchoolRecord": "School record",
+      "LegalDocument": "Legal document",
+      "ResearchReport": "Research report",
+      "CorporateRecord": "Corporate record",
+      "LandRecord": "Land record",
+      "Newspaper": "Newspaper",
+      "WebSite": "Website",
+      "USCongressionalRecord": "US congressional record",
+      "VerticalFile": "Vertical file",
+      "Map": "Map",
+      "ImmigrationRecord": "Immigration record",
+      "LocalAndStateRecord": "Local or state record",
+      "HistoricalLetter": "Historical letter",
+      "NationalGovernmentRecord": "National government record",
+      "EmailMessage": "Email",
+      "HistoricalResearch": "Historical research",
+      "VitalRecord": "Vital record",
+      "Interview": "Interview",
+      "Will": "Will",
+      "EmigrationRecord": "Emigration record",
+      "Periodical": "Periodical",
+      "AddressBook": "Address book",
+      "DraftRegistration": "Draft registration",
+      "LegalGeneticTesting": "Legal genetic testing",
+      "BusinessOrganisationalRecord": "Business or organisation record",
+      "ManuscriptRecord": "Manuscript",
+      "FamilyBible": "Family Bible",
+      "Deed": "Deed",
+      "NaturalizationRecord": "Naturalization record",
+      "FamilyChart": "Family chart",
+      "CemeteryRecord": "Cemetery record",
+      "UnpublishedNarrative": "Unpublished narrative",
+      "MedicalRecord": "Medical record",
+      "NonLegalPrivateGeneticTesting": "Private genetic testing",
+      "Census": "Census",
+      "LandGrantRegister": "Land grant register",
+      "CourtDocuments": "Court documents",
+      "PreservationFilm": "Preservation film",
+      "Portrait": "Portrait",
+      "PersonalBible": "Personal Bible",
+      "TaxList": "Tax list",
+      "Book": "Book",
+      "Letter": "Letter",
+      "Generic": "Generic",
+      "GraveMarkers": "Grave markers",
+      "PassengerList": "Passenger list",
+      "NativeAmericanTribalCensus": "Native American tribal census",
+      "MilitaryRecord": "Military record",
+      "FuneralHomeRecord": "Funeral home record",
+      "Video": "Video",
+      "PersonalCorrespondence": "Personal correspondence",
+      "CDROM": "CD-ROM",
+      "ChurchRecord": "Church record",
+      "PensionFile": "Pension file",
+      "DiaryOrJournal": "Diary or journal"
+    },
+    "form": {
+      "Digital": "Digital",
+      "Microfilm": "Microfilm",
+      "PhysicalCopy": "Paper copy",
+      "Books": "Books",
+      "DivorceCertificate": "Divorce certificate",
+      "MarriageLicense": "Marriage license",
+      "BirthCertificate": "Birth certificate",
+      "DeathCertificate": "Death certificate"
+    },
+    "field": {
+      "Congress": "Congress",
+      "RecordGroup": "Record group",
+      "ContactPerson": "Contact person",
+      "Register": "Register",
+      "Organization": "Organization",
+      "Abbreviation": "Abbreviation",
+      "Owner": "Owner",
+      "Session": "Session",
+      "FilmNumber": "Film number",
+      "Issue": "Issue",
+      "FolderLabel": "Folder label",
+      "Collection": "Collection",
+      "CallNumber": "Call number",
+      "Presenter": "Presenter",
+      "AuthorCredentials": "Author's credentials",
+      "ReferenceType": "Reference type",
+      "Format": "Format",
+      "Date": "Date",
+      "Recorder": "Recorder",
+      "Publisher": "Publisher",
+      "LocationOfSource": "Location of source",
+      "Copyright": "Copyright",
+      "SeriesTitle": "Series title",
+      "School": "School",
+      "OtherAuthors": "Other authors",
+      "Agency": "Agency",
+      "OtherSubjects": "Other subjects",
+      "InformantRelationship": "Informant's relationship",
+      "Recipient": "Recipient",
+      "Schedule": "Schedule",
+      "FileNumber": "File number",
+      "StateTerritory": "State or territory",
+      "Tribe": "Tribe",
+      "AuthorAddress": "Author's address",
+      "DateViewed": "Date viewed",
+      "Cemetery": "Cemetery",
+      "Submitter": "Submitter",
+      "Publication": "Publication",
+      "Volumes": "Volumes",
+      "Page": "Page",
+      "OwnerLocation": "Owner's location",
+      "Court": "Court",
+      "Informant": "Informant",
+      "StateOrCountry": "State or country",
+      "Vessel": "Vessel",
+      "Series": "Series",
+      "SerialNumber": "Serial number",
+      "VolumeNumber": "Volume number",
+      "InformantName": "Informant's name",
+      "Interviewee": "Interviewee",
+      "FilmType": "Film type",
+      "BookPeriodicalName": "Book or periodical",
+      "ReferenceNumber": "Reference number",
+      "OrderNumber": "Order number",
+      "County": "County",
+      "Place": "Place",
+      "NumberOfRolls": "Number of rolls",
+      "InformantAddress": "Informant's address",
+      "Church": "Church",
+      "CensusYear": "Census year",
+      "OwnerAddress": "Owner's address",
+      "Title": "Title",
+      "Interviewer": "Interviewer",
+      "MilitaryDivision": "Military division",
+      "Detail": "Detail",
+      "Author": "Author",
+      "Compiler": "Compiler",
+      "Edition": "Edition",
+      "Subject": "Subject",
+      "MediaType": "Media type",
+      "TownshipCivilDistrict": "Township or civil district",
+      "MicrofilmRollNumber": "Microfilm roll number"
+    }
+  },
+  "treeUpdate": {
+    "title": "Your tree needs an update",
+    "body": "An older version of this app saved it. Updating keeps everything in it. You can save a backup file first.",
+    "later": "Later",
+    "updateOnly": "Update without a backup",
+    "backupAndUpdate": "Save a backup and update",
+    "busy": "Updating…",
+    "failed": "The update did not finish. Try again.",
+    "noBackupTitle": "Update without a backup",
+    "noBackupConfirm": "If something goes wrong, there is no copy to go back to.",
+    "waiting": "Your tree needs an update.",
+    "open": "Update"
+  },
+  "customRules": {
+    "newName": "New rule",
+    "search": "Search rules",
+    "emptyTitle": "No rules of your own yet",
+    "emptyBody": "Decide what every person’s record should hold, such as a surname or a birth date, and find the ones that do not.",
+    "checkAll": "Check the tree",
+    "unreadable": "The advanced part has a mistake in it",
+    "deleteTitle": "Delete rule",
+    "deleteConfirm": "Delete this rule?",
+    "severity": "How serious",
+    "severities": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "appliesTo": "Applies to",
+    "scopes": {
+      "all": "Everyone",
+      "group": "One person group",
+      "field": "People with a certain detail"
+    },
+    "group": "Group",
+    "chooseGroup": "Choose a group",
+    "condition": "Detail",
+    "conditionHint": "The stored name of the detail, with = and a value if it must match one.",
+    "on": "Use this rule",
+    "off": "Not in use",
+    "mustHave": "Every record must have",
+    "deathAfterBirth": "Death after birth",
+    "advanced": "Advanced conditions",
+    "advancedHint": "For people who know how records are stored. These use stored names and JSON.",
+    "otherRequired": "Other details every record must have, with commas between",
+    "allowedValues": "Allowed values",
+    "conditions": "Conditions between details",
+    "found": {
+      "one": "{total} problem",
+      "other": "{total} problems"
+    },
+    "nothingFound": "Every record follows this rule.",
+    "results": {
+      "missing": "{first} is missing",
+      "noYear": "{first} has no year",
+      "notAllowed": "{first} has a value that is not allowed",
+      "after": "{first} should be after {second}",
+      "before": "{first} should be before {second}",
+      "needsAlso": "{first} is needed because {second} is filled in"
+    }
+  },
+  "chartOptions": {
+    "title": "Options",
+    "colours": "Colours",
+    "shown": "Shown with each person",
+    "layout": "Layout",
+    "interaction": "Pressing a person",
+    "theme": "Style",
+    "personColors": "Colour people",
+    "research": "Mark gaps in the research",
+    "portraits": "Pictures",
+    "dates": "Years of birth and death",
+    "ids": "Reference number",
+    "hidePrivate": "Leave out private people",
+    "kinships": "Relationship to the first person",
+    "foldRepeated": "Fold repeated branches",
+    "emptyPlaces": "Show every empty place",
+    "branches": "Branches",
+    "clickAction": {
+      "panel": "Shows their details",
+      "reroot": "Draws the chart for them"
+    },
+    "horizontal": "Space between people",
+    "vertical": "Space between generations",
+    "branchSpace": "Space between branches",
+    "distributionType": "What to count",
+    "graphType": "Drawn as",
+    "graph": {
+      "bar": "Bars",
+      "line": "Line"
+    },
+    "relative": "Show percentages",
+    "fromYear": "From year",
+    "toYear": "To year",
+    "anyYear": "Any",
+    "branch": {
+      "both": "Both sides",
+      "paternal": "Fathers only",
+      "maternal": "Mothers only",
+      "paternal-from-start": "The father’s side",
+      "maternal-from-start": "The mother’s side"
+    },
+    "grouping": "Group by",
+    "markers": "Events drawn as",
+    "marker": {
+      "bar": "Dots",
+      "event": "Lines"
+    },
+    "bestFit": "Fit more people in each row",
+    "timelineGrouping": {
+      "none": "No groups",
+      "lastName": "By last name",
+      "gender": "By gender",
+      "birthPlace": "By place of birth",
+      "birthCountry": "By country of birth",
+      "deathPlace": "By place of death",
+      "deathCountry": "By country of death"
+    },
+    "distribution": {
+      "lastName": "Last names",
+      "firstName": "First names",
+      "birthPlace": "Places of birth",
+      "birthCountry": "Countries of birth",
+      "deathPlace": "Places of death",
+      "deathCountry": "Countries of death",
+      "gender": "Gender",
+      "birthCentury": "Centuries of birth",
+      "deathCentury": "Centuries of death",
+      "occupation": "Occupations",
+      "illness": "Illnesses",
+      "eyeColor": "Eye colours",
+      "race": "Races",
+      "skinColor": "Skin colours",
+      "caste": "Castes",
+      "nationalOrigin": "National origins"
+    },
+    "socio": {
+      "showParents": "Parents",
+      "showGrandparents": "Grandparents",
+      "showPartners": "Partners",
+      "showChildren": "Children",
+      "showAssociateRelationsOfStartPerson": "Associates of the first person",
+      "showAssociateRelationsOfPartners": "Associates of partners",
+      "showAssociateRelationsOfChildren": "Associates of children",
+      "associatedPersonsSpacing": "Space between associates"
+    },
+    "coloring": {
+      "gender": "By gender",
+      "generation": "By generation",
+      "pedigree": "By side of the family",
+      "birthYear": "By year of birth",
+      "ageAtDeath": "By age at death",
+      "alternating": "Every other generation",
+      "uniform": "One colour"
+    },
+    "themes": {
+      "auto": "Same as the app",
+      "default-dark": "Dark",
+      "default-light": "Light",
+      "sepia": "Sepia",
+      "ocean": "Ocean",
+      "forest": "Forest",
+      "slate": "Slate",
+      "rose": "Rose",
+      "mono": "Black and white",
+      "midnight": "Midnight",
+      "pastel": "Pastel",
+      "vibrant": "Vivid"
+    },
+    "gaps": {
+      "gender": "Off",
+      "missing-birth": "Date of birth",
+      "missing-death": "Date of death",
+      "source-state": "Sources",
+      "has-place": "Places",
+      "privacy": "Private and living people",
+      "duplicate-risk": "Possible duplicates",
+      "research-priority": "What to research first"
+    },
+    "gapLegend": {
+      "missingBirth": "No birth date",
+      "birthRecorded": "Birth recorded",
+      "missingDeath": "No death date",
+      "deathRecorded": "Death recorded",
+      "unsourced": "No sources",
+      "weak": "Weak sources",
+      "supported": "Good sources",
+      "hasPlaces": "Has places",
+      "noPlaces": "No places",
+      "private": "Private",
+      "living": "Probably living",
+      "public": "Public",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "virtual": {
+      "view": "View",
+      "view2d": "Flat",
+      "view3d": "3D",
+      "symbol": "Shape of people",
+      "symbols": {
+        "sphere": "Ball",
+        "rounded": "Rounded box",
+        "circle": "Disc",
+        "photo": "Picture"
+      },
+      "color": "Colour people",
+      "colors": {
+        "gender": "By gender",
+        "generation": "By generation",
+        "lastName": "By last name",
+        "uniform": "One colour"
+      },
+      "bands": "Generation bands",
+      "blur": "Blur the distance",
+      "focus": "Sharp at",
+      "aperture": "Amount of blur",
+      "maxblur": "Strongest blur",
+      "source": "People shown",
+      "sources": {
+        "descendant": "Descendants",
+        "ancestor": "Ancestors",
+        "hourglass": "Both"
+      },
+      "orientation": "Direction",
+      "orientations": {
+        "vertical": "Top to bottom",
+        "horizontal": "Side to side"
+      }
+    },
+    "connection": {
+      "title": "Connection",
+      "path": "Which connection",
+      "none": "No connection found",
+      "pickSecond": "Choose the second person first",
+      "bloodline": "Blood relatives only",
+      "fullBlood": "Leave out adoption and step-relations",
+      "maxPaths": "Connections to look for",
+      "maxDepth": "Most steps between them",
+      "clear": "Clear the second person",
+      "pathName": "{number}. {label}, {steps} steps"
+    }
+  },
+  "chartText": {
+    "andFamily": "{name} and family",
+    "descendantsOf": "Descendants of {name}",
+    "lifespanNote": "Each bar runs from birth to death",
+    "noData": "There is nothing to count here yet",
+    "unknownGroup": "Not recorded",
+    "noConnections": "No relatives or associates recorded",
+    "noPerson": "Choose a person to draw this chart",
+    "pickSecond": "Choose a second person to compare",
+    "noPath": "These two people are not connected in the tree",
+    "edge": {
+      "parent": "parent",
+      "child": "child",
+      "spouse": "partner"
+    },
+    "evidence": {
+      "Supported": "good sources",
+      "Weak": "weak sources",
+      "Unsourced": "no sources"
+    },
+    "branchHidden": "Shown elsewhere",
+    "showDetails": "Show details",
+    "role": {
+      "root": "First person",
+      "parent": "Parent",
+      "grandparent": "Grandparent",
+      "partner": "Partner",
+      "child": "Child",
+      "associate": "Associate"
+    },
+    "people": {
+      "one": "{formatted} person",
+      "other": "{formatted} people"
+    },
+    "otherPaths": {
+      "one": "{formatted} connection found",
+      "other": "{formatted} connections found"
+    },
+    "noChildren": "No children are recorded for this person.",
+    "families": {
+      "one": "{formatted} family",
+      "other": "{formatted} families"
+    },
+    "places": {
+      "one": "{formatted} place",
+      "other": "{formatted} places"
+    }
+  },
+  "chartFile": {
+    "untitled": "Untitled chart",
+    "readOnly": "View only",
+    "unsaved": "Unsaved changes",
+    "saveAs": "Save a copy",
+    "newChart": "New chart",
+    "finish": "Lock for viewing",
+    "openSaved": "Saved charts",
+    "noneSaved": "No saved charts yet",
+    "templates": "Layouts you saved",
+    "templatesHint": "A layout keeps the chart type, style and page, not the people.",
+    "saveTemplate": "Save this layout",
+    "share": "Share",
+    "shareHint": "The link holds the whole chart, including names and dates.",
+    "copyLink": "Copy link",
+    "shareWith": "Share with an app",
+    "email": "Email",
+    "qr": "QR code",
+    "deleteNamed": "Delete {name}",
+    "namePrompt": "Name of the chart",
+    "saveTitle": "Save chart",
+    "copyTitle": "Save a copy",
+    "templatePrompt": "Name of the layout",
+    "templateTitle": "Save layout",
+    "readOnlyTitle": "This chart is locked",
+    "readOnlyMessage": "Save a copy to change it.",
+    "finishMessage": "Save your changes first?",
+    "discard": "Discard",
+    "unsavedMessage": "Your changes to this chart are not saved. Continue without saving?",
+    "discardChanges": "Continue without saving",
+    "deleteChartTitle": "Delete chart",
+    "deleteChartMessage": "Delete this saved chart? The people in it stay in the tree.",
+    "deleteTemplateTitle": "Delete layout",
+    "deleteTemplateMessage": "Delete this saved layout?",
+    "shareNeedsPerson": "Choose a person first.",
+    "linkCopied": "Link copied",
+    "linkManual": "Copy this link",
+    "shareFailed": "The link could not be made.",
+    "shareText": "Family chart: {title}",
+    "defaultTitle": "Family chart",
+    "qrAlt": "QR code of the link to this chart"
+  },
+  "chartPage": {
+    "heading": "Title",
+    "note": "Note",
+    "paper": "Paper",
+    "background": "Background",
+    "backgroundPlaceholder": "Same as the style",
+    "editBackground": "Choose background",
+    "margins": "Margins and page breaks",
+    "bg": {
+      "none": "None",
+      "color": "Colour",
+      "gradient": "Two colours",
+      "image": "Picture"
+    },
+    "colorStart": "First colour",
+    "colorEnd": "Second colour",
+    "angle": "Angle",
+    "imageFile": "Choose a picture",
+    "imageUrl": "Or its web address",
+    "noBackground": "No background",
+    "scale": "Size",
+    "format": "Picture format",
+    "quality": "JPEG quality",
+    "withBackground": "Include the background",
+    "fileName": "File name",
+    "fileNameHint": "{title} and {date} are filled in."
+  },
+  "chartDraw": {
+    "add": "Add",
+    "text": "Text",
+    "line": "Line",
+    "image": "Picture",
+    "undo": "Undo",
+    "redo": "Redo",
+    "delete": "Delete",
+    "arrange": "Arrange",
+    "alignLeft": "Align left",
+    "alignCenter": "Align centre",
+    "alignTop": "Align top",
+    "alignMiddle": "Align middle",
+    "front": "Bring to front",
+    "back": "Send to back",
+    "spreadH": "Spread across",
+    "spreadV": "Spread down",
+    "spreadPageH": "Spread across the page",
+    "spreadPageV": "Spread down the page",
+    "hint": "Press a line, a text or a picture on the chart to change it.",
+    "textPrompt": "What should it say?",
+    "textTitle": "Add text",
+    "imagePrompt": "Web address of the picture",
+    "imageTitle": "Add picture"
+  },
+  "quiz": {
+    "category": {
+      "birthDate": "Birth dates",
+      "birthPlace": "Birth places",
+      "deathDate": "Death dates",
+      "deathPlace": "Death places",
+      "age": "Ages",
+      "parents": "Parents",
+      "marriage": "Marriages",
+      "children": "Children"
+    },
+    "ask": {
+      "birthDate": "When was {name} born?",
+      "birthPlace": "Where was {name} born?",
+      "deathDate": "When did {name} die?",
+      "deathPlace": "Where did {name} die?",
+      "age": "How old was {name} at death?",
+      "father": "Who is the father of {name}?",
+      "mother": "Who is the mother of {name}?",
+      "marriage": "When did {man} and {woman} marry?",
+      "children": "How many children did {man} and {woman} have?"
+    },
+    "years": {
+      "one": "{formatted} year",
+      "other": "{formatted} years"
+    },
+    "childCount": {
+      "one": "{formatted} child",
+      "other": "{formatted} children"
+    },
+    "about": "What to ask about",
+    "length": "Length",
+    "questions": {
+      "one": "{formatted} question",
+      "other": "{formatted} questions"
+    },
+    "available": {
+      "one": "{formatted} possible question",
+      "other": "{formatted} possible questions"
+    },
+    "counting": "Counting questions…",
+    "difficulty": {
+      "label": "Difficulty",
+      "easy": "Easy",
+      "normal": "Normal",
+      "hard": "Hard",
+      "easyHint": "Asks for the year only.",
+      "normalHint": "Asks for full dates.",
+      "hardHint": "Asks for full dates, and the wrong ages are close to the right one."
+    },
+    "start": "Start",
+    "stop": "Stop",
+    "finish": "Finish",
+    "position": "{current} of {total}",
+    "score": "{score} of {total}",
+    "last": "Last time: {score}",
+    "best": "Best: {score}",
+    "result": "{score} right",
+    "again": "New quiz",
+    "missed": "Try the missed ones again",
+    "right": "Right",
+    "wrongShort": "Wrong",
+    "wrong": "The answer is {answer}.",
+    "yourAnswer": "You said {answer}",
+    "failed": "The questions could not be made from this tree.",
+    "emptyTitle": "Not enough to ask about yet",
+    "emptyBody": "Add a few people with their parents and dates, then come back."
+  },
+  "smartFilters": {
+    "newName": "New smart filter",
+    "searchPlaceholder": "Search smart filters",
+    "emptyTitle": "No smart filters of your own yet",
+    "emptyHint": "Keep conditions under a name, then pick it on the lists and in Search.",
+    "discardConfirm": "The changes to “{name}” are not saved. Discard them?",
+    "discard": "Discard",
+    "deleteTitle": "Delete smart filter",
+    "deleteConfirm": "Delete “{name}”?",
+    "finds": "Finds",
+    "rulesHeading": "Rules",
+    "rules": {
+      "one": "{count} rule",
+      "other": "{count} rules"
+    },
+    "addRule": "Add a rule",
+    "addGroup": "Add a group",
+    "group": "Group",
+    "removeGroup": "Remove group",
+    "whose": "Whose detail",
+    "self": {
+      "Person": "The person",
+      "Family": "The family"
+    },
+    "noFurther": "and no further",
+    "step": {
+      "father": "Father",
+      "mother": "Mother",
+      "partner": "Partner",
+      "child": "Child",
+      "sibling": "Sibling",
+      "birthPlace": "Birth place",
+      "deathPlace": "Death place",
+      "man": "Husband or father",
+      "woman": "Wife or mother"
+    },
+    "chooseDetail": "Choose a detail",
+    "otherDetail": "Another field",
+    "otherName": "Field name",
+    "operator": {
+      "exists": "is there",
+      "missing": "is missing",
+      "equals": "is",
+      "notEquals": "is not",
+      "contains": "contains",
+      "gt": "is more than",
+      "lt": "is less than"
+    },
+    "matches": "What it finds",
+    "showMatches": "Show matches",
+    "noMatches": "Nothing in the tree fits these rules.",
+    "found": {
+      "one": "{total} match",
+      "other": "{total} matches"
+    }
+  },
+  "worldHistory": {
+    "person": "Person",
+    "search": "Search history",
+    "wholeHistory": "Also show events outside this lifetime",
+    "subjects": "Subjects",
+    "range": "{start} to {end}",
+    "showHidden": {
+      "one": "Show {formatted} hidden event",
+      "other": "Show {formatted} hidden events"
+    },
+    "actions": "More for {title}",
+    "read": "Read about it on Wikipedia",
+    "hide": "Hide this event",
+    "emptyTitle": "Nothing to show",
+    "emptyBody": "No event matches this search and these filters.",
+    "showAll": "Show everything",
+    "kind": {
+      "Companies": "Companies",
+      "World": "World",
+      "GreatBritain": "Great Britain",
+      "Spain": "Spain",
+      "Russia": "Russia",
+      "Personalities": "Notable people",
+      "Disasters": "Disasters",
+      "Monuments": "Monuments",
+      "DiscoveriesColonization": "Discoveries and colonization",
+      "France": "France",
+      "WarsMilitaryConflicts": "Wars and conflicts",
+      "Italy": "Italy",
+      "USA": "United States",
+      "Netherlands": "Netherlands",
+      "Technology": "Technology",
+      "Germany": "Germany",
+      "USAPresidents": "US presidents",
+      "MormonHistory": "Mormon history",
+      "EuropeanUnion": "European Union",
+      "Medicine": "Medicine",
+      "AutomobileHistory": "Cars",
+      "AviationHistory": "Aviation",
+      "GermanyChancellors": "German chancellors",
+      "GDR": "East Germany",
+      "AppleIncCorporateHistory": "Apple"
+    },
+    "since": "Since {start}"
+  },
+  "webSearch": {
+    "person": "Who to look for",
+    "site": "Where to look",
+    "customSite": "Another site",
+    "address": "Search address",
+    "addressHint": "These are filled in for you:",
+    "open": "Search {site}",
+    "openPerson": "Open person",
+    "privacy": "The name and birth year are sent to that site.",
+    "foundTitle": "Write down what you found",
+    "foundBody": "It is saved to this person. A note keeps everything as it is; the other choices replace what is there.",
+    "kind": "Save as",
+    "saved": "Saved to {name}",
+    "saveFailed": "It could not be saved: {message}",
+    "recent": "Recent searches"
+  },
+  "imageEditor": {
+    "title": "Edit picture",
+    "rotateLeft": "Rotate left",
+    "rotateRight": "Rotate right",
+    "flipHorizontal": "Mirror left to right",
+    "flipVertical": "Mirror top to bottom",
+    "brightness": "Brightness",
+    "contrast": "Contrast",
+    "saturation": "Saturation",
+    "grayscale": "Black and white",
+    "crop": "Crop",
+    "cropHint": "Drag over the part of the picture to keep.",
+    "preview": "Preview of the edited picture",
+    "failed": "This picture could not be opened.",
+    "percent": "{value}%"
+  },
+  "favorites": {
+    "add": "Add a page",
+    "remove": "Remove {name}",
+    "emptyTitle": "No favorite pages yet",
+    "emptyBody": "Add the pages you open most."
+  },
+  "slideshow": {
+    "title": "Slideshow",
+    "position": "{current} of {total}",
+    "play": "Play",
+    "pause": "Pause",
+    "previous": "Previous",
+    "next": "Next",
+    "fullScreen": "Full screen",
+    "exitFullScreen": "Leave full screen",
+    "settings": "Slideshow settings",
+    "secondsEach": "Seconds for each picture",
+    "eventFilter": "From events of type",
+    "anyEvent": "Any",
+    "emptyTitle": "No media to show",
+    "emptyBody": "Add photos, documents or recordings, then play them here.",
+    "filteredBody": "Nothing fits the slideshow settings.",
+    "showEverything": "Show everything",
+    "openMedia": "Open media"
+  },
+  "placeConvert": {
+    "title": "Move inside another place",
+    "subtitle": "“{name}” becomes a spot within the place you choose. Everything that happened there is linked to that place instead, and “{name}” is removed from the list of places.",
+    "parent": "Move it inside",
+    "choose": "Choose a place",
+    "detailName": "Name of the spot",
+    "changes": "What changes",
+    "scanning": "Checking what uses this place…",
+    "unused": "Nothing uses this place yet.",
+    "typeCount": "{type}: {count}",
+    "convert": "Move",
+    "converting": "Moving…",
+    "notFound": "This place is no longer in the tree.",
+    "failed": "The place could not be moved. Nothing was changed."
+  },
+  "mapOptions": {
+    "title": "Map options",
+    "section": {
+      "display": "Display",
+      "heat": "Heat map",
+      "slideshow": "Slideshow",
+      "people": "People"
+    },
+    "markerMode": "Show as",
+    "choice": {
+      "markerMode": {
+        "pins": "Points",
+        "heat": "Heat map",
+        "pins-heat": "Points and heat map"
+      },
+      "colorBy": {
+        "event": "Event type",
+        "time": "Date",
+        "events-count": "Number of events at the place",
+        "person-group": "Group",
+        "uniform": "One colour"
+      },
+      "connectionPattern": {
+        "line": "Dashed",
+        "arrows": "Arrows",
+        "arrows2": "Close arrows",
+        "blobs": "Dots"
+      },
+      "connectionWidth": {
+        "small": "Thin",
+        "medium": "Medium",
+        "large": "Thick"
+      },
+      "connectionColor": {
+        "white": "White",
+        "orange": "Orange",
+        "green": "Green",
+        "turquoise": "Turquoise",
+        "pink": "Pink",
+        "event-date": "Same as the event"
+      },
+      "dateColorsMode": {
+        "blue-red": "Blue to red",
+        "rainbow": "Rainbow",
+        "turquoise-red": "Turquoise to red"
+      },
+      "sunMode": {
+        "noon": "Day everywhere",
+        "current": "Day and night now",
+        "currentBright": "Day and night now, brighter night"
+      },
+      "globeBackground": {
+        "space": "Dark",
+        "light": "Light"
+      },
+      "tileNames": {
+        "auto": "As on the map",
+        "international": "International",
+        "national": "Local"
+      },
+      "mapType": {
+        "standard": "Standard",
+        "muted": "Muted",
+        "satellite": "Satellite",
+        "hybrid": "Satellite with names",
+        "dark": "Dark"
+      },
+      "heatGradient": {
+        "red-yellow-white": "Red, yellow and white",
+        "blue-green-red": "Blue, green and red",
+        "purple-gold": "Purple and gold"
+      },
+      "personGroupMode": {
+        "all": "Everyone",
+        "bookmarked": "Bookmarked people",
+        "start-family": "Family of the start person"
+      },
+      "smartFilterMode": {
+        "none": "All",
+        "with-places": "With a place",
+        "missing-date": "Without a date",
+        "living": "Of living people"
+      }
+    },
+    "colorBy": "Colour by",
+    "markerSize": "Point size",
+    "connectionLines": "Join events in date order",
+    "animateConnections": "Animate the lines",
+    "connectionPattern": "Line style",
+    "connectionWidth": "Line width",
+    "connectionColor": "Line colour",
+    "dateColorsMode": "Colours for dates",
+    "sunMode": "Daylight",
+    "globeBackground": "Background",
+    "tileNames": "Place names",
+    "mapType": "Map type",
+    "displayCurrentLocation": "Show where I am",
+    "heatGradient": "Colours",
+    "heatRadius": "Size of a spot",
+    "heatOpacity": "Opacity",
+    "heatAmplification": "Strength",
+    "heatAutoRadius": "Grow spots when zooming in",
+    "fixedHeatRadius": "Fixed size of a spot",
+    "darkHeatMap": "Always use a dark map",
+    "slideshowDelayMs": "Time per step",
+    "slideshowYearStep": "Years per step",
+    "slideshowFit": "Zoom to each step",
+    "slideshowSkipEmptyYears": "Skip years without events",
+    "slideshowExpandRange": "Keep earlier years on the map",
+    "slideshowStartCurrentYear": "Start from the chosen years",
+    "personGroupMode": "Who",
+    "smartFilterMode": "Events",
+    "pixels": "{value} px",
+    "seconds": "{value} s"
+  },
+  "maps": {
+    "years": "Years",
+    "yearRange": "{from}–{to}",
+    "from": "From",
+    "to": "To",
+    "allYears": "All years",
+    "play": "Play",
+    "stop": "Stop",
+    "eventType": "Event type",
+    "statistic": "Statistic",
+    "type": {
+      "all": "All events",
+      "birth": "Births",
+      "death": "Deaths",
+      "marriage": "Marriages",
+      "residence": "Residence, work and travel",
+      "other": "Other"
+    },
+    "eventCount": "{shown} of {total} events",
+    "list": "List",
+    "events": "Events on the map",
+    "places": "Places on the map",
+    "noMatch": "No events match these filters.",
+    "moreRows": "Showing the first {count}. Use the filters to see the rest.",
+    "undated": "No date",
+    "date": "Date",
+    "place": "Place",
+    "description": "Description",
+    "openEvent": "Open event",
+    "openPlace": "Open place",
+    "openPerson": "Open person",
+    "media": "Related media",
+    "everyone": "Everyone",
+    "noEvents": "No event has a place with coordinates yet. Add places to events, and coordinates to places, to see them here.",
+    "noStatistic": "There are no dates or places recorded for this statistic yet.",
+    "options": "Options",
+    "person": "Person"
+  },
+  "chartSplit": {
+    "intro": "Make several smaller charts from one large tree.",
+    "method": "Split by",
+    "methods": {
+      "generation": "Generations",
+      "branch": "Father's and mother's side",
+      "lineage": "One line of descent",
+      "surname": "Surnames",
+      "ancestor-descendant": "Ancestors and descendants"
+    },
+    "person": "Person",
+    "from": "From (ancestor)",
+    "to": "To (descendant)",
+    "generations": "Generations",
+    "perChart": "Generations per chart",
+    "surnames": "Surnames",
+    "surnamesHint": "Separate with commas. Leave empty for all of them.",
+    "prefix": "Start each name with",
+    "prefixDefault": "Split chart",
+    "create": "Save charts",
+    "preview": "Charts to be saved",
+    "none": "Nothing to split with these choices.",
+    "noLineage": "The second person is not a descendant of the first.",
+    "noPeople": "There are no people in this tree yet.",
+    "failed": "The charts could not be saved.",
+    "name": {
+      "paternal": "{name}: father's side",
+      "maternal": "{name}: mother's side",
+      "ancestors": "{name}: ancestors",
+      "descendants": "{name}: descendants",
+      "lineage": "{from} to {to}",
+      "surname": "Surname {name}",
+      "generations": "Generations {from}–{to}",
+      "withPrefix": "{prefix}: {name}"
+    }
+  },
+  "sharedChart": {
+    "untitled": "Shared chart",
+    "opening": "Opening the chart…",
+    "failed": "This link could not be opened",
+    "failedHint": "It may be incomplete, or made with a newer version of the app. Ask for the link again.",
+    "home": "Go to Home",
+    "summary": "{persons} people, {families} families",
+    "viewOnly": "View only"
   }
 }

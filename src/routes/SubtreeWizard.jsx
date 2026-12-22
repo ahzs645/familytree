@@ -9,6 +9,7 @@ import { exportPeopleBackup, removePeople } from '../lib/subtree.js';
 import { exportFileBaseName, takeBackupSnapshot } from '../lib/backup.js';
 import { compareStrings, formatInteger, matchesSearchText } from '../lib/i18n.js';
 import { localizeNoName } from '../lib/personDisplayName.js';
+import { isNoName } from '../lib/noName.js';
 import { lifeSpanLabel } from '../models/index.js';
 import { getActiveTreeName } from '../lib/treeLibrary.js';
 import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
@@ -50,7 +51,7 @@ export default function SubtreeWizard() {
 
   const sorted = useMemo(() => (persons || [])
     .map((person) => ({ ...person, label: localizeNoName(person.fullName) }))
-    .sort((a, b) => compareStrings(a.label, b.label, localization)), [persons, localization]);
+    .sort((a, b) => isNoName(a.fullName) - isNoName(b.fullName) || compareStrings(a.label, b.label, localization)), [persons, localization]);
   const visible = sorted.filter((person) => (
     (view === 'all' || chosen.has(person.recordName))
     && (!query.trim() || matchesSearchText(person.label, query, localization))

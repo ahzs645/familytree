@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { loadSampleTree } from '@core/sampleTree.js';
 import { Button, Field, Icon } from '@/components/controls';
 import { FileUp, Leaf, Link, Plus } from '@/components/icons';
 import { Row, Section, Sheet, SheetScroll } from '@/components/layout';
 import { Text } from '@/components/Text';
-import { pickFile } from '@/data/files';
+import { pickFile } from '@/platform/files';
+import { downloadsAreRestricted } from '@/platform/system';
 import { downloadTreeFile, emptyDataset, ImportError, normalizeTreeUrl, readTreeFile } from '@/data/importTree';
 import { createTree, deleteTree } from '@/data/treeLibrary';
 import { useApp } from '@/state/preferences';
@@ -119,7 +120,7 @@ export function AddTree({ onDone, initialUrl = '' }: { onDone: () => void; initi
             value={url}
             onChangeText={(value) => { setUrl(value); setLinkError(''); }}
             error={linkError}
-            hint={Platform.OS === 'web' ? t('import.addressHintWeb') : t('import.addressHint')}
+            hint={downloadsAreRestricted ? t('import.addressHintWeb') : t('import.addressHint')}
             placeholder="https://"
             keyboardType="url"
             autoCapitalize="none"

@@ -95,6 +95,6 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -space.lg },
   row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   day: { width: 72 },
-  month: { flex: 1, gap: 11, alignItems: 'flex-start' },
+  month: { minWidth: 110, gap: 11, alignItems: 'flex-start' },
   year: { width: 96 },
 });

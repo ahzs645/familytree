@@ -89,8 +89,9 @@ const GROUPS = [
   ]],
   ['bands', [
     select('generationBandStyle', 'bandStyles', GENERATION_BAND_STYLES, FLAT),
-    select('generationBandColorMode', 'bandColors', GENERATION_BAND_COLOR_MODES, FLAT),
-    { ...color('generationBandCustomColor', (o) => o.generationBandColorMode === 'customColor'), ...FLAT },
+    select('generationBandColorMode', 'bandColors', GENERATION_BAND_COLOR_MODES, { flat: true, flatOnly: true }),
+    select('stageBandColorMode', 'bandColors', GENERATION_BAND_COLOR_MODES),
+    { ...color('generationBandCustomColor', (o, mode) => (mode === 'flat' ? o.generationBandColorMode : o.stageBandColorMode) === 'customColor'), ...FLAT },
     slider('generationBandOpacity', 0, 1, 0.02, 'percent', FLAT),
     toggle('generationBandsFullWidth', { flat: true, flatOnly: true }),
     toggle('generationBandsShowGenerations', FLAT),
@@ -143,7 +144,7 @@ export function OptionsPanel({ options, onChange, onClose, onReset, mode = 'thre
   const { t } = useTranslation();
   const [open, setOpen] = useState(readOpenGroup);
   const set = (patch) => onChange((current) => ({ ...current, ...patch }));
-  const show = (row) => (mode === 'flat' ? row.flat : !row.flatOnly) && (!row.when || row.when(options));
+  const show = (row) => (mode === 'flat' ? row.flat : !row.flatOnly) && (!row.when || row.when(options, mode));
 
   const toggleGroup = (id) => {
     const next = open === id ? '' : id;

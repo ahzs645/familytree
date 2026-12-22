@@ -1,14 +1,9 @@
-/**
- * Sources — list + editor. Source Template picker, full info fields,
- * Source Text, Referenced Entries (computed from PersonEvent.source refs),
- * Labels, Reference Numbers, Bookmarks, Private, Last Edited.
- */
+/** Sources: the list, and one source's details, text and what cites it. */
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { BookMarked, Bookmark, Copy, Lock, Plus } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import { generateId } from '../lib/ids.js';
-import { formClasses } from '../components/ui/formClasses.js';
-import { Button } from '../components/ui/Button.jsx';
 import { saveWithChangeLog } from '../lib/changeLog.js';
 import { createWithChangeLog, deleteWithChangeLog } from '../lib/recordWrite.js';
 import { refToRecordName, refValue } from '../lib/recordRef.js';
@@ -16,108 +11,65 @@ import { sourceSummary } from '../models/index.js';
 import {
   LABELS,
   REFERENCE_NUMBER_FIELDS,
-  formatTimestamp,
 } from '../lib/catalogs.js';
-import { resolveLabelDefinitions } from '../lib/labels.js';
 import { MasterDetailList } from '../components/editors/MasterDetailList.jsx';
-import { Section } from '../components/editors/Section.jsx';
-import { EditSwitch } from '../components/editors/EditSwitch.jsx';
+import { PaneCard, PaneField, PaneGrid, RecordPane, paneSwitchClass } from '../components/editors/RecordPane.jsx';
+import { LabelsCard, RecordDates, duplicatesHref } from '../components/editors/RecordExtras.jsx';
+import { RecordPicker } from '../components/editors/RecordPicker.jsx';
+import { ListRowText } from '../components/lists/ListHeader.jsx';
+import { ColumnField, SortField } from '../components/lists/listFilterFields.jsx';
+import { Input, Textarea } from '../components/ui/Input.jsx';
+import { Switch } from '../components/ui/Switch.jsx';
+import { sourceTemplateFieldName, sourceTemplateName } from '../lib/sourceTemplateNames.js';
+import { compareStrings } from '../lib/i18n.js';
+import { formatEventDate } from '../utils/formatDate.js';
 import { MediaRelationsEditor, NotesEditor, SourceCitationsEditor } from '../components/editors/RelatedRecordEditors.jsx';
 import { isRecordLocked } from '../lib/recordLock.js';
-import { SaveStatus } from '../components/editors/SaveStatus.jsx';
-import { EditorSectionNavProvider, EditorSectionNavBar } from '../components/editors/EditorSectionNav.jsx';
-import { RecordLockButton } from '../components/editors/RecordLockButton.jsx';
 import { useListSelection } from '../components/lists/useListSelection.js';
 import { RecordBulkBar } from '../components/lists/RecordBulkBar.jsx';
 import { useRecordEditor } from '../components/editors/useRecordEditor.js';
 import { useRecords } from '../lib/data/useRecords.js';
-import { PageTitle } from '../components/ui/PageTitle.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { useColumnVisibility } from '../components/lists/useColumnVisibility.js';
-import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
 import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
 import { useScopedRows } from '../components/lists/useScopedRows.js';
 import { GroupBySelect } from '../components/lists/GroupBySelect.jsx';
-import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
 import { useGroupProfile } from '../components/lists/useGroupProfile.js';
 import { useSortProfile } from '../components/lists/useSortProfile.js';
-import { Select } from '../components/ui/Select.jsx';
-import { listToolbarSelectTriggerClass } from '../components/lists/listToolbarClasses.js';
-import { yearFromListDate } from '../lib/listGrouping.js';
-import { useIsMobile } from '../lib/useIsMobile.js';
-import { EditorModeBoundary, EditorModeControls, useEditorMode } from '../components/editors/EditorMode.jsx';
-import { DuplicateRecordAction } from '../components/editors/ContextualActionRail.jsx';
+import { compareListValues, dateSortValue, yearFromListDate } from '../lib/listGrouping.js';
 import { DictationButton } from '../components/ui/DictationButton.jsx';
 
-function humanizeTemplateName(recordName) {
-  // "SourceTemplate_ChurchRecord_Books" → "Church Record - Books"
-  return (recordName || '')
-    .replace(/^SourceTemplate_/, '')
-    .replace(/_/g, ' · ')
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .trim();
-}
-
-const ACCENTS = {
-  info: 'rgb(255 128 0)',
-  text: 'rgb(0 204 128)',
-  refs: 'rgb(102 217 0)',
-  media: 'rgb(77 128 230)',
-  notes: 'rgb(217 217 0)',
-  labels: 'rgb(255 0 128)',
-  ref: 'rgb(128 217 77)',
-  bookmarks: 'rgb(128 51 255)',
-  private: 'rgb(255 0 0)',
-  edited: 'rgb(191 128 64)',
+const INFO_FIELDS = ['title', 'author', 'publication', 'abbreviation', 'cached_date', 'place', 'agency', 'sourceReferenceNumber', 'sourceReferenceType'];
+const INFO_LABEL_KEYS = {
+  title: 'lists.columnLabels.title',
+  author: 'lists.columnLabels.author',
+  publication: 'lists.columnLabels.publication',
+  abbreviation: 'lists.columnLabels.abbreviation',
+  cached_date: 'lists.columnLabels.date',
+  place: 'eventEditor.place',
+  agency: 'sourcesPage.agency',
+  sourceReferenceNumber: 'lists.columnLabels.referenceNumber',
+  sourceReferenceType: 'sourcesPage.referenceType',
 };
-
-const inputClass = formClasses.input;
-const textareaClass = inputClass + ' resize-y';
-
-const INFO_FIELDS = [
-  { id: 'title', label: 'Title' },
-  { id: 'author', label: 'Author' },
-  { id: 'publication', label: 'Publication' },
-  { id: 'abbreviation', label: 'Abbreviation' },
-  { id: 'cached_date', label: 'Date' },
-  { id: 'place', label: 'Place' },
-  { id: 'agency', label: 'Agency' },
-  { id: 'sourceReferenceNumber', label: 'Reference Number' },
-  { id: 'sourceReferenceType', label: 'Reference Type' },
-];
 
 const REF_NUMBER_FIELDS = REFERENCE_NUMBER_FIELDS.filter((f) => f.id !== 'familySearchID');
 
-// The caption has to wrap the control, not sit beside it: a bare <label> with
-// no `for` names nothing, so every field on these screens reached assistive
-// tech unnamed even though the caption was right there on screen.
-function Field({ label, children }) {
-  return (
-    <label className="flex-1 min-w-0 block">
-      <span className="block text-xs font-medium text-muted-foreground mb-1">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function sourceSortKey(record) {
-  return (record.fields?.cached_title?.value || record.fields?.title?.value || '').toLowerCase();
-}
+const sourceTitle = (record) => sourceSummary(record)?.title || record.fields?.title?.value || '';
+const sourceDate = (record) => record.fields?.cached_date?.value || record.fields?.date?.value || '';
+// Imported trees use `template`; older saves wrote `sourceTemplate`.
+const sourceTemplateId = (record) => refToRecordName(record.fields?.template?.value) || refToRecordName(record.fields?.sourceTemplate?.value) || '';
 
 function sortSources(a, b) {
-  return sourceSortKey(a).localeCompare(sourceSortKey(b));
+  return compareListValues(sourceTitle(a), sourceTitle(b), 'asc', compareStrings);
 }
-
-const createSourceValues = () => ({ title: 'New Source', cached_title: 'New Source' });
 
 function sourceToValues(record) {
   const info = {};
-  for (const f of INFO_FIELDS) info[f.id] = record.fields?.[f.id]?.value ?? '';
+  for (const id of INFO_FIELDS) info[id] = record.fields?.[id]?.value ?? '';
   const refNumbers = {};
   for (const fd of REF_NUMBER_FIELDS) refNumbers[fd.id] = record.fields?.[fd.id]?.value ?? '';
   return {
-    // Real .mftpkg uses `template`; saveWithChangeLog writes `sourceTemplate`.
-    templateId: refToRecordName(record.fields?.template?.value) || refToRecordName(record.fields?.sourceTemplate?.value) || '',
+    templateId: sourceTemplateId(record),
     repositoryId: refToRecordName(record.fields?.sourceRepository?.value) || '',
     info,
     text: record.fields?.text?.value || '',
@@ -185,7 +137,6 @@ async function reconcileSourceSideRecords(sourceId, vals, templateFields) {
 export default function Sources() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
   const [searchParams] = useSearchParams();
   const querySourceId = searchParams.get('sourceId');
   const [templateFields, setTemplateFields] = useState([]);
@@ -205,10 +156,10 @@ export default function Sources() {
     if (vals.repositoryId) next.fields.sourceRepository = { value: refValue(vals.repositoryId, 'SourceRepository'), type: 'REFERENCE' };
     else delete next.fields.sourceRepository;
 
-    for (const f of INFO_FIELDS) {
-      const v = vals.info[f.id];
-      if (v == null || v === '') delete next.fields[f.id];
-      else next.fields[f.id] = { value: v, type: 'STRING' };
+    for (const id of INFO_FIELDS) {
+      const v = vals.info[id];
+      if (v == null || v === '') delete next.fields[id];
+      else next.fields[id] = { value: v, type: 'STRING' };
     }
     if (vals.info.title) next.fields.cached_title = { value: vals.info.title, type: 'STRING' };
     if (vals.text) next.fields.text = { value: vals.text, type: 'STRING' };
@@ -226,96 +177,83 @@ export default function Sources() {
     // reload never reads them mid-reconcile.
     sideSave.current = sideSave.current
       .then(() => reconcileSourceSideRecords(record.recordName, vals, templateFields))
-      .catch((error) => statusRef.current?.(error?.message || String(error)));
+      .catch(() => statusRef.current?.(t('editor.detailsNotSaved')));
     return next;
-  }, [templateFields]);
+  }, [templateFields, t]);
 
   const {
-    rows: sources, active, activeId, setActiveId, values, setValues,
-    dirty, saving, status, setStatus, loadSeq, onCreate, onSave, onToggleLock,
+    rows: sources, active, activeId, setActiveId, values, setValues, hydrate,
+    loading, dirty, saving, status, setStatus, loadSeq, onCreate, onSave, onDelete, onToggleLock,
   } = useRecordEditor({
     recordType: 'Source',
     idPrefix: 'src',
     sortRows: sortSources,
-    createValues: createSourceValues,
+    labelOf: sourceTitle,
+    createValues: () => ({ title: t('sourcesPage.newTitle'), cached_title: t('sourcesPage.newTitle') }),
     toValues: sourceToValues,
     applyValues,
   });
   statusRef.current = setStatus;
-  const editorMode = useEditorMode({
-    recordId: activeId,
-    disabled: !!active && isRecordLocked(active),
-    onFinish: async () => {
-      if (dirty) await onSave();
-      return true;
-    },
-  });
-  const createNewSource = useCallback(async () => {
-    editorMode.markNextRecordNew();
-    await onCreate();
-  }, [editorMode, onCreate]);
-  const openScopedDuplicates = useCallback(async (href) => {
-    if (dirty && !(await editorMode.finishEditing())) return;
-    navigate(href);
-  }, [dirty, editorMode, navigate]);
-
   const { records: templateRecords } = useRecords('SourceTemplate');
   const templates = useMemo(
     () => templateRecords
-      .map((t) => ({
-        recordName: t.recordName,
-        name: t.fields?.name?.value || t.fields?.title?.value || humanizeTemplateName(t.recordName),
+      .map((template) => ({
+        recordName: template.recordName,
+        name: sourceTemplateName(t, template),
       }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
-    [templateRecords],
+      .sort((a, b) => compareStrings(a.name, b.name)),
+    [templateRecords, t],
   );
   const { records: repositoryRecords } = useRecords('SourceRepository');
   const repositories = useMemo(
     () => repositoryRecords
       .map((repo) => ({
         recordName: repo.recordName,
-        name: repo.fields?.name?.value || repo.fields?.title?.value || repo.recordName,
+        name: repo.fields?.name?.value || repo.fields?.title?.value || t('repositoriesPage.untitled'),
       }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
-    [repositoryRecords],
+      .sort((a, b) => compareStrings(a.name, b.name)),
+    [repositoryRecords, t],
   );
-  const { records: labelRecords } = useRecords('Label');
-  const labelDefs = useMemo(() => resolveLabelDefinitions(labelRecords), [labelRecords]);
 
   const templateNameById = useMemo(() => new Map(templates.map((template) => [template.recordName, template.name])), [templates]);
   const repositoryNameById = useMemo(() => new Map(repositories.map((repository) => [repository.recordName, repository.name])), [repositories]);
+  const templateName = useCallback((record) => templateNameById.get(sourceTemplateId(record)) || '', [templateNameById]);
+  const repositoryName = useCallback((record) => repositoryNameById.get(refToRecordName(record.fields?.sourceRepository?.value)) || '', [repositoryNameById]);
   const listColumns = useMemo(() => [
-    { key: 'title', label: t('lists.columnLabels.title'), alwaysVisible: true, exportValue: (record) => sourceSummary(record)?.title || record.recordName },
+    { key: 'title', label: t('lists.columnLabels.title'), alwaysVisible: true, exportValue: sourceTitle },
     { key: 'author', label: t('lists.columnLabels.author'), defaultVisible: false, exportValue: (record) => record.fields?.author?.value || '' },
-    { key: 'date', label: t('lists.columnLabels.date'), exportValue: (record) => record.fields?.cached_date?.value || record.fields?.date?.value || '' },
-    { key: 'template', label: t('lists.columnLabels.template'), defaultVisible: false, exportValue: (record) => templateNameById.get(refToRecordName(record.fields?.template?.value) || refToRecordName(record.fields?.sourceTemplate?.value)) || '' },
-    { key: 'repository', label: t('lists.columnLabels.repository'), defaultVisible: false, exportValue: (record) => repositoryNameById.get(refToRecordName(record.fields?.sourceRepository?.value)) || '' },
+    { key: 'date', label: t('lists.columnLabels.date'), exportValue: sourceDate },
+    { key: 'template', label: t('lists.columnLabels.template'), defaultVisible: false, exportValue: templateName },
+    { key: 'repository', label: t('lists.columnLabels.repository'), defaultVisible: false, exportValue: repositoryName },
     { key: 'publication', label: t('lists.columnLabels.publication'), defaultVisible: false, exportValue: (record) => record.fields?.publication?.value || '' },
     { key: 'abbreviation', label: t('lists.columnLabels.abbreviation'), defaultVisible: false, exportValue: (record) => record.fields?.abbreviation?.value || '' },
     { key: 'referenceNumber', label: t('lists.columnLabels.referenceNumber'), defaultVisible: false, exportValue: (record) => record.fields?.sourceReferenceNumber?.value || '' },
     { key: 'bookmarked', label: t('lists.columnLabels.bookmarked'), defaultVisible: false, exportValue: (record) => !!record.fields?.isBookmarked?.value },
     { key: 'private', label: t('lists.columnLabels.private'), defaultVisible: false, exportValue: (record) => !!record.fields?.isPrivate?.value },
     { key: 'recordId', label: t('lists.columnLabels.recordId'), defaultVisible: false, exportValue: (record) => record.recordName },
-  ], [repositoryNameById, t, templateNameById]);
+  ], [repositoryName, t, templateName]);
   const columnVisibility = useColumnVisibility('sources', listColumns);
   const scoped = useScopedRows(sources, { entityType: 'Source', rowIds: (record) => record.recordName });
-  const sourceSortOptions = useMemo(() => [
-    { key: 'title', label: t('lists.columnLabels.title'), compare: sortSources },
-    { key: 'author', label: t('lists.columnLabels.author'), compare: (a, b) => String(a.fields?.author?.value || '').localeCompare(String(b.fields?.author?.value || '')) || sortSources(a, b) },
-    { key: 'date', label: t('lists.columnLabels.date'), compare: (a, b) => String(a.fields?.cached_date?.value || a.fields?.date?.value || '').localeCompare(String(b.fields?.cached_date?.value || b.fields?.date?.value || '')) || sortSources(a, b) },
-    { key: 'template', label: t('lists.columnLabels.template'), compare: (a, b) => String(templateNameById.get(refToRecordName(a.fields?.template?.value) || refToRecordName(a.fields?.sourceTemplate?.value)) || '').localeCompare(String(templateNameById.get(refToRecordName(b.fields?.template?.value) || refToRecordName(b.fields?.sourceTemplate?.value)) || '')) || sortSources(a, b) },
-  ], [t, templateNameById]);
+  const sourceSortOptions = useMemo(() => {
+    const by = (read) => (a, b) => compareListValues(read(a), read(b), 'asc', compareStrings) || sortSources(a, b);
+    return [
+      { key: 'title', label: t('lists.columnLabels.title'), compare: sortSources },
+      { key: 'author', label: t('lists.columnLabels.author'), compare: by((record) => record.fields?.author?.value) },
+      { key: 'date', label: t('lists.columnLabels.date'), compare: (a, b) => compareListValues(dateSortValue(sourceDate(a)), dateSortValue(sourceDate(b)), 'asc') || sortSources(a, b) },
+      { key: 'template', label: t('lists.columnLabels.template'), compare: by(templateName) },
+    ];
+  }, [t, templateName]);
   const sortProfile = useSortProfile('sources', sourceSortOptions, 'title');
   const sortedSources = sortProfile.sort(scoped.rows);
   const groupOptions = useMemo(() => [
     { key: 'none', label: t('lists.groups.none') },
-    { key: 'template', label: t('lists.groups.sourceTemplate'), getGroup: (record) => templateNameById.get(refToRecordName(record.fields?.template?.value) || refToRecordName(record.fields?.sourceTemplate?.value)) || t('lists.groups.noTemplate') },
+    { key: 'template', label: t('lists.groups.sourceTemplate'), getGroup: (record) => templateName(record) || t('lists.groups.noTemplate') },
     { key: 'author', label: t('lists.groups.author'), getGroup: (record) => record.fields?.author?.value || t('lists.groups.noAuthor') },
     { key: 'year', label: t('lists.groups.year'), getGroup: (record) => {
-      const year = yearFromListDate(record.fields?.cached_date?.value || record.fields?.date?.value);
+      const year = yearFromListDate(sourceDate(record));
       return year ? { key: String(year), label: String(year) } : { key: 'unknown', label: t('lists.groups.unknownDate') };
     } },
-  ], [t, templateNameById]);
+  ], [t, templateName]);
   const groupProfile = useGroupProfile('sources', groupOptions);
 
   const sourceIds = useMemo(() => sortedSources.map((record) => record.recordName), [sortedSources]);
@@ -343,7 +281,7 @@ export default function Sources() {
       const labels = {};
       for (const def of LABELS) labels[def.id] = labelled.has(def.id);
 
-      const selectedTemplateId = refToRecordName(record.fields?.template?.value) || refToRecordName(record.fields?.sourceTemplate?.value) || '';
+      const selectedTemplateId = sourceTemplateId(record);
       let fields = [];
       let templateValues = {};
       if (selectedTemplateId) {
@@ -364,7 +302,7 @@ export default function Sources() {
               key,
               keyId,
               valueRecord: value,
-              label: key?.fields?.name?.value || key?.fields?.localizeableNameKey?.value || keyId,
+              label: sourceTemplateFieldName(t, key) || keyId,
               order: rel.fields?.order?.value ?? 0,
             };
           })
@@ -374,237 +312,177 @@ export default function Sources() {
       }
       if (cancelled) return;
       setTemplateFields(fields);
-      setValues((current) => ({ ...current, labels, templateValues }));
+      hydrate({ labels, templateValues });
     })();
     return () => { cancelled = true; };
-  }, [activeId, loadSeq, setValues]);
+  }, [activeId, hydrate, loadSeq, t]);
 
-  const renderRow = (r) => {
-    const s = sourceSummary(r);
-    const visible = columnVisibility.isVisible;
-    const templateName = templateNameById.get(refToRecordName(r.fields?.template?.value) || refToRecordName(r.fields?.sourceTemplate?.value));
-    return (
-      <div>
-        {visible('title') ? <div className="text-sm text-foreground truncate">
-          {s?.bookmarked ? '★ ' : ''}{s?.title || r.recordName}
-        </div> : null}
-        {visible('author') && r.fields?.author?.value ? <div className="text-xs text-muted-foreground truncate">{r.fields.author.value}</div> : null}
-        {visible('date') && s?.date ? <div className="text-xs text-muted-foreground">{s.date}</div> : null}
-        {visible('template') && templateName ? <div className="text-xs text-muted-foreground truncate">{templateName}</div> : null}
-        {visible('repository') && repositoryNameById.get(refToRecordName(r.fields?.sourceRepository?.value)) ? <div className="text-xs text-muted-foreground truncate">{repositoryNameById.get(refToRecordName(r.fields?.sourceRepository?.value))}</div> : null}
-        {visible('publication') && r.fields?.publication?.value ? <div className="text-xs text-muted-foreground truncate">{r.fields.publication.value}</div> : null}
-        {visible('abbreviation') && r.fields?.abbreviation?.value ? <div className="text-xs text-muted-foreground truncate">{r.fields.abbreviation.value}</div> : null}
-        {visible('referenceNumber') && r.fields?.sourceReferenceNumber?.value ? <div className="text-xs text-muted-foreground truncate">{r.fields.sourceReferenceNumber.value}</div> : null}
-        {visible('private') && r.fields?.isPrivate?.value ? <div className="text-2xs font-semibold text-interactive">{t('lists.columnLabels.private')}</div> : null}
-        {visible('recordId') ? <div className="text-2xs text-muted-foreground truncate">{r.recordName}</div> : null}
-      </div>
-    );
-  };
+  const locked = isRecordLocked(active);
+  const set = (patch) => setValues((current) => ({ ...current, ...patch }));
+  const setIn = (group, id, value) => setValues((current) => ({ ...current, [group]: { ...current[group], [id]: value } }));
 
-  const filterControls = (
-    <>
-      <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />
-      <label className="flex items-center gap-2">
-        <span className="text-xs text-muted-foreground">{t('sortProfiles.label')}</span>
-        <Select value={sortProfile.sortKey} onChange={sortProfile.setSortKey} ariaLabel={t('sortProfiles.label')} options={sourceSortOptions.map((option) => ({ value: option.key, label: option.label }))} triggerClassName={listToolbarSelectTriggerClass} />
-      </label>
-      <GroupBySelect value={groupProfile.groupKey} onChange={groupProfile.setGroupKey} options={groupOptions} />
-    </>
+  const shows = columnVisibility.isVisible;
+  const renderRow = (record) => (
+    <ListRowText
+      title={sourceTitle(record) || t('sourcePicker.untitled')}
+      meta={listColumns
+        .filter((column) => !['title', 'bookmarked', 'private'].includes(column.key) && shows(column.key))
+        .map((column) => (column.key === 'date' ? formatEventDate(sourceDate(record)) : column.exportValue(record)))}
+      trailing={(
+        <>
+          {record.fields?.isBookmarked?.value ? <Bookmark size={14} className="shrink-0 text-muted-foreground" aria-label={t('lists.columnLabels.bookmarked')} /> : null}
+          {shows('private') && record.fields?.isPrivate?.value ? <Lock size={14} className="shrink-0 text-muted-foreground" aria-label={t('lists.columnLabels.private')} /> : null}
+        </>
+      )}
+    />
   );
+  const searchText = useCallback((record) => [
+    sourceTitle(record),
+    ...['author', 'publication', 'abbreviation', 'cached_date', 'date', 'place', 'agency', 'sourceReferenceNumber', 'text'].map((name) => record.fields?.[name]?.value),
+    templateName(record),
+    repositoryName(record),
+  ].filter(Boolean).join(' '), [repositoryName, templateName]);
 
-  // "+ New Source" is the reason to be on this screen, so on a phone it comes
-  // out of the page header (see below) and shares the toolbar row with the
-  // filters button. The column chooser is a popover and stays on desktop —
-  // nesting it inside the filters panel would be a popover in a popover.
-  const newSourceButton = (
-    <Button variant="primary" size={isMobile ? 'md' : 'sm'} onClick={createNewSource} className={isMobile ? undefined : 'ms-auto'}>
-      + New Source
-    </Button>
-  );
-
-  const listToolbar = isMobile ? (
-    <>
-      {newSourceButton}
-      <FiltersMenu>{filterControls}</FiltersMenu>
-    </>
-  ) : (
-    <>
-      {filterControls}
-      <ColumnChooser columns={listColumns} isVisible={columnVisibility.isVisible} onToggle={columnVisibility.toggle} onReset={columnVisibility.resetToDefaults} />
-    </>
-  );
-
-  const detailHeader = active ? (
-    <div className="border-b border-border bg-card">
-      <div className="flex items-center gap-3 px-5 py-3">
-        <h2 className="text-base font-semibold truncate flex-1 min-w-0">
-          {sourceSummary(active)?.title || active.recordName}
-        </h2>
-        <SaveStatus status={status} dirty={dirty} />
-        <RecordLockButton record={active} saving={saving} onToggle={onToggleLock} />
-        <DuplicateRecordAction recordType="Source" recordId={activeId} onNavigate={openScopedDuplicates} />
-        <EditorModeControls mode={editorMode} locked={isRecordLocked(active)} />
-      </div>
-      <EditorSectionNavBar />
-    </div>
-  ) : null;
+  const newSource = { label: t('sourcesPage.newSource'), icon: Plus, onClick: onCreate };
+  const duplicates = active ? duplicatesHref('Source', active.recordName) : null;
 
   const detail = active ? (
-    <EditorModeBoundary editing={editorMode.editing}>
-    <div className="p-5 max-w-4xl">
-      <Section title="Source Information" accent={ACCENTS.info}>
-        <Field label="Source Template">
-          <select value={values.templateId || ''} onChange={(e) => setValues((v) => ({ ...v, templateId: e.target.value }))} className={inputClass}>
-            <option value="">— no template —</option>
-            {templates.map((t) => <option key={t.recordName} value={t.recordName}>{t.name}</option>)}
-          </select>
-        </Field>
-        <div className="mt-3">
-          <Field label="Repository">
-            <select value={values.repositoryId || ''} onChange={(e) => setValues((v) => ({ ...v, repositoryId: e.target.value }))} className={inputClass}>
-              <option value="">— no repository —</option>
-              {repositories.map((repo) => <option key={repo.recordName} value={repo.recordName}>{repo.name}</option>)}
-            </select>
-          </Field>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-          {INFO_FIELDS.map((f) => (
-            <Field key={f.id} label={f.label}>
-              <input value={values.info?.[f.id] ?? ''} onChange={(e) => setValues((v) => ({ ...v, info: { ...v.info, [f.id]: e.target.value } }))} className={inputClass} />
-            </Field>
-          ))}
-        </div>
-      </Section>
-
-      {templateFields.length > 0 && (
-        <Section title="Template Fields" accent={ACCENTS.info}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {templateFields.map((fieldDef) => (
-              <Field key={fieldDef.keyId} label={fieldDef.label}>
-                <input
-                  value={values.templateValues?.[fieldDef.keyId] ?? ''}
-                  onChange={(e) => setValues((v) => ({ ...v, templateValues: { ...v.templateValues, [fieldDef.keyId]: e.target.value } }))}
-                  className={inputClass}
-                />
-              </Field>
+    <RecordPane
+      title={sourceTitle(active) || t('sourcePicker.untitled')}
+      record={active}
+      status={status}
+      dirty={dirty}
+      saving={saving}
+      onSave={onSave}
+      onDelete={onDelete}
+      onToggleLock={onToggleLock}
+      menuItems={duplicates ? [
+        { label: t('contextActions.action.duplicates'), icon: Copy, onClick: async () => { if (dirty) await onSave(); navigate(duplicates); } },
+      ] : []}
+    >
+      <fieldset disabled={locked} className="contents">
+        <PaneCard>
+          <PaneGrid>
+            {INFO_FIELDS.map((id) => (
+              <PaneField key={id} label={t(INFO_LABEL_KEYS[id])} className={id === 'title' ? 'wide:col-span-2' : undefined}>
+                <Input dir="auto" value={values.info?.[id] ?? ''} onChange={(e) => setIn('info', id, e.target.value)} />
+              </PaneField>
             ))}
-          </div>
-        </Section>
-      )}
+            <PaneField label={t('lists.columnLabels.repository')}>
+              <RecordPicker
+                value={values.repositoryId}
+                onChange={(repositoryId) => set({ repositoryId })}
+                options={repositories.map((repo) => ({ value: repo.recordName, label: repo.name }))}
+                disabled={locked}
+                title={t('lists.columnLabels.repository')}
+                placeholder={t('sourcesPage.noRepository')}
+                clearLabel={t('sourcesPage.noRepository')}
+              />
+            </PaneField>
+            <PaneField label={t('lists.columnLabels.template')} hint={t('sourcesPage.templateHint')}>
+              <RecordPicker
+                value={values.templateId}
+                onChange={(templateId) => set({ templateId })}
+                options={templates.map((template) => ({ value: template.recordName, label: template.name }))}
+                disabled={locked}
+                title={t('lists.columnLabels.template')}
+                placeholder={t('sourcesPage.noTemplate')}
+                clearLabel={t('sourcesPage.noTemplate')}
+              />
+            </PaneField>
+          </PaneGrid>
+        </PaneCard>
 
-      <Section title="Source Text" accent={ACCENTS.text}>
-        <textarea value={values.text || ''} onChange={(e) => setValues((v) => ({ ...v, text: e.target.value }))} rows={8} className={textareaClass}
-          placeholder="Type or paste the full source text here…" />
-        <div className="mt-1.5 text-end">
-          <DictationButton value={values.text || ''} onChange={(text) => setValues((v) => ({ ...v, text }))} />
-        </div>
-      </Section>
-
-      <Section title="Referenced Entries" accent={ACCENTS.refs}>
-        <SourceCitationsEditor ownerRecordName={activeId} ownerRecordType="Source" ownerRole="source" />
-      </Section>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-5">
-        <div>
-          <Section title="Media" accent={ACCENTS.media}>
-            <MediaRelationsEditor ownerRecordName={activeId} ownerRecordType="Source" />
-          </Section>
-          <Section title="Notes" accent={ACCENTS.notes}>
-            <NotesEditor ownerRecordName={activeId} ownerRecordType="Source" />
-          </Section>
-        </div>
-        <div>
-          <Section title="Labels" accent={ACCENTS.labels}>
-            <div className="space-y-1">
-              {labelDefs.map((def) => (
-                <EditSwitch key={def.id} label={def.label} color={def.color}
-                  checked={!!values.labels?.[def.id]} onChange={(checked) => setValues((v) => ({ ...v, labels: { ...v.labels, [def.id]: checked } }))} />
+        {templateFields.length > 0 && (
+          <PaneCard title={t('sourcesPage.templateFields')}>
+            <PaneGrid>
+              {templateFields.map((fieldDef) => (
+                <PaneField key={fieldDef.keyId} label={fieldDef.label}>
+                  <Input dir="auto" value={values.templateValues?.[fieldDef.keyId] ?? ''} onChange={(e) => setIn('templateValues', fieldDef.keyId, e.target.value)} />
+                </PaneField>
               ))}
-            </div>
-          </Section>
-          <Section title="Reference Numbers" accent={ACCENTS.ref}>
-            <div className="grid grid-cols-1 gap-3">
-              {REF_NUMBER_FIELDS.map((f) => (
-                <Field key={f.id} label={f.label}>
-                  <input value={values.refNumbers?.[f.id] ?? ''} onChange={(e) => setValues((v) => ({ ...v, refNumbers: { ...v.refNumbers, [f.id]: e.target.value } }))} className={inputClass} />
-                </Field>
-              ))}
-            </div>
-          </Section>
-          <Section title="Bookmarks" accent={ACCENTS.bookmarks}>
-            <EditSwitch label="Bookmarked" checked={!!values.bookmarked} onChange={(checked) => setValues((v) => ({ ...v, bookmarked: checked }))} />
-          </Section>
-          <Section title="Private" accent={ACCENTS.private}>
-            <EditSwitch label="Marked as Private" checked={!!values.isPrivate} onChange={(checked) => setValues((v) => ({ ...v, isPrivate: checked }))} />
-          </Section>
-          <Section title="Last Edited" accent={ACCENTS.edited}>
-            <ReadOnly label="Change Date" value={formatTimestamp(active.fields?.mft_changeDate?.value || active.modified?.timestamp)} />
-            <ReadOnly label="Creation Date" value={formatTimestamp(active.fields?.mft_creationDate?.value || active.created?.timestamp)} />
-          </Section>
-        </div>
-      </div>
-    </div>
-    </EditorModeBoundary>
-  ) : (
-    <div className="p-10 text-muted-foreground">No source selected.</div>
-  );
-
-  return (
-    <EditorSectionNavProvider>
-      <div className="flex flex-col h-full">
-        {/* On a phone this row is a title the app bar already shows, a count
-            the list below repeats, and one action — so it folds away and the
-            action moves next to the filters button. */}
-        {!isMobile && (
-          <header className="flex items-center gap-3 px-5 py-3 border-b border-border bg-card">
-            <PageTitle className="text-base font-semibold">Sources</PageTitle>
-            <span className="text-xs text-muted-foreground">{sources.length}</span>
-            {newSourceButton}
-          </header>
+            </PaneGrid>
+          </PaneCard>
         )}
-        <div className="flex-1 min-h-0">
-          {sources.length === 0 ? (
-            <div className="p-10 text-center text-muted-foreground">
-              <div className="text-sm text-foreground mb-2">No sources in this tree yet.</div>
-              <Button variant="primary" size="md" onClick={createNewSource}>Add First Source</Button>
-            </div>
-          ) : (
-            <MasterDetailList
-              items={sortedSources}
-              activeId={activeId}
-              onPick={setActiveId}
-              renderRow={renderRow}
-              placeholder="Search sources…"
-              detail={detail}
-              detailHeader={detailHeader}
-              toolbar={listToolbar}
-              groupBy={groupProfile.activeGroup?.key === 'none' ? null : groupProfile.activeGroup}
-              selection={selection}
-              bulkBar={(
-                <RecordBulkBar
-                  selection={selection}
-                  recordType="Source"
-                  exportRows={sortedSources}
-                  exportColumns={listColumns}
-                  exportFilename="sources-selected"
-                  onDeleted={(ids) => {
-                    if (ids.includes(activeId)) setActiveId(null);
-                  }}
-                />
-              )}
-            />
-          )}
-        </div>
-      </div>
-    </EditorSectionNavProvider>
-  );
-}
 
-function ReadOnly({ label, value }) {
+        <PaneCard title={t('sourcesPage.text')}>
+          <Textarea dir="auto" rows={8} aria-label={t('sourcesPage.text')} placeholder={t('sourcesPage.textPlaceholder')} value={values.text || ''} onChange={(e) => set({ text: e.target.value })} />
+          <DictationButton className="self-start" value={values.text || ''} onChange={(text) => set({ text })} />
+        </PaneCard>
+
+        <PaneCard title={t('sourcesPage.citedBy')}>
+          <SourceCitationsEditor ownerRecordName={activeId} ownerRecordType="Source" ownerRole="source" />
+        </PaneCard>
+        <PaneCard title={t('editor.person.media')}>
+          <MediaRelationsEditor ownerRecordName={activeId} ownerRecordType="Source" />
+        </PaneCard>
+        <PaneCard title={t('editor.person.notes')}>
+          <NotesEditor ownerRecordName={activeId} ownerRecordType="Source" />
+        </PaneCard>
+        <LabelsCard values={values.labels} onChange={(id, checked) => setIn('labels', id, checked)} />
+        <PaneCard>
+          <Switch className={paneSwitchClass} label={t('editor.person.bookmarked')} checked={!!values.bookmarked} onChange={(bookmarked) => set({ bookmarked })} disabled={locked} />
+          <Switch className={paneSwitchClass} label={t('eventEditor.private')} checked={!!values.isPrivate} onChange={(isPrivate) => set({ isPrivate })} disabled={locked} />
+        </PaneCard>
+        <PaneCard title={t('editor.person.referenceNumbers')}>
+          <PaneGrid>
+            {REF_NUMBER_FIELDS.map((field) => (
+              <PaneField key={field.id} label={t(`editor.person.refField.${field.id}`)}>
+                <Input value={values.refNumbers?.[field.id] ?? ''} onChange={(e) => setIn('refNumbers', field.id, e.target.value)} />
+              </PaneField>
+            ))}
+          </PaneGrid>
+        </PaneCard>
+      </fieldset>
+      <RecordDates record={active} />
+    </RecordPane>
+  ) : null;
+
+  if (loading && !sources.length) return <p className="p-10 text-sm text-muted-foreground">{t('common.loading')}</p>;
+
   return (
-    <div className="mb-2 last:mb-0">
-      <div className="text-2xs text-muted-foreground">{label}</div>
-      <div className="text-sm">{value}</div>
-    </div>
+    <MasterDetailList
+      title={t('sourcesPage.title')}
+      total={sources.length}
+      items={sortedSources}
+      activeId={activeId}
+      onPick={setActiveId}
+      openRequest={querySourceId}
+      renderRow={renderRow}
+      searchText={searchText}
+      placeholder={t('sourcePicker.search')}
+      filters={(
+        <>
+          <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />
+          <SortField value={sortProfile.sortKey} onChange={sortProfile.setSortKey} options={sourceSortOptions.map((option) => ({ value: option.key, label: option.label }))} />
+          <GroupBySelect value={groupProfile.groupKey} onChange={groupProfile.setGroupKey} options={groupOptions} />
+          <ColumnField columns={listColumns} isVisible={columnVisibility.isVisible} onToggle={columnVisibility.toggle} onReset={columnVisibility.resetToDefaults} label={t('lists.rowDetails')} />
+        </>
+      )}
+      filterCount={scoped.scopeId ? 1 : 0}
+      onResetFilters={() => scoped.setScopeId('')}
+      exportColumns={listColumns}
+      exportName="sources"
+      primaryAction={newSource}
+      emptyIcon={BookMarked}
+      emptyTitle={t('sourcesPage.emptyTitle')}
+      emptyHint={t('sourcesPage.emptyHint')}
+      emptyAction={newSource}
+      detail={detail}
+      groupBy={groupProfile.activeGroup?.key === 'none' ? null : groupProfile.activeGroup}
+      selection={selection}
+      bulkBar={(
+        <RecordBulkBar
+          selection={selection}
+          recordType="Source"
+          exportRows={sortedSources}
+          exportColumns={listColumns}
+          exportFilename="sources-selected"
+          onDeleted={(ids) => {
+            if (ids.includes(activeId)) setActiveId(null);
+          }}
+        />
+      )}
+    />
   );
 }

@@ -48,6 +48,7 @@ export function FlatInteractiveTreeView({ familyGraph, activeId, selectedId, opt
   const palette = useMemo(() => makePalette(dark), [dark]);
   const layout = useTreeLayout({ familyGraph, activeId, options, flat: true });
 
+  const showBands = options.generationBandStyle !== 'none';
   const { cards, lines, bands, bounds } = useMemo(() => {
     const height = CARD_H + Math.max(0, labelDetailRows({ ...options, displayNotesIcon: false, displayMediaIcon: false }) - 1) * DETAIL_H;
     const row = BAND_TOP + height + BAND_BOTTOM;
@@ -81,7 +82,6 @@ export function FlatInteractiveTreeView({ familyGraph, activeId, selectedId, opt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout, options, palette, familyGraph, localization]);
 
-  const showBands = options.generationBandStyle !== 'none';
   return (
     <TreeCanvas
       cards={cards}
@@ -95,6 +95,7 @@ export function FlatInteractiveTreeView({ familyGraph, activeId, selectedId, opt
         maxX,
         y: y + 6,
         text: generationLabel(band, options),
+        background: showBands ? bandColor(band, palette, options) : undefined,
         color: palette.bandText,
       }))}
       under={showBands ? bands.map(({ band, y, height, minX, maxX }) => (

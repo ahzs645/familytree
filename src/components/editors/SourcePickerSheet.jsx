@@ -3,9 +3,11 @@ import { Sheet } from '../ui/Sheet.jsx';
 import { Button } from '../ui/Button.jsx';
 import { getAppDataClient } from '../../lib/data/AppDataClient.js';
 import { sourceSummary } from '../../models/index.js';
-import { BdiText } from '../BdiText.jsx';
 import { attachSourceRelation, attachedSourceIdsForTarget, createQuickSource } from '../../lib/citationLinks.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { compareStrings, matchesSearchText } from '../../lib/i18n.js';
+import { Input } from '../ui/Input.jsx';
+import { useSheetBehavior } from './useSheetBehavior.js';
 
 /**
  * SourcePickerSheet — inline "cite a source" modal opened from the Unsourced /
@@ -30,16 +32,8 @@ export function SourcePickerSheet({ target, onClose, onLinked, onManageAll }) {
   const [newTitle, setNewTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const openerRef = useRef(document.activeElement);
-
-  useEffect(() => {
-    const onKeyDown = (event) => { if (event.key === 'Escape') onClose?.(); };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      openerRef.current?.focus?.();
-    };
-  }, [onClose]);
+  const dialogRef = useRef(null);
+  useSheetBehavior(dialogRef, onClose);
 
   const reload = useCallback(async () => {
     if (!target?.recordName) return;
@@ -56,9 +50,8 @@ export function SourcePickerSheet({ target, onClose, onLinked, onManageAll }) {
   useEffect(() => { reload(); }, [reload]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = q ? sources.filter((s) => (s.title || '').toLowerCase().includes(q)) : sources;
-    return [...list].sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+    const list = search.trim() ? sources.filter((s) => matchesSearchText(s.title || '', search)) : sources;
+    return [...list].sort((a, b) => compareStrings(a.title || '', b.title || ''));
   }, [sources, search]);
 
   const link = useCallback(async (sourceId) => {
@@ -89,49 +82,27 @@ export function SourcePickerSheet({ target, onClose, onLinked, onManageAll }) {
     }
   }, [busy, newTitle, onClose, onLinked, target]);
 
-  const footer = (
-    <>
-      {onManageAll && (
-        <button type="button" onClick={() => { onClose?.(); onManageAll(); }} className="me-auto text-xs text-interactive hover:underline">
-          {t('sourcePicker.manageAll', { defaultValue: 'Manage all citations…' })}
-        </button>
-      )}
-      <button type="button" onClick={onClose} className="rounded-md border border-border px-3 py-1.5 text-xs">
-        {t('common.cancel', { defaultValue: 'Cancel' })}
-      </button>
-    </>
-  );
-
   return (
     <Sheet
-      title={t('sourcePicker.title', { defaultValue: 'Add a source citation' })}
-      subtitle={target?.label
-        ? t('sourcePicker.subtitleFor', { label: target.label, defaultValue: `Cite a source for "${target.label}"` })
-        : t('sourcePicker.subtitle', { defaultValue: 'Choose an existing source or create a new one.' })}
-      footer={footer}
+      dialogRef={dialogRef}
+      title={t('sourcePicker.title')}
+      subtitle={target?.label ? t('sourcePicker.subtitleFor', { label: target.label }) : t('sourcePicker.subtitle')}
+      ariaLabel={t('sourcePicker.title')}
       maxWidth="max-w-md"
       scroll="card"
-      ariaLabel={t('sourcePicker.title', { defaultValue: 'Add a source citation' })}
+      footer={(
+        <>
+          {onManageAll ? <Button size="md" variant="ghost" className="me-auto text-interactive" onClick={() => { onClose?.(); onManageAll(); }}>{t('sourcePicker.manageAll')}</Button> : null}
+          <Button size="md" onClick={onClose}>{t('common.cancel')}</Button>
+        </>
+      )}
     >
-      <input
-        autoFocus
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder={t('sourcePicker.search', { defaultValue: 'Search sources…' })}
-        aria-label={t('sourcePicker.search', { defaultValue: 'Search sources…' })}
-        dir="auto"
-        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-      />
-
-      <div className="rounded-md border border-border divide-y divide-border max-h-[40vh] overflow-y-auto">
+      <Input type="search" dir="auto" data-autofocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('sourcePicker.search')} aria-label={t('sourcePicker.search')} />
+      <div className="max-h-[40vh] overflow-y-auto">
         {loading ? (
-          <p className="p-3 text-xs text-muted-foreground">{t('sourcePicker.loading', { defaultValue: 'Loading sources…' })}</p>
+          <p className="p-3 text-sm text-muted-foreground">{t('sourcePicker.loading')}</p>
         ) : filtered.length === 0 ? (
-          <p className="p-3 text-xs text-muted-foreground">
-            {sources.length === 0
-              ? t('sourcePicker.empty', { defaultValue: 'No sources yet — create one below.' })
-              : t('sourcePicker.noMatches', { defaultValue: 'No matching sources.' })}
-          </p>
+          <p className="p-3 text-sm text-muted-foreground">{sources.length === 0 ? t('sourcePicker.empty') : t('sourcePicker.noMatches')}</p>
         ) : filtered.map((s) => {
           const already = attachedIds.has(s.recordName);
           return (
@@ -140,36 +111,18 @@ export function SourcePickerSheet({ target, onClose, onLinked, onManageAll }) {
               type="button"
               disabled={busy || already}
               onClick={() => link(s.recordName)}
-              className="w-full flex items-center gap-2 px-3 py-2 text-start text-sm hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-start text-sm hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <BdiText className="flex-1 truncate">{s.title || t('sourcePicker.untitled', { defaultValue: 'Untitled source' })}</BdiText>
-              {already
-                ? <span className="text-2xs font-bold text-success-text shrink-0">{t('sourcePicker.cited', { defaultValue: 'Cited' })}</span>
-                : <span className="text-2xs font-bold text-interactive shrink-0">{t('sourcePicker.cite', { defaultValue: 'Cite' })}</span>}
+              <span className="block min-w-0 flex-1 truncate"><bdi>{s.title || t('sourcePicker.untitled')}</bdi></span>
+              {already ? <span className="shrink-0 text-xs text-muted-foreground">{t('sourcePicker.cited')}</span> : null}
             </button>
           );
         })}
       </div>
-
-      <div className="flex items-center gap-2 pt-1">
-        <input
-          value={newTitle}
-          onChange={(e) => setNewTitle(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') createAndLink(); }}
-          placeholder={t('sourcePicker.newTitle', { defaultValue: 'New source title…' })}
-          aria-label={t('sourcePicker.newTitle', { defaultValue: 'New source title…' })}
-          dir="auto"
-          className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-        />
-        <Button
-          variant="primary"
-          size="md"
-          onClick={createAndLink}
-          disabled={busy || !newTitle.trim()}
-        >
-          {t('sourcePicker.createAndCite', { defaultValue: 'Create & cite' })}
-        </Button>
-      </div>
+      <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); createAndLink(); }}>
+        <Input dir="auto" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder={t('sourcePicker.newTitle')} aria-label={t('sourcePicker.newTitle')} />
+        <Button type="submit" size="md" disabled={busy || !newTitle.trim()}>{t('sourcePicker.createAndCite')}</Button>
+      </form>
     </Sheet>
   );
 }

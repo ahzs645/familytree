@@ -1,226 +1,120 @@
 /**
- * Slide-in side panel that shows a read-only summary of a person
- * when you double-click their node in a chart.
- *
- * Keeps weight low — parents, spouses, children, a handful of events
- * and facts. For full editing, the "Open full editor" link jumps to
- * the PersonEditor route.
+ * The person pressed in a chart: their dates, closest relatives, events and
+ * facts, and "draw for this person". Everything else is on their own page.
  */
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { buildPersonContext } from '../../lib/personContext.js';
-import { lifeSpanLabel, Gender } from '../../models/index.js';
-import { useIsMobile } from '../../lib/useIsMobile.js';
-import { useChartSelection } from './ChartSelectionContext.jsx';
-import { BdiText, LtrText } from '../BdiText.jsx';
-import { Button } from '../ui/Button.jsx';
-import { cn } from '../../lib/utils.js';
+import { Palette, UserRound } from 'lucide-react';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { eventTypeLabel } from '../../lib/catalogs.js';
+import { buildPersonContext } from '../../lib/personContext.js';
+import { localizeNoName } from '../../lib/personDisplayName.js';
+import { readConclusionType, readField } from '../../lib/schema.js';
+import { genderLabel, lifeSpanLabel } from '../../models/index.js';
+import { formatEventDate } from '../../utils/formatDate.js';
+import { BdiText, LtrText } from '../BdiText.jsx';
+import { Button, buttonClasses } from '../ui/Button.jsx';
+import { SidePanel } from '../ui/SidePanel.jsx';
 
-const GENDER_LABEL = {
-  [Gender?.Male ?? 0]: 'Male',
-  [Gender?.Female ?? 1]: 'Female',
-  [Gender?.Unknown ?? 2]: 'Unknown',
-  [Gender?.Intersex ?? 3]: 'Intersex',
-};
-
-export function PersonSidePanel({
-  recordName,
-  open,
-  onClose,
-  onReroot,
-  width = 340,
-}) {
+export function PersonSidePanel({ recordName, isRoot, onClose, onSelect, onDrawFor, onStyle }) {
   const { t } = useTranslation();
-  const [context, setContext] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const isMobile = useIsMobile();
-  const effectiveWidth = isMobile ? '100%' : width;
-  const { openPerson } = useChartSelection();
-  const openById = (id) => id && openPerson?.({ recordName: id });
+  // undefined while loading, null when there is no such person.
+  const [context, setContext] = useState(undefined);
 
   useEffect(() => {
-    if (!recordName) {
-      setContext(null);
-      return;
-    }
     let cancelled = false;
-    setLoading(true);
     buildPersonContext(recordName)
-      .then((ctx) => { if (!cancelled) setContext(ctx); })
-      .catch(() => { if (!cancelled) setContext(null); })
-      .finally(() => { if (!cancelled) setLoading(false); });
+      .then((result) => { if (!cancelled) setContext(result || null); })
+      .catch(() => { if (!cancelled) setContext(null); });
     return () => { cancelled = true; };
   }, [recordName]);
 
   const self = context?.selfSummary;
-  const span = self ? lifeSpanLabel(self) : '';
+  if (!self) return <SidePanel title={context === undefined ? t('common.loading') : t('charts.personNotFound')} onClose={onClose} />;
+
+  const parents = context.parents.flatMap((family) => [family.man, family.woman]);
+  const partners = context.families.map((family) => family.partner);
+  const children = context.families.flatMap((family) => family.children);
 
   return (
-    <aside
-      aria-hidden={!open}
-      className={cn(
-        'flex shrink-0 flex-col overflow-hidden bg-card text-card-foreground',
-        open && 'border-s border-border',
-        isMobile && open && 'absolute end-0 top-0 z-[25] h-full shadow-xl',
+    <SidePanel
+      onClose={onClose}
+      className="max-wide:max-h-[52%]"
+      label={localizeNoName(self.fullName)}
+      title={(
+        <>
+          <span className="line-clamp-2"><BdiText>{localizeNoName(self.fullName)}</BdiText></span>
+          <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+            {lifeSpanLabel(self) ? <><LtrText>{lifeSpanLabel(self)}</LtrText> · </> : null}{genderLabel(self.gender)}
+          </span>
+        </>
       )}
-      // Width animates open/closed and depends on the `width` prop, so it
-      // stays inline.
-      style={{ width: open ? effectiveWidth : 0, transition: 'width 220ms ease' }}
     >
-      <div className="flex h-full flex-col" style={{ width: effectiveWidth }}>
-        <header className="flex items-center gap-2 border-b border-border px-4 py-3.5">
-          <div className="min-w-0 flex-1">
-            <div className="text-xs tracking-wide text-muted-foreground">{t('charts.personLabel', { defaultValue: 'PERSON' })}</div>
-            <div className="truncate text-[15px] font-semibold">
-              <BdiText>{self?.fullName || (loading ? t('common.loading', { defaultValue: 'Loading…' }) : t('charts.noPerson', { defaultValue: 'No person' }))}</BdiText>
-            </div>
-            {span && <div className="text-xs text-muted-foreground"><LtrText>{span}</LtrText></div>}
-          </div>
-          <Button variant="outline" size="icon" onClick={onClose} className="text-muted-foreground" aria-label="Close panel">✕</Button>
-        </header>
-
-        <div className="flex-1 overflow-y-auto px-4 py-3.5">
-          {!self && !loading && (
-            <div className="text-sm text-muted-foreground">{t('charts.personNotFound', { defaultValue: 'Person not found.' })}</div>
-          )}
-
-          {self && (
-            <>
-              <Section label="Details">
-                <Row label="Gender" value={GENDER_LABEL[self.gender] || '—'} />
-                <Row label="Born" value={formatDate(self.birthDate) || '—'} />
-                <Row label="Died" value={formatDate(self.deathDate) || '—'} />
-              </Section>
-
-              {context.parents.length > 0 && (
-                <Section label="Parents">
-                  {context.parents.map((fam) => (
-                    <div key={fam.family.recordName} className="mb-1">
-                      {fam.man && <PersonLine person={fam.man} onOpen={openById} />}
-                      {fam.woman && <PersonLine person={fam.woman} onOpen={openById} />}
-                    </div>
-                  ))}
-                </Section>
-              )}
-
-              {context.families.length > 0 && (
-                <Section label={context.families.length > 1 ? 'Spouses & children' : 'Spouse & children'}>
-                  {context.families.map((fam) => (
-                    <div key={fam.family.recordName} className="mb-2.5">
-                      {fam.partner && <PersonLine person={fam.partner} onOpen={openById} bold />}
-                      {fam.children.length > 0 && (
-                        <div className="ms-3.5 mt-0.5">
-                          {fam.children.map((child) => (
-                            <PersonLine key={child.recordName} person={child} onOpen={openById} muted />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </Section>
-              )}
-
-              {context.events.length > 0 && (
-                <Section label="Events">
-                  {context.events.slice(0, 8).map((ev) => (
-                    <Row
-                      key={ev.recordName}
-                      label={readField(ev, 'eventType') || 'Event'}
-                      value={readField(ev, 'date') || readField(ev, 'place') || ''}
-                    />
-                  ))}
-                </Section>
-              )}
-
-              {context.facts.length > 0 && (
-                <Section label="Facts">
-                  {context.facts.slice(0, 6).map((ft) => (
-                    <Row
-                      key={ft.recordName}
-                      label={readField(ft, 'factType') || 'Fact'}
-                      value={readField(ft, 'value') || ''}
-                    />
-                  ))}
-                </Section>
-              )}
-            </>
-          )}
-        </div>
-
-        {self && (
-          <footer className="flex flex-col gap-2 border-t border-border px-4 py-3">
-            <Button variant="primary" size="md" onClick={() => onReroot && onReroot(self.recordName)}>
-              Re-root chart here
-            </Button>
-            <Link to={`/person/${encodeURIComponent(self.recordName)}`} className="px-3 py-1.5 text-center text-sm text-interactive no-underline">
-              Open full editor →
-            </Link>
-          </footer>
-        )}
+      <div className="flex flex-wrap gap-2">
+        {isRoot ? null : <Button variant="primary" className="max-md:h-11" onClick={() => onDrawFor(recordName)}>{t('charts.useThisPerson')}</Button>}
+        <Link to={`/person/${encodeURIComponent(recordName)}`} className={buttonClasses({ className: 'max-md:h-11' })}>
+          <UserRound size={15} aria-hidden="true" />
+          {t('common.open')}
+        </Link>
+        {onStyle ? (
+          <Button className="max-md:h-11" onClick={onStyle}><Palette size={15} aria-hidden="true" />{t('charts.styleBox')}</Button>
+        ) : null}
       </div>
-    </aside>
+      <Relatives title={t('interactiveTree.navSection.parents')} people={parents} onSelect={onSelect} />
+      <Relatives title={t('interactiveTree.navSection.partners')} people={partners} onSelect={onSelect} />
+      <Relatives title={t('interactiveTree.navSection.children')} people={children} onSelect={onSelect} />
+      <Records title={t('editor.person.events')} records={context.events} valueOf={(event) => formatEventDate(readField(event, 'date')) || readField(event, 'date')} />
+      <Records title={t('charts.facts')} records={context.facts} valueOf={(fact) => readField(fact, ['value', 'description'])} />
+    </SidePanel>
   );
 }
 
-function Section({ label, children }) {
+function Group({ title, children }) {
   return (
-    <div className="mb-3.5">
-      <div className="mb-1.5 text-xs text-muted-foreground">{label}</div>
+    <section className="mt-5">
+      <h3 className="mb-1 text-xs text-muted-foreground">{title}</h3>
       {children}
-    </div>
+    </section>
   );
 }
 
-function Row({ label, value }) {
+function Relatives({ title, people, onSelect }) {
+  const known = [...new Map(people.filter(Boolean).map((person) => [person.recordName, person])).values()];
+  if (!known.length) return null;
   return (
-    <div className="flex min-w-0 gap-2 py-0.5 text-sm">
-      <div className="w-20 shrink-0 text-muted-foreground">{label}</div>
-      <div className="min-w-0 flex-1 truncate">
-        <BdiText>{value}</BdiText>
-      </div>
-    </div>
+    <Group title={title}>
+      <ul className="-mx-2">
+        {known.map((person) => (
+          <li key={person.recordName}>
+            <button
+              type="button"
+              onClick={() => onSelect(person)}
+              className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 text-start text-sm hover:bg-accent max-md:min-h-11"
+            >
+              <span className="min-w-0 flex-1 truncate"><BdiText>{localizeNoName(person.fullName)}</BdiText></span>
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground"><LtrText>{lifeSpanLabel(person)}</LtrText></span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Group>
   );
 }
 
-function PersonLine({ person, bold, muted, onOpen }) {
-  const span = lifeSpanLabel(person);
-  const clickable = !!(onOpen && person?.recordName);
-  const Tag = clickable ? 'button' : 'div';
+function Records({ title, records, valueOf }) {
+  if (!records?.length) return null;
   return (
-    <Tag
-      type={clickable ? 'button' : undefined}
-      onClick={clickable ? () => onOpen(person.recordName) : undefined}
-      className={cn(
-        'block w-full truncate bg-transparent p-0 py-0.5 text-start text-sm',
-        bold ? 'font-semibold' : 'font-normal',
-        muted ? 'text-muted-foreground' : 'text-foreground',
-        clickable ? 'cursor-pointer hover:underline' : 'cursor-default',
-      )}
-    >
-      <BdiText>{person.fullName}</BdiText>
-      {span && (
-        <span className="ms-1.5 text-muted-foreground">
-          <LtrText>{span}</LtrText>
-        </span>
-      )}
-    </Tag>
+    <Group title={title}>
+      <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5 text-sm">
+        {records.map((record) => (
+          <React.Fragment key={record.recordName}>
+            <dt className="text-muted-foreground">{eventTypeLabel(readConclusionType(record))}</dt>
+            <dd className="min-w-0 break-words"><BdiText>{String(valueOf(record) || '')}</BdiText></dd>
+          </React.Fragment>
+        ))}
+      </dl>
+    </Group>
   );
-}
-
-function formatDate(raw) {
-  if (!raw) return '';
-  if (typeof raw === 'string') return raw;
-  if (raw.year) return String(raw.year);
-  return '';
-}
-
-function readField(record, name) {
-  const v = record?.fields?.[name]?.value;
-  if (v == null) return '';
-  if (typeof v === 'string' || typeof v === 'number') return String(v);
-  if (v.value != null) return String(v.value);
-  return '';
 }
 
 export default PersonSidePanel;

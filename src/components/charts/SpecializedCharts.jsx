@@ -6,6 +6,15 @@ import { ChartConnection } from './ChartConnection.jsx';
 import { DEFAULT_THEME } from './theme.js';
 import { layoutDescendants } from './layouts/descendantLayout.js';
 import { localizeNoName, noNameLabel } from '../../lib/personDisplayName.js';
+import { Gender, genderLabel } from '../../models/index.js';
+import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { eventTypeLabel } from '../../lib/catalogs.js';
+import { genogramAnnotations } from '../../lib/chartData/genogramBuilder.js';
+import { formatInteger, textDirection } from '../../lib/i18n.js';
+import { visibleSlots } from './layouts/compactAncestors.js';
+import { mirrorLayout } from './layouts/pathUtils.js';
+import { formatCenturyOrdinal } from '../../lib/genealogyMetrics.js';
+import { useIsMobile } from '../../lib/useIsMobile.js';
 import { gregorianDateText } from '../../lib/genealogyDate.js';
 
 const NODE_PAD_X = 90;
@@ -19,11 +28,11 @@ function parseYear(value) {
 
 function shortName(person) {
   if (!person) return '';
-  return person.firstName || String(person.fullName || '').split(/\s+/)[0] || 'Unknown';
+  return person.firstName || String(person.fullName || '').split(/\s+/)[0] || noNameLabel();
 }
 
 function initialName(person) {
-  if (!person) return 'Unknown';
+  if (!person) return noNameLabel();
   const parts = String(person.fullName || '').split(/\s+/).filter(Boolean);
   if (parts.length <= 1) return shortName(person);
   return parts.map((part, index) => (index === parts.length - 1 ? part : `${part[0]}.`)).join(' ');
@@ -143,11 +152,6 @@ function buildRadialDescendantLayout(tree) {
   const rootNames = [tree?.person, ...partners]
     .map((person) => person?.fullName)
     .filter(Boolean);
-  const rootLabel = rootNames.length > 1
-    ? rootNames.length === 2
-      ? rootNames.join(' & ')
-      : `${tree?.person?.fullName || 'Selected person'} & family`
-    : rootNames[0] || 'Selected family';
   const rootChildren = selectedUnions.flatMap((union) => union.children || []);
   const rootYears = [tree?.person, ...partners]
     .map((person) => parseYear(person?.birthDate))
@@ -226,45 +230,48 @@ function buildRadialDescendantLayout(tree) {
   for (let year = firstDecade; year <= lastDecade; year += 10) {
     decades.push({ year, radius: Math.max(0, (year - minYear) * yearScale) });
   }
-  return { nodes, links, decades, cx, cy, minYear, root, rootLabel };
+  return { nodes, links, decades, cx, cy, minYear, root, rootNames };
 }
 
 export function RadialDescendantTimelineChart({ tree, onPersonClick, theme = DEFAULT_THEME, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
+  const { t } = useTranslation();
   const layout = useMemo(() => buildRadialDescendantLayout(tree), [tree]);
+  const rootLabel = layout.rootNames.length > 2
+    ? t('chartText.andFamily', { name: layout.rootNames[0] })
+    : layout.rootNames.join(' · ') || noNameLabel();
 
   if (!tree) return <ChartEmptyState theme={theme} />;
 
   return (
-    <ChartCanvas ref={chartCanvasRef} theme={theme} page={{ ...page, backgroundColor: '#ffffff' }} overlays={overlays} onOverlaysChange={onOverlaysChange} {...overlayProps}>
+    <ChartCanvas ref={chartCanvasRef} theme={theme} page={page} overlays={overlays} onOverlaysChange={onOverlaysChange} {...overlayProps}>
       <g transform="translate(20,20)">
         {layout.decades.map((decade) => (
           <g key={decade.year}>
-            <circle cx={layout.cx} cy={layout.cy} r={decade.radius} fill="none" stroke="#d8d8d8" strokeWidth={0.6} />
-            <text x={layout.cx - 10} y={layout.cy - decade.radius + 3} textAnchor="end" fill="#111827" fontSize={8} fontFamily="Arial, sans-serif">{decade.year}</text>
+            <circle cx={layout.cx} cy={layout.cy} r={decade.radius} fill="none" stroke={theme.connector} strokeOpacity={0.45} strokeWidth={0.6} />
+            <text x={layout.cx - 10} y={layout.cy - decade.radius + 3} textAnchor="end" fill={theme.textMuted} fontSize={9} fontFamily={theme.fontFamily}>{decade.year}</text>
           </g>
         ))}
         {layout.links.map((link) => (
-          <ChartConnection key={`${link.source.id}-${link.target.id}`} id={`radial-${link.source.id}-${link.target.id}`} d={link.d} theme={theme} color="#cfcfcf" width={1.5} />
+          <ChartConnection key={`${link.source.id}-${link.target.id}`} id={`radial-${link.source.id}-${link.target.id}`} d={link.d} theme={theme} color={theme.connector} width={1.5} />
         ))}
-        <text x={layout.cx} y={layout.cy + 4} textAnchor="middle" fill="#111827" fontSize={12} fontFamily="Arial, sans-serif">
-          {layout.rootLabel || 'Selected family'}
+        <text x={layout.cx} y={layout.cy + 4} textAnchor="middle" fill={theme.text} fontSize={13} fontWeight={600} fontFamily={theme.fontFamily}>
+          {rootLabel}
         </text>
         {layout.nodes.map((node) => {
-          const colors = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd'];
           const override = colorForPerson?.(node.person);
           const degrees = (node.angle * 180) / Math.PI;
           const labelFlip = Math.cos(node.angle) < 0;
           return (
             <g key={node.person.recordName} transform={`translate(${node.x},${node.y})`} onClick={() => onPersonClick?.(node.person)} style={{ cursor: 'pointer' }}>
-              <circle r={4.5} fill="#fff" stroke={override?.stroke || colors[node.depth % colors.length]} strokeWidth={1.5} />
+              <circle r={4.5} fill={override?.fill || (theme.gender[node.person?.gender ?? 2] || theme.gender[2]).fill} stroke={override?.stroke || (theme.gender[node.person?.gender ?? 2] || theme.gender[2]).stroke} strokeWidth={1.5} />
               {node.depth > 0 && (
                 <g transform={`rotate(${degrees}) translate(8,0) ${labelFlip ? 'rotate(180)' : ''}`}>
-                  <text fill="#111827" fontSize={10} fontFamily="Arial, sans-serif" dominantBaseline="middle" textAnchor={labelFlip ? 'end' : 'start'}>
+                  <text fill={theme.text} fontSize={11} fontFamily={theme.fontFamily} direction="ltr" dominantBaseline="middle" textAnchor={labelFlip ? 'end' : 'start'}>
                   {shortName(node.person)}
                   </text>
                 </g>
               )}
-              <title>{`${node.person.fullName || 'Unknown'}${node.birthYear ? ` · born ${node.birthYear}` : ''}`}</title>
+              <title>{[localizeNoName(node.person.fullName), node.birthYear].filter(Boolean).join(' · ')}</title>
             </g>
           );
         })}
@@ -274,6 +281,7 @@ export function RadialDescendantTimelineChart({ tree, onPersonClick, theme = DEF
 }
 
 export function LifespanDescendantChart({ tree, onPersonClick, theme = DEFAULT_THEME, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
+  const { t } = useTranslation();
   const layout = useMemo(() => {
     const { rows, links } = collectDescendantRows(tree);
     const currentYear = new Date().getFullYear();
@@ -294,14 +302,14 @@ export function LifespanDescendantChart({ tree, onPersonClick, theme = DEFAULT_T
   const rowY = (index) => top + index * rowGap;
   const decades = [];
   for (let year = Math.ceil(layout.minYear / 10) * 10; year <= layout.maxYear; year += 10) decades.push(year);
-  const title = `${tree.person?.lastName || tree.person?.fullName || 'Family'} Descendants`;
+  const title = t('chartText.descendantsOf', { name: localizeNoName(tree.person?.fullName) });
   const chartHeight = top + layout.rows.length * rowGap + 82;
 
   return (
-    <ChartCanvas ref={chartCanvasRef} theme={theme} page={{ ...page, backgroundColor: '#ffffff' }} overlays={overlays} onOverlaysChange={onOverlaysChange} {...overlayProps}>
+    <ChartCanvas ref={chartCanvasRef} theme={theme} page={page} overlays={overlays} onOverlaysChange={onOverlaysChange} {...overlayProps}>
       <g transform="translate(34,18)">
-        <text x={x0 + width / 2} y={72} textAnchor="middle" fill="#111" fontSize={36} fontFamily="Georgia, serif" fontWeight={700}>{title}</text>
-        <text x={x0 + width / 2} y={116} textAnchor="middle" fill="#111" fontSize={28} fontFamily="Georgia, serif" fontStyle="italic">compiled from this tree, visualized after Nicolas Jérémie Kruchten</text>
+        <text x={x0 + width / 2} y={72} textAnchor="middle" fill={theme.text} fontSize={30} fontFamily={theme.fontFamily} fontWeight={600}>{title}</text>
+        <text x={x0 + width / 2} y={116} textAnchor="middle" fill={theme.textMuted} fontSize={16} fontFamily={theme.fontFamily}>{t('chartText.lifespanNote')}</text>
         {layout.rows.flatMap((row) => row.unions.map((union) => {
           const partnerIndex = layout.rowIndex.get(union.partnerId);
           const rowIndex = layout.rowIndex.get(row.id);
@@ -318,15 +326,15 @@ export function LifespanDescendantChart({ tree, onPersonClick, theme = DEFAULT_T
               y={Math.min(y1, y2) - 6}
               width={Math.max(4, scale(end) - scale(start))}
               height={Math.abs(y2 - y1) + 12}
-              fill="#d3d3d3"
-              opacity={0.85}
+              fill={theme.connector}
+              opacity={0.28}
             />
           );
         }))}
         {decades.map((year) => (
           <g key={year}>
-            <line x1={scale(year)} y1={top - 22} x2={scale(year)} y2={chartHeight - 48} stroke="#fff" strokeWidth={1.4} opacity={0.88} />
-            <text x={scale(year)} y={chartHeight - 12} textAnchor="middle" fill="#6b7280" fontSize={20} fontFamily="Georgia, serif">{year}</text>
+            <line x1={scale(year)} y1={top - 22} x2={scale(year)} y2={chartHeight - 48} stroke={theme.connector} strokeWidth={1} opacity={0.3} />
+            <text x={scale(year)} y={chartHeight - 12} textAnchor="middle" fill={theme.textMuted} fontSize={16} fontFamily={theme.fontFamily}>{year}</text>
           </g>
         ))}
         {layout.links.map((link) => {
@@ -347,7 +355,7 @@ export function LifespanDescendantChart({ tree, onPersonClick, theme = DEFAULT_T
               key={link.id}
               d={`M ${birthX} ${rowY(motherIndex)} V ${rowY(childIndex)}`}
               fill="none"
-              stroke="#a8a8a8"
+              stroke={theme.connector}
               strokeWidth={1}
               opacity={0.75}
             />
@@ -357,7 +365,7 @@ export function LifespanDescendantChart({ tree, onPersonClick, theme = DEFAULT_T
           const y = rowY(index);
           const start = row.birthYear;
           const end = row.deathYear || Math.min(layout.maxYear, layout.currentYear);
-          const barColor = row.person?.gender === 1 ? '#90ee90' : row.person?.gender === 0 ? '#add8e6' : '#ffffff';
+          const colors = theme.gender[row.person?.gender ?? 2] || theme.gender[2];
           const override = colorForPerson?.(row.person);
           return (
             <g key={row.id} onClick={() => onPersonClick?.(row.person)} style={{ cursor: row.person ? 'pointer' : 'default' }}>
@@ -367,12 +375,12 @@ export function LifespanDescendantChart({ tree, onPersonClick, theme = DEFAULT_T
                   y1={y}
                   x2={scale(end)}
                   y2={y}
-                  stroke={override?.stroke || barColor}
-                  strokeWidth={10}
+                  stroke={override?.fill || colors.fill}
+                  strokeWidth={14}
                   strokeLinecap="butt"
                 />
               )}
-              <text x={start != null ? scale(start) + 3 : x0} y={y + 3} fill="#111" fontSize={11} fontFamily="Helvetica Neue, Arial, sans-serif">{initialName(row.person)}</text>
+              <text x={start != null ? scale(start) + 3 : x0} y={y + 4} fill={theme.text} fontSize={11} direction="ltr" fontFamily={theme.fontFamily}>{initialName(row.person)}</text>
             </g>
           );
         })}
@@ -381,9 +389,11 @@ export function LifespanDescendantChart({ tree, onPersonClick, theme = DEFAULT_T
   );
 }
 
-export function CircularAncestorChart({ tree, generations = 5, onPersonClick, theme = DEFAULT_THEME, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
+export function CircularAncestorChart({ tree, generations = 5, onPersonClick, theme = DEFAULT_THEME, compact = false, mirrored = false, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
   const layout = useMemo(() => {
-    const { nodes, links } = collectAncestors(tree, generations);
+    const lattice = collectAncestors(tree, generations);
+    const nodes = compact ? visibleSlots(lattice.nodes.map((node) => ({ ...node, gen: node.generation }))) : lattice.nodes;
+    const { links } = lattice;
     const cx = 720;
     const cy = 480;
     // Size the rings so the outermost generation's nodes don't touch each other.
@@ -406,7 +416,8 @@ export function CircularAncestorChart({ tree, generations = 5, onPersonClick, th
       // the bottom half: slot 0 at 12 o'clock, slots advance clockwise.
       const slots = 2 ** node.generation;
       const sliceArc = (Math.PI * 2) / slots;
-      const angle = -Math.PI + (node.slot + 0.5) * sliceArc;
+      const slot = mirrored ? slots / 2 - 1 - node.slot : node.slot;
+      const angle = -Math.PI + (slot + 0.5) * sliceArc;
       const radius = node.generation * radiusStep;
       positioned.set(node.key, {
         ...node,
@@ -420,7 +431,7 @@ export function CircularAncestorChart({ tree, generations = 5, onPersonClick, th
       .map((link) => ({ from: positioned.get(link.from), to: positioned.get(link.to) }))
       .filter((link) => link.from && link.to);
     return { nodes: [...positioned.values()], links: positionedLinks, cx, cy };
-  }, [tree, generations, theme]);
+  }, [tree, generations, theme, compact, mirrored]);
 
   if (!tree) return <ChartEmptyState theme={theme} />;
   return (
@@ -447,37 +458,12 @@ export function CircularAncestorChart({ tree, generations = 5, onPersonClick, th
   );
 }
 
-function ribbonColor(index) {
-  const palette = [
-    '#2dd4bf', '#38bdf8', '#818cf8', '#a855f7', '#ec4899', '#f97316',
-    '#eab308', '#22c55e', '#14b8a6', '#6366f1', '#d946ef', '#ef4444',
-    '#f59e0b', '#84cc16', '#10b981', '#0ea5e9',
-  ];
-  return palette[index % palette.length];
+function genderBucketLabel(value) {
+  const gender = { Male: Gender.Male, Female: Gender.Female, Intersex: Gender.Intersex }[value];
+  return genderLabel(gender ?? Gender.UnknownGender);
 }
 
-// Friendly title fragment for the active distribution type. Falls back to the
-// raw type id (or the legacy category title) so the heading is always sensible.
-const DISTRIBUTION_TYPE_TITLES = {
-  lastName: 'Last Names',
-  firstName: 'First Names',
-  gender: 'Genders',
-  birthPlace: 'Birth Places',
-  birthCountry: 'Birth Countries',
-  deathPlace: 'Death Places',
-  deathCountry: 'Death Countries',
-  birthCentury: 'Birth Centuries',
-  deathCentury: 'Death Centuries',
-  occupation: 'Occupations',
-  illness: 'Illnesses',
-  eyeColor: 'Eye Colors',
-  race: 'Races',
-  skinColor: 'Skin Colors',
-  caste: 'Caste Names',
-  nationalOrigin: 'National Origins',
-};
-
-export function DistributionChart({ persons = [], distributionData, distributionType, theme = DEFAULT_THEME, page, overlays, onOverlaysChange, chartCanvasRef, ...overlayProps }) {
+export function DistributionChart({ distributionData, distributionType, theme = DEFAULT_THEME, page, overlays, onOverlaysChange, chartCanvasRef, ...overlayProps }) {
   // Single source of truth: the active distribution type is chosen in the chart
   // options panel and threaded through `distributionType` / the builder's
   // `distributionData.config`. The legacy 6-item sidebar has been removed so it
@@ -488,7 +474,15 @@ export function DistributionChart({ persons = [], distributionData, distribution
   const activeType = config.distributionType || distributionType || 'gender';
   const relative = Boolean(config.relativeValues);
   const graphType = config.graphType === 'line' ? 'line' : 'bar';
-  const title = `Distribution of ${DISTRIBUTION_TYPE_TITLES[activeType] || activeType}`;
+  const { t, localization } = useTranslation();
+  const title = t(`chartOptions.distribution.${activeType}`);
+  // The builder names its buckets in English.
+  const nameOf = (value) => {
+    if (activeType === 'gender') return genderBucketLabel(value);
+    if (value === 'Unknown') return t('chartText.unknownGroup');
+    const century = /Century$/.test(activeType) && Number.parseInt(value, 10);
+    return century ? t('statistics.centuryLabel', { century: formatCenturyOrdinal(century, localization) }) : value;
+  };
 
   const items = useMemo(() => {
     const source = Array.isArray(distributionData?.items) ? distributionData.items : [];
@@ -506,8 +500,11 @@ export function DistributionChart({ persons = [], distributionData, distribution
   const valueFor = (item) => (relative ? (item.fraction ?? item.count / total) : item.count);
   const maxValue = items.length ? Math.max(...items.map(valueFor)) : 1;
 
-  const chartWidth = 1040;
-  const chartHeight = 520;
+  // Narrower on a phone, where the full width would shrink the text to
+  // nothing. Drawings placed on the chart keep the width they were placed on.
+  const narrow = useIsMobile() && !overlays?.length;
+  const chartWidth = narrow ? Math.max(320, items.length * 44) : 1040;
+  const chartHeight = narrow ? 320 : 520;
   const axisX = 70;
   const plotTop = 120;
   const plotBottom = plotTop + chartHeight;
@@ -521,7 +518,7 @@ export function DistributionChart({ persons = [], distributionData, distribution
   const ticks = [];
   const tickCount = 5;
   for (let i = 0; i <= tickCount; i += 1) ticks.push((maxValue * i) / tickCount);
-  const formatValue = (value) => (relative ? `${Math.round(value * 100)}%` : Math.round(value).toLocaleString());
+  const formatValue = (value) => (relative ? `${Math.round(value * 100)}%` : formatInteger(Math.round(value), localization));
 
   const linePoints = items
     .map((item, i) => `${plotLeft + slot * (i + 0.5)},${valueToY(valueFor(item))}`)
@@ -539,7 +536,7 @@ export function DistributionChart({ persons = [], distributionData, distribution
       <g>
         <text x={plotLeft + plotWidth / 2} y={56} textAnchor="middle" fill={theme.text} fontSize={24} fontWeight={700} fontFamily={theme.fontFamily}>{title}</text>
         <text x={plotLeft + plotWidth / 2} y={80} textAnchor="middle" fill={theme.textMuted} fontSize={12} fontFamily={theme.fontFamily}>
-          {total.toLocaleString()} records{relative ? ' · relative values' : ''}
+          {t('chartText.people', { count: total, formatted: formatInteger(total, localization) })}
           {config.fromYear != null || config.toYear != null ? ` · ${config.fromYear ?? '…'}–${config.toYear ?? '…'}` : ''}
         </text>
 
@@ -561,7 +558,7 @@ export function DistributionChart({ persons = [], distributionData, distribution
                 width={barWidth}
                 height={Math.max(2, plotBottom - yTop)}
                 rx={3}
-                fill={ribbonColor(i)}
+                fill={theme.gender[Gender.Male].stroke}
                 opacity={0.9}
               />
               {config.showValueLabels !== false && (
@@ -573,13 +570,13 @@ export function DistributionChart({ persons = [], distributionData, distribution
 
         {graphType === 'line' && items.length > 0 && (
           <>
-            <polyline points={linePoints} fill="none" stroke={ribbonColor(0)} strokeWidth={2.4} />
+            <polyline points={linePoints} fill="none" stroke={theme.gender[Gender.Male].stroke} strokeWidth={2.4} />
             {items.map((item, i) => {
               const cx = plotLeft + slot * (i + 0.5);
               const cy = valueToY(valueFor(item));
               return (
                 <g key={item.value}>
-                  <circle cx={cx} cy={cy} r={4} fill={ribbonColor(i)} />
+                  <circle cx={cx} cy={cy} r={4} fill={theme.gender[Gender.Male].stroke} />
                   {config.showValueLabels !== false && (
                     <text x={cx} y={cy - 8} textAnchor="middle" fill={theme.text} fontSize={10} fontFamily={theme.fontFamily}>{formatValue(valueFor(item))}</text>
                   )}
@@ -602,14 +599,14 @@ export function DistributionChart({ persons = [], distributionData, distribution
               fontFamily={theme.fontFamily}
               transform={`rotate(-35 ${cx} ${plotBottom + 18})`}
             >
-              {item.value}
+              {nameOf(item.value)}
             </text>
           );
         })}
 
         {items.length === 0 && (
           <text x={plotLeft + plotWidth / 2} y={plotTop + chartHeight / 2} textAnchor="middle" fill={theme.textMuted} fontSize={14} fontFamily={theme.fontFamily}>
-            No data available for this distribution type.
+            {t('chartText.noData')}
           </text>
         )}
       </g>
@@ -618,6 +615,7 @@ export function DistributionChart({ persons = [], distributionData, distribution
 }
 
 export function TimelineChart({ ancestorTree, descendantTree, timelineData, theme = DEFAULT_THEME, page, overlays, onOverlaysChange, chartCanvasRef, ...overlayProps }) {
+  const { t } = useTranslation();
   // When the caller supplies `timelineData` (from `buildTimelineData` in
   // src/lib/chartData/timelineBuilder.js) we render the full record-backed
   // timeline including per-row PersonEvent/FamilyEvent markers, honoring the
@@ -671,7 +669,7 @@ export function TimelineChart({ ancestorTree, descendantTree, timelineData, them
     if (!grouping) return rows.map((row) => ({ type: 'row', row }));
     const byGroup = new Map();
     for (const row of rows) {
-      const key = row.group || 'Unknown';
+      const key = row.group && row.group !== 'Unknown' ? row.group : t('chartText.unknownGroup');
       if (!byGroup.has(key)) byGroup.set(key, []);
       byGroup.get(key).push(row);
     }
@@ -681,7 +679,7 @@ export function TimelineChart({ ancestorTree, descendantTree, timelineData, them
       for (const row of groupRows) items.push({ type: 'row', row });
     }
     return items;
-  }, [rows, grouping]);
+  }, [rows, grouping, t]);
 
   const currentYear = new Date().getFullYear();
   const allYears = rows.flatMap((row) => [row.birth, row.death, ...row.events.map((e) => e.year)]).filter((y) => Number.isFinite(y));
@@ -698,7 +696,7 @@ export function TimelineChart({ ancestorTree, descendantTree, timelineData, them
       {...overlayProps}
     >
       <g transform="translate(30,90)">
-        <text x={190} y={-28} fill={theme.textMuted} fontSize={12} fontFamily={theme.fontFamily}>{min} - {max}{grouping ? ` · grouped by ${grouping}` : ''}</text>
+        <text x={190} y={-28} fill={theme.textMuted} fontSize={12} fontFamily={theme.fontFamily}>{min} – {max}{grouping ? ` · ${t(`chartOptions.timelineGrouping.${grouping}`)}` : ''}</text>
         {renderItems.map((item, index) => {
           const y = index * 30;
           if (item.type === 'header') {
@@ -719,7 +717,7 @@ export function TimelineChart({ ancestorTree, descendantTree, timelineData, them
               {start != null && (
                 <>
                   <line x1={scale(start)} y1={12} x2={scale(end)} y2={12} stroke={strokeColor} strokeWidth={8} strokeLinecap="round" />
-                  <text x={scale(end) + 8} y={16} fill={theme.textMuted} fontSize={11} fontFamily={theme.fontFamily}>{start}{row.death ? `-${row.death}` : ''}</text>
+                  <text x={scale(end) + 8} y={16} fill={theme.textMuted} fontSize={11} fontFamily={theme.fontFamily}>{start}{row.death ? ` – ${row.death}` : ''}</text>
                 </>
               )}
               {row.events.map((event) => {
@@ -728,13 +726,13 @@ export function TimelineChart({ ancestorTree, descendantTree, timelineData, them
                 if (markerStyle === 'line') {
                   return (
                     <line key={event.id} x1={x} y1={3} x2={x} y2={21} stroke={theme.text} strokeWidth={2}>
-                      <title>{`${event.type || 'event'} ${event.year}${event.placeName ? ` — ${event.placeName}` : ''}`}</title>
+                      <title>{[eventTypeLabel(event.type), event.year, event.placeName].filter(Boolean).join(' · ')}</title>
                     </line>
                   );
                 }
                 return (
                   <circle key={event.id} cx={x} cy={12} r={4} fill={theme.connector} stroke={theme.background || '#fff'} strokeWidth={1.5}>
-                    <title>{`${event.type || 'event'} ${event.year}${event.placeName ? ` — ${event.placeName}` : ''}`}</title>
+                    <title>{[eventTypeLabel(event.type), event.year, event.placeName].filter(Boolean).join(' · ')}</title>
                   </circle>
                 );
               })}
@@ -758,16 +756,11 @@ const SOCIOGRAM_ROLE_RING = {
   associate: 2,
 };
 
-const SOCIOGRAM_ROLE_COLOR = {
-  root: '#2563eb',
-  partner: '#db2777',
-  parent: '#7c3aed',
-  grandparent: '#9333ea',
-  child: '#16a34a',
-  associate: '#d08c60',
-};
+/** Associates are not family; their lines and marks are set apart. */
+const ASSOCIATE_COLOR = '#d08c60';
 
 export function SociogramChart({ sociogramData, onPersonClick, theme = DEFAULT_THEME, page, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
+  const { t } = useTranslation();
   const spacing = Number.isFinite(sociogramData?.config?.associatedPersonsSpacing)
     ? sociogramData.config.associatedPersonsSpacing
     : 80;
@@ -807,7 +800,7 @@ export function SociogramChart({ sociogramData, onPersonClick, theme = DEFAULT_T
   }, [sociogramData, spacing]);
 
   if (!sociogramData || layout.nodes.length === 0) {
-    return <ChartEmptyState theme={theme}>{sociogramData?.warning || 'No social connections to display.'}</ChartEmptyState>;
+    return <ChartEmptyState theme={theme}>{t('chartText.noConnections')}</ChartEmptyState>;
   }
 
   return (
@@ -826,7 +819,7 @@ export function SociogramChart({ sociogramData, onPersonClick, theme = DEFAULT_T
             id={`sociogram-${edge.fromId}-${edge.toId}-${index}`}
             d={`M ${edge.from.x} ${edge.from.y} L ${edge.to.x} ${edge.to.y}`}
             theme={theme}
-            color={edge.kind === 'associate' ? '#d08c60' : theme.connector}
+            color={edge.kind === 'associate' ? ASSOCIATE_COLOR : theme.connector}
             width={edge.kind === 'associate' ? 2 : 1.6}
             dashArray={edge.kind === 'associate' ? '6 4' : 'none'}
             opacity={0.8}
@@ -834,14 +827,16 @@ export function SociogramChart({ sociogramData, onPersonClick, theme = DEFAULT_T
         ))}
         {layout.nodes.map((node) => {
           const override = colorForPerson?.({ recordName: node.id, gender: node.gender });
-          const fill = override?.fill || SOCIOGRAM_ROLE_COLOR[node.role] || theme.connector;
+          const fill = override?.fill || (theme.gender[node.gender] || theme.gender[Gender.UnknownGender]).stroke;
           const isRoot = node.role === 'root';
           const r = isRoot ? 16 : 11;
+          // Keeps the lines from running through the words.
+          const halo = { stroke: theme.background, strokeWidth: 5, strokeLinejoin: 'round', paintOrder: 'stroke' };
           return (
             <g key={node.id} transform={`translate(${node.x},${node.y})`} onClick={() => onPersonClick?.({ recordName: node.id })} style={{ cursor: 'pointer' }}>
-              <circle r={r} fill={fill} stroke="#fff" strokeWidth={2} />
-              <text x={0} y={r + 14} textAnchor="middle" fill={theme.text} fontSize={11} fontFamily={theme.fontFamily}>{node.name}</text>
-              <title>{`${node.name} · ${node.role}`}</title>
+              <circle r={r} fill={fill} stroke={theme.background} strokeWidth={2} />
+              <text x={0} y={r + 14} textAnchor="middle" {...halo} fill={theme.text} fontSize={11} fontFamily={theme.fontFamily}>{localizeNoName(node.name)}</text>
+              <text x={0} y={r + 27} textAnchor="middle" {...halo} fill={theme.textMuted} fontSize={10} fontFamily={theme.fontFamily}>{t(`chartText.role.${node.role}`)}</text>
             </g>
           );
         })}
@@ -850,8 +845,21 @@ export function SociogramChart({ sociogramData, onPersonClick, theme = DEFAULT_T
   );
 }
 
-export function GenogramChart({ tree, genogramData, options, onPersonClick, theme = DEFAULT_THEME, page, sociogram = false, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
-  const layout = useMemo(() => layoutDescendants(tree, theme), [tree, theme]);
+const ANNOTATION_WIDTH = 124;
+const ANNOTATION_HEIGHT = 40;
+
+function shorten(text, max) {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+export function GenogramChart({ tree, genogramData, options, onPersonClick, theme = DEFAULT_THEME, roomy = false, mirrored = false, page, sociogram = false, overlays, onOverlaysChange, chartCanvasRef, colorForPerson, ...overlayProps }) {
+  const below = options?.eventPosition === 'below';
+  const layout = useMemo(() => {
+    // `roomy` keeps the notes off the neighbouring box.
+    const room = !roomy ? {} : below ? { belowRoom: ANNOTATION_HEIGHT } : { sideRoom: ANNOTATION_WIDTH };
+    const plain = layoutDescendants(tree, theme, room);
+    return mirrored && plain.nodes.length ? mirrorLayout(plain, theme) : plain;
+  }, [tree, theme, roomy, below, mirrored]);
   // Index builder-output nodes by person record name so we can annotate each
   // layout node with its event/fact counts without reshaping the layout.
   const builderByPersonId = useMemo(() => {
@@ -873,31 +881,31 @@ export function GenogramChart({ tree, genogramData, options, onPersonClick, them
     >
       <g transform="translate(40,80)">
         {layout.links.map((link, index) => (
-          <ChartConnection key={index} id={`genogram-${index}`} d={link.d} theme={theme} color={sociogram ? '#d08c60' : theme.connector} width={sociogram ? 2.4 : theme.connectorWidth} dashArray={sociogram ? '6 4' : 'none'} />
+          <ChartConnection key={index} id={`genogram-${index}`} d={link.d} theme={theme} color={sociogram ? ASSOCIATE_COLOR : theme.connector} width={sociogram ? 2.4 : theme.connectorWidth} dashArray={sociogram ? '6 4' : 'none'} />
         ))}
         {layout.nodes.map((node, index) => {
           const builderNode = node.person?.recordName ? builderByPersonId.get(node.person.recordName) : null;
-          const annotations = [
-            ...(builderNode?.events || []).map((event) => [event.type, event.year].filter(Boolean).join(' ')),
-            ...(builderNode?.facts || []).map((fact) => [fact.type, fact.value].filter(Boolean).join(': ')),
-          ].filter(Boolean).slice(0, 3);
-          const below = options?.eventPosition === 'below';
-          const annotationX = below ? node.x : node.x + theme.nodeWidth + 8;
+          const annotations = genogramAnnotations(builderNode);
+          // Mirrored charts have the notes on the left, so lines end at the box.
+          const alignEnd = mirrored;
+          const annotationWidth = below ? theme.nodeWidth : ANNOTATION_WIDTH;
+          const annotationX = below ? node.x : mirrored ? node.x - ANNOTATION_WIDTH - 4 : node.x + theme.nodeWidth + 4;
           const annotationY = below ? node.y + theme.nodeHeight + 8 : node.y;
           return (
             <g key={`${node.id}-${index}`}>
               <PersonNode x={node.x} y={node.y} person={node.person} placeholder={node.placeholder} theme={theme} onClick={onPersonClick} colorOverride={colorForPerson?.(node.person)} />
               {sociogram && !node.placeholder && (
-                <circle cx={node.x + theme.nodeWidth - 14} cy={node.y + 14} r={5} fill="#d08c60" />
+                <circle cx={node.x + theme.nodeWidth - 14} cy={node.y + 14} r={5} fill={ASSOCIATE_COLOR} />
               )}
               {!node.placeholder && annotations.length > 0 && (
                 <g transform={`translate(${annotationX},${annotationY})`}>
+                  {roomy && !below ? <rect width={annotationWidth} height={theme.nodeHeight} fill={page?.backgroundColor && !page.backgroundColor.includes('(') ? page.backgroundColor : theme.background} /> : null}
                   {options?.eventBackground === 'filled' && (
-                    <rect width={Math.max(110, theme.nodeWidth)} height={annotations.length * 15 + 8} rx={5} fill={theme.connector} opacity={0.16} />
+                    <rect width={annotationWidth} height={annotations.length * 15 + 8} rx={5} fill={theme.connector} opacity={0.16} />
                   )}
                   {annotations.map((annotation, annotationIndex) => (
-                    <text key={`${annotation}-${annotationIndex}`} x={5} y={14 + annotationIndex * 15} fontSize={10} fontFamily={theme.fontFamily} fill={theme.text}>
-                      {annotation}
+                    <text key={`${annotation}-${annotationIndex}`} x={alignEnd ? annotationWidth - 5 : 5} y={14 + annotationIndex * 15} textAnchor={alignEnd === (textDirection(annotation) === 'rtl') ? 'start' : 'end'} direction={textDirection(annotation)} fontSize={11} fontFamily={theme.fontFamily} fill={theme.text}>
+                      {shorten(annotation, below ? 32 : 20)}
                     </text>
                   ))}
                 </g>

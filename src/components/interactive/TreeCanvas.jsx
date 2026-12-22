@@ -106,8 +106,8 @@ function LabelAtEdge({ label, view, width, rtl }) {
   const inset = rtl ? Math.max(12, width - end + 14 * view.scale) : Math.max(12, start + 14 * view.scale);
   return (
     <span
-      className="pointer-events-none absolute whitespace-nowrap text-xs font-medium"
-      style={{ [rtl ? 'right' : 'left']: inset, top: label.y * view.scale + view.y, color: label.color }}
+      className="pointer-events-none absolute -mx-1.5 whitespace-nowrap rounded px-1.5 text-xs font-medium"
+      style={{ backgroundColor: label.background || 'hsl(var(--background))', [rtl ? 'right' : 'left']: inset, top: label.y * view.scale + view.y, color: label.color }}
     >
       {label.text}
     </span>
@@ -126,7 +126,7 @@ const Card = React.memo(function Card({ card, rtl, focused, selected, showAvatar
       onClick={(event) => press(card.id, event)}
       className={cn(
         'absolute flex cursor-pointer items-center gap-2 rounded-xl bg-card px-2 text-start text-card-foreground outline-offset-2 hover:bg-accent',
-        focused && 'bg-selected hover:bg-selected',
+        focused && 'bg-primary text-primary-foreground hover:bg-primary',
         selected && 'outline outline-2 outline-ring',
       )}
       style={{ left: card.x, top: card.y, width: card.width, height: card.height, minHeight: 0 }}
@@ -136,7 +136,7 @@ const Card = React.memo(function Card({ card, rtl, focused, selected, showAvatar
         <span
           aria-hidden="true"
           className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-2xs font-semibold"
-          style={{ color: tint, backgroundColor: `color-mix(in srgb, ${tint} 18%, transparent)` }}
+          style={{ color: tint, backgroundColor: focused ? 'hsl(var(--card))' : `color-mix(in srgb, ${tint} 18%, transparent)` }}
         >
           {initials(person?.fullName)}
         </span>
@@ -144,7 +144,7 @@ const Card = React.memo(function Card({ card, rtl, focused, selected, showAvatar
       <span className="min-w-0 flex-1 leading-tight">
         <span className={cn('line-clamp-2 text-[13px]', focused ? 'font-semibold' : 'font-medium')}><BdiText>{name}</BdiText></span>
         {details.map((detail, index) => (
-          <span key={index} className="block truncate text-2xs text-muted-foreground"><BdiText>{detail}</BdiText></span>
+          <span key={index} className={cn('block truncate text-2xs', !focused && 'text-muted-foreground')}><BdiText>{detail}</BdiText></span>
         ))}
       </span>
       {badge ? <span className="absolute -top-2 end-2 rounded-full bg-warning px-1.5 text-2xs text-warning-foreground">{badge}</span> : null}

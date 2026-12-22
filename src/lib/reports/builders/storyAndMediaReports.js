@@ -7,6 +7,7 @@ import { compareStrings } from '../../i18n.js';
 import { block, emptyReport } from '../ast.js';
 import {
   appendTextParagraphs,
+  compareReportDates,
   eventOwnerLabel,
   getAppDataClient,
   isRecordVisibleInReport,
@@ -234,6 +235,6 @@ export async function buildTimelineReport(options = {}) {
   }
   const report = emptyReport('Timeline Report');
   report.blocks.push(block.title(report.title, 1));
-  report.blocks.push(block.table(['Date', 'Type', 'Owner', 'Place', 'Description'], rows.sort((a, b) => compareStrings(a[0], b[0]))));
+  report.blocks.push(block.table(['Date', 'Type', 'Owner', 'Place', 'Description'], rows.sort((a, b) => compareReportDates(a[0], b[0]))));
   return report;
 }

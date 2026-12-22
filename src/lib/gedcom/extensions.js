@@ -14,7 +14,7 @@
  *                        of GIVN; the rest of GIVN is the middle name.
  *   _FREL   under CHIL   the child's relation to the HUSB of the family.
  *   _MREL   under CHIL   the child's relation to the WIFE of the family.
- *   _DATE   under ASSO   when the association is recorded for.
+ *   _DATE   under ASSO   the date recorded for the association, as typed.
  *   _ASSO   under FAM    (5.5.1 only) an associate of the couple, such as a
  *                        witness; 7.0 has the standard FAM.ASSO.
  *   _MILK   under ASSO   milk kinship: the associate nursed this person
@@ -22,8 +22,7 @@
  *                        husband ("Milk father").
  *     _FATH              the milk father, below the nursing mother's ASSO.
  *     _MOTH              the nursing mother, below the milk father's ASSO.
- *     DATE               the nursing period; _STRT and _END hold its two ends
- *                        when they are not two plain dates.
+ *     _STRT, _END        when nursing began and ended, as typed.
  *     _ACTV              "N" when the relation is marked inactive.
  *   _TITL   under NOTE   the title of the note.
  *   _SEX    under INDI   (5.5.1 only) "X", for which 5.5.1's SEX has no value.

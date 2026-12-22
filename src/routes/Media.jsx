@@ -1,13 +1,45 @@
 /**
- * Media viewer + editor — gallery view of MediaPicture / MediaPDF / MediaURL /
- * MediaAudio / MediaVideo records. Filter by type. Edit caption/description.
+ * Pictures, documents, recordings and web links: a grid, and the picked record
+ * beside it (in its place on a phone).
+ *
+ * `/views/media-gallery`, or `?mode=gallery`, shows the same thing to look at
+ * only. `?targetId=` narrows it to one person, family, place… and `?mediaId=`
+ * opens one record.
  */
-import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { getAppDataClient } from '../lib/data/AppDataClient.js';
-import { saveWithChangeLog } from '../lib/changeLog.js';
+import { ArrowLeft, Camera, Download, Eye, FolderSearch, Images, Link2, ListChecks, Mic, Play, Plus, Sheet as SheetIcon, Video, X } from 'lucide-react';
+import { useModal } from '../contexts/ModalContext.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { BulkActionBar } from '../components/lists/BulkActionBar.jsx';
 import { BulkLabelMenu } from '../components/lists/BulkLabelMenu.jsx';
-import { readRef } from '../lib/schema.js';
+import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
+import { ListHeader, ListSearch, listSummary } from '../components/lists/ListHeader.jsx';
+import { ListActionsMenu } from '../components/lists/ListReportWorkbench.jsx';
+import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
+import { ColumnField, FilterField, FilterSelect, SortField } from '../components/lists/listFilterFields.jsx';
+import { useColumnVisibility } from '../components/lists/useColumnVisibility.js';
+import { useListSelection } from '../components/lists/useListSelection.js';
+import { useScopedRows } from '../components/lists/useScopedRows.js';
+import { useSortProfile } from '../components/lists/useSortProfile.js';
+import { ImageEditingSheet } from '../components/ImageEditingSheet.jsx';
+import { CaptureSheet } from '../components/media/CaptureSheet.jsx';
+import { GalleryDetail } from '../components/media/GalleryDetail.jsx';
+import { MediaDetail } from '../components/media/MediaDetail.jsx';
+import { MediaTile } from '../components/media/MediaTile.jsx';
+import { AddMediaSheet, DeleteMediaSheet, EntryImageSheet } from '../components/media/MediaWorkflowSheets.jsx';
+import { editedFilename, loadImage } from '../components/media/mediaHelpers.js';
+import { useMediaCapture } from '../components/media/useMediaCapture.js';
+import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
+import { SegmentedButtons } from '../components/ui/SegmentedButtons.jsx';
+import { getAppPreferences, patchAppPreferences } from '../lib/appPreferences.js';
+import { saveWithChangeLog } from '../lib/changeLog.js';
+import { getAppDataClient } from '../lib/data/AppDataClient.js';
+import { useRecords } from '../lib/data/useRecords.js';
+import { useDirtyBaseline } from '../lib/editorState.js';
+import { formatInteger, matchesSearchText } from '../lib/i18n.js';
+import { downloadRowsAsCsv } from '../lib/listExport.js';
 import {
   createMediaRecordsFromFiles,
   createMediaURLRecord,
@@ -15,31 +47,9 @@ import {
   replaceMediaRecordAsset,
   replaceMediaRecordImageData,
 } from '../lib/mediaFolderMatch.js';
-import { FieldRow } from '../components/editors/FieldRow.jsx';
-import { recordDisplayLabel } from '../components/editors/RelatedRecordEditors.jsx';
-import { Button } from '../components/ui/Button.jsx';
-import { Input, Textarea } from '../components/ui/Input.jsx';
-import { Select } from '../components/ui/Select.jsx';
-import { AnchoredPopover } from '../components/ui/AnchoredPopover.jsx';
-import { cn } from '../lib/utils.js';
-import { useModal } from '../contexts/ModalContext.jsx';
-import { buildMediaSlideshowSearchParams } from '../lib/mediaPresentation.js';
-import { useIsMobile } from '../lib/useIsMobile.js';
-import { GalleryDetail } from '../components/media/GalleryDetail.jsx';
-import { MediaPreview } from '../components/media/MediaPreview.jsx';
-import { ImageEditingSheet } from '../components/ImageEditingSheet.jsx';
-import { useMediaCapture } from '../components/media/useMediaCapture.js';
-import { editedFilename, loadImage } from '../components/media/mediaHelpers.js';
-import { isRecordLocked } from '../lib/recordLock.js';
-import { useDirtyBaseline } from '../lib/editorState.js';
-import { useSaveShortcut } from '../lib/useSaveShortcut.js';
-import { SaveStatus } from '../components/editors/SaveStatus.jsx';
-import { useRecordLock } from '../lib/useRecordLock.js';
-import { RecordLockButton } from '../components/editors/RecordLockButton.jsx';
-import { useTranslation } from '../contexts/LocalizationContext.jsx';
-import { getAppPreferences, patchAppPreferences } from '../lib/appPreferences.js';
 import {
   DEFAULT_MEDIA_GALLERY_PREFERENCES,
+  MEDIA_RECORD_TYPES,
   assetToBlob,
   attachMediaToTarget,
   buildMediaExportZip,
@@ -47,570 +57,258 @@ import {
   detachMediaFromTarget,
   findMediaReferences,
   groupMediaRecords,
+  loadAssetsForMedia,
   mediaTimestamp,
   mediaTitle,
-  loadAssetsForMedia,
   normalizeMediaGalleryPreferences,
   setMediaAsEntryImage,
 } from '../lib/mediaManagement.js';
-import { AddMediaSheet, DeleteMediaSheet, EntryImageSheet } from '../components/media/MediaWorkflowSheets.jsx';
-import { useColumnVisibility } from '../components/lists/useColumnVisibility.js';
-import { ColumnChooser } from '../components/lists/ColumnChooser.jsx';
-import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
-import { ScopeFilterSelect } from '../components/lists/ScopeFilterSelect.jsx';
-import { useScopedRows } from '../components/lists/useScopedRows.js';
-import { useSortProfile } from '../components/lists/useSortProfile.js';
-import { downloadRowsAsCsv } from '../lib/listExport.js';
-import { EditorModeBoundary, EditorModeControls, useEditorMode } from '../components/editors/EditorMode.jsx';
+import { buildMediaSlideshowSearchParams, mediaAssetSrc } from '../lib/mediaPresentation.js';
+import { applyMediaValues, mediaValues } from '../lib/mediaValues.js';
+import { isRecordLocked } from '../lib/recordLock.js';
+import { recordTitle, recordTypeName } from '../lib/recordText.js';
+import { readRef } from '../lib/schema.js';
+import { useIsMobile } from '../lib/useIsMobile.js';
+import { useRecordLock } from '../lib/useRecordLock.js';
+import { useSaveShortcut } from '../lib/useSaveShortcut.js';
+import { cn } from '../lib/utils.js';
 
-const MEDIA_TYPES = ['all', 'MediaPicture', 'MediaPDF', 'MediaURL', 'MediaAudio', 'MediaVideo'];
-
-function iconFor(type) {
-  return { MediaPicture: '🖼', MediaPDF: '📄', MediaURL: '🔗', MediaAudio: '🎵', MediaVideo: '🎬' }[type] || '📎';
-}
-
-// Singular names for a single tile. `mediaManager.types.*` are the plural
-// labels of the type filter ("Pictures"), which read wrong on one record.
-const TILE_TYPE_NAMES = {
-  MediaPicture: 'Picture',
-  MediaPDF: 'PDF',
-  MediaURL: 'Link',
-  MediaAudio: 'Audio',
-  MediaVideo: 'Video',
+const TILE_GRID = {
+  small: 'grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]',
+  medium: 'grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]',
+  large: 'grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]',
 };
 
-/**
- * Whether this record's file is actually in the local store.
- *
- * Every path that stores a file writes `assetIds` onto the record alongside
- * the asset — see mftpkgExtractor, gedcomImport and mediaFolderMatch — so its
- * absence is the signal, and it is a field we already have rather than an
- * asset query per tile. A MediaURL's "file" is its link.
- */
-function hasStoredFile(record) {
-  if (record.recordType === 'MediaURL') return !!record.fields?.url?.value;
-  return (record.fields?.assetIds?.value || []).length > 0;
-}
-
-/**
- * What a gallery tile shows in place of the picture.
- *
- * The grid has never rendered thumbnails; it printed one emoji per tile, which
- * is a glyph the platform may not have — a tree whose media arrived without
- * its files was 95 tiles of identical broken-glyph-and-caption with nothing to
- * tell them apart or say what was wrong. This says what the record is, and
- * when there is no file behind it, that too.
- */
-function MediaTilePlaceholder({ record, size, t }) {
-  const stored = hasStoredFile(record);
-  // `pe-8` keeps the text clear of the selection checkbox pinned to the
-  // tile's top corner.
-  const box = {
-    small: 'min-h-9 ps-2 pe-8 py-1',
-    medium: 'min-h-12 ps-2.5 pe-8 py-1.5',
-    large: 'min-h-16 ps-3 pe-8 py-2',
-  }[size] || 'min-h-12 ps-2.5 pe-8 py-1.5';
-  return (
-    <div className={cn('mb-1.5 flex flex-col justify-center rounded-md border border-dashed border-border bg-muted/40', box)}>
-      <span className="text-2xs font-semibold text-muted-foreground">
-        {t(`mediaManager.typeSingular.${record.recordType}`, { defaultValue: TILE_TYPE_NAMES[record.recordType] || 'File' })}
-      </span>
-      {stored ? null : (
-        <span className="text-2xs text-muted-foreground">
-          {t('mediaManager.noStoredFile', { defaultValue: 'No file stored' })}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function routeForRecord(record) {
-  if (!record) return null;
-  if (record.recordType === 'Person') return `/person/${record.recordName}`;
-  if (record.recordType === 'Family') return `/family/${record.recordName}`;
-  if (record.recordType === 'Place') return `/places?placeId=${encodeURIComponent(record.recordName)}`;
-  if (record.recordType === 'Source') return `/sources?sourceId=${encodeURIComponent(record.recordName)}`;
-  if (record.recordType === 'PersonEvent' || record.recordType === 'FamilyEvent') return `/events?eventId=${encodeURIComponent(record.recordName)}`;
-  if (record.recordType?.startsWith('Media')) return `/views/media-gallery?mediaId=${encodeURIComponent(record.recordName)}`;
-  return null;
-}
+const text = (record, ...names) => names.map((name) => record.fields?.[name]?.value).find(Boolean) || '';
 
 export default function Media() {
   const { t, localization } = useTranslation();
   const navigate = useNavigate();
-  const location = useLocation();
   const modal = useModal();
   const isMobile = useIsMobile();
+  const { pathname } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const targetId = searchParams.get('targetId') || searchParams.get('subjectId') || '';
   const targetType = searchParams.get('targetType') || '';
   const mediaIdParam = searchParams.get('mediaId') || '';
-  const explicitMode = searchParams.get('mode');
-  const isViewsGallery = location.pathname.startsWith('/views/media-gallery');
-  const readOnlyGallery = explicitMode ? explicitMode === 'gallery' : isViewsGallery;
-  const [media, setMedia] = useState([]);
-  const [filter, setFilter] = useState('all');
-  const [activeId, setActiveId] = useState(null);
-  const [values, setValues] = useState({});
-  const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState(null);
-  const [activeAssets, setActiveAssets] = useState([]);
-  const [activeRelations, setActiveRelations] = useState([]);
-  const [relatedMediaIds, setRelatedMediaIds] = useState(null);
-  const [selectedIds, setSelectedIds] = useState([]);
-  const [subject, setSubject] = useState(null);
-  const folderRef = React.useRef(null);
-  const replaceFileRef = React.useRef(null);
-  const workflowReturnFocusRef = useRef(null);
-  const [addSheetOpen, setAddSheetOpen] = useState(false);
-  const [entryImageOpen, setEntryImageOpen] = useState(false);
-  const [deleteRequest, setDeleteRequest] = useState(null);
-  const [workflowBusy, setWorkflowBusy] = useState(false);
-  const [galleryPrefs, setGalleryPrefs] = useState(DEFAULT_MEDIA_GALLERY_PREFERENCES);
+  const mode = searchParams.get('mode');
+  const readOnly = mode ? mode === 'gallery' : pathname.startsWith('/views/media-gallery');
+
+  const { records: people } = useRecords('Person');
+  const peopleById = useMemo(() => new Map(people.map((person) => [person.recordName, person])), [people]);
+  const nameOf = useCallback(
+    (record) => recordTitle(record, { people: peopleById, t }) || recordTypeName(t, record?.recordType),
+    [peopleById, t],
+  );
+  const notify = useCallback((message, kind) => { modal.toast(message, kind ? { kind } : {}); }, [modal]);
+  const failed = useCallback(() => notify(t('mediaManager.status.failed'), 'error'), [notify, t]);
+
+  // ---- The records ----------------------------------------------------------
+  const [media, setMedia] = useState(null);
   const [loadSeq, setLoadSeq] = useState(0);
-  const mediaSortOptions = useMemo(() => [
+  const reload = useCallback(async () => {
+    const data = getAppDataClient();
+    const results = await Promise.all(MEDIA_RECORD_TYPES.map((type) => data.records.query(type, { limit: 100000 })));
+    setMedia(results.flatMap(({ records }) => records));
+    setLoadSeq((n) => n + 1);
+  }, []);
+  useEffect(() => { reload(); }, [reload]);
+  const all = useMemo(() => media || [], [media]);
+
+  const [subject, setSubject] = useState(null);
+  const [subjectMediaIds, setSubjectMediaIds] = useState(null);
+  useEffect(() => {
+    if (!targetId) {
+      setSubject(null);
+      setSubjectMediaIds(null);
+      return undefined;
+    }
+    let cancelled = false;
+    const data = getAppDataClient();
+    Promise.all([
+      data.records.query('MediaRelation', { referenceField: 'target', referenceValue: targetId, limit: 100000 }),
+      data.records.get(targetId),
+    ]).then(([relations, target]) => {
+      if (cancelled) return;
+      setSubjectMediaIds(new Set(relations.records.map((relation) => readRef(relation.fields?.media)).filter(Boolean)));
+      setSubject(target || { recordName: targetId, recordType: targetType, fields: {} });
+    });
+    return () => { cancelled = true; };
+    // loadSeq: adding or removing media changes what belongs to the subject.
+  }, [targetId, targetType, loadSeq]);
+
+  // ---- What the grid shows ----------------------------------------------------
+  const [query, setQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [gallery, setGallery] = useState(DEFAULT_MEDIA_GALLERY_PREFERENCES);
+  const sortOptions = useMemo(() => [
     { key: 'title', label: t('mediaManager.grouping.sortTitle') },
     { key: 'date', label: t('mediaManager.grouping.sortDate') },
   ], [t]);
-  const sortProfile = useSortProfile('media', mediaSortOptions, 'title');
-  const listColumns = useMemo(() => [
-    { key: 'title', label: t('lists.columnLabels.title'), alwaysVisible: true, exportValue: mediaTitle },
-    { key: 'type', label: t('lists.columnLabels.type'), exportValue: (record) => record.recordType },
-    { key: 'date', label: t('lists.columnLabels.date'), defaultVisible: false, exportValue: (record) => record.fields?.date?.value || record.fields?.mft_creationDate?.value || '' },
-    { key: 'filename', label: t('lists.columnLabels.filename'), defaultVisible: false, exportValue: (record) => record.fields?.filename?.value || record.fields?.fileName?.value || '' },
-    { key: 'description', label: t('lists.columnLabels.description'), defaultVisible: false, exportValue: (record) => record.fields?.description?.value || '' },
-    { key: 'url', label: t('lists.columnLabels.url'), defaultVisible: false, exportValue: (record) => record.fields?.url?.value || '' },
-    { key: 'recordId', label: t('lists.columnLabels.recordId'), defaultVisible: false, exportValue: (record) => record.recordName },
-  ], [t]);
-  const columnVisibility = useColumnVisibility('media', listColumns);
-  const [newMediaRecordId, setNewMediaRecordId] = useState('');
-  const selectNewMedia = useCallback((recordName) => {
-    setNewMediaRecordId(recordName || '');
-    setActiveId(recordName || null);
-  }, []);
-  useEffect(() => {
-    if (newMediaRecordId && activeId && activeId !== newMediaRecordId) setNewMediaRecordId('');
-  }, [activeId, newMediaRecordId]);
-
-  const reload = useCallback(async () => {
-    const data = getAppDataClient();
-    const all = [];
-    for (const type of MEDIA_TYPES.slice(1)) {
-      const { records } = await data.records.query(type, { limit: 100000 });
-      all.push(...records);
-    }
-    setMedia(all);
-    setLoadSeq((n) => n + 1);
-  }, []);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
+  const sortProfile = useSortProfile('media', sortOptions, 'title');
   useEffect(() => {
     let cancelled = false;
     getAppPreferences().then((preferences) => {
-      if (!cancelled) {
-        const saved = normalizeMediaGalleryPreferences(preferences.media?.gallery);
-        setGalleryPrefs(saved);
-        try {
-          if (!localStorage.getItem('list:sort:media')) sortProfile.setSortKey(saved.sortBy);
-        } catch {}
-      }
+      if (cancelled) return;
+      const saved = normalizeMediaGalleryPreferences(preferences.media?.gallery);
+      setGallery(saved);
+      try {
+        if (!localStorage.getItem('list:sort:media')) sortProfile.setSortKey(saved.sortBy);
+      } catch { /* storage is off; the default order stands */ }
     });
     return () => { cancelled = true; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const updateGalleryPrefs = useCallback((patch) => {
-    setGalleryPrefs((current) => {
-      const next = normalizeMediaGalleryPreferences({ ...current, ...patch });
-      patchAppPreferences('media.gallery', next);
-      return next;
-    });
-  }, []);
-
-  const updateMediaPresentation = useCallback((patch) => {
+  const updateGallery = (patch) => {
     if (patch.sortBy) sortProfile.setSortKey(patch.sortBy);
-    updateGalleryPrefs(patch);
-  }, [sortProfile.setSortKey, updateGalleryPrefs]);
+    const next = normalizeMediaGalleryPreferences({ ...gallery, ...patch });
+    setGallery(next);
+    patchAppPreferences('media.gallery', next);
+  };
 
-  const openWorkflow = useCallback((setter) => {
-    workflowReturnFocusRef.current = document.activeElement;
-    setter(true);
-  }, []);
+  const columns = useMemo(() => {
+    const day = new Intl.DateTimeFormat(localization.locale, { dateStyle: 'medium' });
+    return [
+      { key: 'title', label: t('lists.columnLabels.title'), alwaysVisible: true, exportValue: mediaTitle },
+      { key: 'type', label: t('lists.columnLabels.type'), show: (record) => recordTypeName(t, record.recordType), exportValue: (record) => recordTypeName(t, record.recordType) },
+      { key: 'date', label: t('lists.columnLabels.date'), defaultVisible: false, show: (record) => (mediaTimestamp(record) ? day.format(mediaTimestamp(record)) : ''), exportValue: (record) => text(record, 'date', 'mft_creationDate') },
+      { key: 'filename', label: t('lists.columnLabels.filename'), defaultVisible: false, exportValue: (record) => text(record, 'filename', 'fileName') },
+      { key: 'description', label: t('lists.columnLabels.description'), defaultVisible: false, exportValue: (record) => text(record, 'description', 'userDescription') },
+      { key: 'url', label: t('lists.columnLabels.url'), defaultVisible: false, exportValue: (record) => text(record, 'url') },
+      { key: 'recordId', label: t('lists.columnLabels.recordId'), defaultVisible: false, exportValue: (record) => record.recordName },
+    ];
+  }, [localization.locale, t]);
+  const columnVisibility = useColumnVisibility('media', columns);
+  const tileColumns = columns.filter((column) => column.key !== 'title' && columnVisibility.isVisible(column.key));
 
-  const closeWorkflow = useCallback((setter) => {
-    setter(false);
-    requestAnimationFrame(() => workflowReturnFocusRef.current?.focus?.());
-  }, []);
+  const ofType = useMemo(() => (typeFilter === 'all' ? all : all.filter((record) => record.recordType === typeFilter)), [all, typeFilter]);
+  const scoped = useScopedRows(ofType, { entityType: typeFilter === 'all' ? 'Media' : typeFilter, rowIds: (record) => record.recordName });
+  const inSubject = useMemo(
+    () => (subjectMediaIds ? all.filter((record) => subjectMediaIds.has(record.recordName)) : all),
+    [all, subjectMediaIds],
+  );
+  const shown = useMemo(() => {
+    const rows = subjectMediaIds ? scoped.rows.filter((record) => subjectMediaIds.has(record.recordName)) : scoped.rows;
+    if (!query.trim()) return rows;
+    return rows.filter((record) => matchesSearchText([
+      mediaTitle(record), text(record, 'filename', 'fileName'), text(record, 'description', 'userDescription'), text(record, 'url'),
+    ].join(' '), query));
+  }, [query, scoped.rows, subjectMediaIds]);
+  const groups = useMemo(
+    () => groupMediaRecords(shown, { ...gallery, sortBy: sortProfile.sortKey }, localization.locale),
+    [gallery, localization.locale, shown, sortProfile.sortKey],
+  );
+  const orderedIds = useMemo(() => groups.flatMap((group) => group.records.map((record) => record.recordName)), [groups]);
+  const groupLabel = (group) => {
+    if (group.kind === 'type') return t(`mediaManager.types.${group.value || 'unknown'}`);
+    if (group.value === 'unknown') return t('mediaManager.grouping.unknownDate');
+    const year = new Intl.NumberFormat(localization.locale, { useGrouping: false }).format(group.value);
+    return group.kind === 'decade' ? t('mediaManager.grouping.decadeLabel', { year }) : year;
+  };
 
-  const [imageEditorSrc, setImageEditorSrc] = useState(null);
-  const {
-    captureMode,
-    recording,
-    videoRef,
-    onStartCamera,
-    onCapturePhoto,
-    onStartAudioRecording,
-    onStopAudioRecording,
-    onStartVideoRecording,
-    onStopVideoRecording,
-    onCancelCapture,
-  } = useMediaCapture({ setStatus, reload, setActiveId: selectNewMedia });
-
+  // ---- The picked record --------------------------------------------------------
+  const [activeId, setActiveId] = useState(null);
+  const openedParam = useRef('');
   useEffect(() => {
-    let cancel = false;
-    (async () => {
-      if (!targetId) {
-        setRelatedMediaIds(null);
-        setSubject(null);
-        return;
-      }
-      const data = getAppDataClient();
-      const [rels, target] = await Promise.all([
-        data.records.query('MediaRelation', { referenceField: 'target', referenceValue: targetId, limit: 100000 }),
-        data.records.get(targetId),
-      ]);
-      if (cancel) return;
-      setRelatedMediaIds(new Set(rels.records.map((rel) => readRef(rel.fields?.media)).filter(Boolean)));
-      setSubject(target || { recordName: targetId, recordType: targetType, fields: {} });
-    })();
-    return () => { cancel = true; };
-  }, [targetId, targetType]);
+    if (!mediaIdParam) openedParam.current = '';
+    // The address opens its record once; after that the user is free to pick another.
+    else if (openedParam.current !== mediaIdParam && all.some((record) => record.recordName === mediaIdParam)) {
+      openedParam.current = mediaIdParam;
+      setActiveId(mediaIdParam);
+      return;
+    }
+    if (activeId && orderedIds.includes(activeId)) return;
+    // On a phone the grid is the page, so nothing opens by itself.
+    if (activeId && all.some((record) => record.recordName === activeId) && isMobile) return;
+    setActiveId(isMobile ? null : orderedIds[0] || null);
+  }, [activeId, all, isMobile, mediaIdParam, orderedIds]);
+  const active = all.find((record) => record.recordName === activeId) || null;
 
+  const [assets, setAssets] = useState([]);
+  const [relations, setRelations] = useState([]);
+  const withTargets = useCallback(async (records) => {
+    const references = await findMediaReferences(records.map((record) => record.recordName));
+    const data = getAppDataClient();
+    return Promise.all(references.map(async (rel) => {
+      const id = readRef(rel.fields?.target);
+      return { rel, target: id ? await data.records.get(id) : null };
+    }));
+  }, []);
   useEffect(() => {
-    if (!activeId) return;
-    const m = media.find((r) => r.recordName === activeId);
-    if (!m) return;
-    setValues({
-      caption: m.fields?.caption?.value || '',
-      description: m.fields?.description?.value || m.fields?.userDescription?.value || '',
-      url: m.fields?.url?.value || '',
-      filename: m.fields?.filename?.value || m.fields?.fileName?.value || '',
+    setAssets([]);
+    setRelations([]);
+    if (!active) return undefined;
+    let cancelled = false;
+    Promise.all([loadAssetsForMedia([active]), withTargets([active])]).then(([byMedia, references]) => {
+      if (cancelled) return;
+      setAssets(byMedia[active.recordName] || []);
+      setRelations(references);
     });
-    (async () => {
-      const data = getAppDataClient();
-      const ids = m.fields?.assetIds?.value || [];
-      const storedAssets = ids.length ? (await Promise.all(ids.map((id) => data.assets.get(id)))).filter(Boolean) : await data.assets.listForRecord(m.recordName);
-      setActiveAssets(storedAssets);
-      const rels = await data.records.query('MediaRelation', { limit: 100000 });
-      const related = [];
-      for (const rel of rels.records.filter((r) => readRef(r.fields?.media) === m.recordName)) {
-        const targetId = readRef(rel.fields?.target);
-        const target = targetId ? await data.records.get(targetId) : null;
-        related.push({ rel, target });
-      }
-      setActiveRelations(related);
-    })();
-  }, [activeId, media]);
+    return () => { cancelled = true; };
+  }, [active, withTargets]);
+
+  const [values, setValues] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState(null);
+  useEffect(() => {
+    if (active) setValues(mediaValues(active));
+  }, [active]);
+  useEffect(() => { setStatus(null); }, [activeId]);
+  useEffect(() => {
+    if (!status) return undefined;
+    const timer = setTimeout(() => setStatus(null), 2500);
+    return () => clearTimeout(timer);
+  }, [status]);
+  const edited = useMemo(() => {
+    const stored = mediaValues(active);
+    return Object.fromEntries(Object.entries(values).filter(([name, value]) => value !== stored[name]));
+  }, [active, values]);
+  const dirty = useDirtyBaseline(edited, { recordKey: active?.recordName, reloadKey: loadSeq, enabled: !!active && !saving && !readOnly });
 
   const onSave = useCallback(async () => {
-    const m = media.find((r) => r.recordName === activeId);
-    if (!m) return;
-    if (isRecordLocked(m)) {
+    if (!active) return;
+    if (isRecordLocked(active)) {
       setStatus(t('mediaManager.status.unlockSave'));
       return;
     }
     setSaving(true);
-    const next = { ...m, fields: { ...m.fields } };
-    if (values.caption) next.fields.caption = { value: values.caption, type: 'STRING' };
-    else delete next.fields.caption;
-    if (values.description) next.fields.description = { value: values.description, type: 'STRING' };
-    else delete next.fields.description;
-    if (m.recordType === 'MediaURL' && values.url) {
-      next.fields.url = { value: values.url, type: 'STRING' };
-    }
-    await saveWithChangeLog(next);
-    await reload();
-    setSaving(false);
-    setStatus(t('mediaManager.status.saved'));
-    setTimeout(() => setStatus(null), 1500);
-  }, [activeId, media, values, reload, t]);
-
-  const hydrateReferences = useCallback(async (records) => {
-    const relations = await findMediaReferences(records.map((record) => record.recordName));
-    return Promise.all(relations.map(async (rel) => ({
-      rel,
-      target: await getAppDataClient().records.get(readRef(rel.fields?.target)),
-    })));
-  }, []);
-
-  const requestDelete = useCallback(async (records) => {
-    const deletable = records.filter((record) => record && !isRecordLocked(record));
-    if (!deletable.length) {
-      setStatus(t('mediaManager.status.unlockDelete'));
-      return;
-    }
-    workflowReturnFocusRef.current = document.activeElement;
-    setDeleteRequest({ records: deletable, references: await hydrateReferences(deletable) });
-  }, [hydrateReferences, t]);
-
-  const onConfirmDelete = useCallback(async (mode, detachTargetId) => {
-    if (!deleteRequest) return;
-    setWorkflowBusy(true);
     try {
-      if (mode === 'detach') {
-        const count = await detachMediaFromTarget(deleteRequest.records, detachTargetId);
-        setStatus(t('mediaManager.status.detached', { count }));
-      } else {
-        const result = await deleteMediaEverywhere(deleteRequest.records);
-        setSelectedIds((current) => current.filter((id) => !deleteRequest.records.some((record) => record.recordName === id)));
-        if (deleteRequest.records.some((record) => record.recordName === activeId)) setActiveId(null);
-        setStatus(t('mediaManager.status.deleted', { count: result.deleted }));
-      }
-      setDeleteRequest(null);
+      await saveWithChangeLog(applyMediaValues(active, values));
       await reload();
-    } catch (error) {
-      setStatus(t('mediaManager.status.operationFailed', { message: error.message }));
+      setStatus(t('common.saved'));
+    } catch {
+      failed();
     } finally {
-      setWorkflowBusy(false);
-      requestAnimationFrame(() => workflowReturnFocusRef.current?.focus?.());
+      setSaving(false);
     }
-  }, [activeId, deleteRequest, reload, t]);
-
-  const onMatchFolder = useCallback(async (files) => {
-    if (!files?.length) return;
-    setStatus(t('mediaManager.status.matching'));
-    try {
-      const result = await matchMediaFiles([...files]);
-      await reload();
-      setStatus(t('mediaManager.status.matched', { count: result.matched }));
-    } catch (error) {
-      setStatus(error.message);
-    }
-  }, [reload, t]);
-
-  const onAddFiles = useCallback(async (files, target) => {
-    if (!files?.length || !target) return;
-    setWorkflowBusy(true);
-    setStatus(t('mediaManager.status.adding'));
-    try {
-      const result = await createMediaRecordsFromFiles([...files]);
-      for (const record of result.records) await attachMediaToTarget(record, target);
-      await reload();
-      selectNewMedia(result.records[0]?.recordName || '');
-      setStatus(t('mediaManager.status.added', { count: result.created, name: recordDisplayLabel(target) }));
-      closeWorkflow(setAddSheetOpen);
-    } catch (error) {
-      setStatus(t('mediaManager.status.operationFailed', { message: error.message }));
-    } finally {
-      setWorkflowBusy(false);
-    }
-  }, [closeWorkflow, reload, selectNewMedia, t]);
-
-  const onAddURL = useCallback(async () => {
-    const url = await modal.prompt(t('mediaManager.addUrl.prompt'), '', { title: t('mediaManager.addUrl.title'), placeholder: 'https://…' });
-    if (!url) return;
-    setStatus(t('mediaManager.status.addingUrl'));
-    try {
-      const record = await createMediaURLRecord(url);
-      await reload();
-      selectNewMedia(record.recordName);
-      setStatus(t('mediaManager.status.addedUrl'));
-    } catch (error) {
-      setStatus(error.message);
-    }
-  }, [reload, modal, selectNewMedia, t]);
-
-  const active = media.find((m) => m.recordName === activeId);
-  const editableSnapshot = useMemo(() => ({ activeFields: active?.fields || {}, values }), [active, values]);
-  const dirty = useDirtyBaseline(editableSnapshot, {
-    recordKey: active?.recordName,
-    reloadKey: loadSeq,
-    enabled: !!active && !saving && !readOnlyGallery,
-  });
-  const editorMode = useEditorMode({
-    recordId: active?.recordName || '',
-    isNew: !!active && active.recordName === newMediaRecordId,
-    disabled: readOnlyGallery || (!!active && isRecordLocked(active)),
-    onFinish: async () => {
-      if (dirty) await onSave();
-      setNewMediaRecordId('');
-      return true;
-    },
-  });
-  useSaveShortcut(onSave, { enabled: editorMode.editing && !!active && !saving && !isRecordLocked(active) && !readOnlyGallery && dirty });
+  }, [active, failed, reload, t, values]);
+  useSaveShortcut(onSave, { enabled: !!active && !saving && !readOnly && !isRecordLocked(active) && dirty });
   const onToggleLock = useRecordLock({
     record: active,
-    setRecord: (next) => setMedia((rows) => rows.map((row) => row.recordName === next.recordName ? next : row)),
+    setRecord: (next) => setMedia((rows) => rows.map((row) => (row.recordName === next.recordName ? next : row))),
     setSaving,
-    setStatus,
     reload,
   });
 
-  const onReplaceFile = useCallback(async (files) => {
-    const file = files?.[0];
-    const m = media.find((r) => r.recordName === activeId);
-    if (!file || !m) return;
-    if (isRecordLocked(m)) {
-      setStatus(t('mediaManager.status.unlockReplace'));
-      return;
-    }
-    setStatus(t('mediaManager.status.replacing'));
+  // ---- Selecting ------------------------------------------------------------------
+  const selection = useListSelection(orderedIds);
+  const [selecting, setSelecting] = useState(false);
+  const showSelectionBar = selecting || selection.count > 0;
+  const stopSelecting = () => {
+    selection.clear();
+    setSelecting(false);
+  };
+  const selectedRecords = useMemo(() => all.filter((record) => selection.isSelected(record.recordName)), [all, selection]);
+
+  const playSlideshow = () => {
+    const wholeTree = shown.length === all.length;
+    const mediaIds = selection.count ? selection.selectedIds : wholeTree ? [] : orderedIds;
+    navigate(`/slideshow?${buildMediaSlideshowSearchParams({ mediaIds }).toString()}`);
+  };
+  const exportFiles = async () => {
     try {
-      const next = await replaceMediaRecordAsset(m, file);
-      await reload();
-      setActiveId(next.recordName);
-      setStatus(t('mediaManager.status.replaced'));
-    } catch (error) {
-      setStatus(error.message);
-    } finally {
-      if (replaceFileRef.current) replaceFileRef.current.value = '';
-    }
-  }, [activeId, media, reload, t]);
-
-
-  const onEditImage = useCallback(async (operation) => {
-    if (!active || active.recordType !== 'MediaPicture') return;
-    if (isRecordLocked(active)) {
-      setStatus(t('mediaManager.status.unlockEdit'));
-      return;
-    }
-    const asset = activeAssets[0];
-    if (!asset?.dataBase64) {
-      setStatus(t('mediaManager.status.noLocalAsset'));
-      return;
-    }
-    setStatus(operation === 'rotate' ? t('mediaManager.status.rotating') : t('mediaManager.status.cropping'));
-    try {
-      const src = `data:${asset.mimeType || 'image/png'};base64,${asset.dataBase64}`;
-      const image = await loadImage(src);
-      const canvas = document.createElement('canvas');
-      const context = canvas.getContext('2d');
-      if (operation === 'rotate') {
-        canvas.width = image.naturalHeight;
-        canvas.height = image.naturalWidth;
-        context.translate(canvas.width / 2, canvas.height / 2);
-        context.rotate(Math.PI / 2);
-        context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
-      } else {
-        const size = Math.min(image.naturalWidth, image.naturalHeight);
-        const x = Math.floor((image.naturalWidth - size) / 2);
-        const y = Math.floor((image.naturalHeight - size) / 2);
-        canvas.width = size;
-        canvas.height = size;
-        context.drawImage(image, x, y, size, size, 0, 0, size, size);
-      }
-      const mimeType = asset.mimeType === 'image/jpeg' ? 'image/jpeg' : 'image/png';
-      const dataUrl = canvas.toDataURL(mimeType, 0.92);
-      const dataBase64 = dataUrl.split(',')[1] || '';
-      const filename = editedFilename(asset.filename || values.filename || active.recordName, operation, mimeType);
-      const next = await replaceMediaRecordImageData(active, {
-        dataBase64,
-        mimeType,
-        filename,
-        caption: values.caption,
-      });
-      await reload();
-      setActiveId(next.recordName);
-      setStatus(operation === 'rotate' ? t('mediaManager.status.rotated') : t('mediaManager.status.cropped'));
-    } catch (error) {
-      setStatus(t('mediaManager.status.imageEditFailed', { message: error.message }));
-    }
-  }, [active, activeAssets, reload, values.caption, values.filename, t]);
-
-  const onOpenImageEditor = useCallback(() => {
-    if (!active || active.recordType !== 'MediaPicture') return;
-    if (isRecordLocked(active)) {
-      setStatus(t('mediaManager.status.unlockEdit'));
-      return;
-    }
-    const asset = activeAssets[0];
-    if (!asset?.dataBase64) {
-      setStatus(t('mediaManager.status.noLocalAsset'));
-      return;
-    }
-    setImageEditorSrc(`data:${asset.mimeType || 'image/png'};base64,${asset.dataBase64}`);
-  }, [active, activeAssets, t]);
-
-  const onApplyImageEdit = useCallback(async (dataUrl) => {
-    if (!active) return;
-    const dataBase64 = String(dataUrl || '').split(',')[1] || '';
-    if (!dataBase64) {
-      setStatus(t('mediaManager.status.editReadFailed'));
-      setImageEditorSrc(null);
-      return;
-    }
-    setStatus(t('mediaManager.status.savingEdit'));
-    try {
-      const filename = editedFilename(activeAssets[0]?.filename || values.filename || active.recordName, 'edit', 'image/png');
-      const next = await replaceMediaRecordImageData(active, {
-        dataBase64,
-        mimeType: 'image/png',
-        filename,
-        caption: values.caption,
-      });
-      await reload();
-      setActiveId(next.recordName);
-      setStatus(t('mediaManager.status.imageUpdated'));
-    } catch (error) {
-      setStatus(t('mediaManager.status.imageEditFailed', { message: error.message }));
-    } finally {
-      setImageEditorSrc(null);
-    }
-  }, [active, activeAssets, reload, values.caption, values.filename, t]);
-
-  const typeFiltered = useMemo(() => filter === 'all' ? media : media.filter((m) => m.recordType === filter), [filter, media]);
-  const scoped = useScopedRows(typeFiltered, {
-    entityType: filter === 'all' ? 'Media' : filter,
-    rowIds: (record) => record.recordName,
-  });
-  const filtered = useMemo(() => {
-    const byType = scoped.rows;
-    if (!relatedMediaIds) return byType;
-    return byType.filter((m) => relatedMediaIds.has(m.recordName));
-  }, [scoped.rows, relatedMediaIds]);
-  const effectiveGalleryPrefs = useMemo(() => ({ ...galleryPrefs, sortBy: sortProfile.sortKey }), [galleryPrefs, sortProfile.sortKey]);
-  const mediaGroups = useMemo(
-    () => groupMediaRecords(filtered, effectiveGalleryPrefs, localization.locale),
-    [filtered, effectiveGalleryPrefs, localization.locale]
-  );
-  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const visibleIds = useMemo(() => filtered.map((m) => m.recordName), [filtered]);
-  const selectedVisibleCount = useMemo(() => visibleIds.filter((id) => selectedSet.has(id)).length, [selectedSet, visibleIds]);
-  const subjectLabel = subject ? recordDisplayLabel(subject) || subject.recordName : '';
-
-  const setMode = useCallback((mode) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('mode', mode);
-    setSearchParams(next);
-  }, [searchParams, setSearchParams]);
-
-  const clearSubject = useCallback(() => {
-    const next = new URLSearchParams(searchParams);
-    next.delete('targetId');
-    next.delete('subjectId');
-    next.delete('targetType');
-    setSearchParams(next);
-  }, [searchParams, setSearchParams]);
-
-  const toggleSelected = useCallback((recordName) => {
-    setSelectedIds((current) => current.includes(recordName)
-      ? current.filter((id) => id !== recordName)
-      : [...current, recordName]);
-  }, []);
-
-  const selectVisible = useCallback(() => {
-    setSelectedIds((current) => [...new Set([...current, ...visibleIds])]);
-  }, [visibleIds]);
-
-  const clearSelection = useCallback(() => setSelectedIds([]), []);
-
-  const startSlideshow = useCallback(() => {
-    const ids = selectedIds.length ? selectedIds : (activeId ? [activeId] : []);
-    const params = buildMediaSlideshowSearchParams({ mediaIds: ids });
-    navigate(`/slideshow?${params.toString()}`);
-  }, [activeId, navigate, selectedIds]);
-
-  const onExportSelected = useCallback(async () => {
-    const records = selectedIds.map((id) => media.find((record) => record.recordName === id)).filter(Boolean);
-    if (!records.length) return;
-    setStatus(t('mediaManager.status.exporting'));
-    try {
-      const assets = await loadAssetsForMedia(records);
-      const result = await buildMediaExportZip(records, assets);
+      const result = await buildMediaExportZip(selectedRecords, await loadAssetsForMedia(selectedRecords));
       if (!result.fileCount) {
-        setStatus(t('mediaManager.status.noExportableFiles'));
+        notify(t('mediaManager.status.noExportableFiles'));
         return;
       }
       const url = URL.createObjectURL(result.blob);
@@ -619,614 +317,404 @@ export default function Media() {
       anchor.download = t('mediaManager.export.filename');
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setStatus(t('mediaManager.status.exported', { count: result.fileCount }));
-    } catch (error) {
-      setStatus(t('mediaManager.status.operationFailed', { message: error.message }));
+      notify(t('mediaManager.status.exported', { count: result.fileCount }), 'success');
+    } catch {
+      failed();
     }
-  }, [media, selectedIds, t]);
-  const onExportSelectedCsv = useCallback(() => {
-    downloadRowsAsCsv('media-selected', media.filter((record) => selectedSet.has(record.recordName)), listColumns);
-  }, [listColumns, media, selectedSet]);
+  };
 
-  const onOpenMedia = useCallback(() => {
-    if (!active) return;
+  // ---- Adding ------------------------------------------------------------------------
+  const [sheet, setSheet] = useState(null); // 'add' | 'entryImage'
+  const [busy, setBusy] = useState(false);
+  const folderRef = useRef(null);
+  const replaceRef = useRef(null);
+  const showNew = useCallback(async (record) => {
+    await reload();
+    if (record) setActiveId(record.recordName);
+  }, [reload]);
+  const capture = useMediaCapture({ notify, onCaptured: showNew });
+
+  const addFiles = async (files, target, name) => {
+    setBusy(true);
+    try {
+      const result = await createMediaRecordsFromFiles([...files]);
+      for (const record of result.records) await attachMediaToTarget(record, target);
+      setSheet(null);
+      await showNew(result.records[0]);
+      notify(t('mediaManager.status.added', { count: result.created, name }), 'success');
+    } catch {
+      failed();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const addLink = async () => {
+    const url = await modal.prompt(t('mediaManager.addUrl.prompt'), '', { title: t('mediaManager.addUrl.title'), okLabel: t('common.add'), placeholder: 'https://' });
+    if (!url?.trim()) return;
+    try {
+      const record = await createMediaURLRecord(url);
+      if (subject) await attachMediaToTarget(record, subject);
+      await showNew(record);
+      notify(t('mediaManager.status.addedUrl'), 'success');
+    } catch {
+      failed();
+    }
+  };
+  const matchFolder = async (files) => {
+    if (!files?.length) return;
+    try {
+      const result = await matchMediaFiles([...files]);
+      await reload();
+      notify(t('mediaManager.status.matched', { count: result.matched }), 'success');
+    } catch {
+      failed();
+    }
+  };
+
+  // ---- Changing the picked record's file --------------------------------------------------
+  const [editorSrc, setEditorSrc] = useState(null);
+  const replaceFile = async (files) => {
+    const file = files?.[0];
+    if (replaceRef.current) replaceRef.current.value = '';
+    if (!file || !active || isRecordLocked(active)) return;
+    try {
+      await replaceMediaRecordAsset(active, file);
+      await reload();
+      setStatus(t('mediaManager.status.replaced'));
+    } catch {
+      failed();
+    }
+  };
+  const savePicture = async (dataUrl, operation, mimeType, message) => {
+    const dataBase64 = String(dataUrl || '').split(',')[1] || '';
+    await replaceMediaRecordImageData(active, {
+      dataBase64,
+      mimeType,
+      filename: editedFilename(assets[0]?.filename || values.filename || active.recordName, operation, mimeType),
+    });
+    await reload();
+    setStatus(message);
+  };
+  const quickEdit = async (operation) => {
+    const src = mediaAssetSrc(assets[0]);
+    if (!src || isRecordLocked(active)) return;
+    try {
+      const image = await loadImage(src);
+      const { naturalWidth: width, naturalHeight: height } = image;
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      if (operation === 'rotate') {
+        canvas.width = height;
+        canvas.height = width;
+        context.translate(height / 2, width / 2);
+        context.rotate(Math.PI / 2);
+        context.drawImage(image, -width / 2, -height / 2);
+      } else {
+        const side = Math.min(width, height);
+        canvas.width = side;
+        canvas.height = side;
+        context.drawImage(image, Math.floor((width - side) / 2), Math.floor((height - side) / 2), side, side, 0, 0, side, side);
+      }
+      const mimeType = assets[0].mimeType === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+      await savePicture(canvas.toDataURL(mimeType, 0.92), operation, mimeType, t(operation === 'rotate' ? 'mediaManager.status.rotated' : 'mediaManager.status.cropped'));
+    } catch {
+      notify(t('mediaManager.status.pictureFailed'), 'error');
+    }
+  };
+  const applyPictureEdit = async (dataUrl) => {
+    setEditorSrc(null);
+    try {
+      await savePicture(dataUrl, 'edit', 'image/png', t('mediaManager.status.imageUpdated'));
+    } catch {
+      notify(t('mediaManager.status.pictureFailed'), 'error');
+    }
+  };
+  const openMedia = () => {
     if (active.recordType === 'MediaURL') {
       const url = active.fields?.url?.value;
       if (url) window.open(url, '_blank', 'noopener,noreferrer');
-      else setStatus(t('mediaManager.status.noLocalAsset'));
       return;
     }
-    const blob = assetToBlob(activeAssets[0]);
+    const blob = assetToBlob(assets[0]);
     if (!blob) {
-      setStatus(t('mediaManager.status.noLocalAsset'));
+      notify(t('mediaManager.status.noLocalAsset'));
       return;
     }
     const url = URL.createObjectURL(blob);
     window.open(url, '_blank', 'noopener,noreferrer');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }, [active, activeAssets, t]);
-
-  const onApplyEntryImage = useCallback(async (target) => {
-    if (!active || !target) return;
-    setWorkflowBusy(true);
+  };
+  const applyEntryImage = async (target, name) => {
+    setBusy(true);
     try {
       await setMediaAsEntryImage(active, target);
-      setStatus(t('mediaManager.status.entryImageSet', { name: recordDisplayLabel(target) }));
-      closeWorkflow(setEntryImageOpen);
-      const references = await hydrateReferences([active]);
-      setActiveRelations(references);
-    } catch (error) {
-      setStatus(t('mediaManager.status.operationFailed', { message: error.message }));
+      setRelations(await withTargets([active]));
+      setSheet(null);
+      notify(t('mediaManager.status.entryImageSet', { name }), 'success');
+    } catch {
+      failed();
     } finally {
-      setWorkflowBusy(false);
+      setBusy(false);
     }
-  }, [active, closeWorkflow, hydrateReferences, t]);
+  };
 
-  useEffect(() => {
-    const allIds = new Set(media.map((m) => m.recordName));
-    setSelectedIds((current) => current.filter((id) => allIds.has(id)));
-  }, [media]);
-
-  const mediaTypeFor = useCallback(
-    (id) => media.find((m) => m.recordName === id)?.recordType || 'MediaPicture',
-    [media]
-  );
-
-  const onDeleteSelected = useCallback(() => {
-    const deletable = selectedIds.filter((id) => {
-      const record = media.find((m) => m.recordName === id);
-      return record && !isRecordLocked(record);
-    }).map((id) => media.find((record) => record.recordName === id));
-    if (!deletable.length) return;
-    requestDelete(deletable);
-  }, [media, requestDelete, selectedIds]);
-
-  useEffect(() => {
-    if (mediaIdParam && filtered.some((m) => m.recordName === mediaIdParam)) {
-      setActiveId(mediaIdParam);
+  // ---- Deleting ---------------------------------------------------------------------------
+  const [deleteRequest, setDeleteRequest] = useState(null);
+  const requestDelete = async (records) => {
+    const deletable = records.filter((record) => !isRecordLocked(record));
+    if (!deletable.length) {
+      notify(t('mediaManager.status.unlockDelete'));
       return;
     }
-    if (activeId && filtered.some((m) => m.recordName === activeId)) return;
-    setActiveId(filtered[0]?.recordName || null);
-  }, [activeId, filtered, mediaIdParam]);
+    setDeleteRequest({ records: deletable, references: await withTargets(deletable) });
+  };
+  const confirmRemoval = async (how, fromId) => {
+    setBusy(true);
+    try {
+      if (how === 'detach') {
+        const count = await detachMediaFromTarget(deleteRequest.records, fromId);
+        notify(t('mediaManager.status.detached', { count }), 'success');
+      } else {
+        const result = await deleteMediaEverywhere(deleteRequest.records);
+        if (deleteRequest.records.some((record) => record.recordName === activeId)) setActiveId(null);
+        notify(t('mediaManager.status.deleted', { count: result.deleted }), 'success');
+      }
+      setDeleteRequest(null);
+      await reload();
+    } catch {
+      failed();
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  const mediaTypeLabel = useCallback((type) => t(`mediaManager.types.${type || 'unknown'}`), [t]);
-  const groupLabel = useCallback((group) => {
-    if (group.kind === 'type') return mediaTypeLabel(group.value);
-    if (group.value === 'unknown') return t('mediaManager.grouping.unknownDate');
-    if (group.kind === 'decade') return t('mediaManager.grouping.decadeLabel', { year: group.value });
-    return new Intl.NumberFormat(localization.locale, { useGrouping: false }).format(group.value);
-  }, [localization.locale, mediaTypeLabel, t]);
-  const thumbnailGridClass = {
-    small: 'grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2',
-    medium: 'grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3',
-    large: 'grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-4',
-  }[galleryPrefs.thumbnailSize];
-  const thumbnailCardClass = {
-    small: 'min-h-[86px] p-2.5',
-    medium: 'min-h-[110px] p-3.5',
-    large: 'min-h-[160px] p-5',
-  }[galleryPrefs.thumbnailSize];
-  const typeFilterOptions = MEDIA_TYPES.map((type) => ({ value: type, label: mediaTypeLabel(type) }));
-  const selectionActions = (
-    <>
-      <Button onClick={selectVisible} disabled={!filtered.length}>{t('mediaManager.actions.selectVisible')}</Button>
-      <Button onClick={clearSelection} disabled={!selectedIds.length}>{t('mediaManager.actions.clearSelection')}</Button>
-    </>
+  // ---- The page ------------------------------------------------------------------------------
+  const setParams = (change) => {
+    const next = new URLSearchParams(searchParams);
+    change(next);
+    setSearchParams(next);
+  };
+  const showAll = () => setParams((next) => ['targetId', 'subjectId', 'targetType'].forEach((name) => next.delete(name)));
+  const subjectName = subject ? nameOf(subject) : '';
+  const filterCount = (typeFilter === 'all' ? 0 : 1) + (scoped.scopeId ? 1 : 0);
+  const resetFilters = () => {
+    setTypeFilter('all');
+    scoped.setScopeId('');
+  };
+  const showDetail = Boolean(active) && !(isMobile && selecting);
+  const showGrid = !isMobile || !showDetail;
+
+  if (!media) return <p className="p-10 text-sm text-muted-foreground">{t('common.loading')}</p>;
+
+  const addAction = readOnly ? null : { label: t('mediaManager.actions.addMedia'), icon: Plus, onClick: () => setSheet('add') };
+  const blank = !inSubject.length;
+  const menu = (
+    <ListActionsMenu
+      title={t('mediaManager.title')}
+      filename="media"
+      rows={shown}
+      columns={blank ? [] : columns}
+      items={[
+        !blank && { key: 'slideshow', label: t('mediaManager.actions.slideshow'), icon: Play, onSelect: playSlideshow },
+        !blank && !selecting && { key: 'select', label: t('lists.selectMode'), icon: ListChecks, onSelect: () => setSelecting(true) },
+        { key: 'viewOnly', label: t('mediaManager.actions.viewOnly'), icon: Eye, checked: readOnly, onSelect: () => setParams((next) => next.set('mode', readOnly ? 'editor' : 'gallery')) },
+      ].filter(Boolean)}
+      sections={readOnly ? [] : [{
+        key: 'add',
+        label: t('common.add'),
+        items: [
+          { key: 'link', label: t('mediaManager.actions.addUrl'), icon: Link2, onSelect: addLink },
+          { key: 'camera', label: t('mediaManager.actions.camera'), icon: Camera, onSelect: capture.onStartCamera },
+          { key: 'audio', label: t('mediaManager.actions.recordAudio'), icon: Mic, onSelect: capture.onStartAudioRecording },
+          { key: 'video', label: t('mediaManager.actions.recordVideo'), icon: Video, onSelect: capture.onStartVideoRecording },
+          { key: 'folder', label: t('mediaManager.actions.matchFolder'), icon: FolderSearch, onSelect: () => folderRef.current?.click() },
+        ],
+      }]}
+    />
+  );
+  const filters = (
+    <FiltersMenu showLabel={!isMobile} activeCount={filterCount} onReset={resetFilters}>
+      <FilterSelect
+        label={t('mediaManager.typeFilter')}
+        value={typeFilter}
+        onChange={setTypeFilter}
+        options={['all', ...MEDIA_RECORD_TYPES].map((type) => ({ value: type, label: t(`mediaManager.types.${type}`) }))}
+      />
+      <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />
+      <SortField value={sortProfile.sortKey} onChange={(sortBy) => updateGallery({ sortBy })} options={sortOptions.map((option) => ({ value: option.key, label: option.label }))} />
+      <FilterSelect
+        label={t('lists.groupBy')}
+        value={gallery.groupBy}
+        onChange={(groupBy) => updateGallery({ groupBy })}
+        options={[['none', 'groupNone'], ['type', 'groupType'], ['year', 'groupYear'], ['decade', 'groupDecade']].map(([value, key]) => ({ value, label: t(`mediaManager.grouping.${key}`) }))}
+      />
+      <FilterField label={t('mediaManager.grouping.thumbnailSize')}>
+        <SegmentedButtons
+          className="h-10"
+          value={gallery.thumbnailSize}
+          onChange={(thumbnailSize) => updateGallery({ thumbnailSize })}
+          ariaLabel={t('mediaManager.grouping.thumbnailSize')}
+          options={[['small', 'sizeSmall'], ['medium', 'sizeMedium'], ['large', 'sizeLarge']].map(([value, key]) => ({ value, label: t(`mediaManager.grouping.${key}`) }))}
+        />
+      </FilterField>
+      <ColumnField columns={columns} isVisible={columnVisibility.isVisible} onToggle={columnVisibility.toggle} onReset={columnVisibility.resetToDefaults} label={t('lists.rowDetails')} />
+    </FiltersMenu>
   );
 
   return (
-    <div className="flex flex-col h-full">
-      {/* On a phone the type filter, smart filter and selection actions fold
-          into the filters menu, and the page name — which the app bar already
-          shows — gives up its row. The grouping/style and column popovers stay
-          out of the menu: a popover inside a popover on a 390px screen. */}
-      <header className={cn('flex items-center gap-2.5 border-b border-border bg-card text-card-foreground flex-wrap', isMobile ? 'px-3 py-2' : 'px-5 py-2.5')}>
-        {(!isMobile || targetId) && (
-          <div className={isMobile ? 'min-w-0' : 'min-w-[160px]'}>
-            {!isMobile && <div className="text-sm font-bold text-foreground">{t('mediaManager.title')}</div>}
-            {targetId ? (
-              <div className="text-xs text-muted-foreground">
-                {readOnlyGallery ? t('mediaManager.readOnlyGallery') : t('mediaManager.editor')} · {t('mediaManager.filteredBy', { name: subjectLabel || targetId })}
-              </div>
-            ) : (
-              <div className="text-xs text-muted-foreground">
-                {readOnlyGallery ? t('mediaManager.readOnlyReport') : t('mediaManager.subtitle')}
-              </div>
-            )}
-          </div>
-        )}
-        {!isMobile && (
-          <Select
-            value={filter}
-            onChange={setFilter}
-            options={typeFilterOptions}
-            ariaLabel={t('mediaManager.filterAria')}
-            className="w-32"
-          />
-        )}
-        <GroupingStylePopover preferences={effectiveGalleryPrefs} onChange={updateMediaPresentation} />
-        {!isMobile && <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />}
-        {!isMobile && <ColumnChooser columns={listColumns} isVisible={columnVisibility.isVisible} onToggle={columnVisibility.toggle} onReset={columnVisibility.resetToDefaults} />}
-        <span className="ms-auto text-muted-foreground text-xs">
-          {t('mediaManager.itemCount', { count: filtered.length })}
-          {selectedIds.length ? ` · ${t('mediaManager.selectedVisible', { visible: selectedVisibleCount, count: selectedIds.length })}` : ''}
-        </span>
-        <input
-          ref={folderRef}
-          type="file"
-          multiple
-          webkitdirectory=""
-          className="hidden"
-          aria-label={t('mediaManager.actions.matchFolder')}
-          onChange={(e) => onMatchFolder(e.target.files)}
-        />
-        <input
-          ref={replaceFileRef}
-          type="file"
-          accept="image/*,application/pdf,audio/*,video/*"
-          className="hidden"
-          aria-label={t('mediaManager.actions.replace')}
-          onChange={(e) => onReplaceFile(e.target.files)}
-        />
-        {targetId && (
-          <Button onClick={clearSubject}>{t('mediaManager.actions.clearSubject')}</Button>
-        )}
-        {!isMobile && selectionActions}
-        {!readOnlyGallery && selectedIds.length > 0 && (
-          <>
-            <BulkLabelMenu
-              selectedIds={selectedIds}
-              recordType={mediaTypeFor}
-              onAssigned={clearSelection}
-            />
-            <Button variant="destructiveOutline" onClick={onDeleteSelected}>
-              {t('mediaManager.actions.deleteSelected')}
-            </Button>
-          </>
-        )}
-        {!readOnlyGallery && <Button onClick={() => openWorkflow(setAddSheetOpen)}>{t('mediaManager.actions.addMedia')}</Button>}
-        {isMobile && (
-          <FiltersMenu actions={selectionActions}>
-            <label className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground whitespace-nowrap">{t('lists.columnLabels.type')}</span>
-              <Select
-                value={filter}
-                onChange={setFilter}
-                options={typeFilterOptions}
-                ariaLabel={t('mediaManager.filterAria')}
-                className="w-full"
-              />
-            </label>
-            <ScopeFilterSelect value={scoped.scopeId} onChange={scoped.setScopeId} scopes={scoped.scopes} loading={scoped.loading} error={scoped.error} />
-          </FiltersMenu>
-        )}
-        <MoreMenu
-          items={[
-            {
-              label: selectedIds.length ? t('mediaManager.actions.slideshowCount', { count: selectedIds.length }) : t('mediaManager.actions.slideshow'),
-              onClick: startSlideshow,
-              disabled: !selectedIds.length && !activeId,
-            },
-            {
-              label: t('mediaManager.actions.exportSelected'),
-              onClick: onExportSelected,
-              disabled: !selectedIds.length,
-            },
-            {
-              label: t('lists.exportSelectedCsv'),
-              onClick: onExportSelectedCsv,
-              disabled: !selectedIds.length,
-            },
-            {
-              label: readOnlyGallery ? t('mediaManager.actions.editRecords') : t('mediaManager.actions.galleryReport'),
-              onClick: () => setMode(readOnlyGallery ? 'editor' : 'gallery'),
-            },
-            !readOnlyGallery && { label: t('mediaManager.actions.addUrl'), onClick: onAddURL },
-            !readOnlyGallery && { label: t('mediaManager.actions.camera'), onClick: onStartCamera },
-            !readOnlyGallery && { label: t('mediaManager.actions.recordAudio'), onClick: onStartAudioRecording },
-            !readOnlyGallery && { label: t('mediaManager.actions.recordVideo'), onClick: onStartVideoRecording },
-            !readOnlyGallery && { label: t('mediaManager.actions.matchFolder'), onClick: () => folderRef.current?.click() },
-          ]}
-        />
-      </header>
+    <div className="flex h-full flex-col">
+      <input ref={folderRef} type="file" multiple webkitdirectory="" className="hidden" aria-label={t('mediaManager.actions.matchFolder')} onChange={(event) => { matchFolder(event.target.files); event.target.value = ''; }} />
+      <input ref={replaceRef} type="file" accept="image/*,application/pdf,audio/*,video/*" className="hidden" aria-label={t('mediaManager.actions.replaceFile')} onChange={(event) => replaceFile(event.target.files)} />
 
-      <div className={cn('flex-1 flex overflow-hidden', isMobile && 'flex-col')}>
-        {(!isMobile || !active) && (
-        <div className="flex-1 overflow-auto p-5">
-          {filtered.length === 0 && (
-            <div className="text-muted-foreground p-10 text-center">
-              {targetId
-                ? filter === 'all'
-                  ? t('mediaManager.empty.related', { name: subjectLabel || targetId })
-                  : t('mediaManager.empty.relatedType', { type: mediaTypeLabel(filter), name: subjectLabel || targetId })
-                : filter !== 'all' ? t('mediaManager.empty.type', { type: mediaTypeLabel(filter) }) : t('mediaManager.empty.tree')}
-            </div>
-          )}
-          {mediaGroups.map((group) => (
-            <section key={group.key} className="mb-5 last:mb-0" aria-labelledby={`media-group-${group.key}`}>
-              {group.kind !== 'none' && (
-                <h2 id={`media-group-${group.key}`} className="mb-2 text-xs font-semibold text-muted-foreground">
-                  {groupLabel(group)} <span className="font-normal">({group.records.length})</span>
-                </h2>
-              )}
-              <div className={cn('grid content-start', readOnlyGallery ? 'grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3.5' : thumbnailGridClass)}>
-          {group.records.map((m) => {
-            const isActive = m.recordName === activeId;
-            const isSelected = selectedSet.has(m.recordName);
-            return (
-              <div
-                key={m.recordName}
-                onClick={() => setActiveId(m.recordName)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    setActiveId(m.recordName);
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-                className={cn(
-                  'relative border rounded-md cursor-pointer transition-colors',
-                  readOnlyGallery ? 'min-h-[150px] flex flex-col justify-center p-3.5' : thumbnailCardClass,
-                  isActive ? 'border-primary bg-accent' : 'border-border bg-card',
-                )}
-              >
-                <label
-                  aria-label={t('mediaManager.selectItem', { name: m.fields?.caption?.value || m.recordName })}
-                  onClick={(event) => event.stopPropagation()}
-                  className="absolute top-2 end-2 grid place-items-center w-6 h-6 rounded-md bg-background/85 border border-border cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    checked={isSelected}
-                    onChange={() => toggleSelected(m.recordName)}
-                  />
-                </label>
-                <MediaTilePlaceholder record={m} size={galleryPrefs.thumbnailSize} t={t} />
-                {columnVisibility.isVisible('title') ? <div className="text-xs text-foreground font-semibold mb-0.5 break-words">
-                  {m.fields?.caption?.value || m.fields?.filename?.value || m.fields?.fileName?.value || m.fields?.url?.value || m.recordName}
-                </div> : null}
-                {columnVisibility.isVisible('type') ? <div className="text-xs text-muted-foreground">{mediaTypeLabel(m.recordType)}</div> : null}
-                {columnVisibility.isVisible('date') && mediaTimestamp(m) ? <div className="text-xs text-muted-foreground">{new Intl.DateTimeFormat(localization.locale, { year: 'numeric', month: 'short', day: 'numeric' }).format(mediaTimestamp(m))}</div> : null}
-                {columnVisibility.isVisible('filename') && (m.fields?.filename?.value || m.fields?.fileName?.value) ? <div className="text-xs text-muted-foreground break-words">{m.fields?.filename?.value || m.fields?.fileName?.value}</div> : null}
-                {columnVisibility.isVisible('description') && m.fields?.description?.value ? <div className="text-xs text-muted-foreground break-words">{m.fields.description.value}</div> : null}
-                {columnVisibility.isVisible('url') && m.fields?.url?.value ? <div className="text-xs text-muted-foreground break-all">{m.fields.url.value}</div> : null}
-                {columnVisibility.isVisible('recordId') ? <div className="text-2xs text-muted-foreground break-all">{m.recordName}</div> : null}
-              </div>
-            );
-          })}
-              </div>
-            </section>
-          ))}
+      {showGrid ? (
+        <ListHeader
+          title={t('mediaManager.title')}
+          summary={blank ? null : listSummary(t, shown.length, inSubject.length, localization)}
+          search={blank ? null : <ListSearch value={query} onChange={setQuery} label={t('mediaManager.search')} />}
+          filters={blank ? null : filters}
+          menu={menu}
+          primaryAction={blank ? null : addAction}
+        />
+      ) : null}
+      {showGrid && targetId ? (
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-2 md:px-6">
+          <p className="min-w-0 truncate text-sm">{t('mediaManager.ofSubject', { name: subjectName })}</p>
+          <Button size="md" variant="ghost" onClick={showAll}><X size={16} aria-hidden="true" />{t('mediaManager.showAll')}</Button>
         </div>
-        )}
-
-        {active && (readOnlyGallery ? (
-          <GalleryDetail
-            record={active}
-            assets={activeAssets}
-            relations={activeRelations}
-            isMobile={isMobile}
-            onClose={() => setActiveId(null)}
-            onOpenRelated={(target) => {
-              const route = routeForRecord(target);
-              if (route) navigate(route);
-            }}
-          />
-        ) : (
-          <aside className={cn('bg-card text-card-foreground overflow-auto', isMobile ? 'w-full flex-1 p-4' : 'w-[360px] border-s border-border p-5')}>
-            <div className="flex items-center mb-3 flex-wrap gap-1.5">
-              {isMobile && (
-                <Button variant="destructiveOutline" onClick={() => setActiveId(null)} aria-label={t('mediaManager.actions.backToGallery')}>← {t('mediaManager.actions.back')}</Button>
-              )}
-              <h2 className="text-sm text-foreground m-0 font-semibold">
-                {iconFor(active.recordType)} {mediaTypeLabel(active.recordType)}
-              </h2>
-              <div className="ms-auto flex gap-1.5 flex-wrap">
-                <SaveStatus status={status} dirty={dirty} />
-                <RecordLockButton record={active} saving={saving} onToggle={onToggleLock} />
-                <Button onClick={onOpenMedia}>{t('mediaManager.actions.openMedia')}</Button>
-                {editorMode.editing && active.recordType === 'MediaPicture' && <Button onClick={() => openWorkflow(setEntryImageOpen)}>{t('mediaManager.actions.useEntryImage')}</Button>}
-                {editorMode.editing && active.recordType !== 'MediaURL' && <Button variant="destructiveOutline" onClick={() => replaceFileRef.current?.click()} disabled={isRecordLocked(active)}>{t('mediaManager.actions.replace')}</Button>}
-                {editorMode.editing && active.recordType === 'MediaPicture' && <Button variant="destructiveOutline" onClick={() => onEditImage('rotate')} disabled={isRecordLocked(active)}>{t('mediaManager.actions.rotate')}</Button>}
-                {editorMode.editing && active.recordType === 'MediaPicture' && <Button variant="destructiveOutline" onClick={() => onEditImage('crop-square')} disabled={isRecordLocked(active)}>{t('mediaManager.actions.crop')}</Button>}
-                {editorMode.editing && active.recordType === 'MediaPicture' && <Button variant="destructiveOutline" onClick={onOpenImageEditor} disabled={isRecordLocked(active)}>{t('mediaManager.actions.editEnhance')}</Button>}
-                {editorMode.editing && <Button variant="destructiveOutline" onClick={() => requestDelete([active])} disabled={isRecordLocked(active)}>{t('mediaManager.actions.delete')}</Button>}
-                <EditorModeControls mode={editorMode} locked={isRecordLocked(active)} />
-              </div>
-            </div>
-            <EditorModeBoundary editing={editorMode.editing}>
-            <FieldRow label={t('mediaManager.fields.caption')}>
-              <Input value={values.caption ?? ''} onChange={(e) => setValues({ ...values, caption: e.target.value })} />
-            </FieldRow>
-            {active.recordType === 'MediaURL' && (
-              <FieldRow label={t('mediaManager.fields.url')}>
-                <Input value={values.url ?? ''} onChange={(e) => setValues({ ...values, url: e.target.value })} />
-              </FieldRow>
-            )}
-            {values.filename && (
-              <FieldRow label={t('mediaManager.fields.filename')}>
-                <div className="text-muted-foreground text-xs font-mono break-all">
-                  {values.filename}
-                </div>
-              </FieldRow>
-            )}
-            <FieldRow label={t('mediaManager.fields.description')}>
-              <Textarea
-                value={values.description ?? ''}
-                onChange={(e) => setValues({ ...values, description: e.target.value })}
-                className="min-h-[80px] resize-y"
-                rows={6}
+      ) : null}
+      {showGrid && showSelectionBar ? (
+        <div className="px-4 pb-2 md:px-6">
+          <BulkActionBar count={selection.count} onClear={selection.clear} onDone={selecting ? stopSelecting : null}>
+            {selection.allSelected ? null : <Button variant="ghost" onClick={selection.selectAll}>{t('lists.selectAll')}</Button>}
+            {readOnly ? null : (
+              <BulkLabelMenu
+                selectedIds={selection.selectedIds}
+                recordType={(id) => all.find((record) => record.recordName === id)?.recordType || 'MediaPicture'}
+                onAssigned={selection.clear}
               />
-            </FieldRow>
-            <FieldRow label={t('mediaManager.fields.preview')}>
-              <MediaPreview record={active} assets={activeAssets} />
-            </FieldRow>
-            <FieldRow label={t('mediaManager.fields.relatedEntries')}>
-              {activeRelations.length === 0 ? (
-                <div className="text-muted-foreground text-xs">{t('mediaManager.empty.relatedEntries')}</div>
-              ) : (
-                <div className="grid gap-1.5">
-                  {activeRelations.map(({ rel, target }) => (
-                    <button
-                      key={rel.recordName}
-                      type="button"
-                      onClick={() => {
-                        const route = routeForRecord(target);
-                        if (route) navigate(route);
-                      }}
-                      className={cn(
-                        'text-xs bg-secondary text-secondary-foreground border border-border rounded-md p-2 text-start',
-                        routeForRecord(target) ? 'cursor-pointer hover:bg-accent' : 'cursor-default',
-                      )}
-                    >
-                      <span className="text-muted-foreground me-1.5">{rel.fields?.targetType?.value || target?.recordType || t('mediaManager.targets.record')}</span>
-                      {target?.fields?.cached_fullName?.value || target?.fields?.title?.value || target?.fields?.cached_familyName?.value || target?.recordName || readRef(rel.fields?.target)}
-                    </button>
+            )}
+            <Button variant="ghost" onClick={playSlideshow}><Play size={15} aria-hidden="true" />{t('mediaManager.actions.slideshow')}</Button>
+            <Button variant="ghost" onClick={exportFiles}><Download size={15} aria-hidden="true" />{t('mediaManager.actions.exportFiles')}</Button>
+            <Button variant="ghost" onClick={() => downloadRowsAsCsv('media-selected', selectedRecords, columns)}><SheetIcon size={15} aria-hidden="true" />{t('lists.exportCsv')}</Button>
+            {readOnly ? null : <Button variant="destructiveOutline" onClick={() => requestDelete(selectedRecords)}>{t('common.delete')}</Button>}
+          </BulkActionBar>
+        </div>
+      ) : null}
+
+      <div className="flex min-h-0 flex-1">
+        {showGrid ? (
+          <div className="min-w-0 flex-1 overflow-auto px-4 pb-6 pt-1 md:px-6">
+            {blank ? (
+              <EmptyState
+                icon={Images}
+                title={targetId ? t('mediaManager.empty.related', { name: subjectName }) : t('mediaManager.empty.treeTitle')}
+                description={targetId ? null : t('mediaManager.empty.treeBody')}
+                action={addAction}
+                secondaryAction={targetId ? { label: t('mediaManager.showAll'), onClick: showAll } : null}
+              />
+            ) : !shown.length ? (
+              <EmptyState
+                icon={Images}
+                title={t('lists.noMatchesTitle')}
+                description={t('lists.noMatchesHint')}
+                action={{ label: t('lists.clearFilters'), onClick: () => { setQuery(''); resetFilters(); } }}
+              />
+            ) : groups.map((group) => (
+              <section key={group.key} className="mb-6 last:mb-0" aria-label={group.kind === 'none' ? t('mediaManager.title') : groupLabel(group)}>
+                {group.kind === 'none' ? null : (
+                  <h2 className="mb-2 flex items-baseline gap-2 text-sm font-semibold">
+                    {groupLabel(group)}
+                    <span className="text-xs font-normal text-muted-foreground tabular-nums">{formatInteger(group.records.length, localization)}</span>
+                  </h2>
+                )}
+                <ul className={cn('grid content-start gap-3', TILE_GRID[gallery.thumbnailSize])}>
+                  {group.records.map((record) => (
+                    <MediaTile
+                      key={record.recordName}
+                      record={record}
+                      details={tileColumns.map((column) => (column.show || column.exportValue)(record)).filter(Boolean)}
+                      active={record.recordName === activeId}
+                      selected={selection.isSelected(record.recordName)}
+                      showCheck={showSelectionBar}
+                      selecting={selecting}
+                      onOpen={() => setActiveId(record.recordName)}
+                      onToggle={isMobile && !selecting ? null : (options) => selection.toggle(record.recordName, options)}
+                    />
                   ))}
-                </div>
+                </ul>
+              </section>
+            ))}
+          </div>
+        ) : null}
+
+        {showDetail ? (
+          <aside aria-label={mediaTitle(active)} className={cn('flex flex-col overflow-hidden', isMobile ? 'w-full' : 'w-[min(26rem,42vw)] shrink-0 border-s border-border')}>
+            {isMobile ? (
+              <div className="shrink-0 px-2 pt-1">
+                <Button variant="ghost" size="md" onClick={() => setActiveId(null)} className="px-2 text-interactive">
+                  <ArrowLeft size={18} aria-hidden="true" className="rtl:rotate-180" />{t('mediaManager.title')}
+                </Button>
+              </div>
+            ) : null}
+            <div className="min-h-0 flex-1 overflow-auto">
+              {readOnly ? (
+                <GalleryDetail record={active} assets={assets} relations={relations} />
+              ) : (
+                <MediaDetail
+                  record={active}
+                  assets={assets}
+                  relations={relations}
+                  values={values}
+                  onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
+                  status={status}
+                  dirty={dirty}
+                  saving={saving}
+                  onSave={onSave}
+                  onToggleLock={onToggleLock}
+                  onDelete={() => requestDelete([active])}
+                  onOpen={openMedia}
+                  onReplaceFile={() => replaceRef.current?.click()}
+                  onEntryImage={() => setSheet('entryImage')}
+                  onRotate={() => quickEdit('rotate')}
+                  onCropSquare={() => quickEdit('crop-square')}
+                  onEditPicture={() => setEditorSrc(mediaAssetSrc(assets[0]))}
+                />
               )}
-            </FieldRow>
-            </EditorModeBoundary>
+            </div>
           </aside>
-        ))}
+        ) : null}
       </div>
 
-      {captureMode && (
-        <div className="fixed inset-0 z-40 bg-black/60 grid place-items-center p-5">
-          <div className="w-[min(720px,94vw)] bg-card text-card-foreground border border-border rounded-md p-4 shadow-xl">
-            <div className="flex items-center mb-3">
-              <h2 className="text-base font-bold m-0">
-                {captureMode === 'camera' ? t('mediaManager.capture.camera') : captureMode === 'video' ? t('mediaManager.capture.video') : t('mediaManager.capture.audio')}
-              </h2>
-              <Button variant="destructiveOutline" onClick={onCancelCapture} className="ms-auto">{t('mediaManager.actions.cancel')}</Button>
-            </div>
-            {captureMode === 'camera' ? (
-              <>
-                <video ref={videoRef} muted playsInline className="w-full max-h-[62vh] bg-black rounded-md border border-border" />
-                <div className="flex justify-end gap-2 mt-3">
-                  <Button variant="primary" onClick={onCapturePhoto}>{t('mediaManager.capture.photo')}</Button>
-                </div>
-              </>
-            ) : captureMode === 'video' ? (
-              <>
-                <video ref={videoRef} muted playsInline className="w-full max-h-[62vh] bg-black rounded-md border border-border" />
-                <div className="flex items-center gap-2.5 mt-3">
-                  <div className="w-5 h-5 rounded-full bg-destructive ring-8 ring-destructive/15" />
-                  <span className="text-xs text-muted-foreground">
-                    {recording ? t('mediaManager.capture.recordingVideo') : t('mediaManager.capture.preparing')}
-                  </span>
-                  <Button variant="primary" onClick={onStopVideoRecording} disabled={!recording} className="ms-auto">{t('mediaManager.capture.stopSave')}</Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="min-h-[160px] border border-border rounded-md bg-background grid place-items-center gap-3 p-5">
-                  <div className="text-xs text-muted-foreground">
-                    {recording ? t('mediaManager.capture.recordingAudio') : t('mediaManager.capture.audioReady')}
-                  </div>
-                  <div className="w-5 h-5 rounded-full bg-destructive ring-8 ring-destructive/15" />
-                </div>
-                <div className="flex justify-end gap-2 mt-3">
-                  <Button variant="primary" onClick={onStopAudioRecording} disabled={!recording}>{t('mediaManager.capture.stopSave')}</Button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {imageEditorSrc && (
-        <ImageEditingSheet
-          src={imageEditorSrc}
-          title={t('mediaManager.imageEditorTitle')}
-          onCancel={() => setImageEditorSrc(null)}
-          onApply={onApplyImageEdit}
+      {capture.captureMode ? (
+        <CaptureSheet
+          mode={capture.captureMode}
+          recording={capture.recording}
+          videoRef={capture.videoRef}
+          onCapturePhoto={capture.onCapturePhoto}
+          onStop={capture.onStopRecording}
+          onCancel={capture.onCancelCapture}
         />
-      )}
-
-      {addSheetOpen && (
-        <AddMediaSheet
-          initialTarget={subject}
-          busy={workflowBusy}
-          onCancel={() => closeWorkflow(setAddSheetOpen)}
-          onAdd={onAddFiles}
-        />
-      )}
-
-      {entryImageOpen && active && (
+      ) : null}
+      {editorSrc ? <ImageEditingSheet src={editorSrc} title={t('mediaManager.imageEditorTitle')} onCancel={() => setEditorSrc(null)} onApply={applyPictureEdit} /> : null}
+      {sheet === 'add' ? <AddMediaSheet initialTarget={subject} busy={busy} onCancel={() => setSheet(null)} onAdd={addFiles} /> : null}
+      {sheet === 'entryImage' && active ? (
         <EntryImageSheet
-          attachedTargets={activeRelations.map(({ target }) => target).filter(Boolean)}
-          busy={workflowBusy}
-          onCancel={() => closeWorkflow(setEntryImageOpen)}
-          onApply={onApplyEntryImage}
+          attachedTargets={relations.map(({ target }) => target).filter(Boolean)}
+          busy={busy}
+          onCancel={() => setSheet(null)}
+          onApply={applyEntryImage}
         />
-      )}
-
-      {deleteRequest && (
+      ) : null}
+      {deleteRequest ? (
         <DeleteMediaSheet
           mediaRecords={deleteRequest.records}
           references={deleteRequest.references}
           initialTargetId={targetId}
-          busy={workflowBusy}
-          onCancel={() => { setDeleteRequest(null); requestAnimationFrame(() => workflowReturnFocusRef.current?.focus?.()); }}
-          onConfirm={onConfirmDelete}
+          busy={busy}
+          onCancel={() => setDeleteRequest(null)}
+          onConfirm={confirmRemoval}
         />
-      )}
-    </div>
-  );
-}
-
-function MoreMenu({ items }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  const buttonRef = useRef(null);
-  const menuRef = useRef(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (event) => {
-      if (ref.current && !ref.current.contains(event.target)) setOpen(false);
-    };
-    menuRef.current?.querySelector('[role="menuitem"]')?.focus();
-    const onKey = (event) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        buttonRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  const visible = items.filter(Boolean);
-  if (!visible.length) return null;
-
-  return (
-    <div ref={ref} className="relative">
-      <Button
-        ref={buttonRef}
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-      >
-        {t('mediaManager.actions.more')} <span aria-hidden="true">▾</span>
-      </Button>
-      {open ? (
-        <AnchoredPopover
-          ref={menuRef}
-          anchorRef={buttonRef}
-          align="end"
-          maxHeight="70vh"
-          role="menu"
-          className="w-[180px] bg-popover text-popover-foreground border border-border rounded-md shadow-lg p-1 flex flex-col"
-        >
-          {visible.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              onClick={() => { setOpen(false); item.onClick(); }}
-              className="w-full text-start bg-transparent rounded-md px-2.5 py-2 text-sm cursor-pointer hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-            >
-              {item.label}
-            </button>
-          ))}
-        </AnchoredPopover>
       ) : null}
-    </div>
-  );
-}
-
-function GroupingStylePopover({ preferences, onChange }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef(null);
-  const buttonRef = useRef(null);
-  const popoverRef = useRef(null);
-  const thumbnailSizes = ['small', 'medium', 'large'];
-
-  useEffect(() => {
-    if (!open) return undefined;
-    popoverRef.current?.querySelector('input')?.focus();
-    const onPointerDown = (event) => {
-      if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false);
-    };
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        buttonRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
-
-  return (
-    <div ref={rootRef} className="relative">
-      <Button ref={buttonRef} onClick={() => setOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={open}>
-        {t('mediaManager.grouping.button')} <span aria-hidden="true">▾</span>
-      </Button>
-      {open && (
-        <AnchoredPopover
-          ref={popoverRef}
-          anchorRef={buttonRef}
-          align="start"
-          maxHeight="80vh"
-          role="dialog"
-          aria-label={t('mediaManager.grouping.button')}
-          className="w-72 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-lg"
-        >
-          <fieldset>
-            <legend className="mb-1.5 text-xs font-semibold">{t('mediaManager.grouping.sort')}</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {['title', 'date'].map((value) => (
-                <label key={value} className="flex items-center gap-2 text-xs">
-                  <input type="radio" name="media-sort" checked={preferences.sortBy === value} onChange={() => onChange({ sortBy: value })} />
-                  {t(`mediaManager.grouping.sort${value[0].toUpperCase()}${value.slice(1)}`)}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset className="mt-3 border-t border-border pt-3">
-            <legend className="mb-1.5 text-xs font-semibold">{t('mediaManager.grouping.group')}</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {['none', 'type', 'year', 'decade'].map((value) => (
-                <label key={value} className="flex items-center gap-2 text-xs">
-                  <input type="radio" name="media-group" checked={preferences.groupBy === value} onChange={() => onChange({ groupBy: value })} />
-                  {t(`mediaManager.grouping.group${value[0].toUpperCase()}${value.slice(1)}`)}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <label className="mt-3 block border-t border-border pt-3 text-xs font-semibold">
-            <span className="flex justify-between gap-3">
-              <span>{t('mediaManager.grouping.thumbnailSize')}</span>
-              <span className="font-normal text-muted-foreground">{t(`mediaManager.grouping.size${preferences.thumbnailSize[0].toUpperCase()}${preferences.thumbnailSize.slice(1)}`)}</span>
-            </span>
-            <input
-              type="range"
-              min="0"
-              max="2"
-              step="1"
-              value={thumbnailSizes.indexOf(preferences.thumbnailSize)}
-              onChange={(event) => onChange({ thumbnailSize: thumbnailSizes[Number(event.target.value)] })}
-              className="mt-2 w-full accent-primary"
-            />
-          </label>
-        </AnchoredPopover>
-      )}
     </div>
   );
 }

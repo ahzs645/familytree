@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { originLabel } from './constants.js';
 import { formatVitalDateParts } from '../../lib/vitalFormat.js';
+import { formatEventDate } from '../../utils/formatDate.js';
 import BdiText from '../BdiText.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 
@@ -9,7 +10,8 @@ export default function PersonCard({ person, isRoot, isDimmed, onClick, onMouseE
   const { t } = useTranslation();
 
   const photoUrl = person.photoUrl || null;
-  const vitalParts = formatVitalDateParts({ birthDate: person.birth, deathDate: person.death });
+  const dateOf = (raw) => formatEventDate(raw) || raw;
+  const vitalParts = formatVitalDateParts({ birthDate: dateOf(person.birth), deathDate: dateOf(person.death) });
 
   // Reset image error state when the person (and thus photoUrl) changes
   useEffect(() => {

@@ -28,8 +28,8 @@ export function OldestAncestorsWidget({ recordName }) {
     return () => { cancelled = true; };
   }, [recordName]);
 
-  if (items === null) return <div className="text-xs text-muted-foreground py-1">{t('editor.oldestAncestors.loading', { defaultValue: 'Walking ancestor lines…' })}</div>;
-  if (items.length === 0) return <div className="text-xs text-muted-foreground py-1">{t('editor.oldestAncestors.empty', { defaultValue: 'No ancestors recorded for this person yet.' })}</div>;
+  if (items === null) return <div className="text-xs text-muted-foreground py-1">{t('editor.oldestAncestors.loading')}</div>;
+  if (items.length === 0) return <div className="text-xs text-muted-foreground py-1">{t('editor.oldestAncestors.empty')}</div>;
   return (
     <ul className="space-y-1.5 text-sm">
       {items.map((ancestor) => (
@@ -44,7 +44,7 @@ export function OldestAncestorsWidget({ recordName }) {
                 {ancestor.birthYear != null ? ancestor.birthYear : '—'}
               </LtrText>
             </div>
-            <div className="text-2xs text-muted-foreground flex gap-2">
+            <div className="text-xs text-muted-foreground flex gap-2">
               <span>{t('editor.oldestAncestors.generationsUp', { count: ancestor.generations, defaultValue: `${ancestor.generations} generations up` })}</span>
               {ancestor.deathDate && <span>· <LtrText>{formatVitalDateParts({ deathDate: ancestor.deathDate })[0]}</LtrText></span>}
             </div>

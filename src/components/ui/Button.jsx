@@ -36,7 +36,7 @@ const VARIANTS = {
 /**
  * Two rungs, and every other control in the app sits on one of them:
  *
- *   32px  compact — `sm`, `icon`, and the list toolbars (listToolbarClasses.js)
+ *   32px  compact — `sm` and `icon`
  *   40px  standard — `md`, the Select trigger, PersonPicker, and the height a
  *                    touch target needs (see the `pointer: coarse` block in
  *                    index.css)

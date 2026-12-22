@@ -8,6 +8,7 @@ import { PersonList } from '../components/interactive/PersonList.jsx';
 import { useActivePerson } from '../contexts/ActivePersonContext.jsx';
 import { compareStrings, formatInteger, getCurrentLocalization } from '../lib/i18n.js';
 import { isPatrilinealNameTree, loadPersonRows } from '../lib/listData.js';
+import { sortNameOf } from '../lib/nameFormat.js';
 import { hasRealName } from '../lib/personDisplayName.js';
 import { useIsMobile } from '../lib/useIsMobile.js';
 import { Select } from '../components/ui/Select.jsx';
@@ -87,9 +88,9 @@ function PersonsPage({ initialPersons }) {
   const localization = getCurrentLocalization();
   const localizationKey = `${localization.locale}|${localization.direction}|${localization.numberingSystem}|${localization.calendar}`;
   const personSortOptions = useMemo(() => [
-    { key: 'name', label: t('persons.sortName'), compare: (a, b) => compareStrings(a.fullName, b.fullName, localization) },
-    { key: 'birth', label: t('persons.sortBirth'), compare: (a, b) => (a.birthYear || 99999) - (b.birthYear || 99999) || compareStrings(a.fullName, b.fullName, localization) },
-    { key: 'death', label: t('persons.sortDeath'), compare: (a, b) => (a.deathYear || 99999) - (b.deathYear || 99999) || compareStrings(a.fullName, b.fullName, localization) },
+    { key: 'name', label: t('persons.sortName'), compare: (a, b) => compareStrings(sortNameOf(a), sortNameOf(b), localization) },
+    { key: 'birth', label: t('persons.sortBirth'), compare: (a, b) => (a.birthYear || 99999) - (b.birthYear || 99999) || compareStrings(sortNameOf(a), sortNameOf(b), localization) },
+    { key: 'death', label: t('persons.sortDeath'), compare: (a, b) => (a.deathYear || 99999) - (b.deathYear || 99999) || compareStrings(sortNameOf(a), sortNameOf(b), localization) },
   ], [localizationKey, t]);
   const sortProfile = useSortProfile('persons', personSortOptions, 'name');
   const groupOptions = useMemo(() => [

@@ -107,7 +107,7 @@ export function EditorSectionNavBar({ className }) {
 
   return (
     <nav
-      aria-label={t('editor.sectionsNav', { defaultValue: 'Editor sections' })}
+      aria-label={t('editor.sectionsNav')}
       className={cn(
         'no-scrollbar flex items-center gap-1 snap-x scroll-px-4 overflow-x-auto px-4 py-1.5',
         '[mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)]',

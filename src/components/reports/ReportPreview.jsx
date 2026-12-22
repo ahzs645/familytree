@@ -3,12 +3,13 @@
  * Mirrors the HTML exporter but styled locally for the app shell.
  */
 import React from 'react';
+import { X } from 'lucide-react';
 import { BdiText } from '../BdiText.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 
-export function ReportPreview({ report, zoom = 'fit', emptyLabel = '', pageBreakLabel = '' }) {
+export function ReportPreview({ report, zoom = 'fit', emptyLabel = '', pageBreakLabel = '', onDeleteBlock }) {
   const { t } = useTranslation();
-  if (!report) return <div className="p-12 text-center text-muted-foreground">{emptyLabel || t('books.preview.configureForPreview')}</div>;
+  if (!report) return <div className="p-6 text-center text-sm text-muted-foreground">{emptyLabel || t('books.preview.configureForPreview')}</div>;
   const scale = zoom === 'fit' ? 1 : Math.max(0.5, Math.min(2, Number(zoom) || 1));
   const scaled = zoom !== 'fit';
   const breakLabel = pageBreakLabel || t('books.preview.pageBreak');
@@ -19,7 +20,7 @@ export function ReportPreview({ report, zoom = 'fit', emptyLabel = '', pageBreak
   return (
     <div className="mx-auto" style={scaled ? scaledWrapperStyle(report.pageStyle, scale) : undefined}>
       <div
-        className="relative mx-auto my-5 overflow-hidden rounded text-start leading-[1.55] shadow-[0_2px_24px_rgba(0,0,0,0.4)]"
+        className="relative mx-auto overflow-x-auto overflow-y-hidden rounded text-start leading-[1.55] ring-1 ring-border"
         style={{ ...styleFor(report.pageStyle, report.bookTheme, scaled), ...(scaled ? { transform: `scale(${scale})`, transformOrigin: 'top center' } : {}) }}
         lang={report.localization?.locale}
         dir={report.localization?.direction}
@@ -33,10 +34,28 @@ export function ReportPreview({ report, zoom = 'fit', emptyLabel = '', pageBreak
             <BdiText>{report.pageStyle.watermarkText}</BdiText>
           </div>
         )}
-        <div className="relative z-0">{report.blocks.map((b, i) => <Block key={i} block={b} pageStyle={report.pageStyle} theme={report.bookTheme} pageBreakLabel={breakLabel} />)}</div>
+        <div className="relative z-0">
+          {report.blocks.map((b, i) => {
+            const content = <Block key={i} block={b} pageStyle={report.pageStyle} theme={report.bookTheme} pageBreakLabel={breakLabel} />;
+            if (!onDeleteBlock) return content;
+            return (
+              <div key={i} className="flex items-center gap-2 rounded hover:bg-black/5">
+                <div className="min-w-0 flex-1">{content}</div>
+                <button type="button" onClick={() => onDeleteBlock(i)} className="grid size-9 shrink-0 place-items-center rounded-md text-[#5b6072] hover:bg-black/10 max-md:size-11" aria-label={t('reports.ui.deleteBlock')} title={t('reports.ui.deleteBlock')}>
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
+}
+
+/** Dates, numbers and short names stay on one line; the sheet scrolls sideways. */
+function isShort(cell) {
+  return String(cell ?? '').length <= 18;
 }
 
 function Block({ block: b, pageStyle = {}, theme, pageBreakLabel = '' }) {
@@ -48,12 +67,12 @@ function Block({ block: b, pageStyle = {}, theme, pageBreakLabel = '' }) {
     case 'title': {
       // The preview is a document nested inside the page, so its headings start
       // one level down — the page's own h1 stays the only h1.
-      if (b.level === 1) return <h2 className="mb-2.5 mt-0 text-[28px] font-bold" style={coverStyle}><BdiText>{b.text}</BdiText></h2>;
-      if (b.level === 2) return <h3 className="mb-2.5 mt-6 border-b pb-1 text-xl font-semibold" style={accentStyle}><BdiText>{b.text}</BdiText></h3>;
-      return <h4 className="mb-2 mt-[18px] text-base font-semibold"><BdiText>{b.text}</BdiText></h4>;
+      if (b.level === 1) return <h2 className="mb-2.5 mt-0 text-[28px] font-bold" style={coverStyle}><BdiText dir={b.dir}>{b.text}</BdiText></h2>;
+      if (b.level === 2) return <h3 className="mb-2.5 mt-6 border-b pb-1 text-xl font-semibold" style={accentStyle}><BdiText dir={b.dir}>{b.text}</BdiText></h3>;
+      return <h4 className="mb-2 mt-[18px] text-base font-semibold"><BdiText dir={b.dir}>{b.text}</BdiText></h4>;
     }
     case 'paragraph':
-      return <p className="my-2 text-sm"><BdiText>{b.text}</BdiText></p>;
+      return <p className="my-2 text-sm"><BdiText dir={b.dir}>{b.text}</BdiText></p>;
     case 'list':
       return (
         <ul className="my-2 ps-[22px] text-sm">
@@ -65,13 +84,13 @@ function Block({ block: b, pageStyle = {}, theme, pageBreakLabel = '' }) {
       const grid = pageStyle.tableGridLines || 'horizontal';
       const cellBorder = grid === 'all' ? 'border border-[#c8cad2]' : grid === 'horizontal' ? 'border-b border-[#e5e7ed]' : '';
       return (
-        <table className="my-3.5 w-full border-collapse text-sm">
+        <table className="my-3.5 w-full border-collapse text-sm max-md:text-xs">
           <thead>
             <tr>{b.columns.map((c) => <th key={c} className={`${cellBorder} px-2 py-1.5 text-start text-xs font-semibold text-[#5b6072]`}>{c}</th>)}</tr>
           </thead>
           <tbody>
             {b.rows.map((r, i) => (
-              <tr key={i} className={pageStyle.stripeTableRows && i % 2 ? 'bg-[#eef0f4]' : ''}>{r.map((c, j) => <td key={j} className={`${cellBorder} px-2 py-1.5`}><BdiText>{c}</BdiText></td>)}</tr>
+              <tr key={i} className={pageStyle.stripeTableRows && i % 2 ? 'bg-[#eef0f4]' : ''}>{r.map((c, j) => <td key={j} className={`${cellBorder} px-2 py-1.5${isShort(c) ? ' whitespace-nowrap' : ''}`}><BdiText>{c}</BdiText></td>)}</tr>
             ))}
           </tbody>
         </table>
@@ -107,7 +126,8 @@ function styleFor(pageStyle = {}, bookTheme, fixedWidth = false) {
     ...size,
     background,
     color: bookTheme?.preview?.foreground || '#1a1d27',
-    padding: Math.max(24, Math.min(96, pageStyle.margin || 48)),
+    // Less margin where the page is drawn narrower than it prints.
+    padding: `min(${Math.max(24, Math.min(96, pageStyle.margin || 48))}px, 6%)`,
   };
 }
 

@@ -9,6 +9,12 @@ import { fontFamily, hasArabic, HIT, radius, space, type } from '@/theme/type';
 import { Close, Search, type LucideIcon } from './icons';
 import { Text } from './Text';
 
+/** `hovered` is only ever set where there is a pointer. */
+export interface Touch {
+  pressed: boolean;
+  hovered?: boolean;
+}
+
 export function Icon({ icon: Glyph, size = 22, color, directional = false }: {
   icon: LucideIcon; size?: number; color?: string; directional?: boolean;
 }) {
@@ -33,8 +39,9 @@ export function IconButton({ icon, label, onPress, color, directional, active, d
       accessibilityState={{ selected: active, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }: Touch) => [
         styles.iconButton,
+        hovered && { backgroundColor: colors.hover },
         (filled || active) && { backgroundColor: active ? colors.accentTint : colors.surface },
         pressed && { backgroundColor: colors.sunken },
         disabled && styles.disabled,
@@ -58,8 +65,8 @@ export function Button({ label, onPress, icon, kind = 'primary', disabled, busy,
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button, { backgroundColor: background }, pressed && styles.pressed, disabled && styles.disabled, style,
+      style={({ pressed, hovered }: Touch) => [
+        styles.button, { backgroundColor: background }, hovered && styles.hovered, pressed && styles.pressed, disabled && styles.disabled, style,
       ]}
     >
       {busy ? <ActivityIndicator color={color} /> : icon ? <Icon icon={icon} size={20} color={color} /> : null}
@@ -206,6 +213,7 @@ export function SwitchRow({ label, hint, value, onChange }: { label: string; hin
 }
 
 const styles = StyleSheet.create({
+  hovered: { opacity: 0.9 },
   mirrored: { transform: [{ scaleX: -1 }] },
   iconButton: { width: HIT, height: HIT, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   button: {

@@ -67,6 +67,32 @@ export function computeFitView(content, viewport, options = {}) {
   return { x, y, k };
 }
 
+/** Below this automatic scale names cannot be read; start on one person instead. */
+export const CHART_READABLE_SCALE = 0.45;
+const CHART_FOCUS_SCALE = 0.7;
+
+/**
+ * The first view of a chart too large to read whole: `focus` (the box of the
+ * person it is about) at a readable size, as central as it can be without
+ * leaving an empty margin on one side. Null when the chart fits readably.
+ */
+export function computeFocusView(content, focus, viewport) {
+  const fit = computeFitScale(content, viewport, { minScale: 0 });
+  if (fit === null || fit >= CHART_READABLE_SCALE || !focus) return null;
+  const k = CHART_FOCUS_SCALE;
+  const along = (contentStart, contentSize, focusMiddle, pane) => {
+    const margin = pane * (1 - CHART_FIT_PADDING) / 2;
+    if (contentSize * k <= pane - 2 * margin) return (pane - contentSize * k) / 2 - contentStart * k;
+    const centred = pane / 2 - focusMiddle * k;
+    return clamp(centred, pane - margin - (contentStart + contentSize) * k, margin - contentStart * k);
+  };
+  return {
+    k,
+    x: along(content.x, content.width, focus.x + focus.width / 2, viewport.width),
+    y: along(content.y, content.height, focus.y + focus.height / 2, viewport.height),
+  };
+}
+
 /**
  * Stable signature of "what is drawn, in what pane". The canvas refits when
  * this changes (new person, new chart type, resized pane) and ignores every

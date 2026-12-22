@@ -12,14 +12,17 @@
  *   <Map center={[lon, lat]} zoom={9} markers={[{lng, lat, id, onClick}]} onClick={handler} />
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Layers } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useTheme } from '../../contexts/ThemeContext.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
-import { useIsMobile } from '../../lib/useIsMobile.js';
+import { MAP_ACCENT } from '../../lib/visualViewOptions.js';
 import { cn } from '../../lib/utils.js';
 import { Button } from './Button.jsx';
+import { CanvasControls } from './CanvasControls.jsx';
+import { PopoverDivider, PopoverHeading, PopoverItem, PopoverMenu } from './PopoverMenu.jsx';
 import {
   DEFAULT_MAP_PREFERENCES,
   MAP_PREFERENCES_EVENT,
@@ -179,7 +182,7 @@ function geojsonForMarkers(markers) {
           id: String(marker.id ?? markerIndex),
           markerIndex,
           popup: marker.popup || '',
-          color: marker.color || '#2563eb',
+          color: marker.color || MAP_ACCENT,
           size: Number.isFinite(marker.size) ? marker.size : 14,
         },
       }];
@@ -202,7 +205,7 @@ function geojsonForConnections(connections) {
         },
         properties: {
           id: String(connection.id ?? index),
-          color: connection.color || '#2563eb',
+          color: connection.color || MAP_ACCENT,
         },
       }];
     }),
@@ -330,15 +333,7 @@ function addClusterLayers(map, data) {
     source: CLUSTER_SOURCE_ID,
     filter: ['has', 'point_count'],
     paint: {
-      'circle-color': [
-        'step',
-        ['get', 'point_count'],
-        '#2563eb',
-        100,
-        '#0f766e',
-        500,
-        '#7c3aed',
-      ],
+      'circle-color': MAP_ACCENT,
       'circle-radius': [
         'step',
         ['get', 'point_count'],
@@ -372,7 +367,7 @@ function addClusterLayers(map, data) {
     source: CLUSTER_SOURCE_ID,
     filter: ['!', ['has', 'point_count']],
     paint: {
-      'circle-color': ['coalesce', ['get', 'color'], '#2563eb'],
+      'circle-color': ['coalesce', ['get', 'color'], MAP_ACCENT],
       'circle-radius': ['/', ['coalesce', ['get', 'size'], 14], 2],
       'circle-stroke-width': 2,
       'circle-stroke-color': '#ffffff',
@@ -444,7 +439,7 @@ function addConnectionLayer(map, data, options = {}) {
   });
   const width = CONNECTION_WIDTHS[options.width] || CONNECTION_WIDTHS.medium;
   const pattern = options.pattern || 'line';
-  const color = ['coalesce', ['get', 'color'], '#2563eb'];
+  const color = ['coalesce', ['get', 'color'], MAP_ACCENT];
   if (pattern === 'blobs') {
     // Round-cap dot dashes read as the native "Blobs" bead chain.
     map.addLayer({
@@ -495,6 +490,8 @@ function addConnectionLayer(map, data, options = {}) {
   if (options.animate && pattern !== 'blobs') startConnectionAnimation(map);
 }
 
+const BASEMAPS = [['auto', 'basemapAuto'], ['positron', 'basemapLight'], ['voyager', 'basemapVoyager'], ['dark', 'basemapDark']];
+
 export function Map({
   center = [0, 20],
   zoom = 1.5,
@@ -517,13 +514,10 @@ export function Map({
 }) {
   const { theme } = useTheme();
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
   const [preferences, setPreferences] = useState(DEFAULT_MAP_PREFERENCES);
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerRefs = useRef([]);
-  const navControlRef = useRef(null);
-  const isMobileRef = useRef(isMobile);
   const [ready, setReady] = useState(false);
   // 'ok' · 'failed' (the remote basemap could not be reached) · 'unavailable'
   // (the map engine itself never started, e.g. no WebGL context).
@@ -694,13 +688,6 @@ export function Map({
     map.on('error', onMapError);
     map.on('data', onMapData);
     map.on('style.load', onStyleLoad);
-    // Phones put +/- at the bottom-right, within thumb reach and stacked over
-    // MapLibre's own attribution, which already lives in that corner. Our
-    // chrome is all top-anchored (see the overlay stack in the render), so the
-    // corner is theirs alone. Desktop keeps the conventional top-right.
-    const navControl = new maplibregl.NavigationControl({ showCompass: !!projection });
-    navControlRef.current = navControl;
-    map.addControl(navControl, isMobileRef.current ? 'bottom-right' : 'top-right');
     // Globe projection has to be applied after the style has finished parsing;
     // passing it in the constructor (or calling setProjection from 'load')
     // leaves the tile manager in mercator mode and no tiles get requested.
@@ -736,17 +723,6 @@ export function Map({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Re-place the +/- NavigationControl when the layout crosses the mobile
-  // breakpoint so it stays out of the control bar's way (bottom on mobile).
-  useEffect(() => {
-    isMobileRef.current = isMobile;
-    const map = mapRef.current;
-    const navControl = navControlRef.current;
-    if (!map || !navControl) return;
-    try { map.removeControl(navControl); } catch { /* not added yet */ }
-    map.addControl(navControl, isMobile ? 'bottom-right' : 'top-right');
-  }, [isMobile]);
 
   // Swap basemap when the theme/preferences change. setStyle resets the projection,
   // so re-apply it once the new style finishes loading. Also the retry path:
@@ -940,20 +916,20 @@ export function Map({
         const { longitude, latitude } = position.coords || {};
         if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return;
         const el = document.createElement('div');
-        el.setAttribute('aria-label', 'Your current location');
-        el.title = 'You are here';
+        el.setAttribute('aria-label', t('map.youAreHere'));
+        el.title = t('map.youAreHere');
         el.style.cssText =
-          'width:16px;height:16px;border-radius:50%;background:#2563eb;border:3px solid #ffffff;box-shadow:0 0 0 4px rgba(37,99,235,0.35),0 1px 3px rgba(0,0,0,0.5);';
+          `width:16px;height:16px;border-radius:50%;background:${MAP_ACCENT};border:3px solid #ffffff;box-shadow:0 0 0 4px ${MAP_ACCENT}55,0 1px 3px rgba(0,0,0,0.5);`;
         marker = new maplibregl.Marker({ element: el })
           .setLngLat([longitude, latitude])
-          .setPopup(new maplibregl.Popup({ offset: 14 }).setText('You are here'))
+          .setPopup(new maplibregl.Popup({ offset: 14 }).setText(t('map.youAreHere')))
           .addTo(map);
       },
       () => { /* permission denied or position unavailable — no marker */ },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
     );
     return () => { cancelled = true; clearMarker(); };
-  }, [displayCurrentLocation, ready]);
+  }, [displayCurrentLocation, ready, t]);
 
   // Render markers. Rebuilt from scratch whenever the prop changes — fine for
   // the scales we deal with (hundreds of places max).
@@ -968,9 +944,9 @@ export function Map({
       const el = document.createElement('div');
       el.setAttribute('role', 'button');
       el.setAttribute('tabindex', '0');
-      el.setAttribute('aria-label', m.popup || 'Map marker');
+      el.setAttribute('aria-label', m.popup || t('map.marker'));
       el.title = m.popup || '';
-      const color = m.color || 'hsl(var(--primary))';
+      const color = m.color || MAP_ACCENT;
       const size = Number.isFinite(m.size) ? m.size : 14;
       el.style.cssText =
         `width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2px solid white;box-shadow:0 1px 3px rgba(0,0,0,0.5);cursor:pointer;`;
@@ -996,7 +972,7 @@ export function Map({
       }
       markerRefs.current.push(marker);
     }
-  }, [markers, ready, showMarkers, useSourceClustering]);
+  }, [markers, ready, showMarkers, t, useSourceClustering]);
 
   // A valid bounds is [[minLng,minLat],[maxLng,maxLat]] with finite numbers.
   const validBounds = useMemo(() => {
@@ -1017,10 +993,10 @@ export function Map({
     const map = mapRef.current;
     if (!map) return;
     if (validBounds) {
-      map.fitBounds(validBounds, { padding: 48, maxZoom: 9, duration: animate ? 350 : 0 });
+      map.fitBounds(validBounds, { padding: 48, maxZoom: 9, bearing: 0, pitch: 0, duration: animate ? 350 : 0 });
       return;
     }
-    if (animate) map.easeTo({ center, zoom, duration: 350 });
+    if (animate) map.easeTo({ center, zoom, bearing: 0, pitch: 0, duration: 350 });
     else map.jumpTo({ center, zoom });
   // validBounds tracks boundsKey; center is a stable [lng,lat] tuple from props.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1064,81 +1040,56 @@ export function Map({
           positioned, `inset-0` no longer sized it, and the map collapsed to
           0px tall at every viewport while its canvas kept a stale buffer.
           Sizing from the parent's height sidesteps the fight entirely. */}
-      <div ref={containerRef} className="h-full w-full" />
+      <div
+        ref={containerRef}
+        className="h-full w-full [&_.maplibregl-ctrl-attrib]:bg-popover! [&_.maplibregl-ctrl-attrib]:text-popover-foreground! [&_.maplibregl-ctrl-attrib_a]:text-popover-foreground! dark:[&_.maplibregl-ctrl-attrib-button]:invert"
+      />
       {emptyMessage && markers.length === 0 ? (
-        <div className="pointer-events-none absolute inset-x-4 top-1/2 z-10 mx-auto max-w-md -translate-y-1/2 rounded-md border border-border bg-card/95 p-4 text-center text-sm text-muted-foreground shadow-lg backdrop-blur">
+        <div className="pointer-events-none absolute inset-x-4 top-1/2 z-10 mx-auto max-w-md -translate-y-1/2 rounded-xl bg-popover p-4 text-center text-sm text-muted-foreground shadow-md">
           {emptyMessage}
         </div>
       ) : null}
-      {/* One top-anchored stack for everything this component floats over the
-          canvas, on every viewport. MapLibre owns the bottom-right corner —
-          its attribution lives there permanently (a licence requirement, so it
-          must not be covered) and the +/- cluster joins it on phones. The
-          control bar used to dock to `bottom-3` on phones with `inset-x`, i.e.
-          exactly on top of both. Keeping our chrome at the top and theirs at
-          the bottom means the two can never meet. */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-stretch gap-2 wide:end-auto wide:max-w-[calc(100%-8rem)]">
-        {showControls ? (
-          <div
-            // Wraps rather than scrolling sideways. Scrolling saved a row of
-            // map height, but it left the last control sliced down the middle
-            // at the edge of the bar — and a label cut mid-word reads as a
-            // broken layout, not as an invitation to swipe. Every control is
-            // one height (40px on touch, 32px on desktop) so a wrapped row
-            // lines up with the first instead of looking like a spill.
-            className="pointer-events-auto flex w-full flex-wrap items-center gap-2 rounded-md border border-border bg-card/95 px-2.5 py-2 text-xs shadow-lg backdrop-blur wide:w-auto"
-            onClick={(event) => event.stopPropagation()}
+      {/* Our controls sit above MapLibre's attribution, which has to stay
+          visible, in the corner it uses in every language. */}
+      {showControls ? (
+        <CanvasControls
+          onZoomIn={() => mapRef.current?.zoomIn()}
+          onZoomOut={() => mapRef.current?.zoomOut()}
+          onFit={resetView}
+          className="bottom-9 md:rtl:bottom-3"
+        >
+          <PopoverMenu
+            label={t('map.settings')}
+            variant="ghost"
+            className="h-9 rounded-lg px-2 max-md:h-11 max-md:px-3"
+            trigger={<Layers size={17} aria-hidden="true" />}
           >
-            <label className="sr-only" htmlFor="map-basemap">{t('map.controls.basemap', { defaultValue: 'Basemap' })}</label>
-            <select
-              id="map-basemap"
-              value={preferences.basemap}
-              onChange={(event) => updatePreference({ basemap: event.target.value })}
-              className="h-10 shrink-0 rounded-md bg-secondary px-2 text-xs text-foreground fine:h-8"
-              title={t('map.controls.basemapHint', { defaultValue: 'Basemap style' })}
-            >
-              <option value="auto">{t('map.controls.basemapAuto', { defaultValue: 'Auto' })}</option>
-              <option value="positron">{t('map.controls.basemapLight', { defaultValue: 'Light' })}</option>
-              <option value="voyager">{t('map.controls.basemapVoyager', { defaultValue: 'Voyager' })}</option>
-              <option value="dark">{t('map.controls.basemapDark', { defaultValue: 'Dark' })}</option>
-            </select>
-            <label className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-secondary px-2 text-foreground fine:h-8" title={t('map.controls.labelsHint', { defaultValue: 'Toggle map labels' })}>
-              <input
-                type="checkbox"
-                checked={preferences.showLabels}
-                onChange={(event) => updatePreference({ showLabels: event.target.checked })}
-              />
-              {t('map.controls.labels', { defaultValue: 'Labels' })}
-            </label>
-            {markers.length >= 60 ? (
-              <label className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-secondary px-2 text-foreground fine:h-8" title={t('map.controls.clusterHint', { defaultValue: 'Cluster nearby markers' })}>
-                <input
-                  type="checkbox"
-                  checked={preferences.markerClustering}
-                  onChange={(event) => updatePreference({ markerClustering: event.target.checked })}
-                />
-                {t('map.controls.cluster', { defaultValue: 'Cluster' })}
-              </label>
-            ) : null}
-            <Button
-              variant="secondary"
-              onClick={resetView}
-              className="h-10 shrink-0 px-2 py-0 fine:h-8"
-              title={t('map.controls.resetHint', { defaultValue: 'Reset zoom and center' })}
-            >
-              {t('map.controls.reset', { defaultValue: 'Reset' })}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={recenterNearMarker}
-              disabled={markers.length === 0}
-              className="h-10 shrink-0 px-2 py-0 fine:h-8"
-              title={t('map.controls.nearCenterHint', { defaultValue: 'Recenter to the marker nearest the current map center' })}
-            >
-              {t('map.controls.nearCenter', { defaultValue: 'Near center' })}
-            </Button>
-          </div>
-        ) : null}
+            {({ close }) => (
+              <>
+                <PopoverHeading>{t('map.controls.basemap')}</PopoverHeading>
+                {BASEMAPS.map(([id, key]) => (
+                  <PopoverItem key={id} checked={preferences.basemap === id} onClick={() => updatePreference({ basemap: id })}>
+                    {t(`map.controls.${key}`)}
+                  </PopoverItem>
+                ))}
+                <PopoverDivider />
+                <PopoverItem checked={preferences.showLabels} onClick={() => updatePreference({ showLabels: !preferences.showLabels })}>
+                  {t('map.controls.labels')}
+                </PopoverItem>
+                {markers.length >= 60 ? (
+                  <PopoverItem checked={preferences.markerClustering} onClick={() => updatePreference({ markerClustering: !preferences.markerClustering })}>
+                    {t('map.controls.clusterHint')}
+                  </PopoverItem>
+                ) : null}
+                <PopoverItem disabled={markers.length === 0} onClick={() => { recenterNearMarker(); close(); }}>
+                  {t('map.controls.nearCenterHint')}
+                </PopoverItem>
+              </>
+            )}
+          </PopoverMenu>
+        </CanvasControls>
+      ) : null}
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex justify-center">
         {basemapStatus !== 'ok' ? (
           // Never swallows pointer events: the markers, clusters and connection
           // lines underneath are what still works without a basemap, so they
@@ -1146,7 +1097,7 @@ export function Map({
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-none flex max-w-md flex-wrap items-center justify-center gap-2 rounded-md border border-border bg-card/95 px-3 py-2 text-center text-xs text-muted-foreground shadow-lg backdrop-blur"
+            className="pointer-events-none flex max-w-md flex-wrap items-center justify-center gap-2 rounded-xl bg-popover px-3 py-2 text-center text-xs text-muted-foreground shadow-md"
           >
             <span>
               {basemapStatus === 'unavailable'

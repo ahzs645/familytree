@@ -1,366 +1,274 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, HelpCircle, ImageIcon, RotateCcw, Settings2, Trophy, XCircle } from 'lucide-react';
+/** Family quiz — questions made from the open tree. */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, CircleHelp, X } from 'lucide-react';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import {
   DEFAULT_QUIZ_SETTINGS,
-  DIFFICULTY_OPTIONS,
-  QUIZ_CATEGORY_DEFS,
+  QUIZ_CATEGORIES,
+  QUIZ_DIFFICULTIES,
   buildQuizQuestions,
   normalizeQuizSettings,
   readQuizStats,
   writeQuizStats,
 } from '../lib/quizQuestions.js';
+import { formatInteger } from '../lib/i18n.js';
+import { cn } from '../lib/utils.js';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { SegmentedButtons } from '../components/ui/SegmentedButtons.jsx';
+import { Select } from '../components/ui/Select.jsx';
 
-const EMPTY_TEXT = 'Not enough data has been entered to start the Family Quiz. Add additional persons and families to get more questions.';
-
-function ScoreLine({ label, score, total }) {
-  if (!total) return null;
-  return <span>{label}: {score} / {total}</span>;
-}
-
-function Avatar({ src, label, size = 'h-10 w-10' }) {
-  return (
-    <div className={`${size} shrink-0 overflow-hidden rounded-full bg-secondary`}>
-      {src ? <img src={src} alt="" className="h-full w-full object-cover" /> : (
-        <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-          <ImageIcon className="h-4 w-4" aria-label={label || 'No image'} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function CategoryToggle({ category, enabled, count, onToggle }) {
-  return (
-    <label className={`flex cursor-pointer items-center justify-between rounded-md border px-3 py-2 text-sm ${enabled ? 'border-primary/50 bg-primary/5' : 'border-border bg-card'}`}>
-      <span className="flex items-center gap-2">
-        <input type="checkbox" className="h-4 w-4" checked={enabled} onChange={onToggle} />
-        {category.label}
-      </span>
-      <span className="text-xs text-muted-foreground">{count}</span>
-    </label>
-  );
-}
-
-function StartScreen({ settings, setSettings, counts, stats, loading, error, onStart }) {
-  const enabledAvailable = settings.categories.reduce((sum, category) => sum + (counts?.[category] || 0), 0);
-  const toggleCategory = (categoryId) => {
-    setSettings((state) => {
-      const has = state.categories.includes(categoryId);
-      const categories = has ? state.categories.filter((id) => id !== categoryId) : [...state.categories, categoryId];
-      return normalizeQuizSettings({ ...state, categories });
-    });
-  };
-
-  return (
-    <div className="h-full overflow-auto bg-background p-4 sm:p-6">
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-sm font-medium text-muted-foreground">
-              <Settings2 className="h-4 w-4" />
-              Family Quiz
-            </div>
-            <h2 className="text-2xl font-bold">Build a quiz from this tree</h2>
-          </div>
-          <div className="flex gap-3 text-xs text-muted-foreground">
-            <ScoreLine label="Last" score={stats.lastScore} total={stats.lastTotal} />
-            <ScoreLine label="Best" score={stats.bestScore} total={stats.bestTotal} />
-          </div>
-        </div>
-
-        <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
-          <div className="rounded-lg border border-border bg-card p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold">Categories</h2>
-              <span className="text-xs text-muted-foreground">{enabledAvailable} available</span>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {QUIZ_CATEGORY_DEFS.map((category) => (
-                <CategoryToggle
-                  key={category.id}
-                  category={category}
-                  enabled={settings.categories.includes(category.id)}
-                  count={counts?.[category.id] || 0}
-                  onToggle={() => toggleCategory(category.id)}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-border bg-card p-5">
-            <h2 className="mb-4 text-base font-semibold">Settings</h2>
-            <label className="mb-4 block text-xs font-medium text-muted-foreground">
-              Questions
-              <input
-                type="number"
-                min="3"
-                max="50"
-                value={settings.questionCount}
-                onChange={(e) => setSettings((state) => normalizeQuizSettings({ ...state, questionCount: e.target.value }))}
-                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
-              />
-            </label>
-            <div className="mb-5 text-xs font-medium text-muted-foreground">
-              Difficulty
-              <div className="mt-1 grid grid-cols-3 overflow-hidden rounded-md border border-border">
-                {DIFFICULTY_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    onClick={() => setSettings((state) => normalizeQuizSettings({ ...state, difficulty: option.value }))}
-                    className={`px-2 py-2 text-sm ${settings.difficulty === option.value ? 'bg-primary text-primary-foreground' : 'bg-background text-foreground hover:bg-secondary/50'}`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {error ? <p className="mb-3 text-sm text-destructive-text">{error}</p> : null}
-            <button
-              disabled={loading || enabledAvailable === 0}
-              onClick={onStart}
-              className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-            >
-              {loading ? 'Generating...' : 'Start quiz'}
-            </button>
-          </div>
-        </div>
-
-        {!loading && enabledAvailable === 0 ? (
-          <div className="mt-4 rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">{EMPTY_TEXT}</div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function FinishedScreen({ answers, questions, stats, onRestart, onMissed }) {
-  const score = answers.filter((answer) => answer.correct).length;
-  const percent = Math.round((score / questions.length) * 100);
-  const missed = answers.filter((answer) => !answer.correct);
-
-  return (
-    <div className="h-full overflow-auto bg-background p-6">
-      <div className="mx-auto max-w-4xl">
-        <div className="mb-5 rounded-lg border border-border bg-card p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="mb-2 flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <Trophy className="h-4 w-4" />
-                Quiz complete
-              </div>
-              <h2 className="text-3xl font-bold">{score} / {questions.length}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{percent}% correct · Best {stats.bestScore} / {stats.bestTotal}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button onClick={onRestart} className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
-                <RotateCcw className="h-4 w-4" />
-                New quiz
-              </button>
-              <button disabled={!missed.length} onClick={onMissed} className="rounded-md border border-border bg-background px-4 py-2 text-sm font-semibold disabled:opacity-50">
-                Review missed
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          {answers.map((answer, answerIndex) => (
-            <div key={answer.question.id} className="rounded-md border border-border bg-card p-4">
-              <div className="flex items-start gap-3">
-                {answer.correct ? <CheckCircle2 className="mt-0.5 h-5 w-5 text-success-text" /> : <XCircle className="mt-0.5 h-5 w-5 text-destructive-text" />}
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-medium text-muted-foreground">Question {answerIndex + 1} · {answer.question.type}</div>
-                  <div className="mt-1 text-sm font-semibold">{answer.question.prompt}</div>
-                  <div className="mt-2 text-sm text-muted-foreground">
-                    Your answer: <span className={answer.correct ? 'text-success-text' : 'text-destructive-text'}>{answer.picked}</span>
-                    {!answer.correct ? <> · Correct: <span className="text-foreground">{answer.question.correct}</span></> : null}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function QuestionScreen({ q, index, total, picked, score, choose, next }) {
-  const progress = ((index + (picked ? 1 : 0)) / total) * 100;
-  return (
-    <div className="h-full overflow-auto bg-background p-4 sm:p-6">
-      <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center">
-        <div className="mb-4 flex items-center justify-between gap-3 text-xs font-medium text-muted-foreground">
-          <span>Family Quiz</span>
-          <span>Question {index + 1} / {total} · Score {score}</span>
-        </div>
-        <div className="mb-5 h-2 overflow-hidden rounded-full bg-secondary">
-          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
-        </div>
-
-        <div className="rounded-lg border border-border bg-card p-5 shadow-sm sm:p-6">
-          <div className="mb-4 flex items-center gap-3">
-            {q.subject?.thumbnail ? <Avatar src={q.subject.thumbnail} label={q.subject.name} /> : null}
-            <div>
-              <div className="mb-1 inline-flex rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">{q.type}</div>
-              <h2 className="text-xl font-semibold leading-snug sm:text-2xl">{q.prompt}</h2>
-            </div>
-          </div>
-
-          <div className="mt-6 grid gap-2">
-            {q.choices.map((choice) => {
-              const isPicked = picked === choice;
-              const isCorrect = picked && choice === q.correct;
-              const isWrong = isPicked && choice !== q.correct;
-              const meta = q.choiceMeta?.[choice];
-              return (
-                <button
-                  key={choice}
-                  disabled={!!picked}
-                  onClick={() => choose(choice)}
-                  className={`flex min-h-12 w-full items-center justify-between rounded-md border px-3 py-3 text-left text-sm transition-colors ${
-                    isCorrect ? 'border-success bg-success/10 text-success-text' :
-                    isWrong ? 'border-destructive bg-destructive/10 text-destructive-text' :
-                    'border-border bg-background hover:bg-secondary/50'
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    {meta?.thumbnail ? <Avatar src={meta.thumbnail} label={choice} size="h-8 w-8" /> : null}
-                    <span className="min-w-0 break-words">{choice}</span>
-                  </span>
-                  {isCorrect ? <CheckCircle2 className="ml-3 h-4 w-4 shrink-0" /> : null}
-                  {isWrong ? <XCircle className="ml-3 h-4 w-4 shrink-0" /> : null}
-                </button>
-              );
-            })}
-          </div>
-
-          <button disabled={!picked} onClick={next} className="mt-5 w-full rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-            {index + 1 >= total ? 'Finish' : 'Next'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
+const LENGTHS = [5, 12, 20, 50];
 
 export default function Quiz() {
+  const { t, localization } = useTranslation();
   const [settings, setSettings] = useState(() => normalizeQuizSettings(DEFAULT_QUIZ_SETTINGS));
+  // How many questions each category could ask. Null until counted.
   const [counts, setCounts] = useState(null);
   const [stats, setStats] = useState(() => readQuizStats());
-  const [questions, setQuestions] = useState([]);
-  const [index, setIndex] = useState(0);
-  const [picked, setPicked] = useState(null);
-  const [answers, setAnswers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // The quiz being taken: { questions, answers }. Null on the start page.
+  const [quiz, setQuiz] = useState(null);
   const [error, setError] = useState('');
-  const [mode, setMode] = useState('start');
+  const num = (value) => formatInteger(value, localization);
 
   useEffect(() => {
-    let alive = true;
-    async function loadCounts() {
-      setLoading(true);
-      try {
-        const result = await buildQuizQuestions(getAppDataClient().records, { ...settings, questionCount: 100000 });
-        if (alive) setCounts(result.counts);
-      } catch (err) {
-        console.error(err);
-        if (alive) setError('The quiz could not inspect the current tree.');
-      } finally {
-        if (alive) setLoading(false);
-      }
-    }
-    loadCounts();
-    return () => { alive = false; };
-  }, [settings.categories, settings.difficulty]);
-
-  const score = useMemo(() => answers.filter((answer) => answer.correct).length, [answers]);
-  const done = mode === 'play' && questions.length > 0 && answers.length === questions.length;
-
-  useEffect(() => {
-    if (!done) return;
-    setStats(writeQuizStats(score, questions.length));
-  }, [done, questions.length, score]);
+    let current = true;
+    buildQuizQuestions(getAppDataClient().records, { localization })
+      .then((result) => { if (current) setCounts(result.counts); })
+      .catch((failure) => {
+        console.error(failure);
+        if (current) setError(t('quiz.failed'));
+      });
+    return () => { current = false; };
+  }, [localization, t]);
 
   const start = async () => {
-    setLoading(true);
     setError('');
-    setIndex(0);
-    setPicked(null);
-    setAnswers([]);
     try {
-      const result = await buildQuizQuestions(getAppDataClient().records, settings);
-      setCounts(result.counts);
-      if (!result.questions.length) {
-        setQuestions([]);
-        setMode('start');
-        setError(EMPTY_TEXT);
-        return;
-      }
-      setQuestions(result.questions);
-      setMode('play');
-    } catch (err) {
-      console.error(err);
-      setError('The quiz could not be generated from the current tree.');
-    } finally {
-      setLoading(false);
+      const { questions } = await buildQuizQuestions(getAppDataClient().records, { ...settings, localization });
+      setQuiz({ questions, answers: [] });
+    } catch (failure) {
+      console.error(failure);
+      setError(t('quiz.failed'));
     }
   };
 
-  const restart = async () => {
-    setMode('start');
-    setQuestions([]);
-    setAnswers([]);
-    setIndex(0);
-    setPicked(null);
-    setStats(readQuizStats());
+  const onAnswer = (picked) => {
+    const { questions, answers } = quiz;
+    const question = questions[answers.length];
+    const next = [...answers, { question, picked, correct: picked === question.correct }];
+    setQuiz({ questions, answers: next });
+    if (next.length === questions.length) setStats(writeQuizStats(next.filter((answer) => answer.correct).length, next.length));
   };
 
-  const reviewMissed = () => {
-    const missed = answers.filter((answer) => !answer.correct).map((answer) => answer.question);
-    if (!missed.length) return;
-    setQuestions(missed);
-    setAnswers([]);
-    setPicked(null);
-    setIndex(0);
-    setMode('play');
-  };
-
-  if (mode === 'start') {
-    return <StartScreen settings={settings} setSettings={setSettings} counts={counts} stats={stats} loading={loading} error={error} onStart={start} />;
+  const scoreText = (score, total) => t('quiz.score', { score: num(score), total: num(total) });
+  let page;
+  if (quiz && quiz.answers.length === quiz.questions.length) {
+    page = (
+      <Finished
+        answers={quiz.answers}
+        stats={stats}
+        scoreText={scoreText}
+        onAgain={() => setQuiz(null)}
+        onMissed={(questions) => setQuiz({ questions, answers: [] })}
+      />
+    );
+  } else if (quiz) {
+    const at = quiz.answers.length;
+    page = (
+      <Question
+        key={`${at}-${quiz.questions[at].id}`}
+        question={quiz.questions[at]}
+        progress={at / quiz.questions.length}
+        position={t('quiz.position', { current: num(at + 1), total: num(quiz.questions.length) })}
+        last={at === quiz.questions.length - 1}
+        onAnswer={onAnswer}
+      />
+    );
+  } else {
+    page = <Start settings={settings} setSettings={setSettings} counts={counts} stats={stats} scoreText={scoreText} error={error} onStart={start} />;
   }
 
-  if (done) {
-    return <FinishedScreen answers={answers} questions={questions} stats={stats} onRestart={restart} onMissed={reviewMissed} />;
-  }
+  return (
+    <div className="flex h-full flex-col">
+      <PageHeader
+        title={t('nav.quiz')}
+        actions={quiz ? <Button size="md" onClick={() => setQuiz(null)}>{t('quiz.stop')}</Button> : null}
+      />
+      {page}
+    </div>
+  );
+}
 
-  if (!questions.length) {
-    return (
-      <div className="h-full bg-background p-8">
-        <div className="mx-auto flex h-full max-w-2xl items-center justify-center">
-          <div className="rounded-lg border border-border bg-card p-6 text-center">
-            <HelpCircle className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-            <h2 className="text-lg font-semibold">Family Quiz</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{error || EMPTY_TEXT}</p>
-            <button onClick={() => setMode('start')} className="mt-5 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Back to settings</button>
+function Page({ children }) {
+  return (
+    <div className="min-h-0 flex-1 overflow-auto px-4 pb-8 pt-1 md:px-6">
+      <div className="mx-auto max-w-2xl">{children}</div>
+    </div>
+  );
+}
+
+function Start({ settings, setSettings, counts, stats, scoreText, error, onStart }) {
+  const { t, localization } = useTranslation();
+  const num = (value) => formatInteger(value, localization);
+  const available = counts ? settings.categories.reduce((sum, id) => sum + counts[id], 0) : 0;
+  const update = (patch) => setSettings((now) => normalizeQuizSettings({ ...now, ...patch }));
+
+  if (counts && !Object.values(counts).some(Boolean)) {
+    return <EmptyState icon={CircleHelp} title={t('quiz.emptyTitle')} description={t('quiz.emptyBody')} action={{ label: t('nav.persons'), to: '/persons' }} />;
+  }
+  return (
+    <Page>
+      <section className="rounded-xl bg-card p-4">
+        <h2 className="text-base font-semibold">{t('quiz.about')}</h2>
+        <div className="-mx-2 mt-2 grid sm:grid-cols-2">
+          {QUIZ_CATEGORIES.map((id) => {
+            const on = settings.categories.includes(id);
+            const count = counts?.[id];
+            const none = count === 0;
+            return (
+              <label key={id} className={cn('flex min-h-11 items-center gap-3 rounded-md px-2 text-sm', none ? 'text-muted-foreground' : 'cursor-pointer hover:bg-accent')}>
+                <input
+                  type="checkbox"
+                  checked={on && !none}
+                  // The last one stays on: a quiz about nothing cannot start.
+                  disabled={none || (on && settings.categories.length === 1)}
+                  onChange={() => update({ categories: on ? settings.categories.filter((item) => item !== id) : [...settings.categories, id] })}
+                />
+                <span className="flex-1">{t(`quiz.category.${id}`)}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{count == null ? '' : num(count)}</span>
+              </label>
+            );
+          })}
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block text-sm">{t('quiz.length')}</span>
+            <Select
+              value={String(settings.questionCount)}
+              onChange={(value) => update({ questionCount: Number(value) })}
+              ariaLabel={t('quiz.length')}
+              options={LENGTHS.map((count) => ({ value: String(count), label: t('quiz.questions', { count, formatted: num(count) }) }))}
+            />
+          </label>
+          <div>
+            <span className="mb-1 block text-sm">{t('quiz.difficulty.label')}</span>
+            <SegmentedButtons
+              value={settings.difficulty}
+              onChange={(difficulty) => update({ difficulty })}
+              ariaLabel={t('quiz.difficulty.label')}
+              options={QUIZ_DIFFICULTIES.map((id) => ({ value: id, label: t(`quiz.difficulty.${id}`) }))}
+              className="h-10"
+            />
           </div>
         </div>
+        <p className="mt-2 text-sm text-muted-foreground">{t(`quiz.difficulty.${settings.difficulty}Hint`)}</p>
+        {error ? <p role="alert" className="mt-3 text-sm text-destructive-text">{error}</p> : null}
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button variant="primary" size="md" onClick={onStart} disabled={!available}>{t('quiz.start')}</Button>
+          <span className="text-sm text-muted-foreground">
+            {counts ? t('quiz.available', { count: available, formatted: num(available) }) : t('quiz.counting')}
+          </span>
+        </div>
+      </section>
+      {stats.lastTotal ? (
+        <p className="mt-3 px-4 text-sm text-muted-foreground">
+          {t('quiz.last', { score: scoreText(stats.lastScore, stats.lastTotal) })} · {t('quiz.best', { score: scoreText(stats.bestScore, stats.bestTotal) })}
+        </p>
+      ) : null}
+    </Page>
+  );
+}
+
+function Photo({ src }) {
+  return src ? <img src={src} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : null;
+}
+
+function Question({ question, progress, position, last, onAnswer }) {
+  const { t } = useTranslation();
+  const [picked, setPicked] = useState(null);
+  const nextRef = useRef(null);
+  useEffect(() => { if (picked) nextRef.current?.focus(); }, [picked]);
+
+  return (
+    <Page>
+      <div className="mb-2 flex justify-between gap-3 text-sm text-muted-foreground">
+        <span>{t(`quiz.category.${question.category}`)}</span>
+        <span className="tabular-nums">{position}</span>
       </div>
-    );
-  }
+      <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-secondary">
+        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${progress * 100}%` }} />
+      </div>
+      <section className="rounded-xl bg-card p-4">
+        <div className="flex items-center gap-3">
+          <Photo src={question.subject?.thumbnail} />
+          <h2 className="text-lg font-semibold" dir="auto">{question.prompt}</h2>
+        </div>
+        <div className="mt-4 space-y-2">
+          {question.choices.map((choice) => {
+            const right = picked && choice === question.correct;
+            const wrong = picked === choice && !right;
+            return (
+              <button
+                key={choice}
+                type="button"
+                disabled={Boolean(picked)}
+                onClick={() => setPicked(choice)}
+                className={cn(
+                  'flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-sm',
+                  right ? 'bg-success/15 font-medium text-success-text' : wrong ? 'bg-destructive/15 text-destructive-text' : 'bg-secondary enabled:hover:bg-accent',
+                )}
+              >
+                <Photo src={question.choiceMeta?.[choice]?.thumbnail} />
+                <span className="min-w-0 flex-1 break-words"><bdi>{choice}</bdi></span>
+                {right ? <Check size={18} aria-hidden="true" className="shrink-0" /> : null}
+                {wrong ? <X size={18} aria-hidden="true" className="shrink-0" /> : null}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-4 flex min-h-10 flex-wrap items-center justify-between gap-3">
+          <p role="status" className="text-sm">
+            {picked ? (picked === question.correct ? t('quiz.right') : t('quiz.wrong', { answer: question.correct })) : ''}
+          </p>
+          {picked ? (
+            <Button ref={nextRef} variant="primary" size="md" onClick={() => onAnswer(picked)}>{t(last ? 'quiz.finish' : 'common.next')}</Button>
+          ) : null}
+        </div>
+      </section>
+    </Page>
+  );
+}
 
-  const q = questions[index];
-  const choose = (choice) => {
-    if (picked) return;
-    setPicked(choice);
-  };
-  const next = () => {
-    if (!picked) return;
-    setAnswers((state) => [...state, { question: q, picked, correct: picked === q.correct }]);
-    setPicked(null);
-    if (index + 1 < questions.length) setIndex((i) => i + 1);
-  };
-
-  return <QuestionScreen q={q} index={index} total={questions.length} picked={picked} score={score} choose={choose} next={next} />;
+function Finished({ answers, stats, scoreText, onAgain, onMissed }) {
+  const { t } = useTranslation();
+  const missed = useMemo(() => answers.filter((answer) => !answer.correct), [answers]);
+  return (
+    <Page>
+      <section className="rounded-xl bg-card p-4">
+        <h2 className="text-base font-semibold">{t('quiz.result', { score: scoreText(answers.length - missed.length, answers.length) })}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t('quiz.best', { score: scoreText(stats.bestScore, stats.bestTotal) })}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="primary" size="md" onClick={onAgain}>{t('quiz.again')}</Button>
+          {missed.length ? <Button size="md" onClick={() => onMissed(missed.map((answer) => answer.question))}>{t('quiz.missed')}</Button> : null}
+        </div>
+      </section>
+      <ul className="mt-4 divide-y divide-border rounded-xl bg-card px-4">
+        {answers.map(({ question, picked, correct }) => (
+          <li key={question.id} className="flex gap-3 py-3 text-sm">
+            {correct
+              ? <Check size={18} aria-label={t('quiz.right')} className="shrink-0 text-success-text" />
+              : <X size={18} aria-label={t('quiz.wrongShort')} className="shrink-0 text-destructive-text" />}
+            <div className="min-w-0">
+              <p className="font-medium" dir="auto">{question.prompt}</p>
+              <p className="text-muted-foreground"><bdi>{question.correct}</bdi></p>
+              {correct ? null : <p className="text-muted-foreground">{t('quiz.yourAnswer', { answer: picked })}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Page>
+  );
 }

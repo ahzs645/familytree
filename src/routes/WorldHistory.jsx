@@ -1,308 +1,219 @@
-/**
- * World History - interleave a focus person's life events with MacFamilyTree's
- * built-in historical event database.
- */
+/** World history — what was going on in the world during one person's life. */
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Filter, RotateCcw, Search } from 'lucide-react';
+import { Link } from 'react-router';
+import { ExternalLink, EyeOff, Landmark } from 'lucide-react';
 import { useActivePerson } from '../contexts/ActivePersonContext.jsx';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { listAllPersons, findStartPerson } from '../lib/treeQuery.js';
 import { buildPersonContext } from '../lib/personContext.js';
-import { PersonPicker } from '../components/charts/PersonPicker.jsx';
-import { lifeSpanLabel } from '../models/index.js';
+import { getAppDataClient } from '../lib/data/AppDataClient.js';
+import { placeSummary } from '../models/index.js';
 import { WORLD_EVENTS } from '../lib/worldHistory.js';
 import { eventTypeLabel } from '../lib/catalogs.js';
-import { formatEventDate } from '../utils/formatDate.js';
-import { BdiText, LtrText } from '../components/BdiText.jsx';
-import { PageTitle } from '../components/ui/PageTitle.jsx';
+import { formatInteger, matchesSearchText } from '../lib/i18n.js';
+import { readConclusionType, readRef } from '../lib/schema.js';
 import { gregorianDateText } from '../lib/genealogyDate.js';
+import { formatEventDate } from '../utils/formatDate.js';
+import { cn } from '../lib/utils.js';
+import { PersonPicker } from '../components/charts/PersonPicker.jsx';
+import { FiltersMenu } from '../components/lists/FiltersMenu.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { EmptyState } from '../components/ui/EmptyState.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { Switch } from '../components/ui/Switch.jsx';
+import { MenuItem, ToolbarOverflow } from '../components/ui/ToolbarOverflow.jsx';
 
-const CATEGORY_STORAGE_KEY = 'worldHistory.enabledCategories';
-const RANGE_PADDING_YEARS = 20;
+const KINDS_KEY = 'worldHistory.enabledCategories';
+const HIDDEN_KEY = 'worldHistory.hiddenEvents';
+/** World events this many years before and after somebody's life still count as theirs. */
+const MARGIN_YEARS = 20;
 
-function yearOf(s) {
-  const m = gregorianDateText(s).match(/(\d{4})/);
-  return m ? parseInt(m[1], 10) : null;
+/** What the list writes instead of an end date when it is not over. */
+const ONGOING = 'NOW';
+
+const KINDS = [...new Set(WORLD_EVENTS.map((event) => event.kind))];
+const kindKey = (kind) => `worldHistory.kind.${kind.replace(/[^A-Za-z]+/g, '')}`;
+const eventKey = (event) => `${event.title}|${event.year}`;
+
+function readSet(key) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(stored) ? new Set(stored) : null;
+  } catch {
+    return null;
+  }
 }
 
-function formatRange(item) {
-  const start = item.date ? formatEventDate(item.date) : '';
-  const end = item.endDate ? formatEventDate(item.endDate) : '';
-  if (start && end && start !== end) return `${start} - ${end}`;
-  if (start) return start;
-  return item.end && item.end !== item.year ? `${item.year} - ${item.end}` : String(item.year);
+function writeSet(key, value) {
+  try {
+    if (value) localStorage.setItem(key, JSON.stringify([...value]));
+    else localStorage.removeItem(key);
+  } catch { /* the choice lasts until the page is closed */ }
 }
 
-function sourceUrl(source) {
+function yearOf(date) {
+  const match = gregorianDateText(date).match(/(\d{4})/);
+  return match ? Number(match[1]) : null;
+}
+
+function referenceUrl(source) {
   if (!source?.startsWith('wiki/')) return null;
-  return encodeURI(`https://en.wikipedia.org/wiki/${source.slice(5).replace(/\s+/g, '_')}`);
+  let page = source.slice(5);
+  try { page = decodeURIComponent(page); } catch { /* not encoded */ }
+  return `https://en.wikipedia.org/wiki/${encodeURIComponent(page.replace(/\s+/g, '_'))}`;
+}
+
+/** The person's own dated events, with their places by name. */
+async function loadLife(personId) {
+  const context = await buildPersonContext(personId);
+  const events = (context?.events || []).map((record) => ({
+    id: record.recordName,
+    type: readConclusionType(record) || record.fields?.eventType?.value,
+    date: record.fields?.date?.value || '',
+    placeId: readRef(record.fields?.assignedPlace) || readRef(record.fields?.place),
+  })).filter((event) => yearOf(event.date));
+  const places = await getAppDataClient().records.getMany([...new Set(events.map((event) => event.placeId).filter(Boolean))]);
+  const names = new Map(places.filter(Boolean).map((place) => [place.recordName, placeSummary(place)?.displayName || placeSummary(place)?.name || '']));
+  return events.map((event) => ({ ...event, year: yearOf(event.date), place: names.get(event.placeId) || '' }));
 }
 
 export default function WorldHistory() {
+  const { t, localization } = useTranslation();
   const { recordName, setActivePerson } = useActivePerson();
   const [persons, setPersons] = useState([]);
-  const [context, setContext] = useState(null);
+  const [life, setLife] = useState([]);
   const [query, setQuery] = useState('');
-  const [showPersonOnlyRange, setShowPersonOnlyRange] = useState(true);
-  const [enabledCategories, setEnabledCategories] = useState(() => {
-    try {
-      const raw = localStorage.getItem(CATEGORY_STORAGE_KEY);
-      if (raw) return new Set(JSON.parse(raw));
-    } catch {}
-    return null;
-  });
-  const [hiddenEvents, setHiddenEvents] = useState(() => {
-    try {
-      const raw = localStorage.getItem('worldHistory.hiddenEvents');
-      if (raw) return new Set(JSON.parse(raw));
-    } catch {}
-    return new Set();
-  });
-  useEffect(() => {
-    try { localStorage.setItem('worldHistory.hiddenEvents', JSON.stringify([...hiddenEvents])); } catch {}
-  }, [hiddenEvents]);
-  const eventKey = (e) => `${e.title}|${e.year}`;
-  const hideEvent = (e) => setHiddenEvents((prev) => new Set(prev).add(eventKey(e)));
-  const clearHiddenEvents = () => setHiddenEvents(new Set());
+  const [wholeHistory, setWholeHistory] = useState(false);
+  const [kinds, setKinds] = useState(() => readSet(KINDS_KEY));
+  const [hidden, setHidden] = useState(() => readSet(HIDDEN_KEY) || new Set());
 
-  const allCategories = useMemo(() => [...new Set(WORLD_EVENTS.map((e) => e.kind))].sort(), []);
-
+  useEffect(() => { writeSet(KINDS_KEY, kinds); }, [kinds]);
+  useEffect(() => { writeSet(HIDDEN_KEY, hidden); }, [hidden]);
+  useEffect(() => { listAllPersons().then(setPersons); }, []);
   useEffect(() => {
-    if (enabledCategories === null) return;
-    try { localStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify([...enabledCategories])); } catch {}
-  }, [enabledCategories]);
-
-  useEffect(() => {
-    let cancel = false;
-    (async () => {
-      const list = await listAllPersons();
-      if (cancel) return;
-      setPersons(list);
-      if (!recordName) {
-        const start = await findStartPerson();
-        if (start && !cancel) setActivePerson(start.recordName);
-      }
-    })();
-    return () => { cancel = true; };
+    if (recordName) return;
+    findStartPerson().then((start) => { if (start) setActivePerson(start.recordName); });
   }, [recordName, setActivePerson]);
-
   useEffect(() => {
-    if (!recordName) return;
-    let cancel = false;
-    (async () => {
-      const ctx = await buildPersonContext(recordName);
-      if (!cancel) setContext(ctx);
-    })();
-    return () => { cancel = true; };
+    if (!recordName) return undefined;
+    let current = true;
+    loadLife(recordName).then((events) => { if (current) setLife(events); });
+    return () => { current = false; };
   }, [recordName]);
 
-  const focusName = context?.selfSummary?.fullName;
-  const personEvents = useMemo(() => (context?.events || []).map((e) => {
-    const rawDate = e.fields?.date?.value || '';
-    return {
-      sourceKind: 'person',
-      year: yearOf(rawDate),
-      title: eventTypeLabel(e.fields?.conclusionType?.value || e.fields?.eventType?.value),
-      detail: e.fields?.place?.value || formatEventDate(rawDate) || '',
-      date: rawDate,
-      category: 'Family events',
-    };
-  }).filter((e) => e.year), [context]);
+  const items = useMemo(() => {
+    const years = life.map((event) => event.year);
+    const near = (event) => wholeHistory || !years.length
+      || ((event.endDate === ONGOING ? Infinity : event.end || event.year) >= Math.min(...years) - MARGIN_YEARS && event.year <= Math.max(...years) + MARGIN_YEARS);
+    // The same event can be listed under two subjects; it is shown once.
+    const seen = new Set();
+    const world = WORLD_EVENTS
+      .filter((event) => (!kinds || kinds.has(event.kind)) && !hidden.has(eventKey(event)) && near(event))
+      .filter((event) => !seen.has(eventKey(event)) && seen.add(eventKey(event)))
+      .map((event) => ({ ...event, id: eventKey(event), label: event.title, detail: t(kindKey(event.kind), { defaultValue: event.kind }) }));
+    const own = life.map((event) => ({ ...event, own: true, label: eventTypeLabel(event.type), detail: event.place }));
+    const text = query.trim();
+    return [...own, ...world]
+      .filter((item) => !text || matchesSearchText(`${item.label} ${item.detail} ${item.year}`, text, localization))
+      .sort((a, b) => a.year - b.year || Number(Boolean(b.own)) - Number(Boolean(a.own)));
+  }, [hidden, kinds, life, localization, query, t, wholeHistory]);
 
-  const personRange = useMemo(() => {
-    const years = personEvents.map((e) => e.year);
-    if (years.length === 0) return null;
-    return [Math.min(...years) - RANGE_PADDING_YEARS, Math.max(...years) + RANGE_PADDING_YEARS];
-  }, [personEvents]);
-
-  const visibleCategoryCount = enabledCategories === null ? allCategories.length : enabledCategories.size;
-  const isEnabled = (cat) => enabledCategories === null || enabledCategories.has(cat);
-  const toggleCategory = (cat) => {
-    setEnabledCategories((prev) => {
-      const next = prev ? new Set(prev) : new Set(allCategories);
-      if (next.has(cat)) next.delete(cat);
-      else next.add(cat);
-      return next;
-    });
+  const toggleKind = (kind) => setKinds((now) => {
+    const next = new Set(now || KINDS);
+    if (next.has(kind)) next.delete(kind);
+    else next.add(kind);
+    return next.size === KINDS.length ? null : next;
+  });
+  const reset = () => {
+    setKinds(null);
+    setWholeHistory(false);
+  };
+  const when = (item) => {
+    const start = formatEventDate(item.date, localization) || String(item.year);
+    if (item.endDate === ONGOING) return t('worldHistory.since', { start });
+    const end = item.endDate ? formatEventDate(item.endDate, localization) : '';
+    return end && end !== start ? t('worldHistory.range', { start, end }) : start;
   };
 
-  const normalizedQuery = query.trim().toLowerCase();
-  const worldEvents = useMemo(() => WORLD_EVENTS
-    .filter((e) => isEnabled(e.kind))
-    .filter((e) => !hiddenEvents.has(`${e.title}|${e.year}`))
-    .filter((e) => !showPersonOnlyRange || !personRange || (e.year >= personRange[0] && e.year <= personRange[1]))
-    .filter((e) => {
-      if (!normalizedQuery) return true;
-      return [e.title, e.kind, e.region, e.date, e.source].some((value) => String(value || '').toLowerCase().includes(normalizedQuery));
-    })
-    .map((e) => ({
-      ...e,
-      sourceKind: 'world',
-      category: e.kind,
-      detail: e.region,
-    })), [enabledCategories, hiddenEvents, normalizedQuery, personRange, showPersonOnlyRange]);
-
-  const items = useMemo(() => [...personEvents, ...worldEvents].sort((a, b) => (
-    a.year - b.year || (a.sourceKind === 'person' ? -1 : 1) || a.title.localeCompare(b.title)
-  )), [personEvents, worldEvents]);
-
-  const featuredEvents = worldEvents.slice(0, 4);
-  const firstYear = items[0]?.year;
-  const lastYear = items.at(-1)?.end || items.at(-1)?.year;
-
   return (
-    <div className="flex flex-col h-full bg-background">
-      <header className="border-b border-border bg-card px-5 py-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <PageTitle className="text-base font-semibold">World History</PageTitle>
-          <div className="w-full sm:w-72">
-            <PersonPicker persons={persons} value={recordName} onChange={(id) => setActivePerson(id)} />
-          </div>
-          {focusName && (
-            <span className="text-xs text-muted-foreground inline-flex flex-wrap items-baseline gap-1.5">
-              <span>Timeline for</span>
-              <BdiText>{focusName}</BdiText>
-              {lifeSpanLabel(context?.selfSummary) && <><span aria-hidden="true">.</span><LtrText>{lifeSpanLabel(context.selfSummary)}</LtrText></>}
-            </span>
-          )}
-          <div className="ms-auto flex items-center gap-2 text-xs text-muted-foreground">
-            <span>{worldEvents.length} historical</span>
-            <span aria-hidden="true">/</span>
-            <span>{personEvents.length} personal</span>
-          </div>
+    <div className="flex h-full flex-col">
+      <PageHeader title={t('nav.worldHistory')}>
+        <div className="w-full sm:w-64">
+          <PersonPicker persons={persons} value={recordName} onChange={setActivePerson} ariaLabel={t('worldHistory.person')} />
         </div>
-      </header>
-
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <aside className="border-b border-border bg-muted/30 p-4 lg:border-b-0 lg:border-e">
-          <div className="space-y-4">
-            <label className="relative block">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search history"
-                className="h-10 w-full rounded-md border border-border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/30"
-              />
-            </label>
-
-            <div className="grid grid-cols-3 gap-2">
-              <div className="rounded-md border border-border bg-card p-3">
-                <div className="text-lg font-semibold tabular-nums">{WORLD_EVENTS.length}</div>
-                <div className="text-2xs text-muted-foreground">events</div>
-              </div>
-              <div className="rounded-md border border-border bg-card p-3">
-                <div className="text-lg font-semibold tabular-nums">{allCategories.length}</div>
-                <div className="text-2xs text-muted-foreground">sets</div>
-              </div>
-              <div className="rounded-md border border-border bg-card p-3">
-                <div className="text-lg font-semibold tabular-nums">{firstYear && lastYear ? `${firstYear}-${lastYear}` : '-'}</div>
-                <div className="text-2xs text-muted-foreground">range</div>
-              </div>
-            </div>
-
-            <div className="rounded-md border border-border bg-card p-3">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-2 text-sm font-medium">
-                  <Filter className="h-4 w-4" />
-                  Categories
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEnabledCategories(null)}
-                  className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-xs hover:bg-accent"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  All
-                </button>
-              </div>
-              <div className="mb-3 text-xs text-muted-foreground">{visibleCategoryCount} of {allCategories.length} visible</div>
-              <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
-                {allCategories.map((cat) => (
-                  <label key={cat} className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-accent">
-                    <span className="min-w-0 truncate">{cat}</span>
-                    <input type="checkbox" checked={isEnabled(cat)} onChange={() => toggleCategory(cat)} />
-                  </label>
-                ))}
-              </div>
-              {hiddenEvents.size > 0 && (
-                <button type="button" onClick={clearHiddenEvents} className="mt-2 text-xs text-interactive hover:underline">
-                  Show {hiddenEvents.size} hidden event{hiddenEvents.size === 1 ? '' : 's'}
-                </button>
-              )}
-            </div>
-
-            <label className="flex items-start gap-2 rounded-md border border-border bg-card p-3 text-xs">
-              <input
-                type="checkbox"
-                checked={showPersonOnlyRange}
-                onChange={(event) => setShowPersonOnlyRange(event.target.checked)}
-                className="mt-0.5"
-              />
-              <span>
-                <span className="block font-medium text-foreground">Follow the selected life span</span>
-                <span className="text-muted-foreground">Show world events near the selected person&apos;s dated events.</span>
-              </span>
-            </label>
-          </div>
-        </aside>
-
-        <section className="min-h-0 overflow-auto p-5">
-          <div className="mx-auto max-w-5xl">
-            {featuredEvents.length > 0 && (
-              <div className="mb-5 grid gap-3 wide:grid-cols-2 xl:grid-cols-4">
-                {featuredEvents.map((event) => (
-                  <div key={`${event.title}-${event.year}`} className="rounded-md border border-border bg-card p-3">
-                    <div className="mb-1 text-2xs font-medium text-muted-foreground">{formatRange(event)}</div>
-                    <div className="text-sm font-semibold leading-snug">{event.title}</div>
-                    <div className="mt-2 truncate text-xs text-muted-foreground">{event.category}</div>
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1 md:max-w-md">
+          <Input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('worldHistory.search')}
+            aria-label={t('worldHistory.search')}
+            className="min-w-0 flex-1"
+          />
+          <FiltersMenu showLabel activeCount={Number(Boolean(kinds)) + Number(wholeHistory)} onReset={reset}>
+            <Switch label={t('worldHistory.wholeHistory')} checked={wholeHistory} onChange={setWholeHistory} />
+            <fieldset>
+              <legend className="mb-1 text-xs text-muted-foreground">{t('worldHistory.subjects')}</legend>
+              {KINDS.map((kind) => (
+                <label key={kind} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-accent">
+                  <input type="checkbox" checked={!kinds || kinds.has(kind)} onChange={() => toggleKind(kind)} />
+                  {t(kindKey(kind), { defaultValue: kind })}
+                </label>
+              ))}
+            </fieldset>
+          </FiltersMenu>
+          {hidden.size ? (
+            <ToolbarOverflow label={t('changeLogPage.more')} size="md">
+              <MenuItem onClick={() => setHidden(new Set())}>
+                {t('worldHistory.showHidden', { count: hidden.size, formatted: formatInteger(hidden.size, localization) })}
+              </MenuItem>
+            </ToolbarOverflow>
+          ) : null}
+        </div>
+      </PageHeader>
+      <div className="min-h-0 flex-1 overflow-auto px-4 pb-8 pt-1 md:px-6">
+        {items.length ? (
+          <ol className="mx-auto max-w-3xl divide-y divide-border rounded-xl bg-card">
+            {items.map((item) => {
+              const href = referenceUrl(item.source);
+              return (
+                <li key={`${item.own ? 'own' : 'world'}-${item.id}`} className={cn('flex items-start gap-3 px-4 py-3 first:rounded-t-xl last:rounded-b-xl', item.own && 'bg-selected')}>
+                  <div className="min-w-0 flex-1 sm:flex sm:gap-4">
+                    <div className="text-xs text-muted-foreground tabular-nums sm:w-32 sm:shrink-0 sm:pt-0.5">{when(item)}</div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">
+                        {item.own ? (
+                          <Link to={`/person/${recordName}`} className="hover:underline">{item.label}</Link>
+                        ) : href ? (
+                          <a href={href} target="_blank" rel="noreferrer" title={t('worldHistory.read')} className="hover:underline">
+                            <bdi>{item.label}</bdi>
+                            <ExternalLink size={12} aria-hidden="true" className="ms-1.5 inline text-muted-foreground" />
+                          </a>
+                        ) : <bdi>{item.label}</bdi>}
+                      </p>
+                      {item.detail ? <p className="text-xs text-muted-foreground"><bdi>{item.detail}</bdi></p> : null}
+                    </div>
                   </div>
-                ))}
-              </div>
-            )}
-
-            {items.length === 0 ? (
-              <div className="rounded-md border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
-                Pick a person with dated events or widen the filters to see world history.
-              </div>
-            ) : (
-              <ol className="relative border-s-2 border-border ps-5">
-                {items.map((it, i) => {
-                  const isPerson = it.sourceKind === 'person';
-                  const href = sourceUrl(it.source);
-                  return (
-                    <li key={`${it.sourceKind}-${it.title}-${it.year}-${i}`} className="relative pb-5">
-                      <span className={`absolute -left-[27px] top-1 h-4 w-4 rounded-full border-2 ${isPerson ? 'border-primary bg-primary' : 'border-border bg-card'}`} />
-                      <div className="grid gap-2 rounded-md border border-border bg-card p-3 shadow-sm sm:grid-cols-[92px_minmax(0,1fr)]">
-                        <div className="text-xs font-medium tabular-nums text-muted-foreground">{formatRange(it)}</div>
-                        <div className="min-w-0">
-                          <div className="flex items-start gap-2">
-                            <h2 className={`min-w-0 flex-1 text-sm leading-snug ${isPerson ? 'font-semibold text-interactive' : 'font-semibold text-foreground'}`}>
-                              {it.title}
-                            </h2>
-                            {href && (
-                              <a href={href} target="_blank" rel="noreferrer" className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" title="Open reference">
-                                <ExternalLink className="h-3.5 w-3.5" />
-                              </a>
-                            )}
-                            {!isPerson && (
-                              <button type="button" onClick={() => hideEvent(it)} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" title="Hide this event">×</button>
-                            )}
-                          </div>
-                          <div className="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                            <span>{isPerson ? focusName || 'Selected person' : it.detail}</span>
-                            <span aria-hidden="true">.</span>
-                            <span>{isPerson ? formatEventDate(it.date) : it.category}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </div>
-        </section>
+                  {item.own ? null : (
+                    <Button
+                      size="md"
+                      variant="ghost"
+                      className="-my-1.5 -me-2 w-11 px-0 text-muted-foreground"
+                      onClick={() => setHidden((now) => new Set(now).add(eventKey(item)))}
+                      aria-label={t('worldHistory.hide')}
+                      title={t('worldHistory.hide')}
+                    >
+                      <EyeOff size={16} aria-hidden="true" />
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <EmptyState icon={Landmark} title={t('worldHistory.emptyTitle')} description={t('worldHistory.emptyBody')} action={{ label: t('worldHistory.showAll'), onClick: () => { reset(); setQuery(''); } }} />
+        )}
       </div>
     </div>
   );

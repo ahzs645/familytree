@@ -61,7 +61,6 @@ import {
   writeOptionalStringField,
 } from './persistence.js';
 import { EditFormHeader } from '../editors/EditFormHeader.jsx';
-import { EditorModeBoundary } from '../editors/EditorMode.jsx';
 
 function uuid(prefix) {
   return generateId(prefix);
@@ -373,7 +372,7 @@ export default function PersonEditForm({ id, mode, finishRef }) {
 
       <div className="flex-1 overflow-auto bg-background">
         <div className="mx-auto max-w-5xl p-4 md:p-6">
-          <EditorModeBoundary editing>
+          <div data-editor-form="">
 
           {context && (
             <Section sectionKey="parentsRelatives" title={t('editor.person.parentsRelatives', { defaultValue: 'Parents & Relatives' })} domId={RELATIVES_ANCHOR}>
@@ -418,7 +417,7 @@ export default function PersonEditForm({ id, mode, finishRef }) {
               <Section sectionKey="nameGender" title={t('editor.person.nameGender', { defaultValue: 'Name & Gender' })}>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {NAME_FIELDS.map((f) => (
-                    <Field key={f.id} label={t(`editor.person.field.${f.id}`, { defaultValue: f.label })} value={values[f.id] ?? ''}>
+                    <Field key={f.id} label={t(`editor.person.field.${f.id}`, { defaultValue: f.label })}>
                       <input
                         value={values[f.id] ?? ''}
                         onChange={(e) => setValues({ ...values, [f.id]: e.target.value })}
@@ -624,13 +623,13 @@ export default function PersonEditForm({ id, mode, finishRef }) {
 
               <Section sectionKey="grave" title={t('editor.person.grave', { defaultValue: 'Grave & Cemetery' })} collapsible defaultCollapsed persistKey="person">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <Field label={t('editor.person.cemetery', { defaultValue: 'Cemetery' })} value={grave.cemetery}>
+                  <Field label={t('editor.person.cemetery', { defaultValue: 'Cemetery' })}>
                     <input value={grave.cemetery} onChange={(event) => setGrave((g) => ({ ...g, cemetery: event.target.value }))} className={inputClass()} />
                   </Field>
-                  <Field label={t('editor.person.cemeteryLocation', { defaultValue: 'Cemetery location / map link' })} value={grave.cemeteryLocation}>
+                  <Field label={t('editor.person.cemeteryLocation', { defaultValue: 'Cemetery location / map link' })}>
                     <input value={grave.cemeteryLocation} onChange={(event) => setGrave((g) => ({ ...g, cemeteryLocation: event.target.value }))} className={inputClass()} />
                   </Field>
-                  <Field label={t('editor.person.graveNumber', { defaultValue: 'Grave number' })} value={grave.graveNumber}>
+                  <Field label={t('editor.person.graveNumber', { defaultValue: 'Grave number' })}>
                     <input value={grave.graveNumber} onChange={(event) => setGrave((g) => ({ ...g, graveNumber: event.target.value }))} className={inputClass()} />
                   </Field>
                 </div>
@@ -706,7 +705,7 @@ export default function PersonEditForm({ id, mode, finishRef }) {
               <Section sectionKey="referenceNumbers" title={t('editor.person.referenceNumbers', { defaultValue: 'Reference Numbers' })} collapsible defaultCollapsed persistKey="person">
                 <div className="grid grid-cols-1 gap-3">
                   {REFERENCE_NUMBER_FIELDS.map((f) => (
-                    <Field key={f.id} label={t(`editor.person.refField.${f.id}`, { defaultValue: f.label })} value={refNumbers[f.id] ?? ''}>
+                    <Field key={f.id} label={t(`editor.person.refField.${f.id}`, { defaultValue: f.label })}>
                       <input
                         value={refNumbers[f.id] ?? ''}
                         onChange={(e) => setRefNumbers((s) => ({ ...s, [f.id]: e.target.value }))}
@@ -772,7 +771,7 @@ export default function PersonEditForm({ id, mode, finishRef }) {
             </Section>
           )}
 
-          </EditorModeBoundary>
+          </div>
         </div>
       </div>
     </div>

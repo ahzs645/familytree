@@ -58,6 +58,8 @@ export function useRecordEditor({
   const [rows, setRows] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [values, setValues] = useState({});
+  // What the record says, to tell what was edited from what was loaded.
+  const [loaded, setLoaded] = useState({});
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState(null);
   const [loadSeq, setLoadSeq] = useState(0);
@@ -97,8 +99,17 @@ export function useRecordEditor({
 
   useEffect(() => {
     if (!active) return;
-    setValues((toValues || defaultToValues)(active));
+    const next = (toValues || defaultToValues)(active);
+    setValues(next);
+    setLoaded(next);
   }, [activeId, rows, toValues, defaultToValues]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Values that live in other records and arrive later (labels, template
+  // fields). However late, they are loaded data and not an edit.
+  const hydrate = useCallback((patch) => {
+    setValues((current) => ({ ...current, ...patch }));
+    setLoaded((current) => ({ ...current, ...patch }));
+  }, []);
 
   const reload = useCallback(() => invalidate(), [invalidate]);
 
@@ -148,11 +159,12 @@ export function useRecordEditor({
     record: active,
     setRecord: (next) => setRows((current) => current.map((row) => (row.recordName === next.recordName ? next : row))),
     setSaving,
-    setStatus,
     reload,
   });
 
-  const editableSnapshot = useMemo(() => ({ activeFields: active?.fields || {}, values }), [active, values]);
+  const editableSnapshot = useMemo(() => Object.fromEntries(
+    Object.entries(values).filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(loaded[name])),
+  ), [loaded, values]);
   const dirty = useDirtyBaseline(editableSnapshot, {
     recordKey: active?.recordName,
     reloadKey: loadSeq,
@@ -168,6 +180,7 @@ export function useRecordEditor({
     setActiveId,
     values,
     setValues,
+    hydrate,
     dirty,
     saving,
     status,

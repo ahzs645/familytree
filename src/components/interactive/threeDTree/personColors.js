@@ -22,17 +22,10 @@ const PEDIGREE_COLORS = {
   maternal: { base: '#ef9bc9', deep: '#c7679b' },
 };
 
+/** Colours of a card in the flat views; the 3D tree has its own (src/lib/tree3d/palette.js). */
 export function colorsForNode(node, palette, mode = 'byGender', options = {}) {
-  let saturation = Number.isFinite(options.personSaturation) ? options.personSaturation : 1;
-  // "Desaturate Colors for Ancestors of Partner" — soften the partner's line so
-  // the focused person's own bloodline reads as the primary lineage.
-  if (options.desaturatePartnerAncestors && isPartnerLineNode(node)) saturation *= 0.4;
+  const saturation = Number.isFinite(options.personSaturation) ? options.personSaturation : 1;
   return adjustSaturation(resolveNodeColors(node, palette, mode, options), saturation);
-}
-
-function isPartnerLineNode(node) {
-  const role = String(node?.role || (node?.roles || []).join(' ')).toLowerCase();
-  return role.includes('partner');
 }
 
 function resolveNodeColors(node, palette, mode, options) {

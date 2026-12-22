@@ -1,30 +1,21 @@
+import { formatInteger, getCurrentLocalization } from './i18n.js';
+import { isNoName } from './noName.js';
 import { refToRecordName } from './recordRef.js';
+import { readConclusionType } from './schema.js';
+import { translate } from './translate.js';
 import { formatEventDate, parseEventDate } from '../utils/formatDate.js';
 import { personSummary, placeSummary } from '../models/index.js';
 
 const QUIZ_STORAGE_KEY = 'cloudtreeweb.familyQuiz.stats';
-export const QUIZ_CATEGORY_DEFS = Object.freeze([
-  { id: 'birthDate', label: 'Birth dates' },
-  { id: 'birthPlace', label: 'Birth places' },
-  { id: 'deathDate', label: 'Death dates' },
-  { id: 'deathPlace', label: 'Death places' },
-  { id: 'age', label: 'Ages' },
-  { id: 'parents', label: 'Parents' },
-  { id: 'marriage', label: 'Marriages' },
-  { id: 'children', label: 'Children' },
-]);
+/** Named by `quiz.category.<id>` in the locales. */
+export const QUIZ_CATEGORIES = Object.freeze(['birthDate', 'birthPlace', 'deathDate', 'deathPlace', 'age', 'parents', 'marriage', 'children']);
+export const QUIZ_DIFFICULTIES = Object.freeze(['easy', 'normal', 'hard']);
 
 export const DEFAULT_QUIZ_SETTINGS = Object.freeze({
   questionCount: 12,
   difficulty: 'normal',
-  categories: QUIZ_CATEGORY_DEFS.map((category) => category.id),
+  categories: QUIZ_CATEGORIES,
 });
-
-export const DIFFICULTY_OPTIONS = Object.freeze([
-  { value: 'easy', label: 'Easy' },
-  { value: 'normal', label: 'Normal' },
-  { value: 'hard', label: 'Hard' },
-]);
 
 const CHOICE_COUNT = 4;
 
@@ -33,11 +24,10 @@ function defaultRandom() {
 }
 
 export function normalizeQuizSettings(settings = {}) {
-  const validCategories = new Set(QUIZ_CATEGORY_DEFS.map((category) => category.id));
   const categories = Array.isArray(settings.categories)
-    ? settings.categories.filter((category) => validCategories.has(category))
+    ? settings.categories.filter((category) => QUIZ_CATEGORIES.includes(category))
     : DEFAULT_QUIZ_SETTINGS.categories;
-  const difficulty = DIFFICULTY_OPTIONS.some((option) => option.value === settings.difficulty)
+  const difficulty = QUIZ_DIFFICULTIES.includes(settings.difficulty)
     ? settings.difficulty
     : DEFAULT_QUIZ_SETTINGS.difficulty;
   const questionCount = Math.max(3, Math.min(50, Number(settings.questionCount) || DEFAULT_QUIZ_SETTINGS.questionCount));
@@ -69,10 +59,10 @@ export function yearFrom(value) {
   return parseEventDate(value)?.year ? String(parseEventDate(value).year) : '';
 }
 
-export function quizDateAnswer(value, difficulty = 'normal') {
+export function quizDateAnswer(value, difficulty = 'normal', localization = undefined) {
   if (!value) return '';
   if (difficulty === 'easy') return yearFrom(value) || String(value);
-  return formatEventDate(value);
+  return formatEventDate(value, localization);
 }
 
 function normalizeAnswer(value) {
@@ -91,193 +81,153 @@ function uniqueValues(values) {
   return out;
 }
 
-function personName(person) {
-  return personSummary(person)?.fullName || 'No name recorded';
-}
-
-function personThumb(person) {
-  return personSummary(person)?.thumbnail || '';
-}
-
-function personGender(person) {
-  return Number(person?.fields?.gender?.value ?? personSummary(person)?.gender);
-}
-
-function possessive(name) {
-  return name.endsWith('s') ? `${name}'` : `${name}'s`;
-}
-
-function deathPronoun(person) {
-  return personGender(person) === 1 ? 'she' : 'he';
-}
-
 function ageAtDeath(person) {
   const birthYear = Number(yearFrom(fieldValue(person, 'cached_birthDate', 'birthDate')));
   const deathYear = Number(yearFrom(fieldValue(person, 'cached_deathDate', 'deathDate')));
-  if (!birthYear || !deathYear || deathYear < birthYear) return '';
-  return String(deathYear - birthYear);
+  if (!birthYear || !deathYear || deathYear < birthYear) return null;
+  return deathYear - birthYear;
 }
 
-function childLabel(count) {
-  return `${count} ${count === 1 ? 'Child' : 'Children'}`;
+/** Wrong answers for `correct`, or null when there are too few for a question. */
+function wrongAnswers(correct, pool) {
+  if (!correct) return null;
+  const key = normalizeAnswer(correct).toLocaleLowerCase();
+  const others = pool.filter((value) => value.toLocaleLowerCase() !== key);
+  return others.length >= CHOICE_COUNT - 1 ? others : null;
 }
 
-function placeName(placeId, placeById) {
-  const summary = placeSummary(placeById.get(placeId));
-  return summary?.displayName || summary?.name || '';
-}
-
-function choicePool(records, reader, exclude) {
-  const excluded = normalizeAnswer(exclude).toLocaleLowerCase();
-  return uniqueValues(records.map(reader)).filter((value) => value.toLocaleLowerCase() !== excluded);
-}
-
-function narrowNumberDistractors(correct, values, spread) {
-  const target = Number(correct);
-  if (!Number.isFinite(target)) return values;
-  const close = values.filter((value) => Math.abs(Number(value) - target) <= spread);
-  return close.length >= 3 ? close : values;
-}
-
-function makeQuestion({ id, category, type, prompt, correct, distractors, subject, choiceMeta = {}, difficulty, random }) {
-  const pool = difficulty === 'easy' ? shuffle(distractors, random).slice(0, 6) : distractors;
-  const options = uniqueValues([correct, ...shuffle(pool, random)]).slice(0, CHOICE_COUNT);
-  if (!correct || options.length < CHOICE_COUNT) return null;
-  return {
-    id,
-    category,
-    type,
-    prompt,
-    correct: normalizeAnswer(correct),
-    choices: shuffle(options, random),
-    subject,
-    choiceMeta,
+/**
+ * Everything that could be asked about these records, as
+ * `{ id, category, prompt, correct, wrong, subject, choiceMeta? }`. Choosing and
+ * shuffling answers is left for the few that are asked.
+ */
+function collectCandidates({ persons = [], families = [], childRelations = [], places = [], events = [] }, { difficulty, localization }) {
+  const t = (key, params) => translate(`quiz.${key}`, params, { localization });
+  const counted = (key, count) => t(key, { count, formatted: formatInteger(count, localization) });
+  const placeById = new Map(places.map((place) => [place.recordName, place]));
+  const placeText = (ref) => {
+    const summary = placeSummary(placeById.get(refToRecordName(ref)));
+    return summary?.displayName || summary?.name || '';
   };
-}
+  const eventPlace = new Map();
+  for (const event of events) {
+    const key = `${refToRecordName(event.fields?.person?.value)}:${readConclusionType(event)}`;
+    const text = placeText(event.fields?.assignedPlace?.value || event.fields?.place?.value);
+    if (text && !eventPlace.has(key)) eventPlace.set(key, text);
+  }
+  const date = (record, ...names) => quizDateAnswer(fieldValue(record, ...names), difficulty, localization);
 
-function buildQuizContext({ persons = [], families = [], childRelations = [], places = [] } = {}) {
-  const personById = new Map(persons.map((p) => [p.recordName, p]));
-  const placeById = new Map(places.map((p) => [p.recordName, p]));
-  const childFamily = new Map();
-  const childrenByFamily = new Map();
-
-  for (const rel of childRelations) {
-    const childId = refToRecordName(rel.fields?.child?.value);
-    const familyId = refToRecordName(rel.fields?.family?.value);
-    if (!childId || !familyId) continue;
-    childFamily.set(childId, familyId);
-    if (!childrenByFamily.has(familyId)) childrenByFamily.set(familyId, []);
-    childrenByFamily.get(familyId).push(childId);
+  // A question about somebody without a name has no answer worth knowing.
+  const people = persons.map((person) => {
+    const summary = personSummary(person);
+    return {
+      id: person.recordName,
+      name: summary?.fullName || '',
+      thumbnail: summary?.thumbnail || '',
+      gender: Number(person.fields?.gender?.value ?? summary?.gender),
+      birthDate: date(person, 'cached_birthDate', 'birthDate'),
+      deathDate: date(person, 'cached_deathDate', 'deathDate'),
+      birthPlace: placeText(person.fields?.birthPlace?.value) || eventPlace.get(`${person.recordName}:Birth`) || '',
+      deathPlace: placeText(person.fields?.deathPlace?.value) || eventPlace.get(`${person.recordName}:Death`) || '',
+      age: ageAtDeath(person),
+    };
+  }).filter((person) => !isNoName(person.name));
+  const personById = new Map(people.map((person) => [person.id, person]));
+  const familyById = new Map(families.map((family) => [family.recordName, family]));
+  const familyOf = new Map();
+  const childCount = new Map();
+  for (const relation of childRelations) {
+    const child = refToRecordName(relation.fields?.child?.value);
+    const family = refToRecordName(relation.fields?.family?.value);
+    if (!child || !family) continue;
+    familyOf.set(child, family);
+    childCount.set(family, (childCount.get(family) || 0) + 1);
   }
 
-  return { persons, families, childRelations, places, personById, placeById, childFamily, childrenByFamily };
-}
-
-export function buildQuizQuestionsFromRecords(records, options = {}) {
-  const settings = normalizeQuizSettings(options);
-  const random = options.random || defaultRandom;
-  const enabled = new Set(settings.categories);
-  const ctx = buildQuizContext(records);
-  const { persons, families, personById, placeById, childFamily, childrenByFamily } = ctx;
-  if (persons.length < CHOICE_COUNT) return options._skipCounts ? { questions: [] } : { questions: [], counts: categoryCounts(ctx, settings), available: 0 };
-
-  const dateReader = (fieldA, fieldB) => (record) => quizDateAnswer(fieldValue(record, fieldA, fieldB), settings.difficulty);
-  const birthDateDistractors = choicePool(persons, dateReader('cached_birthDate', 'birthDate'));
-  const deathDateDistractors = choicePool(persons, dateReader('cached_deathDate', 'deathDate'));
-  const birthPlaceDistractors = choicePool(persons, (p) => placeName(refToRecordName(p.fields?.birthPlace?.value), placeById));
-  const deathPlaceDistractors = choicePool(persons, (p) => placeName(refToRecordName(p.fields?.deathPlace?.value), placeById));
-  const marriageDateDistractors = choicePool(families, dateReader('cached_marriageDate', 'marriageDate'));
-  const ageDistractors = uniqueValues(persons.map(ageAtDeath)).filter((age) => Number(age) >= 0);
-  const childCountDistractors = uniqueValues(families.map((f) => childLabel(childrenByFamily.get(f.recordName)?.length || 0)));
+  const pool = (field) => uniqueValues(people.map((person) => person[field]));
+  const pools = { birthDate: pool('birthDate'), birthPlace: pool('birthPlace'), deathDate: pool('deathDate'), deathPlace: pool('deathPlace') };
+  const ages = [...new Set(people.map((person) => person.age).filter((age) => age != null))];
+  const names = [0, 1].map((gender) => uniqueValues(people.filter((person) => person.gender === gender).map((person) => person.name)));
+  const marriageDates = uniqueValues(families.map((family) => date(family, 'cached_marriageDate', 'marriageDate')));
+  const childCounts = uniqueValues(families.map((family) => counted('childCount', childCount.get(family.recordName) || 0)));
+  const choiceMeta = Object.fromEntries(people.map((person) => [person.name, { thumbnail: person.thumbnail }]));
 
   const candidates = [];
-  const add = (question) => { if (question && enabled.has(question.category)) candidates.push(question); };
+  const add = (candidate, correct, wrongPool) => {
+    const wrong = wrongAnswers(correct, wrongPool);
+    if (wrong) candidates.push({ ...candidate, correct: normalizeAnswer(correct), wrong });
+  };
 
-  for (const person of persons) {
-    const name = personName(person);
-    const subject = { name, thumbnail: personThumb(person) };
-    const birthDate = quizDateAnswer(fieldValue(person, 'cached_birthDate', 'birthDate'), settings.difficulty);
-    const deathDate = quizDateAnswer(fieldValue(person, 'cached_deathDate', 'deathDate'), settings.difficulty);
-    const birthPlace = placeName(refToRecordName(person.fields?.birthPlace?.value), placeById);
-    const deathPlace = placeName(refToRecordName(person.fields?.deathPlace?.value), placeById);
-    const deathAge = ageAtDeath(person);
-
-    add(makeQuestion({ id: `birth-date-${person.recordName}`, category: 'birthDate', type: 'Birth date', prompt: `When was '${name}' born?`, correct: birthDate, distractors: birthDateDistractors, subject, difficulty: settings.difficulty, random }));
-    add(makeQuestion({ id: `birth-place-${person.recordName}`, category: 'birthPlace', type: 'Birth place', prompt: `Where was '${name}' born?`, correct: birthPlace, distractors: birthPlaceDistractors, subject, difficulty: settings.difficulty, random }));
-    add(makeQuestion({ id: `death-date-${person.recordName}`, category: 'deathDate', type: 'Death date', prompt: `When did '${name}' die?`, correct: deathDate, distractors: deathDateDistractors, subject, difficulty: settings.difficulty, random }));
-    add(makeQuestion({ id: `death-place-${person.recordName}`, category: 'deathPlace', type: 'Death place', prompt: `Where did '${name}' die?`, correct: deathPlace, distractors: deathPlaceDistractors, subject, difficulty: settings.difficulty, random }));
-    add(makeQuestion({
-      id: `age-${person.recordName}`,
-      category: 'age',
-      type: 'Age',
-      prompt: `How old was '${name}' when ${deathPronoun(person)} died?`,
-      correct: deathAge ? `${deathAge} ${deathAge === '1' ? 'Year' : 'Years'}` : '',
-      distractors: narrowNumberDistractors(deathAge, ageDistractors, settings.difficulty === 'hard' ? 10 : 25).map((age) => `${age} ${age === '1' ? 'Year' : 'Years'}`),
-      subject,
-      difficulty: settings.difficulty,
-      random,
-    }));
-
-    const family = families.find((f) => f.recordName === childFamily.get(person.recordName));
-    const father = personById.get(refToRecordName(family?.fields?.man?.value));
-    const mother = personById.get(refToRecordName(family?.fields?.woman?.value));
-    const choiceMeta = Object.fromEntries(persons.map((p) => [personName(p), { thumbnail: personThumb(p) }]));
-    if (father) {
-      add(makeQuestion({ id: `father-${person.recordName}`, category: 'parents', type: 'Parents', prompt: `Who is ${possessive(name)} father?`, correct: personName(father), distractors: choicePool(persons.filter((p) => personGender(p) === 0), personName, personName(father)), subject, choiceMeta, difficulty: settings.difficulty, random }));
+  for (const person of people) {
+    const subject = { name: person.name, thumbnail: person.thumbnail };
+    for (const category of ['birthDate', 'birthPlace', 'deathDate', 'deathPlace']) {
+      add({ id: `${category}-${person.id}`, category, prompt: t(`ask.${category}`, { name: person.name }), subject }, person[category], pools[category]);
     }
-    if (mother) {
-      add(makeQuestion({ id: `mother-${person.recordName}`, category: 'parents', type: 'Parents', prompt: `Who is ${possessive(name)} mother?`, correct: personName(mother), distractors: choicePool(persons.filter((p) => personGender(p) === 1), personName, personName(mother)), subject, choiceMeta, difficulty: settings.difficulty, random }));
+    if (person.age != null) {
+      const spread = difficulty === 'hard' ? 10 : 25;
+      const others = ages.filter((age) => age !== person.age);
+      const close = others.filter((age) => Math.abs(age - person.age) <= spread);
+      add(
+        { id: `age-${person.id}`, category: 'age', prompt: t('ask.age', { name: person.name }), subject },
+        counted('years', person.age),
+        (close.length >= CHOICE_COUNT - 1 ? close : others).map((age) => counted('years', age)),
+      );
+    }
+    const family = familyById.get(familyOf.get(person.id));
+    for (const [gender, field, question] of [[0, 'man', 'father'], [1, 'woman', 'mother']]) {
+      const parent = personById.get(refToRecordName(family?.fields?.[field]?.value));
+      if (parent) add({ id: `${question}-${person.id}`, category: 'parents', prompt: t(`ask.${question}`, { name: person.name }), subject, choiceMeta }, parent.name, names[gender]);
     }
   }
-
   for (const family of families) {
     const man = personById.get(refToRecordName(family.fields?.man?.value));
     const woman = personById.get(refToRecordName(family.fields?.woman?.value));
     if (!man || !woman) continue;
-    const manName = personName(man);
-    const womanName = personName(woman);
-    const subject = { name: `${manName} and ${womanName}` };
-    const marriageDate = quizDateAnswer(fieldValue(family, 'cached_marriageDate', 'marriageDate'), settings.difficulty);
-    const childCount = childrenByFamily.get(family.recordName)?.length || 0;
-    add(makeQuestion({ id: `marriage-${family.recordName}`, category: 'marriage', type: 'Marriage', prompt: `When did '${manName}' and '${womanName}' marry?`, correct: marriageDate, distractors: marriageDateDistractors, subject, difficulty: settings.difficulty, random }));
-    add(makeQuestion({ id: `children-${family.recordName}`, category: 'children', type: 'Children', prompt: `How many children did '${manName}' and '${womanName}' have?`, correct: childLabel(childCount), distractors: childCountDistractors, subject, difficulty: settings.difficulty, random }));
+    const couple = { man: man.name, woman: woman.name };
+    add({ id: `marriage-${family.recordName}`, category: 'marriage', prompt: t('ask.marriage', couple) }, date(family, 'cached_marriageDate', 'marriageDate'), marriageDates);
+    add({ id: `children-${family.recordName}`, category: 'children', prompt: t('ask.children', couple) }, counted('childCount', childCount.get(family.recordName) || 0), childCounts);
   }
-
-  const questions = shuffle(candidates, random).slice(0, settings.questionCount);
-  if (options._skipCounts) return { questions };
-  return { questions, counts: categoryCounts(ctx, settings), available: candidates.length };
+  return candidates;
 }
 
-function categoryCounts(ctx, settings = DEFAULT_QUIZ_SETTINGS) {
-  const normalized = normalizeQuizSettings(settings);
-  const counts = Object.fromEntries(QUIZ_CATEGORY_DEFS.map((category) => [category.id, 0]));
-  const result = buildQuizQuestionsFromRecordsWithoutCounts(ctx, normalized);
-  for (const question of result) counts[question.category] += 1;
-  return counts;
+function askQuestion({ wrong, ...candidate }, { difficulty, random }) {
+  const shuffled = shuffle(wrong, random);
+  // Fewer different wrong answers come up again and again on "easy".
+  const others = uniqueValues(difficulty === 'easy' ? shuffled.slice(0, 6) : shuffled).slice(0, CHOICE_COUNT - 1);
+  return { ...candidate, choices: shuffle([candidate.correct, ...others], random) };
 }
 
-function buildQuizQuestionsFromRecordsWithoutCounts(ctx, settings) {
-  const result = buildQuizQuestionsFromRecords({
-    persons: ctx.persons,
-    families: ctx.families,
-    childRelations: ctx.childRelations,
-    places: ctx.places,
-  }, { ...settings, questionCount: 100000, random: () => 0.5, _skipCounts: true });
-  return result.questions || [];
+/**
+ * `counts` is how many questions each category could ask, whatever the number
+ * of questions in one quiz; `available` is their sum over the chosen ones.
+ */
+export function buildQuizQuestionsFromRecords(records, options = {}) {
+  const settings = normalizeQuizSettings(options);
+  const random = options.random || defaultRandom;
+  const localization = options.localization || getCurrentLocalization();
+  const candidates = collectCandidates(records, { ...settings, localization });
+  const counts = Object.fromEntries(QUIZ_CATEGORIES.map((category) => [category, 0]));
+  for (const candidate of candidates) counts[candidate.category] += 1;
+  const chosen = candidates.filter((candidate) => settings.categories.includes(candidate.category));
+  const questions = shuffle(chosen, random).slice(0, settings.questionCount)
+    .map((candidate) => askQuestion(candidate, { ...settings, random }));
+  return { questions, counts, available: chosen.length };
 }
 
 async function loadQuizData(db) {
-  const [personResult, familyResult, childRelResult, placeResult] = await Promise.all([
+  const [personResult, familyResult, childRelResult, placeResult, eventResult] = await Promise.all([
     db.query('Person', { limit: 100000 }),
     db.query('Family', { limit: 100000 }),
     db.query('ChildRelation', { limit: 100000 }),
     db.query('Place', { limit: 100000 }),
+    db.query('PersonEvent', { limit: 100000 }),
   ]);
   return {
     persons: personResult.records,
     families: familyResult.records,
     childRelations: childRelResult.records,
     places: placeResult.records,
+    events: eventResult.records,
   };
 }
 
