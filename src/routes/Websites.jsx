@@ -27,6 +27,7 @@ import {
 } from '../lib/publishTargets.js';
 import { NoDataYet } from '../components/NoDataYet.jsx';
 import { PersonPicker } from '../components/charts/PersonPicker.jsx';
+import { LivingPeopleSettings } from '../components/website/LivingPeopleSettings.jsx';
 import { WebsiteThemeSheet, websiteThemeName } from '../components/website/WebsiteThemeSheet.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Input, Textarea } from '../components/ui/Input.jsx';
@@ -119,7 +120,7 @@ export default function Websites() {
   // The stored default is English; show and use it in the reader's language.
   const siteTitle = options.siteTitle === DEFAULT_SITE_OPTIONS.siteTitle ? defaultTitle : options.siteTitle;
   const site = { ...options, siteTitle: siteTitle.trim() || defaultTitle };
-  const living = !options.hideLiving ? 'show' : options.hideLivingDetailsOnly ? 'names' : 'hide';
+  const latest = history.find((entry) => entry.status === 'success');
   const theme = options.siteThemes.find((item) => item.id === options.theme) || options.siteThemes[0];
 
   const note = async (entry) => {
@@ -290,26 +291,11 @@ export default function Websites() {
                 />
               </Field>
             ) : null}
-            <Field label={t('websites.living')}>
-              <Select
-                value={living}
-                onChange={(value) => change({ hideLiving: value !== 'show', hideLivingDetailsOnly: value === 'names' })}
-                ariaLabel={t('websites.living')}
-                options={[
-                  { value: 'hide', label: t('websites.livingHide') },
-                  { value: 'names', label: t('websites.livingNames') },
-                  { value: 'show', label: t('websites.livingShow') },
-                ]}
-              />
-            </Field>
-            {living === 'show' ? (
-              <p className="text-sm text-muted-foreground wide:col-span-2">{t('websites.livingWarning')}</p>
-            ) : (
-              <Field label={t('websites.livingYears')}>
-                <Input type="number" min="1" max="150" value={options.livingThresholdYears} onChange={(event) => change({ livingThresholdYears: event.target.value })} />
-              </Field>
-            )}
             <Toggle wide label={t('websites.includePrivate')} checked={options.includePrivate} onChange={(includePrivate) => change({ includePrivate })} />
+          </Section>
+
+          <Section title={t('websites.living')}>
+            <LivingPeopleSettings options={options} persons={persons} personRecords={personRecords} onChange={change} Checks={Checks} />
           </Section>
 
           <Section title={t('websites.section.what')}>
@@ -390,6 +376,7 @@ export default function Websites() {
                 <h2 className="text-base font-semibold">{t('websites.section.history')}</h2>
                 <Button size="md" variant="ghost" onClick={onClearHistory}>{t('common.clear')}</Button>
               </div>
+              {latest && !latest.livingChecked ? <p role="note" className="mt-1 rounded-lg bg-secondary p-3 text-sm">{t('livingPeople.oldWebsites')}</p> : null}
               <ul className="mt-1 divide-y divide-border">
                 {history.map((entry) => (
                   <li key={entry.id} className="py-2.5">

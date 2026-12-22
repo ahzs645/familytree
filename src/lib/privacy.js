@@ -13,6 +13,7 @@
  * equivalent of `isVisibleRecord(record, DEFAULT_PRIVACY_POLICY)`.
  */
 
+import { UNDATED_CHOICES } from './livingPeople.js';
 import { readBoolean } from './schema.js';
 import { parseEventDate } from '../utils/formatDate.js';
 
@@ -23,6 +24,7 @@ export const DEFAULT_PRIVACY_POLICY = Object.freeze({
   hideLivingPersons: false,
   hideLivingDetailsOnly: false, // keep the person node, strip sensitive fields
   livingPersonThresholdYears: DEFAULT_LIVING_THRESHOLD_YEARS,
+  undatedPersons: 'living', // see livingPersonIds()
 });
 
 const PRIVACY_PROFILES = Object.freeze({
@@ -74,6 +76,11 @@ export function isLiving(record, thresholdYears = DEFAULT_LIVING_THRESHOLD_YEARS
   return (currentYear - parsed.year) <= thresholdYears;
 }
 
+/** Goes by `policy.livingIds` (from livingPersonIds, which looks at relatives too) where the caller has them. */
+function isLivingUnder(record, policy) {
+  return policy.livingIds ? policy.livingIds.has(record.recordName) : isLiving(record, policy.livingPersonThresholdYears);
+}
+
 export function isPrivateRecord(record) {
   return isMarkedPrivate(record);
 }
@@ -107,7 +114,7 @@ export function isShownRecord(record) {
 export function isVisibleRecord(record, policy = DEFAULT_PRIVACY_POLICY) {
   if (!record) return false;
   if (policy.hideMarkedPrivate !== false && isMarkedPrivate(record)) return false;
-  if (policy.hideLivingPersons && !policy.hideLivingDetailsOnly && isLiving(record, policy.livingPersonThresholdYears)) return false;
+  if (policy.hideLivingPersons && !policy.hideLivingDetailsOnly && isLivingUnder(record, policy)) return false;
   return true;
 }
 
@@ -125,7 +132,7 @@ const SENSITIVE_PERSON_FIELDS = ['cached_birthDate', 'birthDate', 'cached_deathD
 export function maskLivingDetails(record, policy = DEFAULT_PRIVACY_POLICY) {
   if (!record) return record;
   if (!policy.hideLivingDetailsOnly) return record;
-  if (!isLiving(record, policy.livingPersonThresholdYears)) return record;
+  if (!isLivingUnder(record, policy)) return record;
   return maskDetails(record);
 }
 
@@ -142,6 +149,7 @@ export function privacyPolicyFromPreferences(prefs) {
     hideLivingPersons: !!p.hideLivingPersons,
     hideLivingDetailsOnly: !!p.hideLivingDetailsOnly,
     livingPersonThresholdYears: Number.isFinite(+p.livingPersonThresholdYears) ? +p.livingPersonThresholdYears : DEFAULT_LIVING_THRESHOLD_YEARS,
+    undatedPersons: UNDATED_CHOICES.includes(p.undatedPersons) ? p.undatedPersons : UNDATED_CHOICES[0],
   };
 }
 

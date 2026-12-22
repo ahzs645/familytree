@@ -5,7 +5,7 @@ const fields = (values) => Object.fromEntries(Object.entries(values).map(([key, 
 const person = (recordName, values = {}) => ({ recordName, recordType: 'Person', fields: fields(values) });
 const family = (recordName, man, woman) => ({ recordName, fields: fields({ man, woman }) });
 const child = (familyId, id) => ({ recordName: `${familyId}-${id}`, fields: fields({ family: familyId, child: id }) });
-const living = (tree) => [...livingPersonIds(tree, 110, 2020)].sort();
+const living = (tree, options) => [...livingPersonIds(tree, { thisYear: 2020, ...options })].sort();
 
 describe('livingPersonIds', () => {
   it('goes by the dates where there are any', () => {
@@ -29,5 +29,8 @@ describe('livingPersonIds', () => {
     const childRels = [child('f1', 'father'), child('f2', 'son'), child('f3', 'grandson')];
     // The parents would be about 108: still possible.
     expect(living({ persons, families, childRels })).toEqual(['father', 'grandson', 'mother', 'son', 'stranger']);
+    expect(living({ persons, families, childRels }, { undated: 'estimate' })).toEqual(['father', 'grandson', 'mother', 'son']);
+    expect(living({ persons, families, childRels }, { undated: 'dead' })).toEqual(['son']);
+    expect(living({ persons, families, childRels }, { years: 60 })).toEqual(['grandson', 'stranger']);
   });
 });

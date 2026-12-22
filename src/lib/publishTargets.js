@@ -123,6 +123,8 @@ export async function recordPublishHistoryEntry(entry) {
     siteTitle: entry?.siteTitle || '',
     validationLog: Array.isArray(entry?.validationLog) ? entry.validationLog : [],
     message: entry?.message || '',
+    // Older versions told more of living people than was chosen; their entries lack this.
+    livingChecked: true,
   };
   const next = [stamped, ...current].slice(0, HISTORY_MAX_ENTRIES);
   await getAppDataClient().meta.set(HISTORY_META_KEY, next);

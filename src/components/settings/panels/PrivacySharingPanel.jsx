@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSettings } from '../SettingsContext.jsx';
 import { Group, NumberRow, SelectRow, SwitchRow } from '../sharedUI.jsx';
+import { UNDATED_CHOICES } from '../../../lib/livingPeople.js';
 import { GEDCOM_ENCODINGS } from '../../../lib/genealogyFileFormats.js';
 
 /** One question, stored as the two switches it used to be. */
@@ -48,6 +49,14 @@ export default function PrivacySharingPanel() {
             min={1}
             max={200}
             suffix={t('settingsPage.years')}
+          />
+        )}
+        {living === 'include' ? null : (
+          <SelectRow
+            label={t('livingPeople.undated')}
+            value={privacy.undatedPersons}
+            onChange={(value) => update('privacy', 'undatedPersons', value)}
+            options={UNDATED_CHOICES.map((value) => ({ value, label: t(`livingPeople.undatedChoices.${value}`) }))}
           />
         )}
         <SwitchRow

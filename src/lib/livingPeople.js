@@ -10,6 +10,9 @@ import { parseEventDate } from '../utils/formatDate.js';
 import { gregorianDateText } from './genealogyDate.js';
 import { readBoolean, readField, readRef } from './schema.js';
 
+/** What to do with people without a birth date, most careful first. */
+export const UNDATED_CHOICES = ['living', 'estimate', 'dead'];
+
 const GENERATION = 28;
 /** Lifetime assumed for a person of whom only the death is dated. */
 const LIFETIME = 60;
@@ -20,10 +23,14 @@ const yearOf = (text) => (text ? parseEventDate(gregorianDateText(String(text)))
 /**
  * @param {{ persons: any[], families?: any[], childRels?: any[], personEvents?: any[] }} tree
  *   all people, also those that stay out, since their dates help to estimate
- * @param {number} [thresholdYears] older than this counts as dead
+ * @param {object} [options]
+ * @param {number} [options.years] older than this counts as dead
+ * @param {'living'|'estimate'|'dead'} [options.undated] people without a birth
+ *   date: living unless relatives say otherwise; only if relatives' dates say
+ *   so; or never
  * @returns {Set<string>} record names
  */
-export function livingPersonIds({ persons, families = [], childRels = [], personEvents = [] }, thresholdYears = 110, thisYear = new Date().getFullYear()) {
+export function livingPersonIds({ persons, families = [], childRels = [], personEvents = [] }, { years = 110, undated = 'living', thisYear = new Date().getFullYear() } = {}) {
   const dead = new Set();
   const born = new Map();
   for (const person of persons) {
@@ -38,10 +45,10 @@ export function livingPersonIds({ persons, families = [], childRels = [], person
     if (DEATH_EVENT.test(type)) dead.add(readRef(event.fields?.person));
   }
 
-  const estimated = spreadYears(born, relatives(families, childRels));
+  const known = undated === 'dead' ? born : spreadYears(born, relatives(families, childRels));
   return new Set(persons
     .map((person) => person.recordName)
-    .filter((id) => !dead.has(id) && !(thisYear - estimated.get(id) > thresholdYears)));
+    .filter((id) => !dead.has(id) && (known.has(id) ? thisYear - known.get(id) <= years : undated === 'living')));
 }
 
 /** For everyone, who is a parent, child or partner, and how many years later they were born. */

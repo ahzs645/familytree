@@ -117,6 +117,28 @@ describe('living people on the website', () => {
     for (const past of [40, 42, 12]) expect(text).not.toContain(String(year - past));
   });
 
+  it.each([
+    ['dates', [String(year - 40), String(year - 12)]],
+    ['events', ['SecretStreet', 'SecretSchool', 'SecretWedding']],
+    ['media', ['SecretPicture']],
+    ['stories', ['SecretStory']],
+    ['sources', ['SecretSource']],
+    ['charts', ['SecretChart']],
+  ])('tells their %s, and only those, when chosen', async (detail, words) => {
+    const text = await everything({ livingDetails: { [detail]: true } });
+    for (const word of words) expect(text).toContain(word);
+    const others = ['SecretStreet', 'SecretSchool', 'SecretWedding', 'SecretPicture', 'SecretStory', 'SecretSource', 'SecretChart'];
+    for (const word of others) if (!words.includes(word)) expect(text).not.toContain(word);
+    // The details are for "names only"; they bring nobody back who is left out.
+    expect(await everything({ hideLiving: true, hideLivingDetailsOnly: false, livingDetails: { [detail]: true } })).not.toMatch(/Livia|Undated|Secret/);
+  });
+
+  it('follows the choice about people without a birth date', async () => {
+    const leaveOut = { hideLiving: true, hideLivingDetailsOnly: false };
+    expect(await everything({ ...leaveOut, undatedPersons: 'dead' })).toContain('Undated');
+    expect(await everything({ ...leaveOut, undatedPersons: 'estimate' })).not.toContain('Undated');
+  });
+
   it('can leave them out, also those without a birth date', async () => {
     const text = await everything({ hideLiving: true, hideLivingDetailsOnly: false });
     expect(text).toContain('Ancestor');

@@ -73,7 +73,7 @@ export async function buildRichStatisticsReport({ localization } = {}) {
     import('../../graphs/index.js'),
     loadGenealogyMetricRecords(),
   ]);
-  const records = permittedRecords(everything, reportPrivacyPolicy());
+  const records = permittedRecords(everything, await reportPrivacyPolicy());
   const stats = computeRichStatistics(records);
   const report = emptyReport('Statistics');
   report.blocks.push(block.title(report.title, 1));
@@ -115,8 +115,9 @@ export async function buildTodayReport(options = {}) {
   const forDate = reportTargetDate(options.forDate);
   const date = Number.isNaN(forDate.getTime()) ? new Date() : forDate;
   const key = `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  const personById = new Map(visibleReportRecords(persons).map((person) => [person.recordName, person]));
-  const familyById = new Map(visibleReportRecords(families).map((family) => [family.recordName, family]));
+  const policy = await reportPrivacyPolicy();
+  const personById = new Map(visibleReportRecords(persons, policy).map((person) => [person.recordName, person]));
+  const familyById = new Map(visibleReportRecords(families, policy).map((family) => [family.recordName, family]));
   const rows = [];
   const seen = new Set();
   const push = (type, owner, rawDate) => {
@@ -135,13 +136,13 @@ export async function buildTodayReport(options = {}) {
   for (const event of personEvents) {
     const personId = readRef(event.fields?.person);
     const person = personById.get(personId);
-    if (!person) continue;
+    if (!person || policy.livingIds?.has(personId)) continue;
     push(todayEventType(event), personSummary(person)?.fullName || personId, readField(event, ['date', 'cached_dateAsDate', 'dateString'], ''));
   }
   for (const event of familyEvents) {
     const familyId = readRef(event.fields?.family);
     const family = familyById.get(familyId);
-    if (!family) continue;
+    if (!family || ['man', 'woman'].some((side) => policy.livingIds?.has(readRef(family.fields?.[side])))) continue;
     push(todayEventType(event), familyPartners(family, personById), readField(event, ['date', 'cached_dateAsDate', 'dateString'], ''));
   }
   const targetYear = date.getFullYear();
@@ -213,7 +214,7 @@ const PERSON_ANALYSIS_FACT_CATEGORIES = [
 
 export async function buildPersonAnalysisReport(options = {}) {
   const db = getAppDataClient().records;
-  const policy = reportPrivacyPolicy();
+  const policy = await reportPrivacyPolicy();
   const [personEvents, personFacts, labelRelations, labels, persons, visiblePersonIds] = await Promise.all([
     db.query('PersonEvent', { limit: 100000 }),
     db.query('PersonFact', { limit: 100000 }),
@@ -279,7 +280,7 @@ export async function buildPersonAnalysisReport(options = {}) {
   }
 
   // Entry counts — overall totals.
-  const visiblePersons = visibleReportRecords(persons.records);
+  const visiblePersons = visibleReportRecords(persons.records, policy);
   const privateCount = persons.records.filter((p) => p.fields?.isPrivate?.value).length;
   report.blocks.push(block.title('Entry Counts', 2));
   report.blocks.push(block.table(['Metric', 'Value'], [

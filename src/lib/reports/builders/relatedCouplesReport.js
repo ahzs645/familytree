@@ -17,7 +17,7 @@ export async function buildRelatedCouplesReport(options = {}) {
     ['Person', 'Family', 'ChildRelation', MILK_KINSHIP_RECORD_TYPE]
       .map(async (type) => (await db.query(type, { limit: 100000 })).records || [])
   );
-  const policy = reportPrivacyPolicy();
+  const policy = await reportPrivacyPolicy();
   const graph = buildKinshipGraph(
     { persons, families, childRelations, milkKinships },
     { isVisible: (record) => isRecordVisibleInReport(record, policy) }

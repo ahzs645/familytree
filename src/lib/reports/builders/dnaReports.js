@@ -7,7 +7,7 @@ import { isRecordVisibleInReport, reportPrivacyPolicy } from './_helpers.js';
 
 export async function buildDNAReport() {
   const db = getAppDataClient().records;
-  const policy = reportPrivacyPolicy();
+  const policy = await reportPrivacyPolicy();
   const [{ records: tests }, { records: persons }] = await Promise.all([
     db.query('DNATestResult', { limit: 100000 }),
     db.query('Person', { limit: 100000 }),

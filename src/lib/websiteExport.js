@@ -106,6 +106,7 @@ export async function buildSite(options = {}) {
       hideLiving: normalized.hideLiving,
       hideLivingDetailsOnly: normalized.hideLivingDetailsOnly,
       livingThresholdYears: normalized.livingThresholdYears,
+      undatedPersons: normalized.undatedPersons,
       personIds: normalized.exportPersonIds,
     });
   } catch {

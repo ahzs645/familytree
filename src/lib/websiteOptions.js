@@ -1,3 +1,4 @@
+import { UNDATED_CHOICES } from './livingPeople.js';
 import { getAppDataClient } from './data/AppDataClient.js';
 import {
   DEFAULT_LOCALIZATION,
@@ -192,6 +193,9 @@ const DEFAULT_MEDIA_TYPES = Object.freeze({
   MediaURL: true,
 });
 
+/** What "names only" can still tell of living people, all off until chosen. */
+export const LIVING_DETAILS = ['dates', 'events', 'media', 'stories', 'sources', 'charts'];
+
 export const DEFAULT_SITE_OPTIONS = Object.freeze({
   siteTitle: 'Family Tree',
   tagline: '',
@@ -204,7 +208,11 @@ export const DEFAULT_SITE_OPTIONS = Object.freeze({
   // A website is public: the living are named, and nothing else is told of them.
   hideLiving: true,
   hideLivingDetailsOnly: true,
+  livingDetails: Object.freeze(Object.fromEntries(LIVING_DETAILS.map((name) => [name, false]))),
   livingThresholdYears: 110,
+  undatedPersons: UNDATED_CHOICES[0],
+  // False for a website set up when living people were shown by default, until the person has chosen again.
+  livingReviewed: true,
   includeAssets: true,
   contentSections: DEFAULT_CONTENT_SECTIONS,
   mediaTypes: DEFAULT_MEDIA_TYPES,
@@ -226,7 +234,8 @@ export const DEFAULT_SITE_OPTIONS = Object.freeze({
 export async function getWebsiteOptions() {
   const saved = await getAppDataClient().meta.get(META_KEY);
   // Until something is chosen, the website speaks the language of the app.
-  return normalizeWebsiteOptions(saved || { ...DEFAULT_SITE_OPTIONS, locale: undefined, direction: undefined });
+  if (!saved) return normalizeWebsiteOptions({ ...DEFAULT_SITE_OPTIONS, locale: undefined, direction: undefined });
+  return normalizeWebsiteOptions({ livingReviewed: saved.hideLiving === true, ...saved });
 }
 
 export async function saveWebsiteOptions(options) {
@@ -258,6 +267,9 @@ export function normalizeWebsiteOptions(options = {}) {
     hideLiving: Boolean(options.hideLiving ?? DEFAULT_SITE_OPTIONS.hideLiving),
     hideLivingDetailsOnly: Boolean(options.hideLivingDetailsOnly ?? DEFAULT_SITE_OPTIONS.hideLivingDetailsOnly),
     livingThresholdYears: Number.isFinite(+options.livingThresholdYears) ? +options.livingThresholdYears : DEFAULT_SITE_OPTIONS.livingThresholdYears,
+    livingDetails: Object.fromEntries(LIVING_DETAILS.map((name) => [name, options.livingDetails?.[name] === true])),
+    undatedPersons: UNDATED_CHOICES.includes(options.undatedPersons) ? options.undatedPersons : UNDATED_CHOICES[0],
+    livingReviewed: options.livingReviewed !== false,
     includeAssets: options.includeAssets !== false,
     contentSections: normalizeContentSections(options.contentSections),
     mediaTypes: normalizeMediaTypes(options.mediaTypes),

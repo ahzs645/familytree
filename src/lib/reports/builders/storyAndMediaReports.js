@@ -193,7 +193,7 @@ export async function buildMediaGalleryReport(options = {}) {
 
 export async function buildTimelineReport(options = {}) {
   const db = getAppDataClient().records;
-  const policy = reportPrivacyPolicy();
+  const policy = await reportPrivacyPolicy();
   const [personEvents, familyEvents, families, visiblePersonIds] = await Promise.all([
     db.query('PersonEvent', { limit: 100000 }),
     db.query('FamilyEvent', { limit: 100000 }),

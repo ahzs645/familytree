@@ -7276,7 +7276,8 @@
     "years": {
       "one": "{formatted} year",
       "other": "{formatted} years"
-    }
+    },
+    "livingSomeDetails": "Living people are listed with only some of their details."
   },
   "websites": {
     "problem": {
@@ -7531,5 +7532,37 @@
     "promptTitle": "Enter a value",
     "continue": "Continue",
     "ok": "OK"
+  },
+  "livingPeople": {
+    "onWebsite": "What the website shows of living people",
+    "alsoShow": "Besides the names, show",
+    "details": {
+      "dates": "Birth and wedding dates",
+      "events": "Events with dates and places",
+      "media": "Pictures and files",
+      "stories": "Stories",
+      "sources": "Sources",
+      "charts": "Saved charts as they were saved"
+    },
+    "undated": "People without a birth date",
+    "undatedChoices": {
+      "living": "Living, unless relatives’ dates say otherwise",
+      "estimate": "Living only if relatives’ dates suggest it",
+      "dead": "Never count them as living"
+    },
+    "showList": "See who",
+    "hideList": "Hide the list",
+    "oldSettings": "This website was set up to show everything about living people. New websites show only their names.",
+    "useNames": "Show only names",
+    "keep": "Keep showing everything",
+    "oldWebsites": "The websites below may show more about living people than you chose. Create the website again and replace the old one.",
+    "count": {
+      "one": "{formatted} of {total} people counts as living.",
+      "other": "{formatted} of {total} people count as living."
+    },
+    "more": {
+      "one": "and {formatted} more",
+      "other": "and {formatted} more"
+    }
   }
 }

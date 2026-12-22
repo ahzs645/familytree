@@ -33,7 +33,7 @@ import { gregorianDateText } from '../../genealogyDate.js';
 export async function buildPersonsList(options = {}) {
   const db = getAppDataClient().records;
   const { records } = await db.query('Person', { limit: 100000 });
-  const policy = reportPrivacyPolicy();
+  const policy = await reportPrivacyPolicy();
   const visibleRecords = visibleReportRecords(records, {
     ...policy,
     hideMarkedPrivate: options.includePrivate ? false : policy.hideMarkedPrivate,
@@ -131,7 +131,7 @@ function personGroupLabel(person, groupBy) {
 export async function buildPlacesList(options = {}) {
   const db = getAppDataClient().records;
   const { records } = await db.query('Place', { limit: 100000 });
-  let places = visibleReportRecords(records).map(placeSummary).filter(Boolean);
+  let places = visibleReportRecords(records, await reportPrivacyPolicy()).map(placeSummary).filter(Boolean);
   if (options.onlyMissingGeoname) places = places.filter((p) => !p.geonameID);
   const sortBy = options.sortBy || 'name';
   places.sort((a, b) => (sortBy === 'geoname'
@@ -148,7 +148,7 @@ export async function buildPlacesList(options = {}) {
 export async function buildSourcesList(options = {}) {
   const db = getAppDataClient().records;
   const { records } = await db.query('Source', { limit: 100000 });
-  const sources = visibleReportRecords(records).map(sourceSummary).filter(Boolean);
+  const sources = visibleReportRecords(records, await reportPrivacyPolicy()).map(sourceSummary).filter(Boolean);
   const sortBy = options.sortBy || 'title';
   sources.sort((a, b) => (sortBy === 'date'
     ? compareStrings(a.date || '', b.date || '') || compareStrings(a.title || '', b.title || '')
@@ -210,7 +210,7 @@ function timeOfDate(value) {
 
 export async function buildEventsList(options = {}) {
   const db = getAppDataClient().records;
-  const policy = reportPrivacyPolicy();
+  const policy = await reportPrivacyPolicy();
   // Per-column info chooser for the Events list. The Age column needs the
   // subject's birth date, so only load the Person index when it is requested.
   const showAge = !!options.showAge;
@@ -298,7 +298,7 @@ export async function buildAnniversaryList(options = {}) {
   const { records } = await db.query('Person', { limit: 100000 });
   const typeFilter = options.type && options.type !== 'all' ? options.type : null;
   const rows = [];
-  for (const record of visibleReportRecords(records)) {
+  for (const record of visibleReportRecords(records, await reportPrivacyPolicy())) {
     const p = personSummary(record);
     if (!typeFilter || typeFilter === 'Birth') addAnniversary(rows, p, 'Birth', p?.birthDate);
     if (!typeFilter || typeFilter === 'Death') addAnniversary(rows, p, 'Death', p?.deathDate);
@@ -401,7 +401,7 @@ function changeTimestamp(entry, mode) {
 
 export async function buildFactsListReport() {
   const db = getAppDataClient().records;
-  const policy = reportPrivacyPolicy();
+  const policy = await reportPrivacyPolicy();
   const [{ records }, visiblePersonIds] = await Promise.all([
     db.query('PersonFact', { limit: 100000 }),
     loadVisiblePersonIds(db, policy),
@@ -426,7 +426,7 @@ export async function buildFactsListReport() {
 
 export async function buildMarriageListReport(options = {}) {
   const db = getAppDataClient().records;
-  const policy = reportPrivacyPolicy();
+  const policy = await reportPrivacyPolicy();
   const [{ records: families }, visiblePersonIds] = await Promise.all([
     db.query('Family', { limit: 100000 }),
     loadVisiblePersonIds(db, policy),

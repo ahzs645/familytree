@@ -1,5 +1,6 @@
 import { loadCatalog, translate } from '../translate.js';
 import { localizeReportAst } from './localizeReport.js';
+import * as appPreferences from '../appPreferences.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildChangesListReport, buildDNAReport, buildEventsList, buildGiaPhaLineageReport, buildKinshipReport, buildNarrativeReport, buildPersonEventsReport, buildStoryReport, buildTodayReport } from './builders.js';
 
@@ -117,6 +118,24 @@ describe('report builders', () => {
     const table = report.blocks.find((entry) => entry.kind === 'table');
     expect(table.columns).toEqual(['Type', 'Date', 'Owner', 'Place', 'Description', 'Time', 'Address', 'Authority', 'Cause']);
     expect(table.rows).toContainEqual(['Death', '1980-05-10', 'John Doe', '-', '-', '14:35', '12 Registry Road', 'County Coroner', 'Pneumonia']);
+  });
+
+  it('keeps the events of living people out of the events list, also of those without a birth date', async () => {
+    mockState.db = createMockDb([
+      person('p1', 'Somebody Undated'),
+      person('p2', 'Long Dead'),
+      event('e1', 'PersonEvent', { person: ref('p1', 'Person'), eventType: field('Residence'), date: field('2001') }),
+      event('e2', 'PersonEvent', { person: ref('p2', 'Person'), eventType: field('Burial'), conclusionType: ref('Burial', 'ConclusionPersonEventType'), date: field('1901') }),
+    ]);
+    const policy = vi.spyOn(appPreferences, 'getActivePrivacyPolicy');
+    const listed = async () => (await buildEventsList({})).blocks.find((entry) => entry.kind === 'table').rows.flat().join(' ');
+    expect(await listed()).toContain('2001');
+    for (const hideLivingDetailsOnly of [true, false]) {
+      policy.mockReturnValue({ hideLivingPersons: true, hideLivingDetailsOnly });
+      expect(await listed()).toContain('1901');
+      expect(await listed()).not.toContain('2001');
+    }
+    policy.mockRestore();
   });
 
   it('handles same-person kinship paths', async () => {

@@ -100,6 +100,7 @@ export const DEFAULT_APP_PREFERENCES = {
     hideLivingPersons: false,
     hideLivingDetailsOnly: false,
     livingPersonThresholdYears: 110,
+    undatedPersons: 'living',
   },
   plausibility: {
     enabled: {

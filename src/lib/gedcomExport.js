@@ -135,6 +135,7 @@ async function queryAll(client, type) {
  * @param {boolean} [options.hideLiving] leave living people out
  * @param {boolean} [options.hideLivingDetailsOnly] keep them, without details
  * @param {number} [options.livingThresholdYears]
+ * @param {string} [options.undatedPersons] see livingPersonIds()
  * @param {Set<string>} [options.personIds] only these people
  * @param {boolean} [options.includeMedia] write OBJE records
  * @param {object[]} [options.collectMedia] receives the files OBJE refers to
@@ -154,7 +155,7 @@ export async function buildGedcom({ version = DEFAULT_GEDCOM_VERSION, ...options
   const hideLiving = policy.hideLivingPersons || policy.hideLivingDetailsOnly;
   const livingIds = hideLiving ? livingPersonIds({
     persons: data.Person, families: data.Family, childRels: data.ChildRelation, personEvents: data.PersonEvent,
-  }, policy.livingPersonThresholdYears) : new Set();
+  }, { years: policy.livingPersonThresholdYears, undated: options.undatedPersons }) : new Set();
   const living = (record) => livingIds.has(record.recordName);
 
   if (options.personIds) data.Person = data.Person.filter((record) => options.personIds.has(record.recordName));
@@ -239,6 +240,7 @@ function withPrivacyPreference(overrides) {
     hideLiving: policy.hideLivingPersons,
     hideLivingDetailsOnly: policy.hideLivingDetailsOnly,
     livingThresholdYears: policy.livingPersonThresholdYears,
+    undatedPersons: policy.undatedPersons,
     ...overrides,
   };
 }

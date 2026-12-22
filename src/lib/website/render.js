@@ -382,7 +382,7 @@ export function privacyPage(model, options) {
   const privatePolicy = t(options.includePrivate ? 'privateIncluded' : 'privateLeftOut');
   const livingPolicy = options.hideLiving
     ? (options.hideLivingDetailsOnly
-      ? t('livingWithoutDetails')
+      ? t(Object.values(options.livingDetails).some(Boolean) ? 'livingSomeDetails' : 'livingWithoutDetails')
       : t('livingLeftOut'))
     : t('livingIncluded');
   const searchPolicy = t(options.allowSearchIndexing ? 'searchAllowed' : 'searchDiscouraged');

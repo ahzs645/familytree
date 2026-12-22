@@ -11,6 +11,7 @@ import { readConclusionType, readField, readRef, refType } from '../../schema.js
 import { personSummary, familySummary, placeSummary, sourceSummary, lifeSpanLabel, genderLabel } from '../../../models/index.js';
 import { humanizeType } from '../../../utils/humanizeType.js';
 import { getActivePrivacyPolicy } from '../../appPreferences.js';
+import { livingPersonIds } from '../../livingPeople.js';
 import { isVisibleRecord, maskLivingDetails } from '../../privacy.js';
 import { block } from '../ast.js';
 import { gregorianDateText } from '../../genealogyDate.js';
@@ -19,29 +20,38 @@ import { parseEventDate } from '../../../utils/formatDate.js';
 /**
  * Privacy plumbing for the global list/analysis report builders. MFT excludes
  * private (and, when configured, living) people from reports; the web port
- * previously queried raw and leaked them. These read the synchronous active
- * policy mirrored from preferences (appPreferences.getActivePrivacyPolicy).
+ * previously queried raw and leaked them. The policy is the one chosen in
+ * Settings, with the people who count as living under it.
  */
-export function reportPrivacyPolicy() {
-  return getActivePrivacyPolicy();
+export async function reportPrivacyPolicy() {
+  const policy = getActivePrivacyPolicy();
+  if (!policy.hideLivingPersons) return policy;
+  const db = getAppDataClient().records;
+  const [persons, families, childRels, personEvents] = await Promise.all(['Person', 'Family', 'ChildRelation', 'PersonEvent']
+    .map(async (type) => (await db.query(type, { limit: 100000 })).records || []));
+  const livingIds = livingPersonIds({ persons, families, childRels, personEvents }, { years: policy.livingPersonThresholdYears, undated: policy.undatedPersons });
+  return { ...policy, livingIds };
 }
 
-export function isRecordVisibleInReport(record, policy = reportPrivacyPolicy()) {
+export function isRecordVisibleInReport(record, policy) {
   return isVisibleRecord(record, policy);
 }
 
 // Filter a record list to visible records, masking living-person details when
 // the policy says "keep the node but strip sensitive fields".
-export function visibleReportRecords(records, policy = reportPrivacyPolicy()) {
+export function visibleReportRecords(records, policy) {
   return (records || [])
     .filter((record) => isVisibleRecord(record, policy))
     .map((record) => maskLivingDetails(record, policy));
 }
 
-export async function loadVisiblePersonIds(db, policy = reportPrivacyPolicy()) {
+/** People whose events, facts and marriages a report may list: none of the living when only their names are shown. */
+export async function loadVisiblePersonIds(db, policy) {
   const { records } = await db.query('Person', { limit: 100000 });
   const ids = new Set();
-  for (const record of records) if (isVisibleRecord(record, policy)) ids.add(record.recordName);
+  for (const record of records) {
+    if (isVisibleRecord(record, policy) && !policy.livingIds?.has(record.recordName)) ids.add(record.recordName);
+  }
   return ids;
 }
 

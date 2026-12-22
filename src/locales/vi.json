@@ -7235,7 +7235,8 @@
     "years": {
       "one": "{formatted} tuổi",
       "other": "{formatted} tuổi"
-    }
+    },
+    "livingSomeDetails": "Người còn sống chỉ được liệt kê với một số chi tiết."
   },
   "websites": {
     "problem": {
@@ -7490,5 +7491,35 @@
     "promptTitle": "Nhập giá trị",
     "continue": "Tiếp tục",
     "ok": "OK"
+  },
+  "livingPeople": {
+    "onWebsite": "Trang web cho thấy gì về người còn sống",
+    "alsoShow": "Ngoài tên, hiển thị thêm",
+    "details": {
+      "dates": "Ngày sinh và ngày cưới",
+      "events": "Sự kiện kèm ngày và nơi",
+      "media": "Ảnh và tệp",
+      "stories": "Câu chuyện",
+      "sources": "Nguồn",
+      "charts": "Biểu đồ đã lưu, đúng như lúc lưu"
+    },
+    "undated": "Người không có ngày sinh",
+    "undatedChoices": {
+      "living": "Còn sống, trừ khi ngày của người thân cho thấy khác",
+      "estimate": "Chỉ còn sống nếu ngày của người thân cho thấy vậy",
+      "dead": "Không bao giờ tính là còn sống"
+    },
+    "showList": "Xem là ai",
+    "hideList": "Ẩn danh sách",
+    "oldSettings": "Trang web này được thiết lập để hiển thị mọi thứ về người còn sống. Trang web mới chỉ hiển thị tên của họ.",
+    "useNames": "Chỉ hiển thị tên",
+    "keep": "Tiếp tục hiển thị mọi thứ",
+    "oldWebsites": "Các trang web dưới đây có thể cho thấy nhiều về người còn sống hơn bạn đã chọn. Hãy tạo lại trang web và thay trang cũ.",
+    "count": {
+      "other": "{formatted} trong {total} người được tính là còn sống."
+    },
+    "more": {
+      "other": "và {formatted} người nữa"
+    }
   }
 }

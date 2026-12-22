@@ -1,11 +1,15 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
+import { getAppDataClient } from './data/index.js';
 import {
   addSiteTheme,
+  getWebsiteOptions,
   moveSiteTheme,
   normalizeContentSections,
   normalizeSiteThemes,
   normalizeWebsiteOptions,
   resolveSiteTheme,
+  saveWebsiteOptions,
   setDefaultSiteTheme,
   updateSiteTheme,
 } from './websiteOptions.js';
@@ -87,6 +91,23 @@ describe('website options', () => {
     expect(options.allowSearchIndexing).toBe(true);
     expect(normalizeWebsiteOptions({ baseUrl: 'javascript:alert(1)' }).baseUrl).toBe('');
     expect(normalizeWebsiteOptions({ allowSearchIndexing: 'true' }).allowSearchIndexing).toBe(false);
+  });
+});
+
+describe('living people', () => {
+  it('names them only, unless a saved website says otherwise', async () => {
+    expect(await getWebsiteOptions()).toMatchObject({ hideLiving: true, hideLivingDetailsOnly: true, undatedPersons: 'living', livingReviewed: true });
+    // Saved before this was asked: the choice stays, and the page brings it up once.
+    await getAppDataClient().meta.set('websiteExportOptions', { hideLiving: false, siteTitle: 'Old' });
+    const old = await getWebsiteOptions();
+    expect(old).toMatchObject({ hideLiving: false, livingReviewed: false });
+    await saveWebsiteOptions({ ...old, tagline: 'x' });
+    expect((await getWebsiteOptions()).livingReviewed).toBe(false);
+  });
+  it('drops choices it does not know', () => {
+    expect(normalizeWebsiteOptions({ undatedPersons: 'x', livingDetails: { dates: 'yes', media: true, other: true } })).toMatchObject({
+      undatedPersons: 'living', livingDetails: { dates: false, media: true, events: false },
+    });
   });
 });
 
