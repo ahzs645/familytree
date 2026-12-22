@@ -422,6 +422,13 @@ describe('chart document schema V3', () => {
       expect(normalizeChartDocument({ title: 'From Title' }).name).toBe('From Title');
     });
 
+    it('keeps which people a virtual tree shows', () => {
+      const sourceOf = (source) => normalizeChartDocument({ chartType: 'virtual', builderConfig: { virtual: { source } } }).builderConfig.virtual.source;
+      expect(sourceOf('hourglass')).toBe('hourglass');
+      expect(sourceOf('ancestor')).toBe('ancestor');
+      expect(sourceOf('unheard-of')).toBe('descendant');
+    });
+
     it('defaults chartType to ancestor when unspecified', () => {
       expect(normalizeChartDocument({}).chartType).toBe('ancestor');
     });

@@ -9,18 +9,14 @@ import { CAMERA_ANGLES, MAX_ZOOM, TreeCamera } from './camera.js';
 import { createInput } from './input.js';
 import { birthYears, layoutTree, yearIn } from './layout.js';
 import { LAYOUT_KEYS, LOOK } from './look.js';
+import { createLoop, easeBoth } from './loop.js';
 import { makeColors, personColor } from './palette.js';
 import { TreeStage } from './stage.js';
 import { FOCUS, PIXELS_PER_UNIT, TEXT } from './units.js';
 
 const MAX_PIXEL_RATIO = 2;
-const ease = (t) => 1 - (1 - t) ** 3;
-const smooth = (t) => t * t * (3 - 2 * t);
 
 export function createTree3D(host) {
-  const now = host.now || (() => (globalThis.performance ? globalThis.performance.now() : Date.now()));
-  const requestFrame = host.requestFrame || globalThis.requestAnimationFrame?.bind(globalThis);
-  const cancelFrame = host.cancelFrame || globalThis.cancelAnimationFrame?.bind(globalThis);
   const { renderer } = host;
   const on = host.on || {};
   const view = new TreeCamera();
@@ -37,36 +33,13 @@ export function createTree3D(host) {
   let covered = 0;
   let pixelRatio = 1;
   let reducedMotion = false;
-  let frame = 0;
-  let disposed = false;
-  let paused = false;
   let framed = null;
-  const tweens = new Map();
 
   if (renderer.shadowMap) renderer.shadowMap.enabled = true;
 
-  // --- drawing only when something changed ------------------------------------
-
-  const invalidate = () => {
-    if (!frame && !disposed && !paused) frame = requestFrame(draw);
-  };
-
-  function draw() {
-    frame = 0;
-    if (disposed || paused) return;
-    const time = now();
-    for (const [name, tween] of [...tweens]) {
-      if (tween.start == null) tween.start = time;
-      const t = tween.length > 0 ? Math.min(1, (time - tween.start) / tween.length) : 1;
-      tween.step(tween.ease(t), time);
-      if (t >= 1 && tweens.get(name) === tween) {
-        tweens.delete(name);
-        tween.done?.();
-      }
-    }
-    renderNow();
-    if (tweens.size) invalidate();
-  }
+  const loop = createLoop(host, () => renderNow());
+  const { invalidate, animate } = loop;
+  const setMotion = () => { loop.motion = reducedMotion ? 0 : look.motion; };
 
   function renderNow() {
     const { x, y, zoom } = view.state;
@@ -93,19 +66,6 @@ export function createTree3D(host) {
     return [centre + (margin - at.x) / scale, centre + (width - margin - at.x) / scale];
   };
 
-  const animate = (name, seconds, step, { done, easing = ease } = {}) => {
-    const length = reducedMotion || !look.motion || !requestFrame ? 0 : seconds * look.motion * 1000;
-    if (!length) {
-      tweens.delete(name);
-      step(1);
-      done?.();
-      invalidate();
-      return;
-    }
-    tweens.set(name, { start: null, length, step, done, ease: easing });
-    invalidate();
-  };
-
   // --- names are painted as sharp as the zoom needs ---------------------------------
 
   let sharpen = 0;
@@ -124,7 +84,7 @@ export function createTree3D(host) {
   const settle = () => {
     clearTimeout(sharpen);
     sharpen = setTimeout(() => {
-      if (disposed || !layout || !stage.names) return;
+      if (loop.disposed || !layout || !stage.names) return;
       const sharp = wantedDensity();
       const blurred = layout.people.some((person) => inView(person, 0) && (stage.density.get(person.id) ?? sharp) < sharp * 0.72);
       if (!blurred) return;
@@ -151,7 +111,7 @@ export function createTree3D(host) {
         zoom: from.zoom * ((target.zoom ?? from.zoom) / from.zoom) ** t,
       });
       cameraChanged();
-    }, { done, easing: smooth });
+    }, { done, easing: easeBoth });
   };
 
   const angles = (mode) => {
@@ -168,13 +128,15 @@ export function createTree3D(host) {
    *   describe(person) { name, details: [], marks: [{ path, color }], photo, living, ordinance }
    *   title(band)      { years, name } from { generation, years: { from, to } | null, count }
    *   expandedIds, selectedId, camera (a saved state)
-   *   inset            pixels along the lower edge under the host's own buttons
+   *   inset, insetTop  pixels along the lower and upper edge under the host's own buttons
    */
   function update(next) {
     if (next.look) look = { ...look, ...next.look };
+    setMotion();
     data = { ...(data || {}), ...next };
     if (next.selectedId !== undefined) selectedId = next.selectedId || null;
     if (next.inset !== undefined) view.inset = next.inset;
+    if (next.insetTop !== undefined) view.insetTop = next.insetTop;
     if (!data.graph) return;
 
     const key = JSON.stringify([data.focusId, LAYOUT_KEYS.map((name) => look[name])]);
@@ -214,7 +176,7 @@ export function createTree3D(host) {
           || { years: years ? (years.from === years.to ? `${years.from}` : `${years.from} – ${years.to}`) : '', name: '' };
       },
     });
-    tweens.delete('hover');
+    loop.stop('hover');
     if (hoveredId && !stage.byId.has(hoveredId)) {
       hoveredId = null;
       on.hover?.(null);
@@ -269,7 +231,7 @@ export function createTree3D(host) {
       stage.pose();
       stage.fade(Math.max(0, t * 2 - 1));
       stage.glow.visible = t >= 1;
-    }, { easing: smooth });
+    }, { easing: easeBoth });
     if (refocused) {
       flyTo({ ...view.opening(layout.bounds, focus, { height: view.state.height, turn: view.state.turn }, Math.max(view.state.zoom, data.legibleZoom || 0)) }, 0.7);
     }
@@ -288,7 +250,7 @@ export function createTree3D(host) {
     for (const pin of stage.pins) {
       const at = view.project(pin.x, pin.y, pin.z);
       const distance = Math.hypot(at.x - px, at.y - py) / unit;
-      if (distance < 0.13 + Math.min(slack, 0.1) && distance < bestDistance) { best = { type: 'pin', id: pin.id, closes: pin.closes }; bestDistance = distance; }
+      if (distance < 0.13 + Math.min(slack, 0.1) && distance < bestDistance) { best = { type: 'pin', id: pin.id, closes: pin.closes, side: pin.sign > 0 ? 'older' : 'younger' }; bestDistance = distance; }
     }
     if (best) return best;
     for (const person of layout.people) {
@@ -319,8 +281,8 @@ export function createTree3D(host) {
   }
 
   /**
-   * Names and titles as screen positions, for hosts that cannot paint textures
-   * and draw them as native text instead. Sizes are pixels.
+   * Names, titles and the signs on the pins as screen positions, for hosts that
+   * cannot paint textures and draw them as native text instead. Sizes are pixels.
    */
   function labels() {
     if (!layout || stage.names) return [];
@@ -331,7 +293,7 @@ export function createTree3D(host) {
       const width = label.width * unit;
       if (at.x + width / 2 < 0 || at.x - width / 2 > view.size.width || at.y > view.size.height || at.y + label.height * unit < 0) return;
       found.push({
-        key, kind: label.kind, x: at.x, y: at.y, width, turn: view.state.turn, opacity,
+        key, kind: label.kind, align: label.align, x: at.x, y: at.y, width, turn: view.state.turn, opacity,
         rows: label.rows.map((row) => ({ text: row.text, y: row.y * unit, size: row.size * unit, weight: row.weight, color: row.color, opacity: row.opacity })),
       });
     };
@@ -343,6 +305,13 @@ export function createTree3D(host) {
     }
     for (const place of stage.titlePlaces || []) {
       push(place.label, `title:${place.generation}`, place.x + place.width / 2, place.y + place.height, stage.heights.get(place.generation) || 0);
+    }
+    for (const pin of stage.pins) {
+      const size = 0.15;
+      push({
+        kind: 'pin', align: 'center', width: size, height: size,
+        rows: [{ text: pin.closes ? '\u2212' : '+', y: 0, size, weight: 600, color: '#ffffff', opacity: 1 }],
+      }, pin.key, pin.x, pin.y, pin.z + 0.05, stage.poses.get(pin.id).scale);
     }
     return found;
   }
@@ -380,7 +349,7 @@ export function createTree3D(host) {
   let tapped = null;
   const input = createInput({
     camera: view,
-    onStart: () => { tweens.delete('glide'); tweens.delete('camera'); },
+    onStart: () => { loop.stop('glide'); loop.stop('camera'); },
     onMove: () => {
       if (input.dragging) host.setCursor?.('grabbing');
       cameraChanged();
@@ -389,7 +358,7 @@ export function createTree3D(host) {
     onTap: ({ x, y }) => {
       const hit = pick(x, y);
       tapped = hit;
-      if (hit?.type === 'pin') on.expand?.(hit.id);
+      if (hit?.type === 'pin') on.expand?.(hit.id, { side: hit.side, closes: hit.closes });
       else on.select?.(hit?.id || null);
     },
     onDoubleTap: ({ x, y }) => {
@@ -525,21 +494,15 @@ export function createTree3D(host) {
     info,
     invalidate,
     /** Draw this instant, for a picture of the view. */
-    render: () => { if (!disposed) renderNow(); },
-    setReducedMotion: (value) => { reducedMotion = Boolean(value); },
+    render: () => { if (!loop.disposed) renderNow(); },
+    setReducedMotion: (value) => { reducedMotion = Boolean(value); setMotion(); },
     /** Stop drawing while hidden or while the graphics context is lost. */
-    pause: (value = true) => {
-      paused = value;
-      if (!paused) invalidate();
-      else if (frame) { cancelFrame?.(frame); frame = 0; }
-    },
+    pause: loop.pause,
     camera: () => ({ ...view.state }),
     get layout() { return layout; },
     dispose() {
-      disposed = true;
-      if (frame) cancelFrame?.(frame);
+      loop.dispose();
       clearTimeout(sharpen);
-      tweens.clear();
       input.dispose();
       stage.dispose();
     },

@@ -1,0 +1,1406 @@
+From 9a9430332f57fb829af4c89c4a10ca22437f6c4e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 18:01:40 +0000
+Subject: [PATCH 1/4] Shape right-to-left text in reading order, and let a
+ document read right to left
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017XFCanYKBTibwitUgCkwHg
+---
+ docs/model.md                                 |   8 +
+ docs/ream-upstream.md                         |   9 +
+ src/docx/direction.ts                         |  58 ++++++
+ src/docx/package.ts                           |   7 +
+ src/docx/write.ts                             |   1 +
+ src/html/direction.ts                         |  30 +++
+ src/html/write.ts                             |  17 +-
+ src/model/types.ts                            |   6 +
+ src/ream/core/font/measure.ts                 |  90 ++++++--
+ src/ream/core/font/opentype-lookups.ts        |  33 ++-
+ src/ream/core/font/rtl-shaper.ts              | 194 ++++++++++++++++++
+ src/ream/pdf/cid-font.ts                      |  16 +-
+ src/ream/pdf/styled-page-emitter.ts           |  31 +--
+ src/ream/svg/svg-text.ts                      |  10 +-
+ tests/layout/right-to-left.test.ts            |  78 +++++++
+ tests/ream/fixtures/fonts/NOTICE.md           |   6 +
+ tests/ream/fixtures/fonts/Noto-OFL.txt        |   1 +
+ .../fixtures/fonts/NotoNaskhArabic-subset.ttf | Bin 0 -> 22008 bytes
+ tests/ream/rtl-shaper.test.ts                 |  66 ++++++
+ 19 files changed, 618 insertions(+), 43 deletions(-)
+ create mode 100644 src/docx/direction.ts
+ create mode 100644 src/html/direction.ts
+ create mode 100644 src/ream/core/font/rtl-shaper.ts
+ create mode 100644 tests/layout/right-to-left.test.ts
+ create mode 100644 tests/ream/fixtures/fonts/NotoNaskhArabic-subset.ttf
+ create mode 100644 tests/ream/rtl-shaper.test.ts
+
+diff --git a/docs/model.md b/docs/model.md
+index 1d6e72c..ce8e6f7 100644
+--- a/docs/model.md
++++ b/docs/model.md
+@@ -24,6 +24,7 @@ interface Document {
+   metadata?: { title?, author?, subject?, description?, keywords?, created?, modified?, custom? }
+   theme?: ThemeInput      // any part of the theme; the rest is the kit's neutral default
+   styles?: DocumentStyles // named paragraph and character styles beyond the theme's (below)
++  direction?: 'ltr' | 'rtl' // the way it reads; 'rtl' for Arabic, Hebrew, Persian, Urdu (below)
+   textRules?: TextRule[]  // automatic text touches: links, italic terms, raised markers (below)
+   sections: Section[]     // at least one
+ }
+@@ -38,6 +39,13 @@ a yes/no (`vt:bool`) or a `Date` (`vt:filetime`, UTC). An application's own ids,
+ travel in the file this way. A name is 1 to 255 characters; a number that is not finite, or an invalid `Date`, stops
+ the writer with the property named. `writeHtml` writes each as a `<meta name content>`.
+ 
++`direction: 'rtl'` turns the whole document right to left. Paragraphs start at the right edge, tables put their first
++column there, list markers and indents follow, and `left` and `right` in the model mean where a line starts and ends,
++as Word reads them. Latin words and numbers inside keep their own order. The Word writer writes `w:bidi`, `w:rtl` and
++`w:bidiVisual`; the HTML writer writes `dir="rtl"` (give it `lang` too); the layout shapes and joins Arabic letters.
++Choose a font that has the script (`theme.body.font`) and pass its bytes to the layout: none of the bundled stand-ins
++is an Arabic face.
++
+ ## Sections
+ 
+ A section is a run of pages with one page set-up:
+diff --git a/docs/ream-upstream.md b/docs/ream-upstream.md
+index c38794e..60b91cf 100644
+--- a/docs/ream-upstream.md
++++ b/docs/ream-upstream.md
+@@ -352,6 +352,15 @@ Each change is marked in the source with a `document-kit:` comment unless noted.
+ 
+ Nothing else differs. `diff -r` against the upstream tree, after running the rewrite script
+ over a fresh copy, shows only the thirty changes above.
++31. **Right-to-left text shaped in reading order** (`src/ream/core/font/rtl-shaper.ts`, new; `measure.ts`,
++   `opentype-lookups.ts` `position`/`settle`, `pdf/styled-page-emitter.ts`, `svg/svg-text.ts`, `pdf/cid-font.ts`
++   `lettersOfForm`). Upstream turned a right-to-left word round before shaping it, so every Arabic word began with its
++   final form and ended with its initial one, no lam-alef formed, words were wider than they were measured (which ate
++   the spaces between them) and brackets were not mirrored. The word is now shaped as it is written, with the face's
++   `isol`/`fina`/`medi`/`init`, `rlig`, `calt` and `liga` substitutions and its `curs`, `kern`, `mark` and `mkmk`
++   positioning, then turned round to be drawn; brackets of an odd level are mirrored (UAX #9 L4). `/ToUnicode` names
++   the letters and not their presentation forms. `measure`'s functions take the text in reading order and an `rtl`
++   flag. Pinned by `tests/ream/rtl-shaper.test.ts` and `tests/layout/right-to-left.test.ts`.
+ 
+ ## Bringing in a newer upstream
+ 
+diff --git a/src/docx/direction.ts b/src/docx/direction.ts
+new file mode 100644
+index 0000000..2b0b4d2
+--- /dev/null
++++ b/src/docx/direction.ts
+@@ -0,0 +1,58 @@
++/**
++ * Turns a written Word part right to left: every paragraph `w:bidi`, every run of right-to-left or direction-less text
++ * `w:rtl`, every table `w:bidiVisual` and the section `w:bidi`.
++ *
++ * Done on the finished XML and not block by block, so no writer can forget one: a paragraph left out reads from the
++ * wrong edge in the middle of a page that is otherwise right. Word reads `left` in such a paragraph as the edge its
++ * lines start from (ECMA-376 Part 4 §14.11.2), which is what the model says a `left` alignment means here too.
++ */
++import { hasBidiCharacters } from '../ream/core/bidi'
++
++/** What follows `w:bidi` in a paragraph's properties (CT_PPrBase); the schema is a sequence, and Word refuses a file out of it. */
++const AFTER_PARAGRAPH_BIDI =
++  /<w:(?:adjustRightInd|snapToGrid|spacing|ind|contextualSpacing|mirrorIndents|suppressOverlap|jc|textDirection|textAlignment|textboxTightWrap|outlineLvl|divId|cnfStyle|rPr|sectPr|pPrChange)\b/
++/** What follows `w:rtl` in a run's properties. */
++const AFTER_RUN_RTL = /<w:(?:cs|em|lang|eastAsianLayout|specVanish|oMath)\b/
++/** What comes before `w:bidiVisual` in a table's properties. */
++const BEFORE_TABLE_BIDI = /^(?:<w:(?:tblStyle|tblpPr|tblOverlap)\b[^>]*\/>)*/
++/** What follows a section's `w:bidi`. */
++const AFTER_SECTION_BIDI = /<w:(?:rtlGutter|docGrid|printerSettings|sectPrChange)\b/
++
++const insertBefore = (properties: string, following: RegExp, element: string): string => {
++  const at = properties.search(following)
++  return at < 0 ? properties + element : properties.slice(0, at) + element + properties.slice(at)
++}
++
++const LATIN_OR_OTHER_LTR = /\p{L}/u
++
++/** Whether a run takes `w:rtl`: it holds right-to-left letters, or no letters at all (a number, a bracket, a dash). */
++const runsRightToLeft = (run: string): boolean => {
++  const text = [...run.matchAll(/<w:t\b[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]!).join('')
++  return hasBidiCharacters(text) || !LATIN_OR_OTHER_LTR.test(text.replace(/&#?\w+;/g, ''))
++}
++
++/** A part of the package (`word/document.xml`, a header, a footer, the notes) turned right to left. */
++export function rightToLeftPart(xml: string): string {
++  return xml
++    .replace(/<w:p(\s[^>]*)?>(<w:pPr\/>|<w:pPr>)?/g, (_, attributes: string | undefined, properties: string | undefined) => {
++      const open = `<w:p${attributes ?? ''}>`
++      return properties === '<w:pPr>' ? open + properties : `${open}<w:pPr></w:pPr>`
++    })
++    // A paragraph's properties may hold a run's and a section's, never another paragraph's.
++    .replace(/<w:pPr>([\s\S]*?)<\/w:pPr>/g, (whole, inner: string) =>
++      /<w:bidi\b/.test(inner.replace(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/g, '')) ? whole : `<w:pPr>${insertBefore(inner, AFTER_PARAGRAPH_BIDI, '<w:bidi/>')}</w:pPr>`)
++    .replace(/<w:r(\s[^>]*)?>([\s\S]*?)<\/w:r>/g, (whole, attributes: string | undefined, inner: string) => {
++      if (!runsRightToLeft(inner)) return whole
++      const own = /^<w:rPr>([\s\S]*?)<\/w:rPr>/.exec(inner)
++      if (own && /<w:rtl\b/.test(own[1]!)) return whole
++      const properties = `<w:rPr>${insertBefore(own?.[1] ?? '', AFTER_RUN_RTL, '<w:rtl/>')}</w:rPr>`
++      return `<w:r${attributes ?? ''}>${properties}${own ? inner.slice(own[0].length) : inner.replace(/^<w:rPr\/>/, '')}</w:r>`
++    })
++    .replace(/<w:tblPr>([\s\S]*?)<\/w:tblPr>/g, (whole, inner: string) =>
++      /<w:bidiVisual\b/.test(inner) ? whole : `<w:tblPr>${inner.replace(BEFORE_TABLE_BIDI, (lead) => `${lead}<w:bidiVisual/>`)}</w:tblPr>`)
++    .replace(/<w:sectPr\b([^>]*)>([\s\S]*?)<\/w:sectPr>/g, (whole, attributes: string, inner: string) =>
++      /<w:bidi\b/.test(inner) ? whole : `<w:sectPr${attributes}>${insertBefore(inner, AFTER_SECTION_BIDI, '<w:bidi/>')}</w:sectPr>`)
++}
++
++/** The parts of a package that hold paragraphs. */
++export const isTextPart = (name: string): boolean => /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/.test(name)
+diff --git a/src/docx/package.ts b/src/docx/package.ts
+index 79b5474..e56f1c9 100644
+--- a/src/docx/package.ts
++++ b/src/docx/package.ts
+@@ -14,6 +14,7 @@
+  */
+ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
+ import type { CustomPropertyValue } from '../model/types'
++import { isTextPart, rightToLeftPart } from './direction'
+ import { embedWorkbook, type EmbeddedWorkbook } from './embedWorkbook'
+ 
+ export interface NormalizeOptions {
+@@ -21,6 +22,8 @@ export interface NormalizeOptions {
+   embeddedWorkbook?: EmbeddedWorkbook
+   /** ISO 8601 creation time for `docProps/core.xml`; left as the library wrote it when absent. */
+   created?: string
++  /** Turn every paragraph, run and table right to left. */
++  rightToLeft?: boolean
+   /** ISO 8601 modified time; `created` when absent. */
+   modified?: string
+   /** Custom document properties, written as `docProps/custom.xml` in place of what the package has. */
+@@ -91,6 +94,10 @@ export function normalizePackage(bytes: Uint8Array, options: NormalizeOptions =
+     text.set(name, source)
+   }
+ 
++  if (options.rightToLeft) {
++    for (const name of parts) if (isTextPart(name)) text.set(name, rightToLeftPart(text.get(name)!))
++  }
++
+   // Creation and modified times.
+   const core = text.get('docProps/core.xml')
+   if (core !== undefined && options.created) {
+diff --git a/src/docx/write.ts b/src/docx/write.ts
+index 1c57840..3c88ea4 100644
+--- a/src/docx/write.ts
++++ b/src/docx/write.ts
+@@ -76,6 +76,7 @@ export async function writeDocx(document: Document, options: WriteDocxOptions =
+   const custom = document.metadata?.custom
+   return normalizePackage(bytes, {
+     ...(options.embeddedWorkbook ? { embeddedWorkbook: options.embeddedWorkbook } : {}),
++    ...(document.direction === 'rtl' ? { rightToLeft: true } : {}),
+     ...(created ? { created } : {}),
+     ...(modified ? { modified } : {}),
+     ...(custom && Object.keys(custom).length ? { customProperties: custom } : {}),
+diff --git a/src/html/direction.ts b/src/html/direction.ts
+new file mode 100644
+index 0000000..8aba518
+--- /dev/null
++++ b/src/html/direction.ts
+@@ -0,0 +1,30 @@
++/**
++ * A page's styles turned right to left. The writer states its sides as left and right; in a right-to-left document
++ * those mean the edge a line starts from and the edge it ends at, as they do in Word. The browser reorders the words
++ * and turns the tables round from `dir` alone; this turns the indents, alignments, borders and tab stops with them.
++ */
++
++/** Declarations (a rule's body or a `style` attribute) with their sides stated from the line's start. */
++export function rightToLeftDeclarations(css: string): string {
++  return css
++    .replace(/(^|[;{\s])text-align:(left|right)\b/g, (_, lead: string, side: string) => `${lead}text-align:${side === 'left' ? 'start' : 'end'}`)
++    .replace(/(^|[;{\s])(margin|padding|border)-(left|right)(?=[:-])/g, (_, lead: string, name: string, side: string) =>
++      `${lead}${name}-inline-${side === 'left' ? 'start' : 'end'}`)
++    // top right bottom left
++    .replace(/(^|[;{\s])(padding|margin):([^\s;}]+) ([^\s;}]+) ([^\s;}]+) ([^\s;}]+)(?=[;}]|$)/g,
++      (_, lead: string, name: string, top: string, right: string, bottom: string, left: string) => `${lead}${name}:${top} ${left} ${bottom} ${right}`)
++}
++
++/** Sheet HTML with its `style` attributes turned, and its tab stops measured from the right. */
++export function rightToLeftHtml(html: string): string {
++  // Text is escaped, so a tag's angle brackets and quotes are only ever the writer's own.
++  return html.replace(/<[a-z][^<>]*? style="([^"]*)"/g, (whole, css: string) => {
++    let turned = rightToLeftDeclarations(css)
++    if (whole.startsWith('<span class="dk-at"')) {
++      turned = turned
++        .replace(/^(left|right):/, (_, side: string) => (side === 'left' ? 'right:' : 'left:'))
++        .replace('translateX(-50%)', 'translateX(50%)')
++    }
++    return whole.slice(0, whole.length - css.length - 1) + turned + '"'
++  })
++}
+diff --git a/src/html/write.ts b/src/html/write.ts
+index 97898fe..354828c 100644
+--- a/src/html/write.ts
++++ b/src/html/write.ts
+@@ -8,6 +8,7 @@
+  * sheet, pinned blocks at its foot. The browser does the line breaking, so a sheet that overflows grows (on screen)
+  * or runs on to another sheet of paper (in print) without its header; page numbers count sheets.
+  */
++import { rightToLeftDeclarations, rightToLeftHtml } from './direction'
+ import { spreadsheetTable } from '../docx/spreadsheet'
+ import {
+   applyTextRules,
+@@ -219,8 +220,9 @@ interface Ctx {
+  */
+ export function writeHtml(source: Document, options: WriteHtmlOptions = {}): string {
+   const { html, css, meta, title } = renderHtml(source, options)
++  const direction = source.direction === 'rtl' ? ' dir="rtl"' : ''
+   return (
+-    `<!doctype html><html lang="${escapeHtml(options.lang ?? 'en')}"><head><meta charset="utf-8">` +
++    `<!doctype html><html lang="${escapeHtml(options.lang ?? 'en')}"${direction}><head><meta charset="utf-8">` +
+     (options.offline ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">` : '') +
+     `<meta name="viewport" content="width=device-width,initial-scale=1">${meta}` +
+     `<title>${escapeHtml(title)}</title><style>\n${css}\n</style></head>` +
+@@ -297,7 +299,7 @@ function renderHtml(source: Document, options: WriteHtmlOptions, fragments = fal
+     const body = blocksHtml(plan.blocks, ctx)
+     const notes = sheet.notes.length ? `<div class="dk-footnotes">${sheet.notes.join('')}</div>` : ''
+     const footArea = notes || sheet.pinned.length ? `<div class="dk-foot">${notes}${sheet.pinned.join('')}</div>` : ''
+-    const bodyHtml = `<div class="dk-body dk-flow">${body}${footArea}</div>`
++    const bodyHtml = `<div class="dk-body dk-flow"${fragments && document.direction === 'rtl' ? ' dir="rtl"' : ''}>${body}${footArea}</div>`
+     if (fragments) { bodies.push(bodyHtml); continue }
+     sheets.push(
+       `<section class="dk-sheet dk-s${plan.section}" data-page="${escapeHtml(plan.label)}">` +
+@@ -313,18 +315,21 @@ function renderHtml(source: Document, options: WriteHtmlOptions, fragments = fal
+   const fillContents = (html: string) => html.replace(/<!--dk-toc-(\d+)-->/g,
+     (_, index: string) => tocEntries(state.tocs[Number(index)]!, state))
+ 
++  const rtl = document.direction === 'rtl'
++  const turn = (html: string) => (rtl ? rightToLeftHtml(html) : html)
++  const sides = (rules: string) => (rtl ? rightToLeftDeclarations(rules) : rules)
+   const metadata = document.metadata ?? {}
+   const body = theme.body
+   const css = [
+     fontFaceCss(options.fonts ?? []),
+-    BASE_CSS,
++    sides(BASE_CSS),
+     '.dk-disclosure{margin:.75em 0}.dk-disclosure>summary{cursor:pointer;font-weight:600;padding:.25em 0}' +
+       '@media print{.dk-disclosure::details-content{content-visibility:visible;display:block}.dk-disclosure>summary{display:block}}',
+     `body{--dk-desk:${options.desk ? color(options.desk) : '#e5e7eb'}}`,
+     `.dk-sheet{font-family:${fontStack(body.font)};font-size:${pt(body.size)};color:${color(body.color)};line-height:${lineHeightCss(body.line ?? 1.15)}}`,
+     `.dk-sheet a{color:${color(theme.link.color)};text-decoration:${theme.link.underline ? 'underline' : 'none'}}`,
+-    styleCss(styles),
+-    `.dk-ps-KitTocTitle{${paragraphCss({ ...styles.paragraph.get('Heading1')!.text }).join(';')}}`,
++    sides(styleCss(styles)),
++    `.dk-ps-KitTocTitle{${sides(paragraphCss({ ...styles.paragraph.get('Heading1')!.text }).join(';'))}}`,
+     ...sectionCss,
+     options.responsive ? '@media screen and (max-width:900px){.dk-sheet{max-width:100%;min-height:0;padding:24px 20px}.dk-body img:not(.dk-crop img){max-width:100%;height:auto!important}}' : '',
+   ]
+@@ -340,7 +345,7 @@ function renderHtml(source: Document, options: WriteHtmlOptions, fragments = fal
+       ([name, value]) => `<meta name="${escapeHtml(name)}" content="${escapeHtml(propertyText(value))}">`,
+     ),
+   ].join('')
+-  return { html: fillContents(sheets.join('\n')), bodies: bodies.map(fillContents), css: css.replace(/</g, '\\3c '), meta, title: metadata.title ?? '' }
++  return { html: turn(fillContents(sheets.join('\n'))), bodies: bodies.map((html) => turn(fillContents(html))), css: css.replace(/</g, '\\3c '), meta, title: metadata.title ?? '' }
+ }
+ 
+ function propertyText(value: CustomPropertyValue): string {
+diff --git a/src/model/types.ts b/src/model/types.ts
+index 8904845..20f0c95 100644
+--- a/src/model/types.ts
++++ b/src/model/types.ts
+@@ -1016,6 +1016,12 @@ export interface Document {
+   theme?: ThemeInput
+   /** Named paragraph and character styles beyond the theme's, for blocks and runs to reference by id. */
+   styles?: DocumentStyles
++  /**
++   * The way the document reads: `rtl` for Arabic, Hebrew, Persian or Urdu. Paragraphs start at the right edge, tables
++   * put their first column there, and `left` and `right` (alignment, indents) mean where a line starts and ends, as
++   * Word reads them. Left-to-right words and numbers inside keep their own order. `ltr` by default.
++   */
++  direction?: 'ltr' | 'rtl'
+   /**
+    * Automatic text touches, stated as data and applied in order by the writer to the text's ordinary runs: links,
+    * terms in italics, raised footnote markers, formula digits set low. See {@link TextRule} and `docs/model.md`.
+diff --git a/src/ream/core/font/measure.ts b/src/ream/core/font/measure.ts
+index 4b7aa06..69b087f 100644
+--- a/src/ream/core/font/measure.ts
++++ b/src/ream/core/font/measure.ts
+@@ -8,7 +8,9 @@ import type { IndicRun } from './indic-shaper';
+ import type { ParsedTtf } from './ttf-parser';
+ import { hasIndic, shapeIndic } from './indic-shaper';
+ import { hasCombiningMark, shapeMarks } from './mark-shaper';
++import { hasBidiCharacters } from '../bidi';
+ import { shapeText } from './opentype-layout';
++import { drawnOrder, mirrored, shapeRtl } from './rtl-shaper';
+ 
+ /**
+  * Text measurement and glyph encoding derived purely from a parsed font (no PDF
+@@ -43,12 +45,18 @@ export interface FontMeasure {
+    * For such text, `before` puts an operator of the writer's own — a colour,
+    * say — before a glyph, keyed by the glyph's index in {@link glyphRun}'s
+    * order: the show is cut there, its pen moves and rise kept.
++   *
++   * `rtl` says the text is a run of an odd embedding level: give it in reading
++   * order, and its glyphs come out in the order they are drawn, last letter
++   * first, its brackets mirrored. Left out, the text's own letters decide. The
++   * same goes for {@link glyphRun}, {@link clustered} and {@link glyphSources}.
+    */
+   readonly showText: (
+     text: string,
+     fontSizePt?: number,
+     clusterSpacingPt?: number,
+     before?: ReadonlyMap<number, string>,
++    rtl?: boolean,
+   ) => string;
+   /**
+    * The glyphs `text` is drawn with and the advance each one takes, in font
+@@ -57,7 +65,10 @@ export interface FontMeasure {
+    * shaper set, each glyph's offset off its pen position, and which glyphs end
+    * a cluster.
+    */
+-  readonly glyphRun: (text: string) => {
++  readonly glyphRun: (
++    text: string,
++    rtl?: boolean,
++  ) => {
+     readonly gids: ReadonlyArray<number>;
+     readonly advances: ReadonlyArray<number>;
+     readonly xOffsets?: ReadonlyArray<number>;
+@@ -65,17 +76,17 @@ export interface FontMeasure {
+     readonly clusterEnds?: ReadonlyArray<boolean>;
+   };
+   /**
+-   * Whether `text` is set by the Indic shaper in this face: its glyphs are not
+-   * in the order of its characters, and a cluster of them is one letter that
++   * Whether `text` is set by the Indic shaper in this face, or runs right to
++   * left: its glyphs are not in the order of its characters, and a cluster of them is one letter that
+    * spacing must not split.
+    */
+-  readonly clustered: (text: string) => boolean;
++  readonly clustered: (text: string, rtl?: boolean) => boolean;
+   /**
+    * For text the Indic shaper set, per glyph in {@link glyphRun}'s order, the
+    * index in code points of the first character it stands for: the one a
+    * writer takes a glyph's formatting from. Undefined for any other text.
+    */
+-  readonly glyphSources: (text: string) => ReadonlyArray<number> | undefined;
++  readonly glyphSources: (text: string, rtl?: boolean) => ReadonlyArray<number> | undefined;
+   /** How many places letter spacing goes in `text`: one per character, or per cluster. */
+   readonly spacingSlots: (text: string) => number;
+ }
+@@ -89,7 +100,7 @@ const SHAPED_CACHE = 4096;
+ interface Shaped {
+   readonly gids: ReadonlyArray<number>;
+   readonly advances: ReadonlyArray<number>;
+-  /** Set by the Indic shaper only. */
++  /** Set by a shaper that places its glyphs: the Indic, the mark or the right-to-left one. */
+   readonly indic?: IndicRun;
+ }
+ 
+@@ -107,6 +118,7 @@ export function shapeGlyphs(
+   parsed: ParsedTtf,
+   text: string,
+ ): { readonly gids: ReadonlyArray<number>; readonly glyphText?: ReadonlyMap<number, string> } {
++  if (hasBidiCharacters(text)) return shapeRtlGlyphs(parsed, text);
+   const run = hasIndic(text)
+     ? shapeIndic(parsed, text)
+     : hasCombiningMark(text)
+@@ -126,6 +138,47 @@ export function shapeGlyphs(
+   return { gids: run.gids, glyphText: shapedGlyphText(parsed, text, run) };
+ }
+ 
++/**
++ * {@link shapeGlyphs} for text with right-to-left letters in it. The page draws
++ * it word by word and level by level, and a face may join a letter to the space
++ * beside it, so each word is shaped as it will be drawn, and the whole text
++ * too; a number or a Latin word among them is drawn left to right.
++ */
++function shapeRtlGlyphs(
++  parsed: ParsedTtf,
++  text: string,
++): { readonly gids: ReadonlyArray<number>; readonly glyphText: ReadonlyMap<number, string> } {
++  const gids = new Set<number>();
++  const glyphText = new Map<number, string>();
++  const pieces = new Set([text, ...text.split(/(\s+)/), ...text.split(/([^\p{L}\p{M}\u200c\u200d]+)/u)]);
++  for (const piece of pieces) {
++    if (piece === '') continue;
++    const run = shapeRtl(parsed, piece);
++    for (const g of run.gids) gids.add(g);
++    if (hasBidiCharacters(piece)) {
++      for (const [g, t] of shapedGlyphText(parsed, piece, run)) {
++        if (!glyphText.has(g)) glyphText.set(g, t);
++      }
++    } else {
++      for (const g of shapeText(
++        piece,
++        parsed.glyphForCodepoint,
++        parsed.advanceWidths,
++        parsed.ligatures,
++        parsed.kerning,
++        parsed.joiningForms,
++      ).gids)
++        gids.add(g);
++    }
++  }
++  for (const ch of text) {
++    const cp = ch.codePointAt(0)!;
++    gids.add(parsed.glyphForCodepoint(cp));
++    gids.add(parsed.glyphForCodepoint(mirrored(cp)));
++  }
++  return { gids: [...gids], glyphText };
++}
++
+ /** The characters a face's cmap gives each glyph, scanned as /ToUnicode scans them: U+0009 to U+FFFF. */
+ const cmapNames = new WeakMap<ParsedTtf, ReadonlyMap<number, ReadonlyArray<number>>>();
+ 
+@@ -346,7 +399,17 @@ export function createFontMeasure(parsed: ParsedTtf, kern = true): FontMeasure {
+   // by anchors — and a word is measured, broken and drawn several times over,
+   // so what the shaper gave it is kept.
+   const indicRuns = new Map<string, IndicRun | null>();
+-  const shape = (text: string): Shaped => {
++  const rtlRuns = new Map<string, IndicRun>();
++  const shape = (text: string, rtl = hasBidiCharacters(text)): Shaped => {
++    if (rtl) {
++      let run = rtlRuns.get(text);
++      if (run === undefined) {
++        if (rtlRuns.size >= SHAPED_CACHE) rtlRuns.clear();
++        run = drawnOrder(shapeRtl(parsed, text, kern));
++        rtlRuns.set(text, run);
++      }
++      return { gids: run.gids, advances: run.advances, indic: run };
++    }
+     if (hasIndic(text)) {
+       let run = indicRuns.get(text);
+       if (run === undefined) {
+@@ -403,8 +466,9 @@ export function createFontMeasure(parsed: ParsedTtf, kern = true): FontMeasure {
+     fontSizePt?: number,
+     clusterSpacingPt?: number,
+     before?: ReadonlyMap<number, string>,
++    rtl?: boolean,
+   ): string => {
+-    const shaped = shape(text);
++    const shaped = shape(text, rtl);
+     if (shaped.indic) return showPlaced(shaped.indic, fontSizePt, clusterSpacingPt ?? 0, before);
+     const parts: Array<string> = [];
+     let hex = '';
+@@ -500,6 +564,7 @@ export function createFontMeasure(parsed: ParsedTtf, kern = true): FontMeasure {
+ 
+   const glyphRun = (
+     text: string,
++    rtl?: boolean,
+   ): {
+     gids: ReadonlyArray<number>;
+     advances: ReadonlyArray<number>;
+@@ -507,7 +572,7 @@ export function createFontMeasure(parsed: ParsedTtf, kern = true): FontMeasure {
+     yOffsets?: ReadonlyArray<number>;
+     clusterEnds?: ReadonlyArray<boolean>;
+   } => {
+-    const shaped = shape(text);
++    const shaped = shape(text, rtl);
+     const run = shaped.indic;
+     if (!run) return { gids: shaped.gids, advances: shaped.advances };
+     return {
+@@ -518,9 +583,10 @@ export function createFontMeasure(parsed: ParsedTtf, kern = true): FontMeasure {
+       clusterEnds: run.clusters.map((c, i) => run.clusters[i + 1] !== c),
+     };
+   };
+-  const clustered = (text: string): boolean => shape(text).indic !== undefined;
+-  const glyphSources = (text: string): ReadonlyArray<number> | undefined => {
+-    const run = shape(text).indic;
++  const clustered = (text: string, rtl?: boolean): boolean =>
++    shape(text, rtl).indic !== undefined;
++  const glyphSources = (text: string, rtl?: boolean): ReadonlyArray<number> | undefined => {
++    const run = shape(text, rtl).indic;
+     // A dotted circle the shaper put in stands for nothing: it goes with the
+     // sign it carries, which begins its cluster.
+     return run?.sources.map((s, i) => s[0] ?? run.clusters[i]!);
+diff --git a/src/ream/core/font/opentype-lookups.ts b/src/ream/core/font/opentype-lookups.ts
+index 8ba640b..dc1f070 100644
+--- a/src/ream/core/font/opentype-lookups.ts
++++ b/src/ream/core/font/opentype-lookups.ts
+@@ -596,12 +596,15 @@ export function substitute<TGlyph extends OtlGlyph>(
+  * @param face  The face.
+  * @param steps The lookups, from {@link planLookups} over its GPOS.
+  * @param buf   The glyphs, after substitution.
++ * @param rtl   The glyphs will be drawn last to first: a mark then stands before
++ *              its base, not after it, and is offset by the advances that way.
+  * @returns A position per glyph, in font units, y up.
+  */
+ export function position<TGlyph extends OtlGlyph>(
+   face: OtlFace,
+   steps: ReadonlyArray<OtlStep>,
+   buf: Array<TGlyph>,
++  rtl = false,
+ ): Array<OtlPosition> {
+   const advances = face.parsed.advanceWidths;
+   const pos: Array<OtlPosition> = buf.map((g) => ({
+@@ -650,7 +653,10 @@ export function position<TGlyph extends OtlGlyph>(
+       }
+     }
+   }
+-  for (let i = 0; i < pos.length; i++) settle(pos, i, MAX_NESTING * 4);
++  // A right-to-left mark takes no room, whatever its own advance says; settled
++  // before that is known, it would be moved by the room it does not take.
++  if (rtl) buf.forEach((g, i) => (g.cls === 3 ? (pos[i]!.xAdvance = 0) : undefined));
++  for (let i = 0; i < pos.length; i++) settle(pos, i, MAX_NESTING * 4, rtl);
+   return pos;
+ }
+ 
+@@ -1345,7 +1351,19 @@ function markPos<TGlyph extends OtlGlyph>(r: Run<TGlyph>, st: number): number {
+     const prev = walk(r, r.idx, -1, 1, undefined, false, r.lookup.flag & ~IGNORE_FLAGS);
+     if (!prev) return -1;
+     j = prev[0]!;
+-    if (r.buf[j]!.cls !== MARK) return -1;
++    const under = r.buf[j]!;
++    if (under.cls !== MARK) return -1;
++    // document-kit: two marks stack only over the same letter. Inside a
++    // ligature that is the same component, so the fatha of a reh does not climb
++    // onto the sukun of the seen it is joined to. A mark that is itself a
++    // ligature (it has no component) goes with any.
++    const own = mark.ligId;
++    const other = under.ligId;
++    const together =
++      own === other
++        ? own === 0 || mark.ligComp === under.ligComp
++        : (own > 0 && mark.ligComp === 0) || (other > 0 && under.ligComp === 0);
++    if (!together) return -1;
+   } else {
+     // The nearest glyph before it that is not a mark.
+     const prev = walk(r, r.idx, -1, 1, undefined, false, IGNORE_MARKS);
+@@ -1390,7 +1408,7 @@ function markPos<TGlyph extends OtlGlyph>(r: Run<TGlyph>, st: number): number {
+  * Carry a glyph along with the one it hangs on: a cursive join takes its
+  * parent's rise, a mark its base's offset less the advances between them.
+  */
+-function settle(pos: Array<OtlPosition>, i: number, depth: number): void {
++function settle(pos: Array<OtlPosition>, i: number, depth: number, rtl: boolean): void {
+   const p = pos[i]!;
+   const chain = p.attachChain;
+   if (!chain) return;
+@@ -1398,13 +1416,20 @@ function settle(pos: Array<OtlPosition>, i: number, depth: number): void {
+   const j = i + chain;
+   const q = pos[j];
+   if (!q || depth === 0) return;
+-  settle(pos, j, depth - 1);
++  settle(pos, j, depth - 1, rtl);
+   if (p.attachType === 2) {
+     p.yOffset += q.yOffset;
+     return;
+   }
+   p.xOffset += q.xOffset;
+   p.yOffset += q.yOffset;
++  if (rtl) {
++    for (let k = j + 1; k <= i; k++) {
++      p.xOffset += pos[k]!.xAdvance;
++      p.yOffset += pos[k]!.yAdvance;
++    }
++    return;
++  }
+   for (let k = j; k < i; k++) {
+     p.xOffset -= pos[k]!.xAdvance;
+     p.yOffset -= pos[k]!.yAdvance;
+diff --git a/src/ream/core/font/rtl-shaper.ts b/src/ream/core/font/rtl-shaper.ts
+new file mode 100644
+index 0000000..50a0bc3
+--- /dev/null
++++ b/src/ream/core/font/rtl-shaper.ts
+@@ -0,0 +1,194 @@
++// Right-to-left runs — Arabic, Hebrew, Syriac and the other scripts written
++// from the right — shaped as written and handed over in the order they are
++// drawn.
++//
++// Shaping looks at a letter's neighbours in READING order: the initial form
++// goes on the letter that begins a word, a lam-alef forms from a lam and the
++// alef after it, a kern pair is stated first letter first. A writer lays glyphs
++// down from the left, so the run has to be turned round — but only once it is
++// shaped. Turned round first, as this engine did, every word began with its
++// final form and ended with its initial one, and no ligature ever matched.
++//
++// The features and their order are HarfBuzz's Arabic shaper's: the joining
++// forms, then the required ligatures, then the contextual ones, then the
++// face's anchors. UAX #9 rule L4 mirrors the brackets of an odd level.
++
++import type { IndicRun } from './indic-shaper';
++import type { OtlFeature, OtlGlyph } from './opentype-lookups';
++import type { ParsedTtf } from './ttf-parser';
++import { arabicJoiningType, assignArabicForms } from './arabic-joining';
++import { OtlFace, planLookups, position, substitute } from './opentype-lookups';
++
++/** OpenType GDEF GlyphClassDef — the class a mark glyph is given. */
++const MARK_CLASS = 3;
++
++const GLOBAL = 0x01;
++const ISOL = 0x02;
++const FINA = 0x04;
++const MEDI = 0x08;
++const INIT = 0x10;
++const FORM_MASK = { isol: ISOL, fina: FINA, medi: MEDI, init: INIT } as const;
++
++const every = (...tags: ReadonlyArray<string>): Array<OtlFeature> =>
++  tags.map((tag) => ({ tag, mask: GLOBAL }));
++
++/** The stages of substitution, each run over the whole word before the next. */
++const STAGES: ReadonlyArray<ReadonlyArray<OtlFeature>> = [
++  every('locl', 'ccmp'),
++  [{ tag: 'isol', mask: ISOL }],
++  [{ tag: 'fina', mask: FINA }],
++  [{ tag: 'medi', mask: MEDI }],
++  [{ tag: 'init', mask: INIT }],
++  every('rlig'),
++  every('calt'),
++  every('rclt', 'liga', 'clig', 'mset'),
++];
++
++/** Characters UAX #9 rule L4 mirrors: Unicode's Bidi_Mirroring_Glyph pairs a document is likely to hold. */
++const MIRROR_PAIRS =
++  '()<>[]{}\u00ab\u00bb\u2039\u203a\u2045\u2046\u207d\u207e\u208d\u208e\u2208\u220b' +
++  '\u2264\u2265\u226a\u226b\u2282\u2283\u2286\u2287\u2308\u2309\u230a\u230b\u27e6\u27e7' +
++  '\u27e8\u27e9\u27ea\u27eb\u3008\u3009\u300a\u300b\u300c\u300d\u300e\u300f\u3010\u3011' +
++  '\u3014\u3015\uff08\uff09\uff1c\uff1e\uff3b\uff3d\uff5b\uff5d';
++const MIRROR = new Map<number, number>();
++{
++  const cps = [...MIRROR_PAIRS].map((ch) => ch.codePointAt(0)!);
++  for (let i = 0; i + 1 < cps.length; i += 2) {
++    MIRROR.set(cps[i]!, cps[i + 1]!);
++    MIRROR.set(cps[i + 1]!, cps[i]!);
++  }
++}
++
++/**
++ * The character a right-to-left run draws in place of `cp`: the other bracket
++ * of a pair, or `cp` itself.
++ *
++ * @param cp The code point.
++ */
++export function mirrored(cp: number): number {
++  return MIRROR.get(cp) ?? cp;
++}
++
++/** The script tags a face's layout is looked up by, for the letters of `cps`. */
++function scriptTags(cps: ReadonlyArray<number>): ReadonlyArray<string> {
++  for (const cp of cps) {
++    if ((cp >= 0x0590 && cp <= 0x05ff) || (cp >= 0xfb1d && cp <= 0xfb4f)) return ['hebr'];
++    if ((cp >= 0x0700 && cp <= 0x074f) || (cp >= 0x0860 && cp <= 0x086f)) return ['syrc'];
++    if (cp >= 0x0780 && cp <= 0x07bf) return ['thaa'];
++    if (cp >= 0x07c0 && cp <= 0x07ff) return ['nko '];
++  }
++  return ['arab'];
++}
++
++const isMark = (cp: number): boolean =>
++  arabicJoiningType(cp) === 'T' || /^\p{Mn}$/u.test(String.fromCodePoint(cp));
++
++/**
++ * The order marks on one letter are set in. Unicode's canonical order puts a
++ * shadda after the vowel written with it, and a face's anchors are drawn for
++ * the shadda on the letter and the vowel on the shadda, so its classes are
++ * changed as HarfBuzz changes them: shadda first, then the vowels.
++ */
++const MARK_ORDER: ReadonlyMap<number, number> = new Map([
++  [0x0651, 27],
++  [0x064b, 28],
++  [0x064c, 29],
++  [0x064d, 30],
++  [0x064e, 31],
++  [0x064f, 32],
++  [0x0650, 33],
++  [0x0652, 34],
++  [0x0670, 35],
++]);
++
++/** Sort each run of the marks above, a letter or any other mark ending the run. */
++function orderMarks(cps: ReadonlyArray<number>, buf: Array<OtlGlyph>): void {
++  for (let i = 0; i < buf.length; i++) {
++    let end = i;
++    while (end < cps.length && MARK_ORDER.has(cps[end]!)) end++;
++    if (end - i > 1) {
++      const run = buf
++        .slice(i, end)
++        .map((g, k) => ({ g, order: MARK_ORDER.get(cps[i + k]!)! }))
++        .sort((a, b) => a.order - b.order);
++      run.forEach(({ g }, k) => (buf[i + k] = g));
++    }
++    if (end > i) i = end - 1;
++  }
++}
++
++/**
++ * Shape a right-to-left run in one face.
++ *
++ * @param parsed The face.
++ * @param text   The text, in reading order.
++ * @param kern   Whether to apply the face's `kern` feature (the layout profile decides).
++ * @returns The glyphs in reading order; {@link drawnOrder} turns them round.
++ *          Each glyph's offsets are already those of the turned run.
++ */
++export function shapeRtl(parsed: ParsedTtf, text: string, kern = true): IndicRun {
++  const face = OtlFace.of(parsed);
++  const cps = [...text].map((ch) => ch.codePointAt(0)!);
++  const tags = scriptTags(cps);
++  const forms = assignArabicForms(cps);
++  // A mark is one cluster with the letter it follows: a reader takes them
++  // together, and letter spacing does not come between them.
++  let base = 0;
++  const buf: Array<OtlGlyph> = cps.map((cp, i) => {
++    const mark = isMark(cp);
++    if (!mark || i === 0) base = i;
++    const type = arabicJoiningType(cp);
++    const joins = type !== 'U' && type !== 'T';
++    const other = parsed.glyphForCodepoint(mirrored(cp));
++    const gid = other !== 0 ? other : parsed.glyphForCodepoint(cp);
++    const glyph: OtlGlyph = {
++      gid,
++      cluster: base,
++      mask: GLOBAL | (joins ? FORM_MASK[forms[i]!] : 0),
++      // A face without GDEF classes still has marks: the character says so.
++      cls: face.glyphClass(gid) || (mark ? MARK_CLASS : 1),
++      syllable: 0,
++      ligId: 0,
++      ligComp: 0,
++      sources: [i],
++    };
++    if (cp === 0x200d) glyph.joiner = 'zwj';
++    else if (cp === 0x200c) glyph.joiner = 'zwnj';
++    return glyph;
++  });
++  orderMarks(cps, buf);
++  for (const stage of STAGES) substitute(face, planLookups(face.gsub, tags, stage), buf);
++  const gpos = planLookups(
++    face.gpos,
++    tags,
++    every('curs', ...(kern ? ['kern'] : []), 'mark', 'mkmk'),
++  );
++  const pos = position(face, gpos, buf, true);
++  // The join controls have done their work, and draw nothing.
++  const shown = buf.map((g, i) => ({ g, p: pos[i]! })).filter(({ g }) => g.joiner === undefined);
++  return {
++    gids: shown.map(({ g }) => g.gid),
++    clusters: shown.map(({ g }) => g.cluster),
++    sources: shown.map(({ g }) => g.sources ?? [g.cluster]),
++    advances: shown.map(({ p }) => p.xAdvance),
++    xOffsets: shown.map(({ p }) => p.xOffset),
++    yOffsets: shown.map(({ p }) => p.yOffset),
++  };
++}
++
++/**
++ * A run {@link shapeRtl} shaped, as a writer that lays glyphs from the left
++ * draws it: last letter first.
++ *
++ * @param run The run in reading order.
++ */
++export function drawnOrder(run: IndicRun): IndicRun {
++  return {
++    gids: [...run.gids].reverse(),
++    clusters: [...run.clusters].reverse(),
++    sources: [...run.sources].reverse(),
++    advances: [...run.advances].reverse(),
++    xOffsets: [...run.xOffsets].reverse(),
++    yOffsets: [...run.yOffsets].reverse(),
++  };
++}
+diff --git a/src/ream/pdf/cid-font.ts b/src/ream/pdf/cid-font.ts
+index 104347c..dce6262 100644
+--- a/src/ream/pdf/cid-font.ts
++++ b/src/ream/pdf/cid-font.ts
+@@ -235,6 +235,19 @@ function codeRank(cp: number): 0 | 1 | 2 {
+   return 0;
+ }
+ 
++/**
++ * The Arabic letters a presentation form is the shape of, or `undefined` for any
++ * other character. A face that gives its joined forms their old code points
++ * (U+FE91 is "beh, initial") would otherwise name them on the page, and a
++ * search for the word as anyone types it would not find it.
++ */
++function lettersOfForm(cp: number): string | undefined {
++  if (!((cp >= 0xfb50 && cp <= 0xfdff) || (cp >= 0xfe70 && cp <= 0xfefc))) return undefined;
++  const ch = String.fromCodePoint(cp);
++  const letters = ch.normalize('NFKC');
++  return letters === ch ? undefined : letters;
++}
++
+ // PDF spec Annex D — ToUnicode CMap.
+ // We scan the BMP (U+0020..U+FFFF) once and emit a bfchar entry for every
+ // codepoint mapped to a non-.notdef glyph. A glyph several codepoints reach
+@@ -292,7 +305,8 @@ function buildToUnicodeCMap(
+   // A ligature the font gives a code point of its own is still those letters:
+   // "ﬂ" is a shape, and a search for "flavor" does not find "ﬂavor".
+   for (const [gid, cps] of gidToCps) {
+-    const letters = cps.length === 1 ? lettersForLigature(cps[0]!) : undefined;
++    const letters =
++      cps.length === 1 ? (lettersForLigature(cps[0]!) ?? lettersOfForm(cps[0]!)) : undefined;
+     if (letters !== undefined)
+       gidToCps.set(
+         gid,
+diff --git a/src/ream/pdf/styled-page-emitter.ts b/src/ream/pdf/styled-page-emitter.ts
+index b3e20cc..1b09125 100644
+--- a/src/ream/pdf/styled-page-emitter.ts
++++ b/src/ream/pdf/styled-page-emitter.ts
+@@ -45,7 +45,6 @@ import {
+ } from '../layout/line-paint';
+ import { emitClipPath, emitVectorShape, shadowBlurLayers } from './vector-graphics';
+ import { buildGradientAlphaMask, buildGradientPattern, shapeBbox } from './shading';
+-import { reverseByCodePoint } from '../core/bidi';
+ import { warpGlyphMatrix, warpGlyphRun } from '../core/drawingml/text-warp';
+ import { sanitizeHref } from '../core/links';
+ import { embedTtfFont } from './cid-font';
+@@ -951,15 +950,19 @@ function emitPageContent(
+     colours: ReadonlyArray<string> | undefined = tok.charColorsHex,
+   ): string => {
+     const measure = tok.font.measure;
+-    if (!measure.clustered(text)) return measure.showText(text);
+-    const sources = colours ? measure.glyphSources(text) : undefined;
+-    if (!colours || !sources) return measure.showText(text, tok.fontSizePt, spacingOf(tok));
++    // An odd level is drawn right to left, whatever letters it holds: a
++    // bracket or a full stop on its own as much as the word beside it.
++    const rtl = tok.bidiLevel % 2 === 1;
++    if (!measure.clustered(text, rtl)) return measure.showText(text, undefined, 0, undefined, rtl);
++    const sources = colours ? measure.glyphSources(text, rtl) : undefined;
++    if (!colours || !sources)
++      return measure.showText(text, tok.fontSizePt, spacingOf(tok), undefined, rtl);
+     const before = new Map<number, string>();
+     sources.forEach((s, i) => {
+       const op = fillTo(colours[s] ?? tok.resolvedRun.colorHex);
+       if (op !== undefined) before.set(i, op);
+     });
+-    return measure.showText(text, tok.fontSizePt, spacingOf(tok), before);
++    return measure.showText(text, tok.fontSizePt, spacingOf(tok), before, rtl);
+   };
+   const switchFontIfNeeded = (tok: TextToken) => {
+     const fontKey = tok.font.resourceName;
+@@ -1017,7 +1020,7 @@ function emitPageContent(
+     // the spacing unscaled. A run of the scripts of India takes its spacing
+     // after each cluster, in its own show operators (see `showTextOf`), and
+     // none from `Tc`, which would put it between a consonant and its vowel sign.
+-    const tc = tok.font.measure.clustered(tok.text) ? 0 : spacingOf(tok);
++    const tc = tok.font.measure.clustered(tok.text, tok.bidiLevel % 2 === 1) ? 0 : spacingOf(tok);
+     if (tc !== lastTc) {
+       out.push(`${formatNumber(tc)} Tc`);
+       lastTc = tc;
+@@ -1428,16 +1431,10 @@ function emitPageContent(
+       (t) => t.kind === 'text' && (t.tab === true || t.listMarkerSpace === true),
+     );
+ 
+-    // Encode a token's text, reversing code points for RTL (odd-level) runs
+-    // so glyphs lay out right-to-left as our cursor advances left-to-right.
+     /** A text token carrying underline or strikethrough. */
+     const isDecorated = (tok: (typeof line.tokens)[number]): tok is TextToken =>
+       tok.kind === 'text' && (tok.resolvedRun.underline !== 'none' || tok.resolvedRun.strike);
+ 
+-    const showToken = (tok: TextToken): string => {
+-      if (tok.bidiLevel % 2 === 0) return showTextOf(tok, tok.text);
+-      return showTextOf(tok, reverseByCodePoint(tok.text), tok.charColorsHex?.slice().reverse());
+-    };
+     // ISO 32000-1 §14.9.4 — text the Indic shaper set is drawn in an order of
+     // its own (the short i of हि before the ha), and a glyph it formed may
+     // stand for several characters, so each word of it is bracketed with the
+@@ -1461,7 +1458,13 @@ function emitPageContent(
+       const open = tokens.map(() => '');
+       const close = tokens.map(() => false);
+       const shaped = (t: (typeof line.tokens)[number] | undefined): t is TextToken =>
+-        t?.kind === 'text' && !t.isSpace && t.tab !== true && t.font.measure.clustered(t.text);
++        t?.kind === 'text' &&
++        !t.isSpace &&
++        t.tab !== true &&
++        // A right-to-left word reads from /ToUnicode, glyph by glyph: a reader
++        // turns such a line round itself, and turned a bracket's text with it.
++        t.bidiLevel % 2 === 0 &&
++        t.font.measure.clustered(t.text, false);
+       for (let i = 0; i < tokens.length; i++) {
+         if (!shaped(tokens[i])) continue;
+         let j = i;
+@@ -1764,7 +1767,7 @@ function emitPageContent(
+             `${formatNumber(x)} ${formatNumber(baselineY + (tok.risePt ?? 0))} Tm`,
+         );
+         if (at.open[oi]) out.push(at.open[oi] ?? '');
+-        out.push(showToken(tok));
++        out.push(showTextOf(tok, tok.text));
+         if (at.close[oi]) out.push('EMC');
+         const tokenX0 = x;
+         x += tok.widthPt;
+diff --git a/src/ream/svg/svg-text.ts b/src/ream/svg/svg-text.ts
+index 1ef521c..bb46ea0 100644
+--- a/src/ream/svg/svg-text.ts
++++ b/src/ream/svg/svg-text.ts
+@@ -28,7 +28,6 @@ import type { ImageCrop } from '../core/document-model';
+ import type { ParsedTtf } from '../core/font';
+ import type { VectorShape } from '../core/vector';
+ import type { OutlineSource } from '../pdf-reader/glyf-outline';
+-import { reverseByCodePoint } from '../core/bidi';
+ import { warpGlyphMatrix, warpGlyphRun } from '../core/drawingml/text-warp';
+ import { sanitizeHref } from '../core/links';
+ import { svgPathData } from '../core/vector';
+@@ -244,9 +243,8 @@ function emitTextToken(
+   const scale = (tok.synthetic?.widthScale ?? 1) * (tok.resolvedRun.widthScale ?? 1);
+   const slant = tok.synthetic?.italic === true ? FAUX_ITALIC_SHEAR : 0;
+   const rise = tok.risePt ?? 0;
+-  const reversed = tok.bidiLevel % 2 === 1;
+-  const text = reversed ? reverseByCodePoint(tok.text) : tok.text;
+-  const run = tok.font.measure.glyphRun(text);
++  const rtl = tok.bidiLevel % 2 === 1;
++  const run = tok.font.measure.glyphRun(tok.text, rtl);
+   const upem = tok.font.parsed.unitsPerEm;
+   const spacingEm = (tok.resolvedRun.letterSpacingPt ?? 0) / (size * scale);
+   // ISO 32000-1 §9.3.6 — the faked bold (a stroke a thirtieth of the em wide,
+@@ -257,8 +255,8 @@ function emitTextToken(
+   // A syllable a run boundary cut: each glyph in the colour of the first
+   // character it stands for, where that is not the group's — and a faked
+   // bold, which is the glyph's own weight, in that colour too.
+-  const colours = reversed ? tok.charColorsHex?.slice().reverse() : tok.charColorsHex;
+-  const sources = colours ? tok.font.measure.glyphSources(text) : undefined;
++  const colours = tok.charColorsHex;
++  const sources = colours ? tok.font.measure.glyphSources(tok.text, rtl) : undefined;
+   const paint = (hex: string | undefined): string =>
+     hex === undefined || hex === tok.resolvedRun.colorHex
+       ? ''
+diff --git a/tests/layout/right-to-left.test.ts b/tests/layout/right-to-left.test.ts
+new file mode 100644
+index 0000000..6a31c94
+--- /dev/null
++++ b/tests/layout/right-to-left.test.ts
+@@ -0,0 +1,78 @@
++import { describe, expect, it } from 'vitest';
++
++import { writeDocx } from '../../src/docx';
++import { writeHtml } from '../../src/html';
++import { createFontProvider, docxToPages, docxToPdf } from '../../src/layout';
++import { document, headerRow, heading, list, paragraph, row, section, table } from '../../src/model';
++import { readPackage } from '../docx/helpers';
++import { testFont } from '../fonts';
++import { diskLoader } from './sample';
++
++const FAMILY = 'Noto Naskh Arabic';
++const options = {
++  fonts: createFontProvider(diskLoader),
++  namedFonts: [{ family: FAMILY, bytes: testFont('NotoNaskhArabic-subset.ttf') }],
++};
++
++const report = (direction?: 'rtl') =>
++  document(
++    [
++      section([
++        heading(1, 'تقرير العائلة'),
++        paragraph('ولد سالم في بغداد (Baghdad) يوم 12 مارس 1931.'),
++        list(['سالم', 'ليلى']),
++        table([headerRow(['الاسم', 'الميلاد']), row(['سالم ناصر', '1931'])]),
++      ]),
++    ],
++    { theme: { body: { font: FAMILY } }, ...(direction ? { direction } : {}) },
++  );
++
++describe('a right-to-left document', () => {
++  it('turns every paragraph, table and Arabic run of the Word file', async () => {
++    const { document: xml } = readPackage(await writeDocx(report('rtl')));
++    const paragraphs = xml.match(/<w:p[ >]/g)!.length;
++    // Every paragraph, and the section.
++    expect(xml.match(/<w:bidi\/>/g)).toHaveLength(paragraphs + 1);
++    expect(xml).toMatch(/<w:tblPr>(?:<w:tblStyle[^>]*>)?<w:bidiVisual\/>/);
++    for (const [run] of xml.matchAll(/<w:r>(?:(?!<\/w:r>).)*[\u0600-\u06ff](?:(?!<\/w:r>).)*<\/w:r>/g)) {
++      expect(run).toContain('<w:rtl/>');
++    }
++  });
++
++  it('keeps the schema order of the properties', async () => {
++    const { document: xml } = readPackage(await writeDocx(report('rtl')));
++    for (const [, properties] of xml.matchAll(/<w:pPr>(.*?)<\/w:pPr>/g)) {
++      const names = [...properties!.replace(/<w:(rPr|numPr|pBdr|tabs)>.*?<\/w:\1>/g, '<w:$1/>').matchAll(/<w:(\w+)/g)].map((m) => m[1]!);
++      const at = names.indexOf('bidi');
++      for (const later of ['spacing', 'ind', 'jc', 'rPr']) {
++        if (names.includes(later)) expect(names.indexOf(later)).toBeGreaterThan(at);
++      }
++      for (const earlier of ['pStyle', 'keepNext', 'numPr', 'tabs']) {
++        if (names.includes(earlier)) expect(names.indexOf(earlier)).toBeLessThan(at);
++      }
++    }
++  });
++
++  it('writes a left-to-right document as it always has', async () => {
++    const { document: xml } = readPackage(await writeDocx(report()));
++    expect(xml).not.toMatch(/<w:(bidi|rtl|bidiVisual)\b/);
++    expect(writeHtml(report())).not.toContain('dir="rtl"');
++  });
++
++  it('lays the page out from the right', async () => {
++    const bytes = await writeDocx(report('rtl'));
++    const { losses } = await docxToPdf(bytes, options);
++    expect(losses.filter((l) => l.severity === 'dropped')).toEqual([]);
++    const { pages } = await docxToPages(bytes, options);
++    // The first letter of the paragraph stands right of its last: the glyphs run up to the right margin.
++    const starts = [...pages[0]!.matchAll(/matrix\(([^)]*)\)/g)].map((m) => Number(m[1]!.split(' ')[4]));
++    expect(Math.max(...starts)).toBeGreaterThan(400);
++  });
++
++  it('turns the HTML page and its sides', () => {
++    const html = writeHtml(report('rtl'), { lang: 'ar' });
++    expect(html).toContain('<html lang="ar" dir="rtl">');
++    expect(html).not.toMatch(/margin-left:|text-align:left/);
++    expect(html).toContain('.dk-list{margin:0;padding:0 18pt 0 0;');
++  });
++});
+diff --git a/tests/ream/fixtures/fonts/NOTICE.md b/tests/ream/fixtures/fonts/NOTICE.md
+index c046b54..163cba3 100644
+--- a/tests/ream/fixtures/fonts/NOTICE.md
++++ b/tests/ream/fixtures/fonts/NOTICE.md
+@@ -97,3 +97,9 @@ For `tests/indic-pdf.test.ts`, a syllable whose signs are coloured apart — क
+ | File | sha256 (16) | What it is cut to |
+ |---|---|---|
+ | `NotoSansDevanagari-colour.ttf` | `283bee12256dccb3` | कृष्ण with the half form of ष्, the short i before its consonant, and the reph that joins it. |
++
++For `tests/ream/rtl-shaper.test.ts` and `tests/layout/right-to-left.test.ts`, right-to-left text:
++
++| File | sha256 (16) | Why it is here |
++|---|---|---|
++| `NotoNaskhArabic-subset.ttf` | `d8d6d658fc0d24d2` | `NotoNaskhArabic_400Regular.ttf` from `@expo-google-fonts/noto-naskh-arabic` 0.4.5 (Copyright 2022 The Noto Project Authors, https://github.com/notofonts/arabic, SIL OFL 1.1, the licence text of `Noto-OFL.txt`), cut with fonttools 4.69.1 `pyftsubset --layout-features='*'` to the letters those tests set, the digits and the letters of "Baghdad": joining forms, lam-alef, the shadda under a vowel, marks in a ligature. What the first test expects is what HarfBuzz gives on this same file. |
+diff --git a/tests/ream/fixtures/fonts/Noto-OFL.txt b/tests/ream/fixtures/fonts/Noto-OFL.txt
+index 583af9d..9f94db0 100644
+--- a/tests/ream/fixtures/fonts/Noto-OFL.txt
++++ b/tests/ream/fixtures/fonts/Noto-OFL.txt
+@@ -1,3 +1,4 @@
++Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+ Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)
+ Copyright 2025 The Noto Project Authors (https://github.com/notofonts/bengali)
+ Copyright 2022 The Noto Project Authors (https://github.com/notofonts/gurmukhi)
+diff --git a/tests/ream/fixtures/fonts/NotoNaskhArabic-subset.ttf b/tests/ream/fixtures/fonts/NotoNaskhArabic-subset.ttf
+new file mode 100644
+index 0000000000000000000000000000000000000000..7928e1eddd37ed9d1a12e74d8a9d81fd41d6e0e6
+GIT binary patch
+literal 22008
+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
+Ue1;X#imza-#`|#d*R1OQ0}xbE#sB~S
+
+literal 0
+HcmV?d00001
+
+diff --git a/tests/ream/rtl-shaper.test.ts b/tests/ream/rtl-shaper.test.ts
+new file mode 100644
+index 0000000..04ea215
+--- /dev/null
++++ b/tests/ream/rtl-shaper.test.ts
+@@ -0,0 +1,66 @@
++import { describe, expect, it } from 'vitest';
++
++import { createFontMeasure, parseTtf, shapeGlyphs } from '../../src/ream/core/font';
++import { testFont } from '../fonts';
++
++const face = parseTtf(testFont('NotoNaskhArabic-subset.ttf'));
++const measure = createFontMeasure(face);
++
++/** Each word's glyphs as they are drawn, from the left: id, advance, x and y offset. What HarfBuzz gives on this file. */
++const HARFBUZZ: ReadonlyArray<readonly [string, ReadonlyArray<ReadonlyArray<number>>]> = [
++  ["بغداد", [[16, 414, 0, 0], [2, 238, 0, 0], [17, 474, 0, 0], [91, 0, 141, -309], [30, 414, 0, 0], [94, 0, 70, -31], [10, 275, 0, 0]]],
++  ["ناصر", [[19, 404, 0, 0], [27, 786, 0, 0], [3, 253, 0, 0], [91, 0, 65, -308], [10, 275, 0, 0]]],
++  ["لا", [[4, 300, 0, 0], [47, 218, 0, 0]]],
++  ["الله", [[57, 452, 0, 0], [44, 245, 0, 0], [46, 212, 0, 0], [2, 238, 0, 0]]],
++  ["(بغداد)", [[117, 346, 0, 0], [16, 414, 0, 0], [2, 238, 0, 0], [17, 474, 0, 0], [91, 0, 141, -309], [30, 414, 0, 0], [94, 0, 70, -31], [10, 275, 0, 0], [118, 346, 0, 0]]],
++  ["محمّد", [[17, 474, 0, 0], [98, 0, 109, -186], [52, 413, 0, 0], [14, 666, 0, 0], [53, 456, 0, 0]]],
++  ["أُسْرَةٌ", [[102, 0, 22, -95], [92, 0, 46, -294], [60, 408, 0, 0], [100, 0, 102, -210], [19, 404, 0, 0], [103, 0, 294, -222], [23, 658, 0, 0], [101, 0, 0, 189], [93, 0, 46, -15], [2, 238, 0, 0]]],
++  ["لِلَّهِ", [[104, 0, 149, -62], [57, 452, 0, 0], [100, 0, -3, 104], [98, 0, -1, -18], [44, 245, 0, 0], [104, 0, 13, -62], [46, 212, 0, 0]]],
++];
++
++describe('right-to-left runs', () => {
++  it.each(HARFBUZZ)('sets %s as HarfBuzz does', (word, expected) => {
++    const run = measure.glyphRun(word, true);
++    expect(run.gids.map((gid, i) => [gid, run.advances[i], run.xOffsets?.[i], run.yOffsets?.[i]])).toEqual(
++      expected,
++    );
++  });
++
++  it('begins a word with its initial form, drawn last', () => {
++    const sources = measure.glyphSources('سالم', true);
++    const word = measure.glyphRun('سالم', true).gids;
++    const alone = measure.glyphRun('س', true).gids;
++    // Turned round before it was shaped, the first letter came out final.
++    expect(sources?.at(-1)).toBe(0);
++    expect(word.at(-1)).not.toBe(alone.at(-1));
++  });
++
++  it('measures a word at the width it is drawn at, whichever way it is asked', () => {
++    for (const [word, expected] of HARFBUZZ) {
++      const drawn = expected.reduce((sum, glyph) => sum + glyph[1]!, 0);
++      expect(measure.textWidthPt(word, face.unitsPerEm)).toBe(drawn);
++    }
++  });
++
++  it('mirrors a bracket standing on its own at an odd level only', () => {
++    const open = face.glyphForCodepoint(0x28);
++    const close = face.glyphForCodepoint(0x29);
++    expect(measure.glyphRun('(', true).gids).toEqual([close]);
++    expect(measure.glyphRun('(', false).gids).toEqual([open]);
++    expect(measure.glyphRun('(').gids).toEqual([open]);
++  });
++
++  it('gives the subset every glyph the page draws, and names the joined ones by their letters', () => {
++    const { gids, glyphText } = shapeGlyphs(face, 'ولد (بغداد) 1931');
++    for (const piece of ['ولد', 'بغداد', '(', ')']) {
++      for (const gid of measure.glyphRun(piece, true).gids) expect(gids).toContain(gid);
++    }
++    for (const gid of measure.glyphRun('1931', false).gids) expect(gids).toContain(gid);
++    for (const text of glyphText?.values() ?? []) expect(text).toBe(text.normalize('NFKC'));
++  });
++
++  it('points each glyph at the letter it stands for, counted in reading order', () => {
++    // The face draws a letter's dots as a glyph of their own.
++    expect([...new Set(measure.glyphSources('ناصر', true))]).toEqual([3, 2, 1, 0]);
++  });
++});
+-- 
+2.43.0
+

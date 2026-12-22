@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect } from 'vitest';
 import {
+  comparePersonNames,
   DEFAULT_DISPLAY_FORMAT, DEFAULT_SORT_FORMAT, NAME_FORMAT, formatName, namePartsFromRecord, setActiveNameFormats, sortNameOf,
 } from './nameFormat.js';
 import { personSummary } from '../models/index.js';
@@ -75,5 +76,13 @@ describe('the chosen formats', () => {
     expect(record.fields.lastName.value).toBe('de la Zane');
     setActiveNameFormats({ surnameCase: 'title' });
     expect(personSummary(person('Ada', 'ZANE-ORR')).fullName).toBe('Ada Zane-Orr');
+  });
+});
+
+describe('comparePersonNames', () => {
+  it('files people with no recorded name last, in every language', () => {
+    const people = ['No name recorded', 'Zed', '', 'أحمد', 'Ann'].map((fullName) => ({ fullName }));
+    const order = [...people].sort((a, b) => comparePersonNames(a, b, { locale: 'en' })).map((person) => person.fullName);
+    expect(order.slice(0, 3)).toEqual(['Ann', 'Zed', 'أحمد']);
   });
 });

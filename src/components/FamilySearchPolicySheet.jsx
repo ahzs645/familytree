@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { useSheetBehavior } from './editors/useSheetBehavior.js';
 import { Button } from './ui/Button.jsx';
 import { Sheet } from './ui/Sheet.jsx';
 
@@ -11,43 +12,34 @@ const POLICY_LINKS = {
 export function FamilySearchPolicySheet({ policy, onAccept, onDecline }) {
   const { t } = useTranslation();
   const [acknowledged, setAcknowledged] = useState(false);
-  const checkboxRef = useRef(null);
-
-  useEffect(() => {
-    checkboxRef.current?.focus();
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onDecline();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onDecline]);
+  const dialogRef = useRef(null);
+  useSheetBehavior(dialogRef, onDecline);
 
   const prefix = `familySearch.policy.${policy}`;
   return (
     <Sheet
+      dialogRef={dialogRef}
       title={t(`${prefix}.title`)}
-      subtitle={t(`${prefix}.subtitle`)}
       ariaLabel={t(`${prefix}.title`)}
       maxWidth="max-w-xl"
       align="center"
       footer={(
         <>
-          <Button variant="outline" size="sm" onClick={onDecline}>{t('familySearch.policy.decline')}</Button>
-          <Button variant="primary" size="sm" disabled={!acknowledged} onClick={onAccept}>{t('familySearch.policy.accept')}</Button>
+          <Button size="md" onClick={onDecline}>{t('familySearch.policy.decline')}</Button>
+          <Button variant="primary" size="md" disabled={!acknowledged} onClick={onAccept}>{t('familySearch.policy.accept')}</Button>
         </>
       )}
     >
       <p className="text-sm leading-relaxed">{t(`${prefix}.summary`)}</p>
-      <a className="text-sm text-interactive underline" href={POLICY_LINKS[policy]} target="_blank" rel="noopener noreferrer">
+      <a className="inline-flex min-h-11 items-center text-sm text-interactive underline" href={POLICY_LINKS[policy]} target="_blank" rel="noopener noreferrer">
         {t(`${prefix}.link`)}
       </a>
-      <label className="flex items-start gap-2 rounded-md bg-secondary p-3 text-sm">
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
         <input
-          ref={checkboxRef}
           type="checkbox"
           checked={acknowledged}
           onChange={(event) => setAcknowledged(event.target.checked)}
-          className="mt-0.5"
+          className="mt-0.5 size-5 shrink-0 accent-primary"
         />
         <span>{t('familySearch.policy.acknowledge')}</span>
       </label>

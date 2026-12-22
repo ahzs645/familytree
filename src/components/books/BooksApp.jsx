@@ -13,7 +13,6 @@ import {
   deleteBook,
   compileBook,
   newBookId,
-  downloadBookHTML,
   downloadBookBundle,
   validateBook,
   normalizeBookPresentationSettings,
@@ -23,7 +22,7 @@ import {
 } from '../../lib/books.js';
 import { useRecords } from '../../lib/data/useRecords.js';
 import { readField } from '../../lib/schema.js';
-import { downloadReport } from '../../lib/reports/export.js';
+import { downloadReport, exportFormatChoices } from '../../lib/reports/export.js';
 import { updatePageStyle } from '../../lib/presentationSettings.js';
 import { compareStrings, formatDateTime, formatInteger } from '../../lib/i18n.js';
 import { familySummary, sourceSummary } from '../../models/index.js';
@@ -346,7 +345,6 @@ export function BooksApp() {
     guardedExport(async () => {
       try {
         if (format === 'bundle') await bundle();
-        else if (format === 'html') await downloadBookHTML(book, { filenameBase: book.title });
         else await downloadReport(format, compiled, { filenameBase: book.title, theme: compiled.bookTheme });
       } catch (error) {
         if (error.name !== 'AbortError') modal.toast(t('books.exportFailed', { message: error.message }), { kind: 'error' });
@@ -505,7 +503,7 @@ export function BooksApp() {
           title={t('books.exportTitle')}
           onPick={onExport}
           onClose={() => setSheet(null)}
-          formats={['pdf', 'html', 'rtf', 'text', 'csv', 'bundle'].map((id) => ({ id, label: t(`books.formats.${id}.label`), hint: t(`books.formats.${id}.hint`) }))}
+          formats={exportFormatChoices(t, ['bundle'])}
         >
           <Switch label={t('books.includeWebsite')} checked={includeWebsite} onChange={setIncludeWebsite} />
         </ExportSheet>

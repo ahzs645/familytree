@@ -5,6 +5,18 @@
  * other is missing.
  */
 
+/**
+ * Does a chart of only fathers or only mothers leave out this parent on purpose?
+ * Then there is no empty box for them: they may well be recorded. The rules
+ * are those of `buildAncestorTree`; `gen` is the generation of the child.
+ */
+export function leavesOutParent(branch, gen, parent) {
+  if (gen === 0 && String(branch).endsWith('-from-start')) return false;
+  if (branch === 'paternal' || branch === 'paternal-from-start') return parent === 'mother';
+  if (branch === 'maternal' || branch === 'maternal-from-start') return parent === 'father';
+  return false;
+}
+
 /** Is slot `slot` of its generation worth drawing? Siblings in slots 2k and 2k+1 are a couple. */
 export function visibleSlots(nodes) {
   const recorded = new Set(nodes.filter((node) => node.person).map((node) => `${node.gen}:${node.slot}`));
@@ -13,22 +25,28 @@ export function visibleSlots(nodes) {
     || recorded.has(`${node.gen}:${node.slot ^ 1}`));
 }
 
+const roomOf = (parents) => parents.reduce((sum, parent) => sum + (parent?.size || 0), 0);
+
 /**
  * Measure and place the drawn part of the tree along one axis.
  *
- *   sizeOf(node, isLeaf)   room a person needs by themselves
+ *   sizeOf(node)   room a person needs by themselves
+ *   branch         see `leavesOutParent`
  *
  * Returns { items: [{ key, gen, slot, person, siblings, centre, parents }], size }
- * where `parents` are the items of the father and the mother, or null.
+ * where `parents` are the items of the father and the mother, or null. One of
+ * the two is null where `branch` leaves that parent out.
  */
-export function placeAncestors(tree, generations, sizeOf) {
+export function placeAncestors(tree, generations, sizeOf, branch) {
   const items = [];
 
   function measure(node, gen) {
     const hasParents = gen + 1 < generations && (node?.father?.person || node?.mother?.person);
-    const parents = hasParents ? [measure(node.father, gen + 1), measure(node.mother, gen + 1)] : null;
+    const parents = hasParents
+      ? ['father', 'mother'].map((parent) => (leavesOutParent(branch, gen, parent) ? null : measure(node[parent], gen + 1)))
+      : null;
     const own = sizeOf(node || {});
-    return { node, gen, parents, size: Math.max(own, parents ? parents[0].size + parents[1].size : 0) };
+    return { node, gen, parents, size: Math.max(own, parents ? roomOf(parents) : 0) };
   }
 
   function place(box, slot, start) {
@@ -43,14 +61,16 @@ export function placeAncestors(tree, generations, sizeOf) {
     };
     items.push(item);
     if (box.parents) {
-      const used = box.parents[0].size + box.parents[1].size;
-      const first = start + (box.size - used) / 2;
-      item.parents = [
-        place(box.parents[0], slot * 2, first),
-        place(box.parents[1], slot * 2 + 1, first + box.parents[0].size),
-      ];
+      let next = start + (box.size - roomOf(box.parents)) / 2;
+      item.parents = box.parents.map((parent, index) => {
+        if (!parent) return null;
+        const placed = place(parent, slot * 2 + index, next);
+        next += parent.size;
+        return placed;
+      });
       // Between the parents, not in the middle of a lopsided branch.
-      item.centre = (item.parents[0].centre + item.parents[1].centre) / 2;
+      const centres = item.parents.filter(Boolean).map((parent) => parent.centre);
+      item.centre = centres.reduce((sum, centre) => sum + centre, 0) / centres.length;
     }
     return item;
   }

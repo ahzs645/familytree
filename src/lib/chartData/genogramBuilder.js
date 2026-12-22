@@ -18,6 +18,7 @@ import {
   readEventPlaceRef,
   readPlaceName,
 } from './recordQueries.js';
+import { noNameLabel } from '../personDisplayName.js';
 import { eventTypeLabel } from '../catalogs.js';
 import { readConclusionType, readField, readRef } from '../schema.js';
 import { getAppDataClient } from '../data/AppDataClient.js';
@@ -98,7 +99,7 @@ export async function buildGenogramData(config = {}) {
 
     nodes.push({
       id,
-      name: `${readField(person, ['firstName']) || ''} ${readField(person, ['lastName']) || ''}`.trim() || 'Unknown',
+      name: `${readField(person, ['firstName']) || ''} ${readField(person, ['lastName']) || ''}`.trim() || noNameLabel(),
       gender: person.fields?.gender?.value ?? null,
       events: events.map((event) => ({
         id: event.recordName,

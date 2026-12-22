@@ -235,7 +235,7 @@ export function computeRichStatistics(records = {}) {
       increment(deathsByCentury, Math.floor(dy / 100) + 1);
       if (by != null) {
         const span = dy - by;
-        if (span > 0 && span < 130) {
+        if (span >= 0 && span <= 120) {
           lifespanSum += span;
           lifespanN++;
         }

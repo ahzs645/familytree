@@ -1,0 +1,10 @@
+[submodule "vendor/document-kit"]
+	path = vendor/document-kit
+	url = https://github.com/ahzs645/document-kit.git
+	shallow = true
+	ignore = dirty
+[submodule "vendor/graph-kit"]
+	path = vendor/graph-kit
+	url = https://github.com/ahzs645/graph-kit.git
+	shallow = true
+	ignore = dirty

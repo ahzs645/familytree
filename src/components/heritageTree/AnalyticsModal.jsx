@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { X } from 'lucide-react';
-import DonutChart from './DonutChart.jsx';
-import SegmentedBarChart from './SegmentedBarChart.jsx';
-import { originLabel, originColors } from './constants.js';
+import OriginGraph from './OriginGraph.jsx';
+import { originLabel } from './constants.js';
 import { cn } from '../../lib/utils.js';
 import { formatDecimal, formatInteger, formatList } from '../../lib/i18n.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
@@ -89,21 +88,9 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
     
     if (totalScore === 0) return [];
 
-    const sorted = Object.entries(counts)
-      .map(([origin, score]) => {
-        const exactPct = (score / totalScore) * 100;
-        return {
-          origin, label: originLabel(t, origin), percentage: exactPct < 1 ? t('heritageTree.analytics.lessThanOnePercent') : n(Math.round(exactPct)), exactPct
-        };
-      })
+    return Object.entries(counts)
+      .map(([origin, score]) => ({ origin, label: originLabel(t, origin), exactPct: (score / totalScore) * 100 }))
       .sort((a, b) => b.exactPct - a.exactPct);
-
-    let cumulative = 0;
-    return sorted.map(o => {
-      const offset = cumulative;
-      cumulative += o.exactPct;
-      return { ...o, offset };
-    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataSource, localization.locale, localization.numberingSystem]);
 
@@ -331,18 +318,8 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
     }
 
     const sorted = knownOrigins
-      .map(([origin, pct]) => {
-        const exactPct = (pct / totalKnown) * 100; // Recalculate out of 100% known
-        return { origin, label: originLabel(t, origin), percentage: exactPct < 1 ? t('heritageTree.analytics.lessThanOnePercent') : n(Math.round(exactPct)), exactPct };
-      })
+      .map(([origin, pct]) => ({ origin, label: originLabel(t, origin), exactPct: (pct / totalKnown) * 100 })) // out of 100% known
       .sort((a, b) => b.exactPct - a.exactPct);
-
-    let cumulative = 0;
-    const slices = sorted.map(o => {
-      const offset = cumulative;
-      cumulative += o.exactPct;
-      return { ...o, offset };
-    });
 
     // Natural-language summary. Each case is one whole sentence in the
     // catalog: the old version glued fragments together (" ancestry.",
@@ -364,11 +341,19 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
       desc = t('heritageTree.analytics.descSecondary', { name: firstName, secondary: formatList(secondary, localization) });
     }
 
-    return { person: rootPerson, slices, desc };
+    return { person: rootPerson, slices: sorted, desc };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [indis, rootId, localization.locale, localization.numberingSystem]);
 
   if (!show) return null;
+
+  const rootTitle = rootHeritageData && t('heritageTree.analytics.personHeritage', { name: rootHeritageData.person.name });
+  const rootHeading = (
+    <>
+      <h3 className={SECTION_TITLE}>{rootTitle}</h3>
+      {rootHeritageData?.desc && <p className="text-muted-foreground">{rootHeritageData.desc}</p>}
+    </>
+  );
 
   return (
     // Same surface and chrome as the app's Sheet/Panel dialogs. Not literally
@@ -403,11 +388,9 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
         <div className="flex-1 overflow-y-auto text-sm">
           {rootHeritageData && (
             <section className={SECTION}>
-              <h3 className={SECTION_TITLE}>
-                {t('heritageTree.analytics.personHeritage', { name: rootHeritageData.person.name })}
-              </h3>
-              {rootHeritageData.desc && <p className="mb-4 text-muted-foreground">{rootHeritageData.desc}</p>}
-              {rootHeritageData.slices.length > 0 && <SegmentedBarChart data={rootHeritageData.slices} colors={originColors} />}
+              {rootHeritageData.slices.length > 0
+                ? <OriginGraph kind="segments" title={rootTitle} shares={rootHeritageData.slices} heading={rootHeading} />
+                : rootHeading}
             </section>
           )}
 
@@ -425,11 +408,13 @@ export default function AnalyticsModal({ show, onClose, indis, nodes, fams, root
           </section>
 
           <section className={SECTION}>
-            <h3 className={SECTION_TITLE}>{t('heritageTree.analytics.meltingPot')}</h3>
             {originsData.length > 0 ? (
-              <DonutChart data={originsData} colors={originColors} />
+              <OriginGraph kind="ring" title={t('heritageTree.analytics.meltingPot')} shares={originsData} heading={<h3 className={SECTION_TITLE}>{t('heritageTree.analytics.meltingPot')}</h3>} />
             ) : (
-              <p className="text-muted-foreground">{t('heritageTree.analytics.noOriginData')}</p>
+              <>
+                <h3 className={SECTION_TITLE}>{t('heritageTree.analytics.meltingPot')}</h3>
+                <p className="text-muted-foreground">{t('heritageTree.analytics.noOriginData')}</p>
+              </>
             )}
           </section>
 

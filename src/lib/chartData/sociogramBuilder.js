@@ -7,6 +7,7 @@
  * associate relations gated by independent toggles.
  */
 
+import { noNameLabel } from '../personDisplayName.js';
 import {
   getAssociateRelationsForPerson,
   loadPersonIndex,
@@ -32,10 +33,10 @@ function normalizeSociogramConfig(raw = {}) {
 }
 
 function personLabel(person) {
-  if (!person) return 'Unknown';
+  if (!person) return noNameLabel();
   const first = readField(person, ['firstName']) || '';
   const last = readField(person, ['lastName']) || '';
-  return `${first} ${last}`.trim() || 'Unknown';
+  return `${first} ${last}`.trim() || noNameLabel();
 }
 
 function makeNode(person, role) {

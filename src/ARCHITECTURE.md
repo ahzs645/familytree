@@ -100,7 +100,7 @@ person without a name shows `noNameLabel()`; test for one with `isNoName()`.
   `border-s`/`border-e`, `text-start`).
 - **Sanctioned exceptions:** canvas/WebGL/SVG-export code cannot read CSS
   variables — chart palettes live in `components/charts/theme.js`, 3D-tree
-  palettes in `components/interactive/threeDTree/`, MapLibre paint colors in
+  palettes in `lib/tree3d/palette.js`, MapLibre paint colors in
   `ui/Map.jsx`. `components/heritageTree/heritageTree.css` is an intentionally
   self-contained decorative print theme.
 

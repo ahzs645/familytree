@@ -157,7 +157,7 @@ export function createDefaultBuilderConfig(chartType = 'ancestor', raw = {}) {
 
   config.virtual = {
     ...virtual,
-    source: virtual.source === 'ancestor' ? 'ancestor' : 'descendant',
+    source: ['ancestor', 'hourglass'].includes(virtual.source) ? virtual.source : 'descendant',
     orientation: virtual.orientation || 'vertical',
     hSpacing: clampNumber(virtual.hSpacing, 8, 200, 24),
     vSpacing: clampNumber(virtual.vSpacing, 50, 260, 110),
@@ -203,6 +203,7 @@ export function createDefaultPageSetup(raw = {}) {
     printPageNumbers: Boolean(existing.printPageNumbers),
     cutMarks: Boolean(existing.cutMarks),
     watermark: existing.watermark || '',
+    spreadPages: Boolean(existing.spreadPages),
     omitEmptyPages: existing.omitEmptyPages !== false,
     backgroundColor: existing.backgroundColor || legacyPage.backgroundColor || '',
     title: existing.title || legacyPage.title || raw.title || '',

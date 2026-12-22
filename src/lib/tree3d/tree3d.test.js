@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTree3D } from './index.js';
 import { FAMILIES, bigGraph } from './testing/families.js';
+import { guessWidth } from './text.js';
 
 /** A renderer that only counts, standing in for WebGL. */
 function stubRenderer() {
@@ -169,6 +170,16 @@ describe('createTree3D without a page', () => {
     expect(paint.mock.calls.flatMap(([, , ops]) => ops).some((op) => op.type === 'text')).toBe(true);
   });
 
+  it('guesses widths close to the font, for a host that cannot measure', () => {
+    // Measured in a browser, in IBM Plex Sans and IBM Plex Sans Arabic.
+    const measured = { 'Omar Al-Ahmad': 0.565, 'William Montgomery': 0.524, 'Living, details hidden': 0.441, 'Nguyễn Văn Minh': 0.527, 'محمد بن عبد الله': 0.42, 'الجيل نفسه': 0.45 };
+    for (const [text, each] of Object.entries(measured)) {
+      const share = guessWidth(text, 1) / ([...text].length * each);
+      expect(share, text).toBeGreaterThan(0.9);
+      expect(share, text).toBeLessThan(1.15);
+    }
+  });
+
   it('shows a pin for relatives who are not drawn, and opens them', () => {
     const { tree, on } = makeTree();
     const graph = { ...FAMILIES.couple, nodes: FAMILIES.couple.nodes.map((node) => (node.id === 'ben' ? { ...node, more: { parents: 1, families: 0, relatives: 1 } } : node)) };
@@ -179,7 +190,37 @@ describe('createTree3D without a page', () => {
     for (let y = ben.y - 140; y < ben.y && !found; y += 4) if (tree.pick(ben.x, y)?.type === 'pin') found = y;
     expect(found).not.toBeNull();
     press(tree, ben.x, found);
-    expect(on.expand).toHaveBeenCalledWith('ben');
+    expect(on.expand).toHaveBeenCalledWith('ben', { side: 'older', closes: false });
+    // A host without textures writes the sign itself, where it is drawn.
+    const sign = tree.labels().find((label) => label.kind === 'pin');
+    expect(sign.rows[0].text).toBe('+');
+    expect(tree.pick(sign.x, sign.y)).toMatchObject({ type: 'pin', id: 'ben' });
+  });
+
+  it('keeps the tree clear of what the host puts over both edges', () => {
+    const { tree } = makeTree();
+    tree.update({ graph: FAMILIES.couple, insetTop: 200, inset: 100 });
+    runFrames();
+    tree.fit();
+    runFrames();
+    const { bounds } = tree.layout;
+    const names = tree.labels().filter((label) => label.kind === 'person');
+    expect(bounds.maxY).toBeGreaterThan(0);
+    for (const name of names) {
+      expect(tree.locate(name.key).y).toBeGreaterThan(200);
+      expect(name.y).toBeLessThan(600);
+    }
+    // Free are the 300 pixels in the middle: a person under the top edge is brought there.
+    tree.pointer({ type: 'down', x: 500, y: 400, time: clock });
+    tree.pointer({ type: 'move', x: 500, y: 150, time: clock + 300 });
+    tree.pointer({ type: 'up', x: 500, y: 150, time: clock + 900 });
+    runFrames();
+    expect(tree.locate('ben').y).toBeLessThan(290);
+    tree.select('ben', { coveredBottom: 200 });
+    runFrames();
+    // `locate` is the top of the band, which is drawn a little higher than the ground.
+    expect(tree.locate('ben').y).toBeGreaterThan(310);
+    expect(tree.locate('ben').y).toBeLessThan(355);
   });
 
   it('lets go of people, signs and hover of the tree before when it refocuses', () => {

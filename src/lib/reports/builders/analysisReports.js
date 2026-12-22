@@ -9,7 +9,7 @@ import { block, emptyReport } from '../ast.js';
 import { normalizeConclusionTypeId } from '../../catalogs.js';
 import { refToRecordName } from '../../recordRef.js';
 import {
-  familySummary,
+  familyPartners,
   getAppDataClient,
   humanizeType,
   loadVisiblePersonIds,
@@ -130,7 +130,7 @@ export async function buildTodayReport(options = {}) {
     const familyId = readRef(event.fields?.family);
     const family = familyById.get(familyId);
     if (!family) continue;
-    push(todayEventType(event), familySummary(family)?.familyName || familyId, readField(event, ['date', 'cached_dateAsDate', 'dateString'], ''));
+    push(todayEventType(event), familyPartners(family, personById), readField(event, ['date', 'cached_dateAsDate', 'dateString'], ''));
   }
   const targetYear = date.getFullYear();
   rows.sort((a, b) => (

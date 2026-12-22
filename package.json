@@ -14,6 +14,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "copy-wasm": "cp node_modules/sql.js/dist/sql-wasm.js public/ && cp node_modules/sql.js/dist/sql-wasm.wasm public/",
+    "kits": "node scripts/kits.mjs",
+    "postinstall": "node scripts/kits.mjs",
     "sync:mft-models": "node scripts/sync-mft-model-assets.mjs",
     "extract": "node scripts/extract-mftpkg.js",
     "prepare:assets": "npm run copy-wasm",
@@ -22,16 +24,22 @@
     "parity:update": "node scripts/validate-mft-parity.mjs --update"
   },
   "dependencies": {
+    "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
+    "@expo-google-fonts/ibm-plex-sans-arabic": "^0.4.2",
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "clsx": "^2.1.1",
+    "d3": "^7.9.0",
     "dexie": "^4.4.7",
+    "docx": "^9.15.4",
+    "fast-xml-parser": "5.12.1",
+    "fflate": "0.8.3",
     "html2canvas": "^1.4.1",
-    "jspdf": "^4.2.1",
     "jszip": "^3.10.2",
     "lucide-react": "^1.95.0",
     "lz-string": "^1.5.0",
     "maplibre-gl": "^6.23.1",
+    "pptxgenjs": "4.0.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -55,5 +63,10 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "pptxgenjs": {
+      "image-size": "2.0.3"
+    }
   }
 }

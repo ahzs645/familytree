@@ -1,7 +1,7 @@
 import { formatInteger, getCurrentLocalization } from './i18n.js';
+import { lifePlaceFinder } from './lifePlaces.js';
 import { isNoName } from './noName.js';
 import { refToRecordName } from './recordRef.js';
-import { readConclusionType } from './schema.js';
 import { translate } from './translate.js';
 import { formatEventDate, parseEventDate } from '../utils/formatDate.js';
 import { personSummary, placeSummary } from '../models/index.js';
@@ -102,19 +102,14 @@ function wrongAnswers(correct, pool) {
  * shuffling answers is left for the few that are asked.
  */
 function collectCandidates({ persons = [], families = [], childRelations = [], places = [], events = [] }, { difficulty, localization }) {
-  const t = (key, params) => translate(`quiz.${key}`, params, { localization });
+  const t = (key, params) => translate(key, params, { localization });
   const counted = (key, count) => t(key, { count, formatted: formatInteger(count, localization) });
   const placeById = new Map(places.map((place) => [place.recordName, place]));
   const placeText = (ref) => {
     const summary = placeSummary(placeById.get(refToRecordName(ref)));
     return summary?.displayName || summary?.name || '';
   };
-  const eventPlace = new Map();
-  for (const event of events) {
-    const key = `${refToRecordName(event.fields?.person?.value)}:${readConclusionType(event)}`;
-    const text = placeText(event.fields?.assignedPlace?.value || event.fields?.place?.value);
-    if (text && !eventPlace.has(key)) eventPlace.set(key, text);
-  }
+  const lifePlace = lifePlaceFinder(events);
   const date = (record, ...names) => quizDateAnswer(fieldValue(record, ...names), difficulty, localization);
 
   // A question about somebody without a name has no answer worth knowing.
@@ -127,8 +122,8 @@ function collectCandidates({ persons = [], families = [], childRelations = [], p
       gender: Number(person.fields?.gender?.value ?? summary?.gender),
       birthDate: date(person, 'cached_birthDate', 'birthDate'),
       deathDate: date(person, 'cached_deathDate', 'deathDate'),
-      birthPlace: placeText(person.fields?.birthPlace?.value) || eventPlace.get(`${person.recordName}:Birth`) || '',
-      deathPlace: placeText(person.fields?.deathPlace?.value) || eventPlace.get(`${person.recordName}:Death`) || '',
+      birthPlace: placeText(lifePlace(person, 'birthPlace')),
+      deathPlace: placeText(lifePlace(person, 'deathPlace')),
       age: ageAtDeath(person),
     };
   }).filter((person) => !isNoName(person.name));
@@ -149,7 +144,7 @@ function collectCandidates({ persons = [], families = [], childRelations = [], p
   const ages = [...new Set(people.map((person) => person.age).filter((age) => age != null))];
   const names = [0, 1].map((gender) => uniqueValues(people.filter((person) => person.gender === gender).map((person) => person.name)));
   const marriageDates = uniqueValues(families.map((family) => date(family, 'cached_marriageDate', 'marriageDate')));
-  const childCounts = uniqueValues(families.map((family) => counted('childCount', childCount.get(family.recordName) || 0)));
+  const childCounts = uniqueValues(families.map((family) => counted('quiz.childCount', childCount.get(family.recordName) || 0)));
   const choiceMeta = Object.fromEntries(people.map((person) => [person.name, { thumbnail: person.thumbnail }]));
 
   const candidates = [];
@@ -161,22 +156,22 @@ function collectCandidates({ persons = [], families = [], childRelations = [], p
   for (const person of people) {
     const subject = { name: person.name, thumbnail: person.thumbnail };
     for (const category of ['birthDate', 'birthPlace', 'deathDate', 'deathPlace']) {
-      add({ id: `${category}-${person.id}`, category, prompt: t(`ask.${category}`, { name: person.name }), subject }, person[category], pools[category]);
+      add({ id: `${category}-${person.id}`, category, prompt: t(`quiz.ask.${category}`, { name: person.name }), subject }, person[category], pools[category]);
     }
     if (person.age != null) {
       const spread = difficulty === 'hard' ? 10 : 25;
       const others = ages.filter((age) => age !== person.age);
       const close = others.filter((age) => Math.abs(age - person.age) <= spread);
       add(
-        { id: `age-${person.id}`, category: 'age', prompt: t('ask.age', { name: person.name }), subject },
-        counted('years', person.age),
-        (close.length >= CHOICE_COUNT - 1 ? close : others).map((age) => counted('years', age)),
+        { id: `age-${person.id}`, category: 'age', prompt: t('quiz.ask.age', { name: person.name }), subject },
+        counted('quiz.years', person.age),
+        (close.length >= CHOICE_COUNT - 1 ? close : others).map((age) => counted('quiz.years', age)),
       );
     }
     const family = familyById.get(familyOf.get(person.id));
     for (const [gender, field, question] of [[0, 'man', 'father'], [1, 'woman', 'mother']]) {
       const parent = personById.get(refToRecordName(family?.fields?.[field]?.value));
-      if (parent) add({ id: `${question}-${person.id}`, category: 'parents', prompt: t(`ask.${question}`, { name: person.name }), subject, choiceMeta }, parent.name, names[gender]);
+      if (parent) add({ id: `${question}-${person.id}`, category: 'parents', prompt: t(`quiz.ask.${question}`, { name: person.name }), subject, choiceMeta }, parent.name, names[gender]);
     }
   }
   for (const family of families) {
@@ -184,8 +179,8 @@ function collectCandidates({ persons = [], families = [], childRelations = [], p
     const woman = personById.get(refToRecordName(family.fields?.woman?.value));
     if (!man || !woman) continue;
     const couple = { man: man.name, woman: woman.name };
-    add({ id: `marriage-${family.recordName}`, category: 'marriage', prompt: t('ask.marriage', couple) }, date(family, 'cached_marriageDate', 'marriageDate'), marriageDates);
-    add({ id: `children-${family.recordName}`, category: 'children', prompt: t('ask.children', couple) }, counted('childCount', childCount.get(family.recordName) || 0), childCounts);
+    add({ id: `marriage-${family.recordName}`, category: 'marriage', prompt: t('quiz.ask.marriage', couple) }, date(family, 'cached_marriageDate', 'marriageDate'), marriageDates);
+    add({ id: `children-${family.recordName}`, category: 'children', prompt: t('quiz.ask.children', couple) }, counted('quiz.childCount', childCount.get(family.recordName) || 0), childCounts);
   }
   return candidates;
 }

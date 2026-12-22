@@ -103,7 +103,7 @@ export function AppShell() {
     'ctrl+o': () => navigate('/backup?focus=restore-backup'),
     'ctrl+s': async () => {
       await downloadBackup();
-      modal.toast('Backup downloaded.', { kind: 'success' });
+      modal.toast(t('backupPage.downloaded'), { kind: 'success' });
     },
     'ctrl+w': () => navigate('/'),
     'ctrl+shift+w': () => navigate('/'),

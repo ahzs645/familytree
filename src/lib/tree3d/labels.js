@@ -117,7 +117,7 @@ export function labelOps(label, x, y, scale) {
   const middle = label.align === 'center' ? (label.width / 2) * scale : label.align === 'end' ? label.width * scale - 1 : 1;
   return [
     ...label.rows.map((row) => ({
-      type: 'text', text: row.text, x: x + middle, y: y + row.y * scale, size: row.size * scale, weight: row.weight, color: row.color, opacity: row.opacity, align: label.align,
+      type: 'text', text: row.text, x: x + middle, y: y + row.y * scale, size: row.size * scale, weight: row.weight, color: row.color, opacity: row.opacity, align: label.align, ...(row.halo ? { halo: row.halo } : null),
     })),
     ...label.icons.map((icon) => ({
       type: 'icon', path: icon.path, fill: icon.fill, color: icon.color, ground: icon.ground, opacity: icon.opacity ?? 1,

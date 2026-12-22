@@ -1,30 +1,25 @@
 /**
- * /welcome — onboarding for a brand-new family tree.
+ * /welcome — a new family tree: its name and the person who starts it.
  *
- * Step 1: name the tree.
- * Step 2: add yourself (first name, last name, gender, optional birth year).
- *
- * On submit: startNewTree() (which saves the previously active tree back into
- * the library first, clears the dataset, and registers the new active id),
- * then create a single Person record flagged isStartPerson and hand off to
- * /tree. Relatives are added there via the tree's existing add-relative
- * controls.
+ * startNewTree() saves the tree that is open into the library before it clears
+ * anything. Relatives are added afterwards, in the tree itself.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/Button.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
+import { Select } from '../components/ui/Select.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
 import { useModal } from '../contexts/ModalContext.jsx';
 import { ImportDropZone } from '../components/ImportDropZone.jsx';
+import { normalizeDateDigits } from '../lib/dateWords.js';
 import { generateId } from '../lib/ids.js';
 import { createWithChangeLog } from '../lib/recordWrite.js';
 import { saveActiveTree, startNewTree } from '../lib/treeLibrary.js';
+import { saveFound } from '../lib/webSearch.js';
 import { Gender } from '../models/index.js';
-
-function uuid(prefix) {
-  return generateId(prefix);
-}
 
 const GENDER_OPTIONS = [
   { value: Gender.Male, labelKey: 'onboarding.genderMale' },
@@ -39,21 +34,14 @@ export default function Welcome() {
   const { refresh } = useDatabaseStatus();
   const modal = useModal();
 
-  const [step, setStep] = useState(1);
-  const [treeName, setTreeName] = useState('');
+  const [treeName, setTreeName] = useState(() => t('onboarding.defaultTreeName'));
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [gender, setGender] = useState(Gender.UnknownGender);
   const [birthYear, setBirthYear] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!treeName) setTreeName(t('onboarding.defaultTreeName', { defaultValue: 'My family tree' }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const canNext = treeName.trim().length > 0;
-  const canSubmit = firstName.trim().length > 0 || lastName.trim().length > 0;
+  const canSubmit = Boolean(treeName.trim() && (firstName.trim() || lastName.trim()));
 
   const onSubmit = async (event) => {
     event.preventDefault();
@@ -71,17 +59,17 @@ export default function Welcome() {
         cached_fullName: { value: fullName, type: 'STRING' },
         isStartPerson: { value: true, type: 'BOOLEAN' },
       };
-      const year = birthYear.trim();
-      if (year) fields.cached_birthDate = { value: year, type: 'STRING' };
-      const record = { recordName: uuid('person'), recordType: 'Person', fields };
+      const record = { recordName: generateId('person'), recordType: 'Person', fields };
       await createWithChangeLog(record);
+      // Saved as an event too: that is what the person page shows and edits.
+      if (birthYear) await saveFound(record.recordName, 'birthDate', birthYear);
       await saveActiveTree();
       await refresh();
-      modal.toast(t('onboarding.createdToast', { defaultValue: 'Family tree created.' }), { kind: 'success' });
+      modal.toast(t('onboarding.createdToast'), { kind: 'success' });
       navigate('/tree', { replace: true });
     } catch (err) {
       console.error('[welcome] failed to create tree', err);
-      await modal.alert(err?.message || t('onboarding.error', { defaultValue: 'Could not create the family tree.' }));
+      await modal.alert(t('onboarding.error'));
       setBusy(false);
     }
   };
@@ -90,169 +78,59 @@ export default function Welcome() {
   const onImported = () => navigate('/tree', { replace: true });
 
   return (
-    <div className="px-4 sm:px-6 py-8 sm:py-12 pb-16 h-full overflow-auto">
-      <div className="max-w-xl mx-auto">
-        <section className="mb-6">
-          <div className="text-xs font-semibold text-muted-foreground mb-2">
-            {t('onboarding.eyebrow', { defaultValue: 'Start a new family tree' })}
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-bold mb-3">
-            {step === 1
-              ? t('onboarding.step1Title', { defaultValue: 'Name your family tree' })
-              : t('onboarding.step2Title', { defaultValue: 'Add yourself' })}
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            {step === 1
-              ? t('onboarding.step1Body', { defaultValue: 'Pick a name so you can switch between trees later. You can rename it any time from “My family trees.”' })
-              : t('onboarding.step2Body', { defaultValue: 'You become the starting person of this tree. After this step you can add parents, a partner, and children directly in the tree view.' })}
-          </p>
-        </section>
-
-        <ol className="flex items-center gap-2 mb-6 text-xs text-muted-foreground" aria-label={t('onboarding.stepsAria', { defaultValue: 'Onboarding steps' })}>
-          <li className={step === 1 ? 'font-semibold text-foreground' : ''}>1. {t('onboarding.step1Label', { defaultValue: 'Tree name' })}</li>
-          <li aria-hidden>·</li>
-          <li className={step === 2 ? 'font-semibold text-foreground' : ''}>2. {t('onboarding.step2Label', { defaultValue: 'About you' })}</li>
-        </ol>
-
-        <form onSubmit={onSubmit} className="rounded-xl border border-border bg-card p-5 sm:p-6">
-          {step === 1 && (
-            <div className="space-y-4">
-              <label className="block">
-                <span className="block text-sm font-medium mb-1.5">
-                  {t('onboarding.treeNameLabel', { defaultValue: 'Family tree name' })}
-                </span>
-                <input
-                  type="text"
-                  value={treeName}
-                  onChange={(e) => setTreeName(e.target.value)}
-                  placeholder={t('onboarding.treeNamePlaceholder', { defaultValue: 'e.g. The Smith family' })}
-                  className="w-full rounded-md bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                  autoFocus
-                  required
-                />
-              </label>
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => navigate('/')}
-                  className="rounded-md bg-secondary px-3 py-2 text-sm hover:bg-accent"
-                >
-                  {t('common.cancel', { defaultValue: 'Cancel' })}
-                </button>
-                <Button
-                  variant="primary"
-                  size="md"
-                  disabled={!canNext}
-                  onClick={() => setStep(2)}
-                >
-                  {t('onboarding.next', { defaultValue: 'Next' })}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div className="flex h-full flex-col">
+      <PageHeader title={t('onboarding.title')} />
+      <div className="min-h-0 flex-1 overflow-auto px-4 pb-8 pt-1 md:px-6">
+        <div className="mx-auto max-w-xl space-y-4">
+          <form onSubmit={onSubmit} className="space-y-4 rounded-xl bg-card p-4">
+            <label className="block">
+              <span className="mb-1 block text-sm">{t('onboarding.treeNameLabel')}</span>
+              <Input dir="auto" value={treeName} onChange={(event) => setTreeName(event.target.value)} required />
+            </label>
+            <fieldset className="space-y-3">
+              <legend className="text-base font-semibold">{t('onboarding.you')}</legend>
+              <p className="text-sm text-muted-foreground">{t('onboarding.intro')}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="block text-sm font-medium mb-1.5">
-                    {t('onboarding.firstNameLabel', { defaultValue: 'First name' })}
-                  </span>
-                  <input
-                    type="text"
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    className="w-full rounded-md bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                    autoFocus
+                  <span className="mb-1 block text-sm">{t('onboarding.firstNameLabel')}</span>
+                  <Input dir="auto" autoComplete="given-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-sm">{t('onboarding.lastNameLabel')}</span>
+                  <Input dir="auto" autoComplete="family-name" value={lastName} onChange={(event) => setLastName(event.target.value)} />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-sm">{t('onboarding.genderLabel')}</span>
+                  <Select
+                    value={String(gender)}
+                    onChange={(value) => setGender(Number(value))}
+                    ariaLabel={t('onboarding.genderLabel')}
+                    options={GENDER_OPTIONS.map((option) => ({ value: String(option.value), label: t(option.labelKey) }))}
                   />
                 </label>
                 <label className="block">
-                  <span className="block text-sm font-medium mb-1.5">
-                    {t('onboarding.lastNameLabel', { defaultValue: 'Last name' })}
-                  </span>
-                  <input
-                    type="text"
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    className="w-full rounded-md bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </label>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="block">
-                  <span className="block text-sm font-medium mb-1.5">
-                    {t('onboarding.genderLabel', { defaultValue: 'Gender' })}
-                  </span>
-                  <select
-                    value={gender}
-                    onChange={(e) => setGender(Number(e.target.value))}
-                    className="w-full rounded-md bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                  >
-                    {GENDER_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {t(opt.labelKey, { defaultValue: opt.labelKey })}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="block text-sm font-medium mb-1.5">
-                    {t('onboarding.birthYearLabel', { defaultValue: 'Birth year (optional)' })}
-                  </span>
-                  <input
-                    type="text"
+                  <span className="mb-1 block text-sm">{t('onboarding.birthYearLabel')}</span>
+                  <Input
                     inputMode="numeric"
-                    pattern="[0-9]*"
                     value={birthYear}
-                    onChange={(e) => setBirthYear(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
-                    placeholder={t('onboarding.birthYearPlaceholder', { defaultValue: 'e.g. 1990' })}
-                    className="w-full rounded-md bg-secondary px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                    onChange={(event) => setBirthYear(normalizeDateDigits(event.target.value).replace(/\D/g, '').slice(0, 4))}
                   />
                 </label>
               </div>
-              <p className="text-xs text-muted-foreground">
-                {t('onboarding.relativesHint', { defaultValue: 'After this, you can add parents, a partner, and children using the buttons in the tree view.' })}
-              </p>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  disabled={busy}
-                  className="rounded-md bg-secondary px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"
-                >
-                  {t('onboarding.back', { defaultValue: 'Back' })}
-                </button>
-                <Button
-                  variant="primary"
-                  size="md"
-                  type="submit"
-                  disabled={!canSubmit || busy}
-                >
-                  {busy
-                    ? t('onboarding.creating', { defaultValue: 'Creating…' })
-                    : t('onboarding.create', { defaultValue: 'Create family tree' })}
-                </Button>
-              </div>
+            </fieldset>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button size="md" disabled={busy} onClick={() => navigate('/')}>{t('common.cancel')}</Button>
+              <Button variant="primary" size="md" type="submit" disabled={!canSubmit || busy}>
+                {busy ? t('onboarding.creating') : t('onboarding.create')}
+              </Button>
             </div>
-          )}
-        </form>
+          </form>
 
-        {/* The other way in, after the primary task rather than before it.
-            This used to sit above the wizard wrapped in its own card with its
-            own eyebrow and its own heading — three headings deep, all saying
-            "import" — which pushed step 1 below ~1,400px of alternative path on
-            a phone. One heading now, and the drop zone brings its own. */}
-        <section className="mt-8 border-t border-border pt-5">
-          <h2 className="mb-1 text-sm font-semibold">
-            {t('onboarding.openExistingTitle', { defaultValue: 'Already have a tree?' })}
-          </h2>
-          <p className="mb-3 text-sm text-muted-foreground leading-relaxed">
-            {t('onboarding.openExistingBody', {
-              defaultValue: 'Import a MacFamilyTree package, GEDCOM file, or backup instead of starting from scratch.',
-            })}
-          </p>
-          <ImportDropZone onImported={onImported} />
-        </section>
+          <section>
+            <h2 className="mb-2 text-base font-semibold">{t('onboarding.importTitle')}</h2>
+            <ImportDropZone onImported={onImported} />
+          </section>
+        </div>
       </div>
     </div>
   );

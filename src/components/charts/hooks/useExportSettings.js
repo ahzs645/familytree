@@ -8,7 +8,7 @@ import { useState } from 'react';
 
 export function useExportSettings() {
   const [exportFormat, setExportFormat] = useState('png');
-  const [exportScale, setExportScale] = useState(1);
+  const [exportScale, setExportScale] = useState(2);
   const [exportIncludeBackground, setExportIncludeBackground] = useState(true);
   const [exportJpegQuality, setExportJpegQuality] = useState(0.92);
   const [exportFileNameTemplate, setExportFileNameTemplate] = useState('{title}-{date}');

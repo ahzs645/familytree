@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { readField } from '../lib/schema.js';
+import { useSheetBehavior } from './editors/useSheetBehavior.js';
+import { compareStrings } from '../lib/i18n.js';
 import { Button } from './ui/Button.jsx';
 import { Sheet } from './ui/Sheet.jsx';
-import { formClasses } from './ui/formClasses.js';
+import { Input } from './ui/Input.jsx';
+import { Select } from './ui/Select.jsx';
 
 function placeLabel(place) {
   return String(readField(place, ['cached_standardizedLocationString', 'cached_normallocationString', 'cached_displayName', 'placeName', 'name'], place?.recordName || ''));
@@ -26,76 +29,67 @@ export function initialPlaceResolutions(incomingPlaces, places) {
 }
 
 export function FamilySearchSelectPlaceSheet({ incomingPlaces, places, onApply, onCancel }) {
-  const { t } = useTranslation();
-  const firstControlRef = useRef(null);
+  const { t, localization } = useTranslation();
+  const dialogRef = useRef(null);
   const initial = useMemo(() => initialPlaceResolutions(incomingPlaces, places), [incomingPlaces, places]);
   const [resolutions, setResolutions] = useState(initial);
 
   useEffect(() => setResolutions(initial), [initial]);
-  useEffect(() => {
-    firstControlRef.current?.focus();
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onCancel]);
+  useSheetBehavior(dialogRef, onCancel);
 
   const update = (index, patch) => setResolutions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+  const placeOptions = useMemo(() => (places || [])
+    .map((place) => ({ value: place.recordName, label: placeLabel(place) }))
+    .sort((a, b) => compareStrings(a.label, b.label, localization)), [localization, places]);
   const valid = resolutions.every((item) => item.mode === 'text' || (item.mode === 'existing' ? item.placeId : item.corrected.trim()));
 
   return (
     <Sheet
+      dialogRef={dialogRef}
       title={t('familySearch.places.title')}
-      subtitle={t('familySearch.places.subtitle')}
       ariaLabel={t('familySearch.places.title')}
-      maxWidth="max-w-3xl"
       scroll="card"
+      bodyClassName="p-4"
       footer={(
         <>
-          <Button variant="outline" size="sm" onClick={onCancel}>{t('common.cancel')}</Button>
-          <Button variant="primary" size="sm" disabled={!valid} onClick={() => onApply(resolutions)}>{t('common.import')}</Button>
+          <Button size="md" onClick={onCancel}>{t('common.cancel')}</Button>
+          <Button variant="primary" size="md" disabled={!valid} onClick={() => onApply(resolutions)}>{t('common.save')}</Button>
         </>
       )}
     >
-      <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">{t('familySearch.places.intro')}</p>
+      <ul className="divide-y divide-border">
         {resolutions.map((item, index) => (
-          <fieldset key={item.incoming} className="rounded-md border border-border p-3">
-            <legend className="px-1 text-sm font-medium"><bdi>{item.incoming}</bdi></legend>
-            <div className="grid grid-cols-1 gap-3 wide:grid-cols-[180px_1fr]">
-              <label className="text-xs">
-                <span className="block mb-1 text-muted-foreground">{t('familySearch.places.action')}</span>
-                <select
-                  ref={index === 0 ? firstControlRef : undefined}
-                  value={item.mode}
-                  onChange={(event) => update(index, { mode: event.target.value })}
-                  className={formClasses.input}
-                >
-                  <option value="existing">{t('familySearch.places.useExisting')}</option>
-                  <option value="new">{t('familySearch.places.createCorrected')}</option>
-                  <option value="text">{t('familySearch.places.keepText')}</option>
-                </select>
+          <li key={item.incoming} className="space-y-3 py-4">
+            <div className="text-sm font-medium"><bdi>{item.incoming}</bdi></div>
+            <Select
+              value={item.mode}
+              onChange={(mode) => update(index, { mode })}
+              ariaLabel={t('familySearch.places.action')}
+              options={[
+                { value: 'existing', label: t('familySearch.places.useExisting') },
+                { value: 'new', label: t('familySearch.places.addNew') },
+                { value: 'text', label: t('familySearch.places.keepText') },
+              ]}
+            />
+            {item.mode === 'existing' ? (
+              <Select
+                value={item.placeId}
+                onChange={(placeId) => update(index, { placeId })}
+                ariaLabel={t('familySearch.places.existingPlace')}
+                placeholder={t('familySearch.places.choosePlace')}
+                options={placeOptions}
+              />
+            ) : null}
+            {item.mode === 'new' ? (
+              <label className="block">
+                <span className="mb-1 block text-sm">{t('familySearch.places.name')}</span>
+                <Input dir="auto" value={item.corrected} onChange={(event) => update(index, { corrected: event.target.value })} />
               </label>
-              {item.mode === 'existing' && (
-                <label className="text-xs">
-                  <span className="block mb-1 text-muted-foreground">{t('familySearch.places.existingPlace')}</span>
-                  <select value={item.placeId} onChange={(event) => update(index, { placeId: event.target.value })} className={formClasses.input}>
-                    <option value="">{t('familySearch.places.choosePlace')}</option>
-                    {(places || []).map((place) => <option key={place.recordName} value={place.recordName}>{placeLabel(place)}</option>)}
-                  </select>
-                </label>
-              )}
-              {item.mode === 'new' && (
-                <label className="text-xs">
-                  <span className="block mb-1 text-muted-foreground">{t('familySearch.places.correctedName')}</span>
-                  <input value={item.corrected} onChange={(event) => update(index, { corrected: event.target.value })} className={formClasses.input} />
-                </label>
-              )}
-              {item.mode === 'text' && <p className="self-end text-xs text-muted-foreground">{t('familySearch.places.keepTextHint')}</p>}
-            </div>
-          </fieldset>
+            ) : null}
+          </li>
         ))}
-      </div>
+      </ul>
     </Sheet>
   );
 }

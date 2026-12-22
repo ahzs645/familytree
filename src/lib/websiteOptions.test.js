@@ -10,8 +10,8 @@ import {
   updateSiteTheme,
 } from './websiteOptions.js';
 import {
-  publishTargetActionLabel,
-  publishTargetModeDescription,
+  isUploadMode,
+  validatePublishTarget,
 } from './publishTargets.js';
 
 describe('website options', () => {
@@ -90,10 +90,12 @@ describe('website options', () => {
   });
 });
 
-describe('publish target labels', () => {
-  it('labels FTP/SFTP as package preparation rather than browser upload', () => {
-    expect(publishTargetActionLabel('ftp')).toBe('Prepare FTP upload package');
-    expect(publishTargetActionLabel('sftp')).toBe('Prepare SFTP upload package');
-    expect(publishTargetModeDescription('ftp')).toContain('does not upload directly');
+describe('where a website goes', () => {
+  it('names what is missing, and knows a browser cannot upload by FTP', () => {
+    expect(validatePublishTarget({ mode: 'download' })).toMatchObject({ canPublish: true, errors: [] });
+    expect(validatePublishTarget({ mode: 'sftp', host: 'example.com' })).toMatchObject({ canPublish: false, errors: ['missing'] });
+    expect(validatePublishTarget({ mode: 'webhook', webhookUrl: 'example.com' })).toMatchObject({ canPublish: false, errors: ['badAddress'] });
+    expect(isUploadMode('ftp') && isUploadMode('sftp')).toBe(true);
+    expect(isUploadMode('download')).toBe(false);
   });
 });

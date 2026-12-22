@@ -6,6 +6,7 @@
  */
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { getAppDataClient } from '../lib/data/index.js';
+import { setActiveTreeId } from '../lib/treeLibrary.js';
 
 const DatabaseStatusContext = createContext(null);
 
@@ -26,6 +27,8 @@ export function DatabaseStatusProvider({ children }) {
 
   const clear = useCallback(async () => {
     await getAppDataClient().records.clearAll();
+    // What is added next is a new tree, not more of the one that was open.
+    setActiveTreeId(null);
     await refresh();
   }, [refresh]);
 

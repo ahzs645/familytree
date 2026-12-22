@@ -1,12 +1,15 @@
+import { saveFile } from '../../lib/saveFile.js';
+
 export async function exportTreeToPdf({ hideHeadshots = false } = {}) {
   const canvasElement = document.getElementById('canvas');
   if (!canvasElement) return;
 
   // Lazy-load the heavy render/PDF libraries so they stay out of the route
   // chunk and only download when the user actually exports.
-  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+  const [{ default: html2canvas }, { writePicturePdf }, { canvasPicture }] = await Promise.all([
     import('html2canvas'),
-    import('jspdf'),
+    import('../../lib/documents/index.js'),
+    import('../../lib/documents/pictures.js'),
   ]);
 
   // 1. Apply export-specific classes to the body
@@ -55,14 +58,9 @@ export async function exportTreeToPdf({ hideHeadshots = false } = {}) {
       useCORS: true, // Needed if headshots are hosted externally or via different paths
     });
 
-    const imgData = renderedCanvas.toDataURL('image/png');
-
-    // 4. Calculate best orientation for PDF & perfectly size the page to the tree
-    const orientation = cropWidth > cropHeight ? 'landscape' : 'portrait';
-    const pdf = new jsPDF({ orientation, unit: 'pt', format: [cropWidth, cropHeight] });
-
-    pdf.addImage(imgData, 'PNG', 0, 0, cropWidth, cropHeight);
-    pdf.save('family-tree.pdf');
+    // 4. One page, exactly the size of the tree
+    const pdf = await writePicturePdf([{ image: await canvasPicture(renderedCanvas), widthPt: cropWidth, heightPt: cropHeight }]);
+    await saveFile(pdf, 'family-tree.pdf');
   } finally {
     // 5. Always clean up classes, even if an error occurs
     document.body.classList.remove('exporting-active', 'export-hide-headshots');

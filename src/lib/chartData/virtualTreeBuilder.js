@@ -12,6 +12,7 @@
  */
 
 import { loadPersonIndex } from './recordQueries.js';
+import { noNameLabel } from '../personDisplayName.js';
 import { readField } from '../schema.js';
 import { getAppDataClient } from '../data/AppDataClient.js';
 import { isPublicRecord } from '../privacy.js';
@@ -35,10 +36,12 @@ function normalizeVirtualTreeConfig(raw = {}) {
   };
 }
 
-function nodeForPerson(person, depth, role) {
+export function nodeForPerson(person, depth, role) {
   return {
     id: person.recordName,
-    name: `${readField(person, ['firstName']) || ''} ${readField(person, ['lastName']) || ''}`.trim() || 'Unknown',
+    name: `${readField(person, ['firstName']) || ''} ${readField(person, ['lastName']) || ''}`.trim() || noNameLabel(),
+    // The id of the picture; the view loads the picture itself.
+    photo: person.fields?.thumbnailFileIdentifier?.value || null,
     gender: person.fields?.gender?.value ?? null,
     depth,
     generation: depth,

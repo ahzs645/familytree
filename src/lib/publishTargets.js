@@ -9,7 +9,7 @@ const SESSION_WEBHOOK_HEADER_KEY = 'websitePublishTargetWebhookHeader';
 
 export const DEFAULT_PUBLISH_TARGET = {
   mode: 'download',
-  name: 'Default target',
+  name: '',
   host: '',
   port: '',
   remotePath: '/',
@@ -88,30 +88,18 @@ function writeSessionValue(key, value) {
   }
 }
 
+/** `errors` are the names of websites.target.* messages. */
 export function validatePublishTarget(target) {
   const normalized = normalizePublishTarget(target);
   const errors = [];
-  if (normalized.mode === 'ftp' || normalized.mode === 'sftp') {
-    if (!normalized.host) errors.push('Host is required.');
-    if (!normalized.username) errors.push('Username is required.');
-    if (!normalized.remotePath) errors.push('Remote path is required.');
-  }
-  if (normalized.mode === 'webhook') {
-    if (!/^https?:\/\//i.test(normalized.webhookUrl)) errors.push('Webhook URL must start with http:// or https://.');
-  }
+  if (isUploadMode(normalized.mode) && (!normalized.host || !normalized.username)) errors.push('missing');
+  if (normalized.mode === 'webhook' && !/^https?:\/\//i.test(normalized.webhookUrl)) errors.push('badAddress');
   return { target: normalized, errors, canPublish: errors.length === 0 };
 }
 
-export function publishTargetActionLabel(mode) {
-  if (mode === 'webhook') return 'Publish to webhook';
-  if (mode === 'ftp' || mode === 'sftp') return `Prepare ${mode.toUpperCase()} upload package`;
-  return 'Download website zip';
-}
-
-export function publishTargetModeDescription(mode) {
-  if (mode === 'webhook') return 'Webhook sends the generated zip to the configured endpoint.';
-  if (mode === 'ftp' || mode === 'sftp') return `${mode.toUpperCase()} currently prepares a zip package and records the destination details; it does not upload directly from the browser.`;
-  return 'Download saves a generated website zip for manual hosting or archiving.';
+/** FTP and SFTP: a browser can make the file but not upload it. */
+export function isUploadMode(mode) {
+  return mode === 'ftp' || mode === 'sftp';
 }
 
 /**

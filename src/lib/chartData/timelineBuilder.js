@@ -9,6 +9,7 @@
  * according to the compositor style configuration on the chart document.
  */
 
+import { noNameLabel } from '../personDisplayName.js';
 import {
   getAllPersonEvents,
   getAllFamilyEvents,
@@ -24,6 +25,8 @@ import {
 } from './recordQueries.js';
 import { readConclusionType, readField, readRef, FIELD_ALIASES } from '../schema.js';
 import { Gender } from '../../models/index.js';
+import { lifePlaceFinder } from '../lifePlaces.js';
+import { placeCountry } from '../placeCountry.js';
 
 const GROUPING_MODES = new Set([
   'none',
@@ -48,7 +51,7 @@ function normalizeTimelineConfig(raw = {}) {
   };
 }
 
-function groupKey(person, mode, placeIndex) {
+function groupKey(person, mode, placeIndex, lifePlace) {
   if (mode === 'none') return 'all';
   if (mode === 'gender') {
     const g = person?.fields?.gender?.value;
@@ -60,29 +63,12 @@ function groupKey(person, mode, placeIndex) {
   if (mode === 'lastName') {
     return readField(person, ['lastName']) || 'Unknown';
   }
-  if (mode === 'birthPlace' || mode === 'birthCountry') {
-    const ref = readRef(person?.fields?.birthPlace?.value ?? person?.fields?.birthPlace);
-    const place = ref ? placeIndex.get(ref) : null;
-    const name = readPlaceName(place);
-    if (!name) return 'Unknown';
-    if (mode === 'birthCountry') return extractCountry(name);
-    return name;
-  }
-  if (mode === 'deathPlace' || mode === 'deathCountry') {
-    const ref = readRef(person?.fields?.deathPlace?.value ?? person?.fields?.deathPlace);
-    const place = ref ? placeIndex.get(ref) : null;
-    const name = readPlaceName(place);
-    if (!name) return 'Unknown';
-    if (mode === 'deathCountry') return extractCountry(name);
-    return name;
+  if (/^(birth|death)(Place|Country)$/.test(mode)) {
+    const place = placeIndex.get(lifePlace(person, mode.replace('Country', 'Place')));
+    if (!place) return 'Unknown';
+    return (mode.endsWith('Country') ? placeCountry(place) : readPlaceName(place)) || 'Unknown';
   }
   return 'all';
-}
-
-function extractCountry(placeName) {
-  if (!placeName) return 'Unknown';
-  const parts = String(placeName).split(',').map((s) => s.trim()).filter(Boolean);
-  return parts[parts.length - 1] || placeName;
 }
 
 export async function buildTimelineData(config = {}) {
@@ -95,6 +81,7 @@ export async function buildTimelineData(config = {}) {
     normalized.includeFamilyEvents ? getAllFamilies() : Promise.resolve([]),
   ]);
 
+  const lifePlace = lifePlaceFinder(personEvents);
   const familyIndex = new Map();
   for (const family of families) familyIndex.set(family.recordName, family);
 
@@ -108,10 +95,10 @@ export async function buildTimelineData(config = {}) {
     const row = {
       id: person.recordName,
       kind: 'person',
-      name: `${readField(person, ['firstName']) || ''} ${readField(person, ['lastName']) || ''}`.trim() || 'Unknown',
+      name: `${readField(person, ['firstName']) || ''} ${readField(person, ['lastName']) || ''}`.trim() || noNameLabel(),
       birthYear,
       deathYear,
-      group: groupKey(person, normalized.grouping, placeIndex),
+      group: groupKey(person, normalized.grouping, placeIndex, lifePlace),
       events: [],
     };
     rowsByPerson.set(person.recordName, row);

@@ -4,6 +4,7 @@
  * descendancy formats. All take one or two record names and produce a
  * report AST.
  */
+import { lifePlaceFinder } from '../../lifePlaces.js';
 import { buildAncestorTree, buildDescendantTree } from '../../treeQuery.js';
 import { buildPersonContext, getSiblings } from '../../personContext.js';
 import { computeKinshipCoefficient, findRelationshipPaths, collectRelatives, relationshipLabel } from '../../relationshipPath.js';
@@ -474,13 +475,15 @@ export async function buildDescendancyReport(recordName, generations = 5, option
   const birthPlaceByPerson = new Map();
   if (showPlaces) {
     const db = getAppDataClient().records;
-    const [{ records: persons }, { records: places }] = await Promise.all([
+    const [{ records: persons }, { records: places }, { records: events }] = await Promise.all([
       db.query('Person', { limit: 100000 }),
       db.query('Place', { limit: 100000 }),
+      db.query('PersonEvent', { limit: 100000 }),
     ]);
+    const lifePlace = lifePlaceFinder(events);
     const placeName = new Map(places.map((place) => [place.recordName, placeSummary(place)?.displayName || placeSummary(place)?.name || '']));
     for (const person of persons) {
-      const ref = readRef(person.fields?.birthPlace);
+      const ref = lifePlace(person, 'birthPlace');
       if (ref) birthPlaceByPerson.set(person.recordName, placeName.get(ref) || '');
     }
   }

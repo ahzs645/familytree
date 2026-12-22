@@ -31,7 +31,8 @@ export class TreeCamera {
     this.state = { x: 0, y: 0, zoom: 1, height: 63, turn: 0 };
     /** Smallest zoom; a tree that needs less to be seen whole lowers it. */
     this.minZoom = MIN_ZOOM;
-    /** Pixels along the lower edge that lie under the host's buttons. */
+    /** Pixels along the upper and lower edge that lie under the host's buttons. */
+    this.insetTop = 0;
     this.inset = 0;
     this.apply();
   }
@@ -138,12 +139,12 @@ export class TreeCamera {
   /** The state that shows everything in the part of the view that is free. */
   fit(bounds, { height, turn } = this.state, margin = 0.94) {
     const box = this.extent(bounds, height, turn);
-    const zoom = Math.min(this.size.width / box.width, (this.size.height - this.inset) / box.height) * margin / PIXELS_PER_UNIT;
+    const zoom = Math.min(this.size.width / box.width, (this.size.height - this.insetTop - this.inset) / box.height) * margin / PIXELS_PER_UNIT;
     this.minZoom = Math.min(MIN_ZOOM, zoom);
     const state = { x: box.x, y: box.y, zoom: Math.min(FIT_MAX_ZOOM, zoom), height, turn };
     // The middle of the free part, not of the whole view.
     const az = radians(turn);
-    const down = this.inset / 2 / (state.zoom * PIXELS_PER_UNIT) / Math.sin(radians(height));
+    const down = (this.inset - this.insetTop) / 2 / (state.zoom * PIXELS_PER_UNIT) / Math.sin(radians(height));
     return { ...state, x: state.x + down * Math.sin(az), y: state.y - down * Math.cos(az) };
   }
 
@@ -168,10 +169,11 @@ export class TreeCamera {
       const az = radians(turn);
       return { x: focus.x - shift * Math.sin(az), y: focus.y + shift * Math.cos(az), zoom: legible, height, turn };
     }
+    const under = (pixels) => pixels / scale / Math.sin(radians(height));
     const within = (value, min, max, half) => (max - min <= half * 2 ? (min + max) / 2 : clamp(value, min + half, max - half));
     return {
       x: within(focus.x, bounds.minX - 0.15, bounds.maxX + 0.15, halfWidth),
-      y: within(focus.y + halfHeight * 0.35, bounds.minY - 0.15 - this.inset / scale / Math.sin(radians(height)), bounds.maxY + 0.45, halfHeight),
+      y: within(focus.y + halfHeight * 0.35, bounds.minY - 0.15 - under(this.inset), bounds.maxY + 0.45 + under(this.insetTop), halfHeight),
       zoom: legible, height, turn,
     };
   }
@@ -179,13 +181,14 @@ export class TreeCamera {
   /** The state with a person in the free part of the view, or null if they are. */
   reveal(point, coveredBottom = 0) {
     const { width, height } = this.size;
-    const free = Math.max(80, height - coveredBottom);
+    const top = this.insetTop;
+    const free = Math.max(80, height - top - coveredBottom);
     const at = this.project(point.x, point.y);
     const marginX = Math.min(90, width * 0.25);
     const marginY = Math.min(90, free * 0.3);
-    if (at.x >= marginX && at.x <= width - marginX && at.y >= marginY && at.y <= free - marginY) return null;
+    if (at.x >= marginX && at.x <= width - marginX && at.y >= top + marginY && at.y <= top + free - marginY) return null;
     const middle = this.unproject(width / 2, height / 2);
-    const wanted = this.unproject(at.x, at.y + (height - free) / 2);
+    const wanted = this.unproject(at.x, at.y + height / 2 - top - free / 2);
     return { ...this.state, x: this.state.x + wanted.x - middle.x, y: this.state.y + wanted.y - middle.y };
   }
 

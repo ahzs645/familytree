@@ -19,8 +19,10 @@ import {
   readEventPlaceRef,
   readPlaceName,
 } from './recordQueries.js';
-import { readField, readRef } from '../schema.js';
+import { readField } from '../schema.js';
 import { Gender } from '../../models/index.js';
+import { lifePlaceFinder } from '../lifePlaces.js';
+import { placeCountry } from '../placeCountry.js';
 
 // Ordered list of every distribution type the builder can compute, with a
 // friendly label that mirrors the Mac _DistributionChartBuilder_Type_* names.
@@ -83,7 +85,7 @@ function withinDateRange(birth, death, fromYear, toYear) {
   });
 }
 
-function bucketKeyForPerson(person, type, placeIndex) {
+function bucketKeyForPerson(person, type, placeIndex, lifePlace) {
   if (type === 'gender') {
     const g = person?.fields?.gender?.value;
     if (g === Gender.Male) return 'Male';
@@ -103,15 +105,9 @@ function bucketKeyForPerson(person, type, placeIndex) {
   }
   if (type === 'birthPlace' || type === 'deathPlace' || type === 'birthCountry' || type === 'deathCountry') {
     const field = type.startsWith('birth') ? 'birthPlace' : 'deathPlace';
-    const ref = readRef(person?.fields?.[field]?.value ?? person?.fields?.[field]);
-    const place = ref ? placeIndex.get(ref) : null;
-    const name = readPlaceName(place);
-    if (!name) return 'Unknown';
-    if (type === 'birthCountry' || type === 'deathCountry') {
-      const parts = String(name).split(',').map((s) => s.trim()).filter(Boolean);
-      return parts[parts.length - 1] || name;
-    }
-    return name;
+    const place = placeIndex.get(lifePlace(person, field));
+    if (!place) return 'Unknown';
+    return (type.endsWith('Country') ? placeCountry(place) : readPlaceName(place)) || 'Unknown';
   }
   return null;
 }
@@ -124,6 +120,7 @@ export async function buildDistributionData(config = {}) {
     getAllPersonEvents(),
     getAllPersonFacts(),
   ]);
+  const lifePlace = lifePlaceFinder(events);
 
   // Each bucket accumulates count + a min/max year range derived from the
   // contributing persons, so renderers that want a ribbon-style timeline
@@ -169,7 +166,7 @@ export async function buildDistributionData(config = {}) {
     }
   } else {
     for (const person of persons) {
-      const key = bucketKeyForPerson(person, type, placeIndex);
+      const key = bucketKeyForPerson(person, type, placeIndex, lifePlace);
       const birth = readBirthYear(person);
       const death = readDeathYear(person);
       if (!withinDateRange(birth, death, fromYear, toYear)) continue;

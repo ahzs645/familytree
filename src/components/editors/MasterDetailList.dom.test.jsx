@@ -18,6 +18,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
+import { ModalProvider } from '../../contexts/ModalContext.jsx';
+
+const renderList = (ui) => render(ui, { wrapper: ModalProvider });
+
 vi.mock('../../contexts/LocalizationContext.jsx', () => {
   // One `t` for every render, as in the app. A fresh one each time rebuilds the
   // sections and hides stale-memo bugs in the windowing.
@@ -100,7 +104,7 @@ const renderedRows = (container) => [...container.querySelectorAll('[role="listi
 
 describe('MasterDetailList without windowing', () => {
   it('renders every row of a short list, exactly as before', () => {
-    const { container } = render(
+    const { container } = renderList(
       <MasterDetailList items={makeEvents(30)} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} />
     );
     viewportOf(container);
@@ -109,7 +113,7 @@ describe('MasterDetailList without windowing', () => {
   });
 
   it('still shows the empty state, with the title and hint the caller passed', () => {
-    render(
+    renderList(
       <MasterDetailList
         items={[]}
         activeId={null}
@@ -125,7 +129,7 @@ describe('MasterDetailList without windowing', () => {
   });
 
   it('says a search matched nothing, and clears it on request', () => {
-    const { container } = render(
+    const { container } = renderList(
       <MasterDetailList items={makeEvents(30)} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} emptyTitle="No events yet" />
     );
     const input = container.querySelector('input[type="search"]');
@@ -139,7 +143,7 @@ describe('MasterDetailList without windowing', () => {
 
   it('keeps picking a row and reporting the filtered count', () => {
     const onPick = vi.fn();
-    const { container } = render(
+    const { container } = renderList(
       <MasterDetailList items={makeEvents(30)} activeId="event-1" onPick={onPick} renderRow={renderRow} detail={<div>detail pane</div>} />
     );
     viewportOf(container);
@@ -151,7 +155,7 @@ describe('MasterDetailList without windowing', () => {
   });
 
   it('keeps collapsible group headers working', () => {
-    const { container } = render(
+    const { container } = renderList(
       <MasterDetailList items={makeEvents(30)} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} groupBy={byDecade} />
     );
     viewportOf(container);
@@ -170,7 +174,7 @@ describe('MasterDetailList without windowing', () => {
 
 describe('MasterDetailList windowing', () => {
   it('puts only a slice of a long list in the DOM', () => {
-    const { container } = render(
+    const { container } = renderList(
       <MasterDetailList items={makeEvents()} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} />
     );
     viewportOf(container);
@@ -182,7 +186,7 @@ describe('MasterDetailList windowing', () => {
   });
 
   it('windows a grouped list and keeps the sticky header of the group on screen', () => {
-    const { container } = render(
+    const { container } = renderList(
       <MasterDetailList items={makeEvents()} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} groupBy={byDecade} />
     );
     const viewport = viewportOf(container);
@@ -196,7 +200,7 @@ describe('MasterDetailList windowing', () => {
   });
 
   it('keeps every section at its full height so the scrollbar does not move', () => {
-    const { container } = render(
+    const { container } = renderList(
       <MasterDetailList items={makeEvents()} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} groupBy={byDecade} />
     );
     viewportOf(container);
@@ -209,7 +213,7 @@ describe('MasterDetailList windowing', () => {
   });
 
   it('shrinks the row set as the search narrows it, and returns to the top', () => {
-    const { container } = render(
+    const { container } = renderList(
       <MasterDetailList items={makeEvents()} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} />
     );
     const viewport = viewportOf(container);
@@ -236,14 +240,14 @@ describe('MasterDetailList windowing', () => {
     // one list container, i.e. 2637 + 879 + 1 = 3517.
     const saved = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
     Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 0 });
-    const unwindowed = render(
+    const unwindowed = renderList(
       <MasterDetailList items={makeEvents()} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} />
     );
     const before = unwindowed.container.querySelector('[data-list-viewport]').querySelectorAll('*').length;
     cleanup();
     Object.defineProperty(HTMLElement.prototype, 'clientHeight', saved);
 
-    const windowed = render(
+    const windowed = renderList(
       <MasterDetailList items={makeEvents()} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} />
     );
     viewportOf(windowed.container);
@@ -279,7 +283,7 @@ describe('MasterDetailList selection across the window boundary', () => {
     ?.querySelector('input[type="checkbox"]');
 
   it('shift-clicks a range whose anchor is no longer rendered', () => {
-    const { container } = render(<Harness items={makeEvents()} />);
+    const { container } = renderList(<Harness items={makeEvents()} />);
     const viewport = viewportOf(container);
 
     fireEvent.click(checkboxFor(container, 'Event 3'));
@@ -295,7 +299,7 @@ describe('MasterDetailList selection across the window boundary', () => {
   });
 
   it('still names each row checkbox after the row content', () => {
-    const { container } = render(<Harness items={makeEvents(30)} />);
+    const { container } = renderList(<Harness items={makeEvents(30)} />);
     viewportOf(container);
     const checkbox = checkboxFor(container, 'Event 4');
     const labelId = checkbox.getAttribute('aria-labelledby');
@@ -305,7 +309,7 @@ describe('MasterDetailList selection across the window boundary', () => {
 
 describe('MasterDetailList keyboard and accessibility', () => {
   it('exposes one tab stop and walks the list with the arrow keys', () => {
-    const { container } = render(
+    const { container } = renderList(
       <MasterDetailList items={makeEvents()} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} />
     );
     viewportOf(container);
@@ -319,7 +323,7 @@ describe('MasterDetailList keyboard and accessibility', () => {
   });
 
   it('keeps a focused row mounted when it is scrolled out of the window', () => {
-    const { container } = render(
+    const { container } = renderList(
       <MasterDetailList items={makeEvents()} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} />
     );
     const viewport = viewportOf(container);
@@ -331,7 +335,7 @@ describe('MasterDetailList keyboard and accessibility', () => {
   });
 
   it('states the item count that windowing would otherwise hide', () => {
-    const { container } = render(
+    const { container } = renderList(
       <MasterDetailList items={makeEvents()} activeId={null} onPick={() => {}} renderRow={renderRow} detail={null} />
     );
     viewportOf(container);
@@ -342,7 +346,7 @@ describe('MasterDetailList keyboard and accessibility', () => {
   });
 
   it('reveals a row the caller makes active', () => {
-    const { container, rerender } = render(
+    const { container, rerender } = renderList(
       <MasterDetailList items={makeEvents()} activeId="event-0" onPick={() => {}} renderRow={renderRow} detail={null} />
     );
     const viewport = viewportOf(container);
@@ -387,7 +391,7 @@ describe('MasterDetailList opened on a record far down the list', () => {
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', savedOffset);
   });
 
-  const open = (activeId) => render(
+  const open = (activeId) => renderList(
     <MasterDetailList items={makeEvents()} activeId={activeId} onPick={() => {}} renderRow={renderRow} detail={null} />
   );
   const row = (name) => screen.getByText(name).closest('[role="button"]');
@@ -456,7 +460,7 @@ describe('MasterDetailList on a phone', () => {
 
   it('shows the list, then the record in its place, and a way back', () => {
     const onPick = vi.fn();
-    const { container } = render(<Phone onPick={onPick} />);
+    const { container } = renderList(<Phone onPick={onPick} />);
     expect(screen.queryByText('detail pane')).toBe(null);
     act(() => { fireEvent.click(screen.getByText('Event 3')); });
     expect(onPick).toHaveBeenCalledWith('event-3');
@@ -467,7 +471,7 @@ describe('MasterDetailList on a phone', () => {
   });
 
   it('has no checkboxes until selecting is turned on, and then a tap selects', () => {
-    const { container } = render(<Phone />);
+    const { container } = renderList(<Phone />);
     expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'lists.more' })); });
     act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'lists.selectMode' })); });

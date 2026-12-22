@@ -242,13 +242,16 @@ export function getCurrentLocalization() {
   });
 }
 
+const collators = new Map();
+
 function createCollator(value = {}, options = {}) {
-  const localization = resolveLocalization(value);
-  return new Intl.Collator(localization.locale, {
-    numeric: true,
-    sensitivity: 'base',
-    ...options,
-  });
+  const { locale } = resolveLocalization(value);
+  // Sorting a list asks for the same one thousands of times.
+  const key = `${locale}|${JSON.stringify(options)}`;
+  if (!collators.has(key)) {
+    collators.set(key, new Intl.Collator(locale, { numeric: true, sensitivity: 'base', ...options }));
+  }
+  return collators.get(key);
 }
 
 export function compareStrings(a, b, value = {}, options = {}) {

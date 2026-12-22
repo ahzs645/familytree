@@ -23,6 +23,8 @@
  *   }
  */
 
+import { lifePlaceFinder } from './lifePlaces.js';
+import { readConclusionType } from './schema.js';
 import { getAppDataClient } from './data/AppDataClient.js';
 import { equalsSearchText, matchesSearchText } from './i18n.js';
 import { refToRecordName } from './recordRef.js';
@@ -103,17 +105,15 @@ const PERSON_PATH_STEPS = {
     }
     return siblings;
   },
-  birthPlace: async (person, db) => {
-    const ref = person.fields?.birthPlace?.value;
-    const id = refToRecordName(ref);
-    return id ? [await db.get(id)].filter(Boolean) : [];
-  },
-  deathPlace: async (person, db) => {
-    const ref = person.fields?.deathPlace?.value;
-    const id = refToRecordName(ref);
-    return id ? [await db.get(id)].filter(Boolean) : [];
-  },
+  birthPlace: (person, db) => lifePlace(person, 'birthPlace', db),
+  deathPlace: (person, db) => lifePlace(person, 'deathPlace', db),
 };
+
+async function lifePlace(person, field, db) {
+  const { records } = await db.query('PersonEvent', { referenceField: 'person', referenceValue: person.recordName, limit: 1000 });
+  const id = lifePlaceFinder(records)(person, field);
+  return id ? [await db.get(id)].filter(Boolean) : [];
+}
 
 const FAMILY_PATH_STEPS = {
   man: async (family, db) => {
@@ -179,7 +179,12 @@ function applyOperator(op, value, target) {
 
 function ruleMatchesRecord(rule, record) {
   const value = fieldValue(record, rule.field);
-  return applyOperator(rule.operator, value, rule.value);
+  const matches = applyOperator(rule.operator, value, rule.value);
+  if (rule.field !== 'conclusionType') return matches;
+  // Stored as a reference to a type. People write the type's name, saved
+  // searches the identifier: either one fits.
+  const byName = applyOperator(rule.operator, readConclusionType(record), rule.value);
+  return rule.operator === 'notEquals' ? matches && byName : matches || byName;
 }
 
 function isGroup(rule) {

@@ -1,19 +1,24 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Sheet } from './ui/Sheet.jsx';
-import { Button } from './ui/Button.jsx';
-import { useTranslation } from '../contexts/LocalizationContext.jsx';
-
 /**
- * PageSetupSheet — modal that edits a pageSetup block
- * (paperSize, orientation, margins, overlap, omitEmptyPages, cutMarks,
- * printPageNumbers). Calls onApply(nextPageSetup) when confirmed.
- *
- * Mirrors MacFamilyTree's Print Settings pane plus the NSPrintInfo page
- * setup dialog. Designed to work with `pageLayout.js` helpers.
+ * PageSetupSheet — paper, margins and image settings for printing or saving a
+ * chart. Nothing changes until onApply(pageSetup, exportSettings) is called.
  */
+import React, { useRef, useState } from 'react';
+import { useTranslation } from '../contexts/LocalizationContext.jsx';
+import { useSheetBehavior } from './editors/useSheetBehavior.js';
+import { Button } from './ui/Button.jsx';
+import { Input } from './ui/Input.jsx';
+import { Select } from './ui/Select.jsx';
+import { Sheet } from './ui/Sheet.jsx';
+import { Switch } from './ui/Switch.jsx';
+
+const PAPERS = ['a4', 'a3', 'a5', 'letter', 'legal', 'tabloid'];
+const FORMATS = ['png', 'jpeg', 'svg', 'pdf'];
+const SIDES = ['Top', 'Bottom', 'Right', 'Left'];
+
 export function PageSetupSheet({ pageSetup, exportSettings, onApply, onCancel, title }) {
   const { t } = useTranslation();
-  const firstControlRef = useRef(null);
+  const dialogRef = useRef(null);
+  useSheetBehavior(dialogRef, onCancel);
   const [draft, setDraft] = useState(() => ({
     paperSize: pageSetup?.paperSize || 'letter',
     orientation: pageSetup?.orientation || 'portrait',
@@ -26,6 +31,7 @@ export function PageSetupSheet({ pageSetup, exportSettings, onApply, onCancel, t
     printMarginBottom: pageSetup?.printMargins?.bottom ?? pageSetup?.margins?.bottom ?? 36,
     printMarginLeft: pageSetup?.printMargins?.left ?? pageSetup?.margins?.left ?? 36,
     overlap: pageSetup?.overlap ?? 0,
+    spreadPages: !!pageSetup?.spreadPages,
     omitEmptyPages: pageSetup?.omitEmptyPages !== false,
     cutMarks: !!pageSetup?.cutMarks,
     printPageNumbers: !!pageSetup?.printPageNumbers,
@@ -38,19 +44,6 @@ export function PageSetupSheet({ pageSetup, exportSettings, onApply, onCancel, t
   }));
 
   const set = (key, value) => setDraft((d) => ({ ...d, [key]: value }));
-
-  useEffect(() => {
-    const previousFocus = document.activeElement;
-    firstControlRef.current?.focus();
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      previousFocus?.focus?.();
-    };
-  }, [onCancel]);
 
   const apply = () => {
     onApply({
@@ -69,6 +62,7 @@ export function PageSetupSheet({ pageSetup, exportSettings, onApply, onCancel, t
         left: Number(draft.printMarginLeft) || 0,
       },
       overlap: Number(draft.overlap) || 0,
+      spreadPages: !!draft.spreadPages,
       omitEmptyPages: !!draft.omitEmptyPages,
       cutMarks: !!draft.cutMarks,
       printPageNumbers: !!draft.printPageNumbers,
@@ -82,105 +76,76 @@ export function PageSetupSheet({ pageSetup, exportSettings, onApply, onCancel, t
     });
   };
 
+  const text = (key) => t(`charts.pageSetup.${key}`);
+  const heading = title || text('title');
+  const select = (key, label, options) => (
+    <div>
+      <div className="mb-1 text-sm">{label}</div>
+      <Select value={draft[key]} onChange={(value) => set(key, value)} ariaLabel={label} options={options} />
+    </div>
+  );
+  const input = (key, label, props) => (
+    <label className="block">
+      <span className="mb-1 block text-sm">{label}</span>
+      <Input value={draft[key]} onChange={(event) => set(key, event.target.value)} {...props} />
+    </label>
+  );
+  const toggle = (key, label) => <Switch label={label} checked={draft[key]} onChange={(value) => set(key, value)} />;
+  const sides = (prefix, legend) => (
+    <fieldset>
+      <legend className="mb-1 text-sm font-medium">{legend}</legend>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {SIDES.map((side) => (
+          <React.Fragment key={side}>
+            {input(`${prefix}${side}`, text(`side.${side.toLowerCase()}`), { type: 'number', min: 0 })}
+          </React.Fragment>
+        ))}
+      </div>
+    </fieldset>
+  );
+
   return (
     <Sheet
-      title={title || t('charts.pageSetup.title')}
-      ariaLabel={title || t('charts.pageSetup.title')}
+      dialogRef={dialogRef}
+      title={heading}
+      ariaLabel={heading}
+      scroll="card"
       maxWidth="max-w-md"
-      bodyClassName="p-4 space-y-3 text-xs"
+      bodyClassName="p-4 space-y-4"
       footer={(
         <>
-          <Button variant="outline" size="sm" onClick={onCancel}>{t('common.cancel')}</Button>
-          <Button variant="primary" size="sm" onClick={apply}>{t('common.apply')}</Button>
+          <Button size="md" onClick={onCancel}>{t('common.cancel')}</Button>
+          <Button variant="primary" size="md" onClick={apply}>{t('common.apply')}</Button>
         </>
       )}
     >
-      <div className="grid grid-cols-2 gap-2">
-            <label className="block">{t('charts.pageSetup.paperSize')}
-              <select ref={firstControlRef} value={draft.paperSize} onChange={(e) => set('paperSize', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2">
-                <option value="letter">{t('charts.pageSetup.paper.letter')}</option>
-                <option value="legal">{t('charts.pageSetup.paper.legal')}</option>
-                <option value="tabloid">{t('charts.pageSetup.paper.tabloid')}</option>
-                <option value="a3">{t('charts.pageSetup.paper.a3')}</option>
-                <option value="a4">{t('charts.pageSetup.paper.a4')}</option>
-                <option value="a5">{t('charts.pageSetup.paper.a5')}</option>
-              </select>
-            </label>
-            <label className="block">{t('charts.pageSetup.orientation')}
-              <select value={draft.orientation} onChange={(e) => set('orientation', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2">
-                <option value="portrait">{t('charts.pageSetup.portrait')}</option>
-                <option value="landscape">{t('charts.pageSetup.landscape')}</option>
-              </select>
-            </label>
-          </div>
-          <fieldset className="border border-border rounded-md p-2">
-            <legend className="text-muted-foreground px-1">{t('charts.pageSetup.margins')}</legend>
-            <div className="grid grid-cols-4 gap-2">
-              {['Top', 'Right', 'Bottom', 'Left'].map((side) => (
-                <label key={side} className="block">{t(`charts.pageSetup.side.${side.toLowerCase()}`)}
-                  <input
-                    type="number"
-                    min={0}
-                    value={draft[`margin${side}`]}
-                    onChange={(e) => set(`margin${side}`, e.target.value)}
-                    className="w-full h-9 mt-1 rounded-md bg-secondary px-2"
-                  />
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <label className="block">{t('charts.pageSetup.overlap')}
-            <input type="number" min={0} max={200} value={draft.overlap} onChange={(e) => set('overlap', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2" />
-          </label>
-          <div className="space-y-1">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={draft.omitEmptyPages} onChange={(e) => set('omitEmptyPages', e.target.checked)} /> {t('charts.pageSetup.omitEmpty')}</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={draft.cutMarks} onChange={(e) => set('cutMarks', e.target.checked)} /> {t('charts.pageSetup.cutMarks')}</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={draft.printPageNumbers} onChange={(e) => set('printPageNumbers', e.target.checked)} /> {t('charts.pageSetup.pageNumbers')}</label>
-          </div>
-          <label className="block">{t('charts.pageSetup.watermark')}
-            <input type="text" value={draft.watermark} placeholder={t('charts.pageSetup.watermarkPlaceholder')} onChange={(e) => set('watermark', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2" />
-          </label>
-          <label className="block">{t('charts.pageSetup.backgroundColor')}
-            <input type="text" value={draft.backgroundColor} placeholder={t('charts.pageSetup.backgroundPlaceholder')} onChange={(e) => set('backgroundColor', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2" />
-          </label>
-          <fieldset className="border border-border rounded-md p-2">
-            <legend className="text-muted-foreground px-1">{t('charts.pageSetup.printMargins')}</legend>
-            <div className="grid grid-cols-4 gap-2">
-              {['Top', 'Right', 'Bottom', 'Left'].map((side) => (
-                <label key={`print-${side}`} className="block">{t(`charts.pageSetup.side.${side.toLowerCase()}`)}
-                  <input
-                    type="number"
-                    min={0}
-                    value={draft[`printMargin${side}`]}
-                    onChange={(e) => set(`printMargin${side}`, e.target.value)}
-                    className="w-full h-9 mt-1 rounded-md bg-secondary px-2"
-                  />
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset className="border border-border rounded-md p-2">
-            <legend className="text-muted-foreground px-1">{t('charts.pageSetup.exportSettings')}</legend>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block">{t('charts.pageSetup.format')}
-                <select value={draft.exportFormat} onChange={(e) => set('exportFormat', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2">
-                  <option value="png">{t('charts.pageSetup.formatName.png')}</option>
-                  <option value="jpeg">{t('charts.pageSetup.formatName.jpeg')}</option>
-                  <option value="svg">{t('charts.pageSetup.formatName.svg')}</option>
-                  <option value="pdf">{t('charts.pageSetup.formatName.pdf')}</option>
-                </select>
-              </label>
-              <label className="block">{t('charts.pageSetup.scale')}
-                <input type="number" min={0.25} max={4} step={0.25} value={draft.exportScale} onChange={(e) => set('exportScale', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2" />
-              </label>
-            </div>
-            {draft.exportFormat === 'jpeg' && (
-              <label className="block mt-2">{t('charts.pageSetup.jpegQuality')}
-                <input type="number" min={0.1} max={1} step={0.05} value={draft.exportJpegQuality} onChange={(e) => set('exportJpegQuality', e.target.value)} className="w-full h-9 mt-1 rounded-md bg-secondary px-2" />
-              </label>
-            )}
-            <label className="flex items-center gap-2 mt-2"><input type="checkbox" checked={draft.exportIncludeBackground} onChange={(e) => set('exportIncludeBackground', e.target.checked)} /> {t('charts.pageSetup.includeBackground')}</label>
-          </fieldset>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {select('paperSize', text('paperSize'), PAPERS.map((id) => ({ value: id, label: text(`paper.${id}`) })))}
+        {select('orientation', text('orientation'), ['portrait', 'landscape'].map((id) => ({ value: id, label: text(id) })))}
+      </div>
+      {sides('margin', text('margins'))}
+      {sides('printMargin', text('printMargins'))}
+      <div>
+        {toggle('spreadPages', text('spread'))}
+        <p className="mt-1 text-xs text-muted-foreground">{text('spreadHint')}</p>
+      </div>
+      {draft.spreadPages ? input('overlap', text('overlap'), { type: 'number', min: 0, max: 200 }) : null}
+      <div className="space-y-2">
+        {draft.spreadPages ? toggle('omitEmptyPages', text('omitEmpty')) : null}
+        {toggle('cutMarks', text('cutMarks'))}
+        {toggle('printPageNumbers', text('pageNumbers'))}
+      </div>
+      {input('watermark', text('watermark'), { dir: 'auto', placeholder: text('watermarkPlaceholder') })}
+      {input('backgroundColor', text('backgroundColor'), { placeholder: text('backgroundPlaceholder') })}
+      <section className="space-y-3 border-t border-border pt-4">
+        <h3 className="text-base font-semibold">{text('exportSettings')}</h3>
+        <div className="grid grid-cols-2 gap-3">
+          {select('exportFormat', text('format'), FORMATS.map((id) => ({ value: id, label: text(`formatName.${id}`) })))}
+          {input('exportScale', text('scale'), { type: 'number', min: 0.25, max: 4, step: 0.25 })}
+        </div>
+        {draft.exportFormat === 'jpeg' ? input('exportJpegQuality', text('jpegQuality'), { type: 'number', min: 0.1, max: 1, step: 0.05 }) : null}
+        {toggle('exportIncludeBackground', text('includeBackground'))}
+      </section>
     </Sheet>
   );
 }

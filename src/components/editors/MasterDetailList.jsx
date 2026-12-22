@@ -166,15 +166,17 @@ export function MasterDetailList({
       sections={menuSections}
     />
   ) : null;
-  const wrappedPrimary = primaryAction && !React.isValidElement(primaryAction) && primaryAction.onClick
+  const opening = (action) => (action && !React.isValidElement(action) && action.onClick
     ? {
-      ...primaryAction,
+      ...action,
       onClick: async () => {
-        const result = await primaryAction.onClick();
-        if (result !== false && primaryAction.opensRecord !== false) setMobileView('detail');
+        const result = await action.onClick();
+        if (result !== false && action.opensRecord !== false) setMobileView('detail');
       },
     }
-    : primaryAction;
+    : action);
+  const wrappedPrimary = opening(primaryAction);
+  const wrappedEmpty = opening(emptyAction);
   const showSelectionBar = selection && bulkBar && (selection.count > 0 || (isMobile && selecting));
 
   // With no records at all there is nothing to search, filter or export: the
@@ -194,7 +196,7 @@ export function MasterDetailList({
         />
       ) : null}
       {blank ? (
-        <EmptyState icon={emptyIcon} title={emptyTitle || t('lists.noRows')} description={emptyHint} action={emptyAction} />
+        <EmptyState icon={emptyIcon} title={emptyTitle || t('lists.noRows')} description={emptyHint} action={wrappedEmpty} />
       ) : (
       <div className="flex min-h-0 flex-1">
       {showList && (
@@ -233,7 +235,7 @@ export function MasterDetailList({
                   action={{ label: t('lists.clearFilters'), onClick: resetAll }}
                 />
               ) : (
-                <EmptyState icon={emptyIcon} className="min-h-0" title={emptyTitle || t('lists.noRows')} description={emptyHint} action={emptyAction} />
+                <EmptyState icon={emptyIcon} className="min-h-0" title={emptyTitle || t('lists.noRows')} description={emptyHint} action={wrappedEmpty} />
               )
             ) : (
               win.slice.sections.map((sectionSlice) => {

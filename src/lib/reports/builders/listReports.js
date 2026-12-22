@@ -3,6 +3,7 @@
  * record of a given kind: persons, places, sources, events, anniversaries,
  * facts, marriages, change-log entries, and the to-do queue.
  */
+import { lifePlaceFinder } from '../../lifePlaces.js';
 import { compareStrings, formatInteger } from '../../i18n.js';
 import { block, emptyReport } from '../ast.js';
 import { authorOf, changeKindOf, entityTypeOf, targetIdOf, targetLabelOf, timestampMillis } from '../../changeLogQuery.js';
@@ -49,14 +50,18 @@ export async function buildPersonsList(options = {}) {
   // Resolve birth/death place display names only when those columns are on,
   // so the common path stays a single Person query (matches descendancy).
   if (options.showBirthPlace || options.showDeathPlace) {
-    const { records: placeRecords } = await db.query('Place', { limit: 100000 });
+    const [{ records: placeRecords }, { records: events }] = await Promise.all([
+      db.query('Place', { limit: 100000 }),
+      db.query('PersonEvent', { limit: 100000 }),
+    ]);
+    const lifePlace = lifePlaceFinder(events);
     const placeName = new Map(placeRecords.map((place) => [place.recordName, placeSummary(place)?.displayName || placeSummary(place)?.name || '']));
     const byId = new Map(filteredRecords.map((record) => [record.recordName, record]));
     for (const person of people) {
       const record = byId.get(person.recordName);
       if (!record) continue;
-      if (options.showBirthPlace) person.birthPlace = placeName.get(readRef(record.fields?.birthPlace)) || '';
-      if (options.showDeathPlace) person.deathPlace = placeName.get(readRef(record.fields?.deathPlace)) || '';
+      if (options.showBirthPlace) person.birthPlace = placeName.get(lifePlace(record, 'birthPlace')) || '';
+      if (options.showDeathPlace) person.deathPlace = placeName.get(lifePlace(record, 'deathPlace')) || '';
     }
   }
 

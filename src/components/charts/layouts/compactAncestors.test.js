@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeAncestors, visibleSlots } from './compactAncestors.js';
+import { leavesOutParent, placeAncestors, visibleSlots } from './compactAncestors.js';
 import { mirrorLayout } from './pathUtils.js';
 
 const person = (recordName, father = null, mother = null) => ({ person: { recordName }, father, mother });
@@ -23,6 +23,17 @@ describe('ancestors without the empty places', () => {
     expect(by.child).toBe((by.f + by.m) / 2);
     expect(by.fm - by.ff).toBeGreaterThanOrEqual(10);
     expect(size).toBe(30);
+  });
+
+  it('draws no empty box for a parent left out by choice', () => {
+    const tree = person('child', person('father', person('grandfather')));
+    const { items } = placeAncestors(tree, 4, () => 10, 'paternal');
+    expect(items.map((item) => item.person?.recordName)).toEqual(['child', 'father', 'grandfather']);
+    expect(new Set(items.map((item) => item.centre)).size).toBe(1);
+    expect(leavesOutParent('paternal-from-start', 0, 'mother')).toBe(false);
+    expect(leavesOutParent('paternal-from-start', 1, 'mother')).toBe(true);
+    expect(leavesOutParent('maternal', 0, 'father')).toBe(true);
+    expect(leavesOutParent('both', 3, 'father')).toBe(false);
   });
 
   it('keeps recorded people and the other half of their couple in a full lattice', () => {

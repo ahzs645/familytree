@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { buildShareLinkUrl, decodeSharePayload, encodeSharePayload } from './chartShareLink.js';
+import { describe, expect, it, vi } from 'vitest';
+import { buildShareLinkUrl, buildShareTrees, countShareTrees, decodeSharePayload, encodeSharePayload } from './chartShareLink.js';
 import { getShareTokenFromHash } from './shareRoute.js';
+import { buildAncestorTree, buildDescendantTree } from './treeQuery.js';
+
+vi.mock('./treeQuery.js', () => ({
+  buildAncestorTree: vi.fn(async (id) => ({ person: { recordName: id } })),
+  buildDescendantTree: vi.fn(async (id) => ({ person: { recordName: id }, unions: [] })),
+}));
 
 describe('chart share links', () => {
   it('keeps share tokens in the URL fragment for project-page deployments', () => {
@@ -54,5 +60,35 @@ describe('chart share links', () => {
     } finally {
       globalThis.Buffer = originalBuffer;
     }
+  });
+});
+
+describe('what a shared chart carries', () => {
+  const depth = { generationsUp: 4, generationsDown: 3 };
+  const share = (chart) => {
+    vi.clearAllMocks();
+    return buildShareTrees({ roots: { primaryPersonId: 'p1' }, ...chart }, depth);
+  };
+
+  it('follows only fathers or only mothers when the chart does', async () => {
+    const trees = await share({ chartType: 'ancestor', builderConfig: { ancestor: { branch: 'paternal' } } });
+    expect(buildAncestorTree).toHaveBeenCalledWith('p1', 4, { branch: 'paternal' });
+    expect(trees.ancestorTree).toBeTruthy();
+  });
+
+  it('leaves out relatives the chart does not draw', async () => {
+    expect((await share({ chartType: 'ancestor' })).descendantTree).toBeNull();
+    expect(buildDescendantTree).not.toHaveBeenCalled();
+    expect((await share({ chartType: 'descendant' })).ancestorTree).toBeNull();
+    expect(await share({ chartType: 'hourglass' })).toMatchObject({ ancestorTree: {}, descendantTree: {} });
+    expect((await share({ chartType: 'fan', builderConfig: { fan: { mode: 'descendant' } } })).ancestorTree).toBeNull();
+  });
+
+  it('counts the people and families it carries once each', () => {
+    const of = (recordName) => ({ recordName });
+    expect(countShareTrees({
+      ancestorTree: { person: of('child'), father: { person: of('dad') }, mother: { person: of('mum') } },
+      descendantTree: { person: of('child'), unions: [{ partner: of('spouse'), children: [{ person: of('kid'), unions: [] }] }] },
+    })).toEqual({ persons: 5, families: 2 });
   });
 });

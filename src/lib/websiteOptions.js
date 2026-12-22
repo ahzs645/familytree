@@ -224,7 +224,8 @@ export const DEFAULT_SITE_OPTIONS = Object.freeze({
 
 export async function getWebsiteOptions() {
   const saved = await getAppDataClient().meta.get(META_KEY);
-  return normalizeWebsiteOptions(saved || DEFAULT_SITE_OPTIONS);
+  // Until something is chosen, the website speaks the language of the app.
+  return normalizeWebsiteOptions(saved || { ...DEFAULT_SITE_OPTIONS, locale: undefined, direction: undefined });
 }
 
 export async function saveWebsiteOptions(options) {

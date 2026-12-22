@@ -7,15 +7,15 @@ import { useState } from 'react';
 import { DOF_DEFAULTS } from '../VirtualTree3D.jsx';
 
 export function useVirtualTreeOptions() {
-  const [virtualSource, setVirtualSource] = useState('descendant');
+  const [virtualSource, setVirtualSource] = useState('hourglass');
   const [virtualOrientation, setVirtualOrientation] = useState('vertical');
   const [virtualHSpacing, setVirtualHSpacing] = useState(24);
   const [virtualVSpacing, setVirtualVSpacing] = useState(110);
   const [virtualTreeData, setVirtualTreeData] = useState(null);
   const [virtualViewMode, setVirtualViewMode] = useState('3d');
-  const [virtualSymbolMode, setVirtualSymbolMode] = useState('sphere');
+  const [virtualSymbolMode, setVirtualSymbolMode] = useState('photo');
   const [virtualColorMode, setVirtualColorMode] = useState('gender');
-  const [virtualShowGenerationBands, setVirtualShowGenerationBands] = useState(true);
+  const [virtualShowGenerationBands, setVirtualShowGenerationBands] = useState(false);
   const [virtualDof, setVirtualDof] = useState(DOF_DEFAULTS);
 
   return {

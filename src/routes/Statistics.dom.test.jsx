@@ -11,8 +11,9 @@
  */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { GRAPH_THEMES } from '../lib/graphs/theme.js';
 
 const field = (value) => ({ value });
 
@@ -75,16 +76,20 @@ vi.mock('../contexts/LocalizationContext.jsx', async () => {
   };
 });
 
+vi.mock('../contexts/ThemeContext.jsx', () => ({ useTheme: () => ({ theme: 'light' }) }));
+
 const { default: Statistics } = await import('./Statistics.jsx');
 
 /** The card whose heading is `title`. */
 function card(view, title) {
-  return view.getByText(title).closest('.bg-card');
+  return view.getByRole('heading', { name: title }).closest('.bg-card');
 }
 
 async function renderPage() {
   const { container, findByText } = render(<MemoryRouter><Statistics /></MemoryRouter>);
   await findByText('Total persons');
+  // The graphs come with a part of the app that is fetched after the page.
+  await waitFor(() => expect(container.querySelector('svg [role="group"]')).toBeTruthy());
   return { container, view: within(container) };
 }
 
@@ -103,15 +108,15 @@ describe('Statistics page on a mostly undated tree', () => {
   it('prints the denominator beside every derived figure', async () => {
     const { view } = await renderPage();
     // Average lifespan: six records, and the page now says six.
-    expect(view.getByText('Based on 6 of 836 people')).toBeTruthy();
+    expect(within(card(view, 'People')).getByText('Based on 6 of 836 people')).toBeTruthy();
     // Probably living: only decidable for someone with a birth date.
-    expect(view.getByText('Based on 75 of 836 people')).toBeTruthy();
+    expect(within(card(view, 'People')).getByText('Based on 75 of 836 people')).toBeTruthy();
     // Births by century: plenty of records, still under a tenth of the tree.
-    expect(view.getByText('Based on 81 of 836 people')).toBeTruthy();
+    expect(within(card(view, 'Births by century')).getByText('Based on 81 of 836 people')).toBeTruthy();
     // A census of every record says so rather than going silent, so the reader
     // can tell "all of them" apart from "we did not check".
-    expect(within(card(view, 'Gender split')).getByText('Based on all 836 people')).toBeTruthy();
-    expect(within(card(view, 'Top surnames')).getByText('Based on all 836 people')).toBeTruthy();
+    expect(within(card(view, 'Persons by gender')).getByText('Based on all 836 people')).toBeTruthy();
+    expect(within(card(view, 'Most common surnames')).getByText('Based on all 836 people')).toBeTruthy();
   });
 
   it('keeps the low-coverage value visible rather than hiding it', async () => {
@@ -134,41 +139,62 @@ describe('Statistics page on a mostly undated tree', () => {
 
   it('marks the provisional figures and leaves the exact ones alone', async () => {
     const { view } = await renderPage();
-    const badges = view.getAllByText('Few records');
-    // Average lifespan, probably living, births by century.
-    expect(badges).toHaveLength(3);
-    for (const badge of badges) {
-      expect(badge.getAttribute('title')).toContain('right for the records it covers');
+    for (const title of ['Births by century', 'Deaths by century', 'Age at death']) {
+      expect(within(card(view, title)).getByText('Few records').getAttribute('title')).toContain('right for the records it covers');
     }
+    // Average lifespan and probably living.
+    expect(within(card(view, 'People')).getAllByText('Few records')).toHaveLength(2);
     // The gender split reads every record, so it carries no badge.
-    expect(within(card(view, 'Gender split')).queryByText('Few records')).toBeNull();
+    expect(within(card(view, 'Persons by gender')).queryByText('Few records')).toBeNull();
   });
 
   it('draws a provisional series in grey instead of the brand fill', async () => {
     const { view } = await renderPage();
-    const bars = card(view, 'Births by century').querySelectorAll('[style*="width"]');
-    expect(bars.length).toBe(3);
-    for (const bar of bars) {
-      expect(bar.className).toContain('bg-muted-foreground');
-      expect(bar.className).not.toContain('bg-primary');
-    }
-    expect(card(view, 'Gender split').querySelector('[style*="width"]').className).toContain('bg-primary');
+    const fills = (title) => new Set([...card(view, title).querySelectorAll('svg path[fill^="#"]')].map((bar) => bar.getAttribute('fill')));
+    const { accent, quiet } = GRAPH_THEMES.light.colors;
+    expect([...fills('Births by century')]).toEqual([quiet]);
+    expect([...fills('Most common surnames')]).toEqual([accent]);
   });
 
-  it('folds the missing-data card into one coverage report', async () => {
-    const { view } = await renderPage();
-    expect(view.getByText('What is filled in')).toBeTruthy();
+  it('reports what is filled in, and opens the people who lack it', async () => {
+    const { container, view } = await renderPage();
+    const report = within(card(view, 'What is filled in'));
     expect(view.queryByText('Missing data')).toBeNull();
-    // Known out of knowable, with the still-missing count kept as the worklist.
-    expect(view.getByText('81 / 836')).toBeTruthy();
-    expect(view.getByText('10% · 755 missing')).toBeTruthy();
-    expect(view.getByText('9 / 836')).toBeTruthy();
-    expect(view.getByText('1% · 827 missing')).toBeTruthy();
-    expect(view.getByText('0 / 836')).toBeTruthy();
-    expect(view.getByText('0% · 836 missing')).toBeTruthy();
-    // The row still opens the records that lack the field, and says so.
-    expect(view.getByRole('button', { name: 'No birth date — show 755 records' })).toBeTruthy();
-    // "With death date" was the death-date coverage row under another name.
-    expect(view.queryByText('With death date')).toBeNull();
+    expect(report.getByRole('button', { name: 'Birth date, Filled in: 9.7%, 81 of 836, 755 missing, Show the list' })).toBeTruthy();
+    expect(report.getByRole('button', { name: 'Photo, Filled in: 0%, 0 of 836, 836 missing, Show the list' })).toBeTruthy();
+    fireEvent.click(report.getByRole('button', { name: /^Death date/ }));
+    expect(view.getByText('Death date: missing')).toBeTruthy();
+    expect(view.getByText('827 matching records')).toBeTruthy();
+    expect(container.querySelectorAll('a[href^="/person/"]').length || document.querySelectorAll('a[href^="/person/"]').length).toBe(827);
+  });
+
+  it('walks through the values with the arrow keys and shows the read-out', async () => {
+    const { view } = await renderPage();
+    const births = within(card(view, 'Births by century'));
+    const [first, second] = births.getAllByRole('button', { name: /c\., / });
+    expect([first.tabIndex, second.tabIndex]).toEqual([0, -1]);
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(second);
+    const readout = document.querySelector('[data-graph-readout]');
+    expect(readout.textContent).toContain('20th c.');
+    expect(readout.textContent).toContain('65');
+    fireEvent.keyDown(second, { key: 'Enter' });
+    expect(view.getByText('65 matching records')).toBeTruthy();
+  });
+
+  it('shows a graph as a table with the same numbers', async () => {
+    const { view } = await renderPage();
+    const births = within(card(view, 'Births by century'));
+    fireEvent.click(births.getByRole('button', { name: 'Options for “Births by century”' }));
+    fireEvent.click(within(document.body).getByRole('button', { name: 'Show as a table' }));
+    expect(births.getAllByRole('row').map((row) => row.textContent)).toEqual(['CenturyPeople', '19th c.5', '20th c.65', '21st c.11']);
+    fireEvent.click(births.getByRole('button', { name: '19th c., People: 5, Show the list' }));
+    expect(view.getByText('5 matching records')).toBeTruthy();
+  });
+
+  it('leaves out graphs the tree has nothing for', async () => {
+    const { view } = await renderPage();
+    for (const title of ['Birth months', 'Children per family', 'Places by country', 'Age at marriage']) expect(view.queryByText(title)).toBeNull();
   });
 });

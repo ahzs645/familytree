@@ -116,14 +116,15 @@ function PreviewChart({ payload }) {
       overlap: setup.overlap || 0,
       cutMarks: Boolean(setup.cutMarks),
       printPageNumbers: Boolean(setup.printPageNumbers),
+      spreadPages: Boolean(setup.spreadPages),
       omitEmptyPages: setup.omitEmptyPages !== false,
     };
   }, [chart?.pageSetup, theme]);
   const overlays = Array.isArray(chart?.compositorConfig?.overlays) ? chart.compositorConfig.overlays : [];
 
-  const common = { theme, page, overlays, focusId: chart?.roots?.primaryPersonId };
   // As the chart was drawn when it was shared.
   const compact = Boolean(chart?.builderConfig?.ancestor?.compact);
+  const common = { theme, page, overlays, titleAbove: compact, focusId: chart?.roots?.primaryPersonId };
   const mirrored = mirrorsChart(chart?.builderConfig?.ancestor || {}, localization);
 
   if (chartType === 'statistics') {

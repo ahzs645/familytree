@@ -9,6 +9,7 @@ import Dexie from 'dexie';
 import { emitRecordChanges } from './data/recordEvents.js';
 import { compareStrings, matchesSearchText, startsWithSearchText } from './i18n.js';
 import { refToRecordName } from './recordRef.js';
+import { portableTreeMeta } from './treeMeta.js';
 import {
   DATASET_SCHEMA_VERSION_META_KEY,
   datasetSchemaVersionForImport,
@@ -222,6 +223,7 @@ export class LocalDatabase {
 
       await db[STORE_META].put({ key: DATASET_SCHEMA_VERSION_META_KEY, value: datasetSchemaVersionForImport(dataset) });
       if (dataset.meta) await db[STORE_META].put({ key: 'importInfo', value: dataset.meta });
+      for (const [key, value] of Object.entries(portableTreeMeta(dataset.treeMeta))) await db[STORE_META].put({ key, value });
       if (dataset.zones) await db[STORE_META].put({ key: 'zones', value: dataset.zones });
 
       for (let i = 0; i < assets.length; i += batchSize) {

@@ -1,5 +1,5 @@
 import en from '../locales/en.json';
-import { DEFAULT_LOCALIZATION, languageCode, resolveLocalization } from './i18n.js';
+import { DEFAULT_LOCALIZATION, getCurrentLocalization, languageCode, resolveLocalization } from './i18n.js';
 
 /**
  * Catalogs that are in memory. English is bundled because every lookup falls
@@ -63,7 +63,7 @@ function getMessage(catalog, key) {
 }
 
 export function translate(key, params = {}, options = {}) {
-  const localization = resolveLocalization(options.localization || {});
+  const localization = options.localization ? resolveLocalization(options.localization) : getCurrentLocalization();
   const catalog = catalogForLocale(localization.locale);
   const fallbackCatalog = MESSAGE_CATALOGS.en;
   const raw = getMessage(catalog, key) ?? getMessage(fallbackCatalog, key);

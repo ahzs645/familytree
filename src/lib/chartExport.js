@@ -2,6 +2,11 @@
  * Chart export helpers. PDF and print output share one page plan, including
  * paper dimensions, margins, overlap, empty-page omission, crop marks, and
  * page numbering. PDF pages are rasterized one at a time to cap peak memory.
+ *
+ * A chart is put on one page, made smaller where it has to be. `spreadPages`
+ * keeps it at full size over as many sheets as it takes, to be taped together;
+ * so does a chart that nobody could read on a single page. A picture is the
+ * whole chart at full size and knows no paper.
  */
 
 import {
@@ -11,9 +16,15 @@ import {
   normalizePageDimensions,
 } from './pageLayout.js';
 import { rectsIntersect } from './chartObjectLayout.js';
+import { fileNameFrom, saveFile } from './saveFile.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DEFAULT_FILENAME_TEMPLATE = '{title}-{date}';
+
+/** Smaller than this and the names on a page cannot be read. */
+const SMALLEST_FIT = 0.35;
+/** The largest picture iPhones and iPads can draw, in pixels. */
+const MAX_CANVAS_AREA = 16_000_000;
 
 function svgEl(tag, attrs = {}) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -43,6 +54,8 @@ export function buildChartPagePlan(contentBounds, pageSetup = {}, drawableBounds
   const setup = toPageSetup(pageSetup);
   const dimensions = normalizePageDimensions(setup);
   const margins = normalizeMargins(setup);
+  const fitted = setup.spreadPages ? null : fitOnePage(contentBounds, dimensions, margins);
+  if (fitted) return { dimensions, margins, tiles: [fitted] };
   const rawTiles = computePageTiles(contentBounds, setup);
   const bounds = Array.isArray(drawableBounds) ? drawableBounds : [];
   const tiles = applyOmitEmptyPages(rawTiles, setup, (tile) => (
@@ -55,6 +68,52 @@ export function buildChartPagePlan(contentBounds, pageSetup = {}, drawableBounds
   ));
   return { dimensions, margins, tiles };
 }
+
+/** The one page a chart fits on, centred, or null when it would be too small to read. */
+function fitOnePage(bounds, dimensions, margins) {
+  const width = dimensions.width - margins.left - margins.right;
+  const height = dimensions.height - margins.top - margins.bottom;
+  if (!(width > 0 && height > 0 && bounds?.width > 0 && bounds?.height > 0)) return null;
+  const scale = Math.min(1, width / bounds.width, height / bounds.height);
+  if (scale < SMALLEST_FIT) return null;
+  return {
+    pageNumber: 1,
+    col: 0,
+    row: 0,
+    scale,
+    chart: {
+      x: bounds.x - (width / scale - bounds.width) / 2,
+      y: bounds.y - (height / scale - bounds.height) / 2,
+      width: width / scale,
+      height: height / scale,
+    },
+    overlap: 0,
+  };
+}
+
+const placeTile = (tile, margins) => {
+  const scale = tile.scale || 1;
+  return `translate(${margins.left - tile.chart.x * scale},${margins.top - tile.chart.y * scale}) scale(${scale})`;
+};
+
+/** A sheet exactly as large as the chart. */
+function pictureSetup(pageSetup, bounds) {
+  const margins = normalizeMargins(pageSetup);
+  return {
+    ...pageSetup,
+    paperSize: 'custom',
+    size: 'custom',
+    orientation: undefined,
+    width: Math.ceil(bounds.width + margins.left + margins.right),
+    height: Math.ceil(bounds.height + margins.top + margins.bottom),
+    printPageNumbers: false,
+    cutMarks: false,
+    spreadPages: false,
+  };
+}
+
+/** `scale`, or what a browser can still draw. */
+const drawableScale = ({ width, height }, scale) => Math.min(scale, Math.sqrt(MAX_CANVAS_AREA / (width * height)));
 
 function resolveExportSettings(options = {}) {
   const raw = options.exportSettings || {};
@@ -78,30 +137,20 @@ function resolveFileNameFromTemplate(template, context = {}) {
 }
 
 export function safeFilename(base, ext) {
-  return `${String(base || 'chart').replace(/[^\w-]+/g, '_')}.${ext}`;
+  return `${fileNameFrom(base, 'chart')}.${ext}`;
 }
 
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 200);
-}
-
-function exportModel(svgNode, pageSetup = {}) {
+function exportModel(svgNode, pageSetup = {}, { picture = false } = {}) {
   if (!svgNode?.nodeType) throw new Error('No SVG node available for chart export.');
   const content = svgNode.querySelector('[data-chart-export-content="true"]');
   if (!content) throw new Error('The chart has no exportable SVG content.');
   const bbox = content.getBBox();
   const contentBounds = { x: bbox.x, y: bbox.y, width: Math.max(1, bbox.width), height: Math.max(1, bbox.height) };
   const drawableBounds = collectDrawableBounds(content);
-  const plan = buildChartPagePlan(contentBounds, pageSetup, drawableBounds);
+  const setup = picture ? pictureSetup(pageSetup, contentBounds) : pageSetup;
+  const plan = buildChartPagePlan(contentBounds, setup, drawableBounds);
   if (!plan.tiles.length) throw new Error('The printable page area is empty. Reduce the page margins.');
-  return { content, contentBounds, drawableBounds, plan };
+  return { content, contentBounds, drawableBounds, plan, setup };
 }
 
 function collectDrawableBounds(content) {
@@ -142,7 +191,8 @@ function boundsRelativeTo(element, ancestor) {
 }
 
 function clonePageSvg(svgNode, tile, pageSetup, pageCount, options = {}) {
-  const { dimensions, margins } = buildChartPagePlan(tile.chart, pageSetup);
+  const dimensions = normalizePageDimensions(pageSetup);
+  const margins = normalizeMargins(pageSetup);
   const clone = svgNode.cloneNode(true);
   clone.setAttribute('xmlns', SVG_NS);
   clone.setAttribute('width', dimensions.width);
@@ -158,7 +208,7 @@ function clonePageSvg(svgNode, tile, pageSetup, pageCount, options = {}) {
     ? (options.background || pageSetup.backgroundColor || '#ffffff')
     : 'none';
   clone.appendChild(svgEl('rect', { x: 0, y: 0, width: dimensions.width, height: dimensions.height, fill: background }));
-  sourceContent.setAttribute('transform', `translate(${margins.left - tile.chart.x},${margins.top - tile.chart.y})`);
+  sourceContent.setAttribute('transform', placeTile(tile, margins));
   prepareExportContent(sourceContent);
   appendClippedContent(clone, sourceContent, dimensions, margins, `chart-page-clip-${tile.pageNumber}`);
   decoratePage(clone, tile.pageNumber, pageCount, pageSetup, dimensions, margins);
@@ -279,23 +329,23 @@ function svgToCanvas(svg, scale = 1) {
 
 export function exportChartAsSvg(svgNode, options = {}) {
   const pageSetup = toPageSetup(options.page || {});
-  const model = exportModel(svgNode, pageSetup);
-  const pageSvg = clonePageSvg(svgNode, model.plan.tiles[0], pageSetup, model.plan.tiles.length, {
+  const model = exportModel(svgNode, pageSetup, { picture: true });
+  const pageSvg = clonePageSvg(svgNode, model.plan.tiles[0], model.setup, 1, {
     background: pageSetup.backgroundColor,
     includeBackground: resolveExportSettings(options).includeBackground,
   });
-  downloadBlob(new Blob([serializeSvg(pageSvg)], { type: 'image/svg+xml' }), safeFilename(options.filename || 'chart', 'svg'));
+  return saveFile(new Blob([serializeSvg(pageSvg)], { type: 'image/svg+xml' }), safeFilename(options.filename || 'chart', 'svg'));
 }
 
 export async function exportChartAsPng(svgNode, options = {}, background = '#ffffff') {
   const pageSetup = toPageSetup(options.page || {});
   const settings = resolveExportSettings(options);
-  const model = exportModel(svgNode, pageSetup);
-  const pageSvg = clonePageSvg(svgNode, model.plan.tiles[0], pageSetup, model.plan.tiles.length, {
+  const model = exportModel(svgNode, pageSetup, { picture: true });
+  const pageSvg = clonePageSvg(svgNode, model.plan.tiles[0], model.setup, 1, {
     background,
     includeBackground: settings.includeBackground,
   });
-  const scale = Math.max(0.25, Math.min(4, settings.scale || 1));
+  const scale = drawableScale(model.plan.dimensions, Math.max(0.25, Math.min(4, settings.scale || 1)));
   const canvas = await svgToCanvas(pageSvg, scale);
   const jpeg = settings.format === 'jpeg' || settings.format === 'jpg';
   const mime = jpeg ? 'image/jpeg' : 'image/png';
@@ -305,36 +355,34 @@ export async function exportChartAsPng(svgNode, options = {}, background = '#fff
   canvas.height = 1;
   if (!blob) throw new Error('Failed to create chart image.');
   const name = resolveFileNameFromTemplate(options.fileNameTemplate || settings.fileNameTemplate, { title: options.filename, name: options.filename });
-  downloadBlob(blob, safeFilename(name, extension));
+  await saveFile(blob, safeFilename(name, extension));
 }
 
 export async function exportChartAsPdf(svgNode, options = {}, background = '#ffffff') {
   const pageSetup = toPageSetup(options.page || {});
   const settings = resolveExportSettings(options);
   const model = exportModel(svgNode, pageSetup);
-  const { jsPDF } = await import('jspdf');
+  const [{ writePicturePdf }, { canvasPicture }] = await Promise.all([import('./documents/index.js'), import('./documents/pictures.js')]);
   const { width, height } = model.plan.dimensions;
   const widthPt = width * 0.75;
   const heightPt = height * 0.75;
-  const orientation = width >= height ? 'landscape' : 'portrait';
-  const pdf = new jsPDF({ orientation, unit: 'pt', format: [widthPt, heightPt], compress: true });
-  const scale = Math.max(0.75, Math.min(2.5, settings.scale || 1));
+  const pages = [];
 
   for (let index = 0; index < model.plan.tiles.length; index += 1) {
-    if (index > 0) pdf.addPage([widthPt, heightPt], orientation);
     const pageSvg = clonePageSvg(svgNode, model.plan.tiles[index], pageSetup, model.plan.tiles.length, {
       background: settings.includeBackground ? background : '#ffffff',
       includeBackground: true,
     });
-    const canvas = await svgToCanvas(pageSvg, scale);
-    const dataUrl = canvas.toDataURL('image/jpeg', Math.max(0.75, settings.jpegQuality));
-    pdf.addImage(dataUrl, 'JPEG', 0, 0, widthPt, heightPt, undefined, 'FAST');
+    // Sharp in print, and a chart made smaller keeps enough detail to zoom into.
+    const sharpness = Math.max(2.5, 2 / (model.plan.tiles[index].scale || 1)) * Math.max(1, Math.min(2, settings.scale || 1));
+    const canvas = await svgToCanvas(pageSvg, drawableScale(model.plan.dimensions, sharpness));
+    pages.push({ image: await canvasPicture(canvas, 'image/jpeg', Math.max(0.75, settings.jpegQuality)), widthPt, heightPt });
     canvas.width = 1;
     canvas.height = 1;
   }
 
   const name = resolveFileNameFromTemplate(options.fileNameTemplate || settings.fileNameTemplate, { title: options.filename, name: options.filename });
-  pdf.save(safeFilename(name, 'pdf'));
+  await saveFile(await writePicturePdf(pages, { title: options.filename || '' }), safeFilename(name, 'pdf'));
 }
 
 export function printChart(svgNode, options = {}) {
@@ -359,7 +407,7 @@ export function printChart(svgNode, options = {}) {
     page.appendChild(svgEl('rect', { x: 0, y: 0, width, height, fill: pageSetup.backgroundColor || '#ffffff' }));
     const use = svgEl('use', {
       href: '#chart-print-source',
-      transform: `translate(${margins.left - tile.chart.x},${margins.top - tile.chart.y})`,
+      transform: placeTile(tile, margins),
     });
     appendClippedContent(page, use, model.plan.dimensions, margins, `chart-print-clip-${tile.pageNumber}`);
     decoratePage(page, tile.pageNumber, model.plan.tiles.length, pageSetup, model.plan.dimensions, margins);

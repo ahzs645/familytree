@@ -6,9 +6,10 @@ import { Button, buttonClasses } from '../components/ui/Button.jsx';
 import { PersonProfile, usePersonProfile } from '../components/profile/PersonProfile.jsx';
 import { PersonList } from '../components/interactive/PersonList.jsx';
 import { useActivePerson } from '../contexts/ActivePersonContext.jsx';
-import { compareStrings, formatInteger, getCurrentLocalization } from '../lib/i18n.js';
+import { formatInteger, getCurrentLocalization } from '../lib/i18n.js';
+import { formatEventDate } from '../utils/formatDate.js';
 import { isPatrilinealNameTree, loadPersonRows } from '../lib/listData.js';
-import { sortNameOf } from '../lib/nameFormat.js';
+import { comparePersonNames } from '../lib/nameFormat.js';
 import { hasRealName } from '../lib/personDisplayName.js';
 import { useIsMobile } from '../lib/useIsMobile.js';
 import { Select } from '../components/ui/Select.jsx';
@@ -88,9 +89,9 @@ function PersonsPage({ initialPersons }) {
   const localization = getCurrentLocalization();
   const localizationKey = `${localization.locale}|${localization.direction}|${localization.numberingSystem}|${localization.calendar}`;
   const personSortOptions = useMemo(() => [
-    { key: 'name', label: t('persons.sortName'), compare: (a, b) => compareStrings(sortNameOf(a), sortNameOf(b), localization) },
-    { key: 'birth', label: t('persons.sortBirth'), compare: (a, b) => (a.birthYear || 99999) - (b.birthYear || 99999) || compareStrings(sortNameOf(a), sortNameOf(b), localization) },
-    { key: 'death', label: t('persons.sortDeath'), compare: (a, b) => (a.deathYear || 99999) - (b.deathYear || 99999) || compareStrings(sortNameOf(a), sortNameOf(b), localization) },
+    { key: 'name', label: t('persons.sortName'), compare: (a, b) => comparePersonNames(a, b, localization) },
+    { key: 'birth', label: t('persons.sortBirth'), compare: (a, b) => (a.birthYear || 99999) - (b.birthYear || 99999) || comparePersonNames(a, b, localization) },
+    { key: 'death', label: t('persons.sortDeath'), compare: (a, b) => (a.deathYear || 99999) - (b.deathYear || 99999) || comparePersonNames(a, b, localization) },
   ], [localizationKey, t]);
   const sortProfile = useSortProfile('persons', personSortOptions, 'name');
   const groupOptions = useMemo(() => [
@@ -150,8 +151,8 @@ function PersonsPage({ initialPersons }) {
     { key: 'fullName', label: t('persons.columns.fullName') },
     { key: 'genderLabel', label: t('persons.columns.gender') },
     { key: 'arabicPatrilinealName', label: t('persons.columns.arabicPatrilinealName') },
-    { key: 'birthDate', label: t('persons.columns.birthDate') },
-    { key: 'deathDate', label: t('persons.columns.deathDate') },
+    { key: 'birthDate', label: t('persons.columns.birthDate'), render: (person) => (person.birthDate ? formatEventDate(person.birthDate) : '') },
+    { key: 'deathDate', label: t('persons.columns.deathDate'), render: (person) => (person.deathDate ? formatEventDate(person.deathDate) : '') },
     { key: 'outsideFamily', label: t('persons.outsideFamily') },
     { key: 'cemetery', label: t('persons.cemetery') },
     { key: 'cemeteryLocation', label: t('persons.cemeteryLocation') },

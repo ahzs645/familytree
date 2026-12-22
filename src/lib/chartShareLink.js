@@ -9,7 +9,6 @@
  * this payload into a read-only chart render without hitting IndexedDB.
  */
 import LZString from 'lz-string';
-import { getAppDataClient } from './data/AppDataClient.js';
 import { buildAncestorTree, buildDescendantTree } from './treeQuery.js';
 import { buildHashShareUrl } from './shareRoute.js';
 
@@ -51,60 +50,14 @@ async function buildChartSharePayload(chartDoc, {
   generationsUp = chartDoc?.builderConfig?.common?.generations ?? 5,
   generationsDown = chartDoc?.builderConfig?.common?.descendantGenerations ?? 3,
 } = {}) {
-  const db = getAppDataClient().records;
-  const rootIds = [chartDoc?.roots?.primaryPersonId, chartDoc?.roots?.secondaryPersonId].filter(Boolean);
-  if (rootIds.length === 0) throw new Error('Chart has no root person selected.');
-
-  const persons = new Map();
-  const families = new Map();
-
-  const visitPerson = async (recordName, { depth = 0, direction = 'both' } = {}) => {
-    if (!recordName || persons.has(recordName)) return;
-    const record = await db.get(recordName);
-    if (!record || record.recordType !== 'Person') return;
-    persons.set(recordName, true);
-
-    if (direction !== 'down') {
-      const parents = await db.personsParents(recordName);
-      for (const fam of parents || []) {
-        if (fam?.family?.recordName) {
-          families.set(fam.family.recordName, true);
-        }
-        if (depth < generationsUp) {
-          if (fam?.man?.recordName) await visitPerson(fam.man.recordName, { depth: depth + 1, direction: 'up' });
-          if (fam?.woman?.recordName) await visitPerson(fam.woman.recordName, { depth: depth + 1, direction: 'up' });
-        }
-      }
-    }
-    if (direction !== 'up') {
-      const households = await db.childrenInformation(recordName);
-      for (const fam of households || []) {
-        if (fam?.family?.recordName) {
-          families.set(fam.family.recordName, true);
-        }
-        if (fam?.partner?.recordName) persons.set(fam.partner.recordName, true);
-        if (depth < generationsDown) {
-          for (const child of fam.children || []) {
-            if (child?.recordName) await visitPerson(child.recordName, { depth: depth + 1, direction: 'down' });
-          }
-        }
-      }
-    }
-  };
-
-  for (const id of rootIds) {
-    await visitPerson(id, { depth: 0, direction: 'both' });
-  }
+  if (!chartDoc?.roots?.primaryPersonId) throw new Error('Chart has no root person selected.');
 
   const trees = pruneShareTrees(await buildShareTrees(chartDoc, { generationsUp, generationsDown }));
 
   return {
     version: SHARE_PAYLOAD_VERSION,
     chart: trimChartDocument(chartDoc),
-    counts: {
-      persons: persons.size,
-      families: families.size,
-    },
+    counts: countShareTrees(trees),
     rootPerson: pruneSharePerson(trees?.ancestorTree?.person || trees?.descendantTree?.person || null),
     trees,
     persons: {},
@@ -112,14 +65,26 @@ async function buildChartSharePayload(chartDoc, {
   };
 }
 
-async function buildShareTrees(chartDoc, { generationsUp, generationsDown }) {
+/** Charts of one person's ancestors only, which can also follow only fathers or only mothers. */
+const ANCESTOR_ONLY = new Set(['ancestor', 'fan', 'circular', 'fractal-tree', 'fractal-h-tree', 'square-tree']);
+
+/**
+ * What the chart draws and no more: a link is read by other people, so a
+ * relative who is not on the chart must not travel in it.
+ */
+export async function buildShareTrees(chartDoc, { generationsUp, generationsDown }) {
   const rootId = chartDoc?.roots?.primaryPersonId;
   const secondId = chartDoc?.roots?.secondaryPersonId;
   if (!rootId) return {};
+  const { chartType = 'ancestor', builderConfig = {} } = chartDoc;
+  const descendantFan = chartType === 'fan' && builderConfig.fan?.mode === 'descendant';
+  const ancestorOnly = ANCESTOR_ONLY.has(chartType) && !descendantFan;
+  const descendantOnly = chartType === 'descendant' || descendantFan;
+  const ancestorOptions = ancestorOnly ? { branch: builderConfig.ancestor?.branch } : undefined;
 
   const [ancestorTree, descendantTree, secondAncestorTree] = await Promise.all([
-    buildAncestorTree(rootId, generationsUp),
-    buildDescendantTree(rootId, generationsDown),
+    descendantOnly ? null : buildAncestorTree(rootId, generationsUp, ancestorOptions),
+    ancestorOnly || chartType === 'double-ancestor' ? null : buildDescendantTree(rootId, descendantFan ? generationsUp : generationsDown),
     secondId ? buildAncestorTree(secondId, generationsUp) : Promise.resolve(null),
   ]);
 
@@ -151,6 +116,35 @@ export async function buildShareUrl(chartDoc, { baseUrl = window.location.origin
 
 export function buildShareLinkUrl(token, { baseUrl = window.location.origin, basePath = '/' } = {}) {
   return buildHashShareUrl(token, { baseUrl, basePath });
+}
+
+/** How many people and families the trees hold, each counted once. */
+export function countShareTrees({ ancestorTree, descendantTree, secondAncestorTree } = {}) {
+  const persons = new Set();
+  const families = new Set();
+  const addPerson = (person) => { if (person?.recordName) persons.add(person.recordName); };
+  // A couple is known by its two people, so one that is in both trees counts once.
+  const addCouple = (a, b) => families.add([a?.recordName, b?.recordName].filter(Boolean).sort().join('+'));
+  const up = (node) => {
+    if (!node) return;
+    addPerson(node.person);
+    if (node.father || node.mother) addCouple(node.father?.person, node.mother?.person);
+    up(node.father);
+    up(node.mother);
+  };
+  const down = (node) => {
+    if (!node) return;
+    addPerson(node.person);
+    for (const union of node.unions) {
+      addPerson(union.partner);
+      addCouple(node.person, union.partner);
+      union.children.forEach(down);
+    }
+  };
+  up(ancestorTree);
+  up(secondAncestorTree);
+  down(descendantTree);
+  return { persons: persons.size, families: families.size };
 }
 
 function pruneShareTrees(trees) {

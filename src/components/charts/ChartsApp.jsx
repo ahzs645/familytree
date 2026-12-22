@@ -125,6 +125,7 @@ function ChartEditor() {
     overlap: pageSetup.pageOverlap,
     cutMarks: pageSetup.pageCutMarks,
     printPageNumbers: pageSetup.pagePrintPageNumbers,
+    spreadPages: pageSetup.pageSpread,
     omitEmptyPages: pageSetup.pageOmitEmptyPages,
     watermark: pageSetup.pageWatermark,
   };
@@ -544,6 +545,7 @@ function PageSheet({ pageSetup, exportState }) {
         overlap: pageSetup.pageOverlap,
         cutMarks: pageSetup.pageCutMarks,
         printPageNumbers: pageSetup.pagePrintPageNumbers,
+        spreadPages: pageSetup.pageSpread,
         omitEmptyPages: pageSetup.pageOmitEmptyPages,
         watermark: pageSetup.pageWatermark,
         backgroundColor: pageSetup.chartBackground,
@@ -563,6 +565,7 @@ function PageSheet({ pageSetup, exportState }) {
         pageSetup.setPageOverlap(Number(page.overlap) || 0);
         pageSetup.setPageCutMarks(Boolean(page.cutMarks));
         pageSetup.setPagePrintPageNumbers(Boolean(page.printPageNumbers));
+        pageSetup.setPageSpread(Boolean(page.spreadPages));
         pageSetup.setPageOmitEmptyPages(page.omitEmptyPages !== false);
         pageSetup.setPageWatermark(page.watermark || '');
         if (page.backgroundColor !== undefined) pageSetup.setChartBackground(page.backgroundColor);

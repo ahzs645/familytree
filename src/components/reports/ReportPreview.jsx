@@ -98,6 +98,13 @@ function Block({ block: b, pageStyle = {}, theme, pageBreakLabel = '' }) {
       }
     case 'pageBreak':
       return <div className="my-[18px] border-y border-dashed border-[#aab] py-2.5 text-center text-xs text-[#aab]">— {pageBreakLabel} —</div>;
+    case 'image':
+      return (
+        <figure className="my-4 text-center">
+          <img src={b.src} alt={b.caption || ''} className="mx-auto max-h-96 max-w-full" />
+          {b.caption ? <figcaption className="mt-1.5 text-xs opacity-75"><BdiText>{b.caption}</BdiText></figcaption> : null}
+        </figure>
+      );
     case 'spacer':
       return <div style={{ height: b.size || 12 }} />;
     default:

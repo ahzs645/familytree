@@ -8,10 +8,10 @@
  * validateSnapshot() walks references to surface broken pointers and
  * privacy conflicts before the user commits to the export.
  */
+import { appText } from './siteText.js';
 import { getAppDataClient } from '../data/AppDataClient.js';
 import { readRef } from '../schema.js';
 import { isPrivateRecord, isPublicRecord } from '../privacy.js';
-import { formatInteger } from '../i18n.js';
 import { MEDIA_TYPES, normalizeOptions } from './utilities.js';
 
 export async function loadSnapshot() {
@@ -153,17 +153,18 @@ export function validateSnapshot(snapshot, options) {
 
   const errors = [];
   const warnings = [];
+  if (options.exportPersonsMode === 'smartFilter' && !options.exportScopeId) errors.push(appText('problem.noFilter'));
   if (includedPersons.length === 0) {
-    errors.push('No publishable people were found. Add people or include private records before exporting.');
+    errors.push(appText('problem.nobody'));
   }
   if (!Object.entries(options.contentSections).some(([key, enabled]) => ['people', 'families', 'places', 'sources', 'media', 'stories'].includes(key) && enabled)) {
-    errors.push('Select at least one website content section before exporting.');
+    errors.push(appText('problem.nothing'));
   }
   if (missing.length > 0) {
-    warnings.push(`${formatInteger(missing.length, options)} reference${missing.length === 1 ? '' : 's'} point to missing records and will be omitted.`);
+    warnings.push(appText('problem.missing', { count: missing.length }));
   }
   if (privacyConflicts.length > 0) {
-    warnings.push(`${formatInteger(privacyConflicts.length, options)} public record${privacyConflicts.length === 1 ? '' : 's'} link to private records that will be hidden.`);
+    warnings.push(appText('problem.hiddenLinks', { count: privacyConflicts.length }));
   }
 
   return {

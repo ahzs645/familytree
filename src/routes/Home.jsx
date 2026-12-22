@@ -155,7 +155,6 @@ export function Home() {
 
   const onRestore = withBusy(async (snapshot) => {
     if (snapshot.id === activeTreeId) return;
-    if (!(await modal.confirm(t('home.openConfirm', { name: snapshot.name }), { title: t('home.openTitle'), okLabel: t('home.openOk') }))) return;
     await switchToTree(snapshot.id);
     await refresh();
     await reload();
@@ -241,7 +240,7 @@ export function Home() {
                 <button
                   type="button"
                   onClick={async () => {
-                    const count = await loadSampleTree();
+                    const count = await loadSampleTree(t('home.sampleName'));
                     if (count) navigate('/tree');
                   }}
                   className="bg-secondary rounded-md px-3 py-1.5 hover:bg-accent"

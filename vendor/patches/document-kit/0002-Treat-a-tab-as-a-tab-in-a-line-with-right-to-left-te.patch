@@ -1,0 +1,148 @@
+From 8fd1300c51c3fb7477e4e2f0cfeb02d662863cc3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 18:08:15 +0000
+Subject: [PATCH 2/4] Treat a tab as a tab in a line with right-to-left text
+
+It was drawn as a missing glyph. It now advances to its stop, measured from
+the edge the line starts at.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017XFCanYKBTibwitUgCkwHg
+---
+ docs/ream-upstream.md              |  5 +++--
+ src/ream/layout/styled-layout.ts   | 27 ++++++++++++++++++++++-----
+ tests/layout/right-to-left.test.ts | 19 +++++++++++++++++++
+ 3 files changed, 44 insertions(+), 7 deletions(-)
+
+diff --git a/docs/ream-upstream.md b/docs/ream-upstream.md
+index 60b91cf..23fc40f 100644
+--- a/docs/ream-upstream.md
++++ b/docs/ream-upstream.md
+@@ -351,7 +351,7 @@ Each change is marked in the source with a `document-kit:` comment unless noted.
+     tree still reports the loss of the interactive pivot. See `tests/xlsx/pivot.test.ts`.
+ 
+ Nothing else differs. `diff -r` against the upstream tree, after running the rewrite script
+-over a fresh copy, shows only the thirty changes above.
++over a fresh copy, shows only the changes listed here.
+ 31. **Right-to-left text shaped in reading order** (`src/ream/core/font/rtl-shaper.ts`, new; `measure.ts`,
+    `opentype-lookups.ts` `position`/`settle`, `pdf/styled-page-emitter.ts`, `svg/svg-text.ts`, `pdf/cid-font.ts`
+    `lettersOfForm`). Upstream turned a right-to-left word round before shaping it, so every Arabic word began with its
+@@ -360,7 +360,8 @@ over a fresh copy, shows only the thirty changes above.
+    `isol`/`fina`/`medi`/`init`, `rlig`, `calt` and `liga` substitutions and its `curs`, `kern`, `mark` and `mkmk`
+    positioning, then turned round to be drawn; brackets of an odd level are mirrored (UAX #9 L4). `/ToUnicode` names
+    the letters and not their presentation forms. `measure`'s functions take the text in reading order and an `rtl`
+-   flag. Pinned by `tests/ream/rtl-shaper.test.ts` and `tests/layout/right-to-left.test.ts`.
++   flag. A tab in a line with right-to-left text is a tab, advancing to its stop from the edge the line starts at
++   (`tokenizePlansBidi`, `resolveTabs`); it was drawn as a missing glyph. Pinned by `tests/ream/rtl-shaper.test.ts` and `tests/layout/right-to-left.test.ts`.
+ 
+ ## Bringing in a newer upstream
+ 
+diff --git a/src/ream/layout/styled-layout.ts b/src/ream/layout/styled-layout.ts
+index e1af40c..f5a403e 100644
+--- a/src/ream/layout/styled-layout.ts
++++ b/src/ream/layout/styled-layout.ts
+@@ -7202,15 +7202,19 @@ function tokenizePlansBidi(
+     let bufStart = 0;
+     let curSpace = false;
+     let curLevel = -1;
++    // document-kit: §17.3.1.38 — a tab stands alone here too, with no text of
++    // its own: `resolveTabs` gives it its width and its leader.
++    let curTab = false;
+     let curFace: RunFace = { font: plan.font };
+     const flush = (endExclusive: number) => {
+       if (endExclusive <= bufStart) return;
+-      const raw = chars.slice(bufStart, endExclusive).join('');
++      const raw = curTab ? '' : chars.slice(bufStart, endExclusive).join('');
+       const text = plan.run.listMarker === true ? markerText(raw, curFace.font.parsed) : raw;
+       tokens.push({
+         kind: 'text',
+         text,
+         isSpace: curSpace,
++        ...(curTab ? { tab: true as const } : {}),
+         ...charColoursOf(plan.charColorsHex, plan.resolvedRun.colorHex, bufStart, endExclusive),
+         ...(plan.run.href !== undefined ? { href: plan.run.href } : {}),
+         ...(plan.run.footnoteRef !== undefined ? { footnoteRef: plan.run.footnoteRef } : {}),
+@@ -7230,16 +7234,25 @@ function tokenizePlansBidi(
+     for (let c = 0; c < chars.length; c++) {
+       const ch = chars[c]!;
+       const isSpace = /\s/.test(ch);
++      const tab = ch === '\t';
+       const level = realLevels[realIdx] ?? 0;
+       const face = faceOf(plan, ch.codePointAt(0)!);
+       if (c === 0) {
+         curSpace = isSpace;
++        curTab = tab;
+         curLevel = level;
+         curFace = face;
+-      } else if (isSpace !== curSpace || level !== curLevel || face.font !== curFace.font) {
++      } else if (
++        tab ||
++        curTab ||
++        isSpace !== curSpace ||
++        level !== curLevel ||
++        face.font !== curFace.font
++      ) {
+         flush(c);
+         bufStart = c;
+         curSpace = isSpace;
++        curTab = tab;
+         curLevel = level;
+         curFace = face;
+       }
+@@ -7560,7 +7573,11 @@ function resolveTabs(
+   availableWidthPt: number,
+ ): void {
+   const stops = resolved.tabs;
+-  let x = resolved.indentLeft + (isFirst ? resolved.indentFirstLine : 0);
++  // document-kit: stops and hanging indents are measured from where the line
++  // STARTS, which in a `w:bidi` paragraph is the right margin (its indents are
++  // already sides of the page here).
++  const indentStart = resolved.bidi === true ? resolved.indentRight : resolved.indentLeft;
++  let x = indentStart + (isFirst ? resolved.indentFirstLine : 0);
+   for (let i = 0; i < tokens.length; i++) {
+     const tok = tokens[i];
+     if (!tok) continue;
+@@ -7602,8 +7619,8 @@ function resolveTabs(
+     // and sending the tab to the default half-inch grid instead put every
+     // caption 18pt past where Word and LibreOffice place it.
+     const hangingStop =
+-      isFirst && resolved.indentFirstLine < 0 && resolved.indentLeft > x + 0.01
+-        ? resolved.indentLeft
++      isFirst && resolved.indentFirstLine < 0 && indentStart > x + 0.01
++        ? indentStart
+         : undefined;
+     const explicitAt = stop ? stopAt(stop) : undefined;
+     const position =
+diff --git a/tests/layout/right-to-left.test.ts b/tests/layout/right-to-left.test.ts
+index 6a31c94..f7760af 100644
+--- a/tests/layout/right-to-left.test.ts
++++ b/tests/layout/right-to-left.test.ts
+@@ -69,6 +69,25 @@ describe('a right-to-left document', () => {
+     expect(Math.max(...starts)).toBeGreaterThan(400);
+   });
+ 
++  it('takes a tab to its stop, measured from the right margin', async () => {
++    const pageOf = async (text: string) => {
++      const line = document([section([paragraph(text, { tabs: [{ at: 'end', align: 'right' }] })])], {
++        theme: { body: { font: FAMILY } },
++        direction: 'rtl',
++      });
++      return docxToPages(await writeDocx(line), options);
++    };
++    const { pages, pageSizes } = await pageOf('سالم\tليلى');
++    const starts = [...pages[0]!.matchAll(/matrix\(([^)]*)\)/g)].map((m) => Number(m[1]!.split(' ')[4]));
++    const [first, second] = [Math.max(...starts), Math.min(...starts)];
++    const margin = 72;
++    expect(first).toBeGreaterThan(pageSizes[0]!.widthPt - margin - 40);
++    expect(second).toBeLessThan(margin + 5);
++    // Nothing is drawn for the tab itself.
++    const glyphs = (svg: string) => svg.match(/<use /g)!.length;
++    expect(glyphs(pages[0]!)).toBe(glyphs((await pageOf('سالم ليلى')).pages[0]!));
++  });
++
+   it('turns the HTML page and its sides', () => {
+     const html = writeHtml(report('rtl'), { lang: 'ar' });
+     expect(html).toContain('<html lang="ar" dir="rtl">');
+-- 
+2.43.0
+

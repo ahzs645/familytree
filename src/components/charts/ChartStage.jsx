@@ -7,13 +7,13 @@ import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { AncestorChart } from './AncestorChart.jsx';
 import { DescendantChart } from './DescendantChart.jsx';
 import { DoubleAncestorChart } from './DoubleAncestorChart.jsx';
+import { DistributionChart } from './DistributionChart.jsx';
 import { FamilyChartView } from './FamilyChartView.jsx';
 import { FanChart } from './FanChart.jsx';
 import { HourglassChart } from './HourglassChart.jsx';
 import { RelationshipPathChart } from './RelationshipPathChart.jsx';
 import {
   CircularAncestorChart,
-  DistributionChart,
   FractalAncestorChart,
   GenogramChart,
   LifespanDescendantChart,
@@ -56,12 +56,12 @@ export function ChartStage({
   const { chartType, rootId, secondId, generations, fanConfig } = selection;
   const { ancestorTree, descendantTree } = data;
   // What every drawing takes.
-  const common = { focusId: rootId, chartCanvasRef, theme, page: chartPage, overlays, colorForPerson, onPersonClick, ...overlayChartProps };
+  const common = { focusId: rootId, titleAbove: compact, chartCanvasRef, theme, page: chartPage, overlays, colorForPerson, onPersonClick, ...overlayChartProps };
 
   const chart = () => {
     switch (chartType) {
       case 'ancestor':
-        return <AncestorChart {...common} tree={ancestorTree} options={selection.ancestorConfig} generations={generations} compact={compact} mirrored={mirrored} />;
+        return <AncestorChart {...common} tree={ancestorTree} options={{ ...selection.ancestorConfig, branch: selection.ancestorBranch }} generations={generations} compact={compact} mirrored={mirrored} />;
       case 'descendant':
         return <DescendantChart {...common} tree={descendantTree} options={selection.descendantConfig} mirrored={mirrored} />;
       case 'hourglass':
@@ -178,6 +178,7 @@ export function ChartStage({
         ) : (
           <VirtualTreeDiagram
             {...common}
+            // Flat, both directions at once would be the hourglass chart.
             tree={virtualOptions.virtualSource === 'ancestor' ? ancestorTree : descendantTree}
             source={virtualOptions.virtualSource}
             options={{ orientation: virtualOptions.virtualOrientation, hSpacing: virtualOptions.virtualHSpacing, vSpacing: virtualOptions.virtualVSpacing }}

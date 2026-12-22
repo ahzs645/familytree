@@ -81,7 +81,7 @@ export function useChartDocumentIO({
     pageOverlap, setPageOverlap,
     pageCutMarks, setPageCutMarks,
     pagePrintPageNumbers, setPagePrintPageNumbers,
-    pageOmitEmptyPages, setPageOmitEmptyPages,
+    pageSpread, setPageSpread, pageOmitEmptyPages, setPageOmitEmptyPages,
     pageWatermark, setPageWatermark,
   } = pageSetup;
   const {
@@ -125,7 +125,7 @@ export function useChartDocumentIO({
     chartNote, pageSize, pageOrientation, chartBackground,
     relationshipBloodlineOnly, selectedRelationshipPathId, overlays, objectStyles, connectionStyles,
     pageMargins, pagePrintMargins, pageOverlap, pageCutMarks,
-    pagePrintPageNumbers, pageOmitEmptyPages, pageWatermark, coloringMode, chartContent,
+    pagePrintPageNumbers, pageSpread, pageOmitEmptyPages, pageWatermark, coloringMode, chartContent,
     distributionType, distributionRelativeValues, distributionGraphType,
     distributionFromYear, distributionToYear, sociogramConfig,
     timelineGrouping, timelineCollapse, timelineMarkerMode,
@@ -235,11 +235,12 @@ export function useChartDocumentIO({
     setPageOverlap(Number(normalized.pageSetup.overlap) || 0);
     setPageCutMarks(Boolean(normalized.pageSetup.cutMarks));
     setPagePrintPageNumbers(Boolean(normalized.pageSetup.printPageNumbers));
+    setPageSpread(Boolean(normalized.pageSetup.spreadPages));
     setPageOmitEmptyPages(normalized.pageSetup.omitEmptyPages !== false);
     setPageWatermark(normalized.pageSetup.watermark || '');
     if (normalized.exportSettings) {
       setExportFormat(normalized.exportSettings.format || 'png');
-      setExportScale(Number(normalized.exportSettings.scale) || 1);
+      setExportScale(Number(normalized.exportSettings.scale) || 2);
       setExportJpegQuality(Number(normalized.exportSettings.jpegQuality) || 0.92);
       setExportIncludeBackground(normalized.exportSettings.includeBackground !== false);
       setExportFileNameTemplate(normalized.exportSettings.fileNameTemplate || '{title}-{date}');
@@ -323,6 +324,7 @@ export function useChartDocumentIO({
       overlap: pageOverlap,
       cutMarks: pageCutMarks,
       printPageNumbers: pagePrintPageNumbers,
+      spreadPages: pageSpread,
       omitEmptyPages: pageOmitEmptyPages,
       watermark: pageWatermark,
     },
@@ -333,7 +335,7 @@ export function useChartDocumentIO({
       jpegQuality: exportJpegQuality,
       fileNameTemplate: exportFileNameTemplate,
     },
-  }), [chartType, rootId, secondId, themeId, generations, descendantGenerations, hourglassAncestorGens, hourglassDescendantGens, doubleAncestorLeftGens, doubleAncestorRightGens, virtualSource, virtualOrientation, virtualHSpacing, virtualVSpacing, chartTitle, chartNote, pageSize, pageOrientation, chartBackground, relationshipBloodlineOnly, selectedRelationshipPathId, overlays, objectStyles, connectionStyles, selectedOverlayId, selectedObject, pageMargins, pagePrintMargins, pageOverlap, pageCutMarks, pagePrintPageNumbers, pageOmitEmptyPages, pageWatermark, exportFormat, exportScale, exportIncludeBackground, exportJpegQuality, exportFileNameTemplate, coloringMode, chartContent, distributionType, distributionRelativeValues, distributionGraphType, distributionFromYear, distributionToYear, sociogramConfig, timelineGrouping, timelineCollapse, timelineMarkerMode, ancestorConfig, ancestorBranch, descendantConfig, treeConfig, fanConfig, fanArcDegrees, hourglassConfig, genogramConfig, localization]);
+  }), [chartType, rootId, secondId, themeId, generations, descendantGenerations, hourglassAncestorGens, hourglassDescendantGens, doubleAncestorLeftGens, doubleAncestorRightGens, virtualSource, virtualOrientation, virtualHSpacing, virtualVSpacing, chartTitle, chartNote, pageSize, pageOrientation, chartBackground, relationshipBloodlineOnly, selectedRelationshipPathId, overlays, objectStyles, connectionStyles, selectedOverlayId, selectedObject, pageMargins, pagePrintMargins, pageOverlap, pageCutMarks, pagePrintPageNumbers, pageSpread, pageOmitEmptyPages, pageWatermark, exportFormat, exportScale, exportIncludeBackground, exportJpegQuality, exportFileNameTemplate, coloringMode, chartContent, distributionType, distributionRelativeValues, distributionGraphType, distributionFromYear, distributionToYear, sociogramConfig, timelineGrouping, timelineCollapse, timelineMarkerMode, ancestorConfig, ancestorBranch, descendantConfig, treeConfig, fanConfig, fanArcDegrees, hourglassConfig, genogramConfig, localization]);
 
   return {
     suppressDirtyOnce,

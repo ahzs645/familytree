@@ -9,21 +9,20 @@
  */
 import { readField, readRef } from '../schema.js';
 import {
-  familySummary,
   personSummary,
   placeSummary,
   sourceSummary,
 } from '../../models/index.js';
 
 export function familyLabel(family, model) {
-  const summary = familySummary(family);
-  if (summary?.familyName) return summary.familyName;
+  const given = readField(family, ['cached_familyName'], '');
+  if (given) return given;
   const names = [readRef(family?.fields?.man), readRef(family?.fields?.woman)]
     .map((id) => model?.personById?.get(id))
     .filter(Boolean)
     .map((person) => personSummary(person)?.fullName)
     .filter(Boolean);
-  return names.length ? names.join(' & ') : family?.recordName;
+  return names.length ? names.join(' & ') : '';
 }
 
 export function placeLabel(place) {

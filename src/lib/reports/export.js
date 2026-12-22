@@ -1,68 +1,60 @@
 /**
- * Unified export: given a report AST and a format, produce a Blob the caller
- * can download. PDF export opens the rendered HTML in a new window and calls
- * `print()` — browsers let the user "Save as PDF" from the print dialog.
+ * Saving a report or book: the formats on offer and the file each one gives.
+ * Everything with a look of its own is written by document-kit
+ * (lib/documents); plain text and CSV are only words.
  */
-import { renderHTML } from './renderers/html.js';
-import { renderText } from './renderers/text.js';
+import { fileNameFrom, saveFile } from '../saveFile.js';
+import { CSV_MARK } from '../listExport.js';
 import { renderCSV } from './renderers/csv.js';
-import { renderRTF } from './renderers/rtf.js';
+import { renderText } from './renderers/text.js';
 
+/**
+ * Every format, in the order the pages offer them. Their names and hints are
+ * `books.formats.<id>.*`.
+ */
 export const EXPORT_FORMATS = [
-  { id: 'html', label: 'HTML', ext: 'html', mime: 'text/html' },
-  { id: 'text', label: 'Plain Text', ext: 'txt', mime: 'text/plain' },
-  { id: 'csv', label: 'CSV', ext: 'csv', mime: 'text/csv' },
-  { id: 'rtf', label: 'RTF', ext: 'rtf', mime: 'application/rtf' },
-  { id: 'pdf', label: 'PDF (via print)', ext: 'pdf', mime: 'application/pdf' },
+  { id: 'pdf', ext: 'pdf' },
+  { id: 'docx', ext: 'docx' },
+  { id: 'html', ext: 'html' },
+  { id: 'xlsx', ext: 'xlsx' },
+  { id: 'text', ext: 'txt' },
+  { id: 'csv', ext: 'csv' },
 ];
 
-function renderTo(format, report, { theme, csvOptions } = {}) {
-  switch (format) {
-    case 'html':
-    case 'pdf':
-      return renderHTML(report, { theme });
-    case 'text':
-      return renderText(report);
-    case 'csv':
-      return renderCSV(report, csvOptions);
-    case 'rtf':
-      return renderRTF(report);
-    default:
-      throw new Error('Unknown export format: ' + format);
+/** The choices for ExportSheet. `extra` ids are the ones only one page has. */
+export function exportFormatChoices(t, extra = []) {
+  return [...EXPORT_FORMATS.map((format) => format.id), ...extra]
+    .map((id) => ({ id, label: t(`books.formats.${id}.label`), hint: t(`books.formats.${id}.hint`) }));
+}
+
+export async function downloadReport(format, report, { theme, filenameBase, author, csvOptions } = {}) {
+  const fmt = EXPORT_FORMATS.find((f) => f.id === format);
+  if (!fmt) throw new Error('Unknown format ' + format);
+  const filename = `${fileNameFrom(filenameBase || report.title, 'report')}.${fmt.ext}`;
+
+  if (format === 'text') return saveFile(new Blob([renderText(report)], { type: 'text/plain' }), filename);
+  if (format === 'csv') return saveFile(new Blob([CSV_MARK, renderCSV(report, csvOptions)], { type: 'text/csv;charset=utf-8' }), filename);
+
+  // The credit line travels on the report, where every writer finds it.
+  const credited = author ? { ...report, author } : report;
+  const { UndrawableTextError, writeReport } = await import('../documents/index.js');
+  try {
+    return await saveFile(await writeReport(format, credited, { theme }), filename);
+  } catch (error) {
+    if (!(error instanceof UndrawableTextError)) throw error;
+    // Chinese, Hebrew, emoji: the browser has letters for them, so it prints the page itself.
+    return printPage(error.html);
   }
 }
 
-export function downloadReport(format, report, { theme, filenameBase, author, csvOptions } = {}) {
-  const fmt = EXPORT_FORMATS.find((f) => f.id === format);
-  if (!fmt) throw new Error('Unknown format ' + format);
-
-  // Author metadata flows through the AST so all renderers see the same credit
-  // line without fetching asynchronously. Callers can override via options or
-  // leave the AST's own `author` field in place.
-  const decoratedReport = author ? { ...report, author } : report;
-
-  if (format === 'pdf') {
-    const html = renderHTML(decoratedReport, { theme });
-    const w = window.open('', '_blank');
-    if (!w) throw new Error('Popup blocked. Allow popups to export as PDF.');
-    w.document.write(html);
-    w.document.close();
-    w.onload = () => {
-      w.focus();
-      w.print();
-    };
-    return;
-  }
-
-  const content = renderTo(format, decoratedReport, { theme, csvOptions });
-  const blob = new Blob([content], { type: fmt.mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  const safeBase = (filenameBase || report.title || 'report').replace(/[^\w\-]+/g, '_');
-  a.href = url;
-  a.download = `${safeBase}.${fmt.ext}`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 200);
+function printPage(html) {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;inset:0;width:0;height:0;border:0;visibility:hidden';
+  frame.srcdoc = html;
+  frame.onload = () => {
+    frame.contentWindow.onafterprint = () => frame.remove();
+    frame.contentWindow.focus();
+    frame.contentWindow.print();
+  };
+  document.body.append(frame);
 }

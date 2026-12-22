@@ -1,0 +1,1443 @@
+From 038ce535bc0caad608c7fab7f01b9115e0600f72 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 18:10:07 +0000
+Subject: [PATCH 1/2] Draw figures in either direction, any language and any
+ theme, and add parts figures
+
+A figure with a style is laid out at the size it asks for, mirrored for
+right-to-left text, with the locale's digits and the host's colours and font.
+figureArtwork also returns the area of every value for a readout. Figures
+without a style are unchanged.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017XFCanYKBTibwitUgCkwHg
+---
+ README.md            |  54 ++++
+ src/analysis-svg.ts  |  19 +-
+ src/analysis.ts      |  76 +++++-
+ src/labels.ts        |  67 +++++
+ src/report-core.ts   |   4 +-
+ src/report-figure.ts | 638 +++++++++++++++++++++++++++++++++++++++++++
+ src/report-style.ts  | 118 ++++++++
+ src/report-xy.ts     |  26 +-
+ src/report.ts        |  18 +-
+ test/figure.test.mjs | 146 ++++++++++
+ 10 files changed, 1143 insertions(+), 23 deletions(-)
+ create mode 100644 src/labels.ts
+ create mode 100644 src/report-figure.ts
+ create mode 100644 src/report-style.ts
+ create mode 100644 test/figure.test.mjs
+
+diff --git a/README.md b/README.md
+index 8de98fd..fe835ee 100644
+--- a/README.md
++++ b/README.md
+@@ -29,6 +29,7 @@ The fit uses all four pairs. Three points appear inside the axes. Exclusions bel
+ | `axes`, `scatter`, `plotOrientation`, `facets`, `stacked` | Domains, projections, transposition and panel geometry |
+ | `distribution`, `ecdf`, `spectra`, `heatMatrix` | Bin membership, density scaling, empirical distributions, channel summaries and cell lookup |
+ | `format`, `fitLabel`, `timeTicks`, `theme` | Numbers, labels, measurement, time axes, paired display and print colours |
++| `labels` | Estimated text widths, wrapping, shortening and direction isolates for labels |
+ | `react/Axes`, `react/CategoryAxis`, `react/RefLines` | Fitted ticks and labels, grid, agreement lines, bands and markers |
+ | `react/ScatterMark`, `react/ScatterLayer`, `react/HitLayer` | Point shapes, focus and pin overlays, nearest-point lookup and pointer events |
+ | `react/SweepPlot`, `react/IntervalStrip` | Lines, steps, bars, intervals and grouped forest plots |
+@@ -200,6 +201,59 @@ rows and columns) and `radar` (normalized values and optional signed weights).
+ Compute statistics and normalization in the producer. Use null for missing
+ cells, summaries or radar values. See `test/analysis.test.mjs` for examples.
+ 
++### Style, reading direction and language
++
++Add `style` to an XY chart, `histogram`, `box` or `matrix` to draw it at the
++size given in `options.width` and `options.height`, in the colours, digits and
++direction of its surroundings. A figure without a `style` keeps its original
++look. The style is part of the JSON, so a document figure or a saved spec needs
++no other settings. Distributions, panels and radar figures ignore it.
++
++```ts
++const svg = renderChartSvg({
++  kind: 'xy', version: 1,
++  style: {
++    direction: 'rtl', locale: 'ar-u-nu-arab',
++    background: 'none', surface: '#191f1c', ink: '#e7ece9', muted: '#96a49d', grid: '#2a3530',
++    font: 'IBM Plex Sans Arabic, sans-serif', palette: ['#3d9e78'],
++  },
++  options: { view: 'bar', horizontal: true, dataLabels: true, legend: 'none',
++    width: 360, height: 200, categories: ['الشمال', 'الجنوب'] },
++  series: [{ name: 'آبار', points: [[0, 1200], [1, 640]] }],
++})
++```
++
++- `direction: 'rtl'` mirrors the whole layout: the value axis is on the right,
++  categories, time, legends and rings run leftward, bars grow from the right.
++- `locale` formats values (with `yFormat` for percentages and `currency` for
++  money). Years and other X positions get the locale's digits without grouping.
++- With `background: 'none'` the page shows through. Name what is behind the
++  figure in `surface`, which draws the gaps between marks.
++- Labels are real text and never stretched. They wrap, tilt or end in an
++  ellipsis. Pass `{ measure(text, size) }` as the second argument of
++  `figureArtwork` to fit them with the page's own font.
++- `palette`, `ramp` (low and high end of a matrix), `textSize` and `rowHeight`
++  are optional. `colors` on an XY series sets one colour per point, with or
++  without a style.
++- Styled figures print no fixed English. Counts left out of a histogram belong
++  in `source`, the note under the figure. A box row ends in its `note` or `n`.
++- `title` and then `description` are drawn above the figure. Leave the title
++  empty if the host prints one, the description still names the SVG.
++
++A `parts` figure divides one whole, as a `ring` or a segmented `bar`. The legend
++lists each share, or each value with `show: 'value'`.
++
++```ts
++{ kind: 'parts', version: 1, view: 'ring', unit: 'kg', legend: 'right', options: { title: '' },
++  parts: [{ label: 'Clay', value: 30 }, { label: 'Sand', value: 10 }], centre: { value: '40', label: 'kg' } }
++```
++
++`figureArtwork(figure, font?)` returns the SVG together with its `marks`: for
++every value, its series and index, the area that belongs to it and the point
++where a readout attaches. Areas do not overlap, and those of a line chart cover
++the plot, so any pointer position names the nearest value. `along` says which
++arrow keys follow the index. `body` is the drawing without its `<svg>` element.
++
+ ### Figure editing and printing
+ 
+ Use `openFigure(text)` from `editor` for named GraphKit assets or raw charts. The shared React editor accepts a `Figure`. It exposes presentation controls and a paged table for analysis data. Changes to the units label do not convert measurements. Set `marksOnly` on a panel trace for independent observations and interval whiskers.
+diff --git a/src/analysis-svg.ts b/src/analysis-svg.ts
+index 7b18451..27d9a99 100644
+--- a/src/analysis-svg.ts
++++ b/src/analysis-svg.ts
+@@ -1,6 +1,7 @@
+ import { readAnalysis, type Extent, type Observation, type Panels } from './analysis.js'
+ import { check, escape, outlinedLabel, px, type ReportFont } from './report-core.js'
+ import type { PlotArea } from './profile.js'
++import { figureArtwork, type StyledFigure } from './report-figure.js'
+ 
+ const ink = '#193940',
+   muted = '#46616b',
+@@ -46,14 +47,25 @@ export function traceRuns(points: readonly Observation[], band = false, maxGap =
+   return runs
+ }
+ 
+-export function analysisArtwork(input: unknown, font?: ReportFont) {
+-  return paint(readAnalysis(input), font)
++type Drawn = { svg: string; width: number; height: number; plots: PlotArea[] }
++/** A figure with a style, and every parts figure, is drawn at the size it asks for. */
++function styled(a: ReturnType<typeof readAnalysis>, font?: ReportFont): Drawn | null {
++  if (a.kind !== 'parts' && (!a.style || a.kind === 'panels' || a.kind === 'radar')) return null
++  const { svg, width, height } = figureArtwork(a as StyledFigure, font)
++  return { svg, width, height, plots: [] }
++}
++
++export function analysisArtwork(input: unknown, font?: ReportFont): Drawn {
++  const a = readAnalysis(input)
++  return styled(a, font) ?? paint(a, font)
+ }
+ 
+ /** Paginate the validated model, never clipped SVG. Reuse the full population's
+  * domain on every sheet, including tiles containing only missing observations. */
+ export function analysisPages(input: unknown, font?: ReportFont) {
+   const a = readAnalysis(input)
++  const whole = styled(a, font)
++  if (whole) return [whole]
+   type Item = typeof a
+   const pages: Item[] = []
+   let domain: Extent | undefined
+@@ -82,7 +94,8 @@ export function analysisPages(input: unknown, font?: ReportFont) {
+   )
+ }
+ 
+-function paint(a: ReturnType<typeof readAnalysis>, font?: ReportFont, print?: { domain?: Extent; part: string }) {
++function paint(a: ReturnType<typeof readAnalysis>, font?: ReportFont, print?: { domain?: Extent; part: string }): Drawn {
++  check(a.kind !== 'parts', 'parts need a style')
+   const plots: PlotArea[] = []
+   const width = a.kind === 'matrix' ? Math.max(1060, 246 + a.columns.length * 84) : 1100
+   const left = 106,
+diff --git a/src/analysis.ts b/src/analysis.ts
+index 3fb7ca4..cb3f34c 100644
+--- a/src/analysis.ts
++++ b/src/analysis.ts
+@@ -2,6 +2,7 @@
+  * Ranges are supplied by the producer. A missing centre or bound never implies zero. */
+ import { check, label, number, record, reportColors } from './report-core.js'
+ import { csvRow } from './report-data.js'
++import { readFigureStyle, type FigureStyle } from './report-style.js'
+ import type { AxisLabel } from './report-xy.js'
+ 
+ export type Extent = readonly [number, number]
+@@ -24,7 +25,13 @@ export type Panel = {
+   domain?: Extent
+   references?: readonly Guide[]
+ }
+-type Metadata = { version: 1; source?: string; options: { title: string; description?: string } }
++type Metadata = {
++  version: 1
++  source?: string
++  /** Width and height apply to figures drawn with a style. */
++  options: { title: string; description?: string; width?: number; height?: number }
++  style?: FigureStyle
++}
+ export type Panels = Metadata & {
+   kind: 'panels'
+   xLabel: string
+@@ -41,6 +48,7 @@ export type Panels = Metadata & {
+ export type Bins = Metadata & {
+   kind: 'histogram'
+   unit: string
++  xLabel?: string
+   bins: readonly { from: number; to: number; count: number; color?: string }[]
+   below: number
+   above: number
+@@ -51,7 +59,8 @@ export type BoxSummary = { min: number; q1: number; median: number; q3: number;
+ export type Boxes = Metadata & {
+   kind: 'box'
+   unit: string
+-  boxes: readonly { label: string; summary: BoxSummary | null }[]
++  /** `note` replaces the sample size at the end of the row. Both need a style. */
++  boxes: readonly { label: string; summary: BoxSummary | null; note?: string; color?: string }[]
+ }
+ export type Matrix = Metadata & {
+   kind: 'matrix'
+@@ -65,9 +74,20 @@ export type Radar = Metadata & {
+   axes: readonly { label: string; weight?: number }[]
+   series: readonly { name: string; color?: string; values: readonly (number | null)[] }[]
+ }
+-export type AnalysisFigure = Panels | Bins | Boxes | Matrix | Radar
++/** One whole divided into parts, as a ring or a single bar. Always drawn with a style. */
++export type Parts = Metadata & {
++  kind: 'parts'
++  view: 'ring' | 'bar'
++  unit: string
++  parts: readonly { label: string; value: number; color?: string }[]
++  legend: 'bottom' | 'right' | 'none'
++  /** What the legend prints: each part's share of the whole (default) or its value. */
++  show?: 'share' | 'value'
++  centre?: { value: string; label?: string }
++}
++export type AnalysisFigure = Panels | Bins | Boxes | Matrix | Radar | Parts
+ export const isAnalysisKind = (value: unknown) =>
+-  typeof value === 'string' && ['panels', 'histogram', 'box', 'matrix', 'radar'].includes(value)
++  typeof value === 'string' && ['panels', 'histogram', 'box', 'matrix', 'radar', 'parts'].includes(value)
+ 
+ function finite(value: unknown) {
+   check(number(value), 'expected a finite measurement')
+@@ -110,6 +130,13 @@ export function readAnalysis(input: unknown): AnalysisFigure {
+   const meta: Metadata = { version: 1, options: { title: label(o.title) } }
+   if (o.description !== undefined) meta.options.description = label(o.description)
+   if (data.source !== undefined) meta.source = label(data.source)
++  if (data.style !== undefined) meta.style = readFigureStyle(data.style)
++  for (const [key, min, max] of [['width', 240, 2400], ['height', 100, 1800]] as const) {
++    const value = o[key]
++    if (value === undefined) continue
++    check(number(value) && Number.isInteger(value) && value >= min && value <= max, 'invalid figure ' + key)
++    meta.options[key] = value
++  }
+   const { kind } = data
+   if (kind === 'panels') {
+     let remaining = 50000
+@@ -209,6 +236,28 @@ export function readAnalysis(input: unknown): AnalysisFigure {
+     return { ...meta, kind, axes, series }
+   }
+   const unit = label(data.unit)
++  if (kind === 'parts') {
++    const { view, legend = 'bottom', show } = data
++    check(view === 'ring' || view === 'bar', 'unknown view')
++    check(legend === 'right' || legend === 'bottom' || legend === 'none', 'unknown legend position')
++    check(show === undefined || show === 'share' || show === 'value', 'unknown part label')
++    const parts = many(data.parts, 32).map((entry) => {
++      const p = record(entry),
++        value = finite(p.value)
++      check(value >= 0, 'parts cannot be negative')
++      return { label: label(p.label), value, ...(p.color === undefined ? {} : { color: colour(p.color, 0) }) }
++    })
++    check(
++      parts.some((p) => p.value > 0),
++      'parts need a total above zero',
++    )
++    const out: Parts = { ...meta, kind, view, unit, parts, legend, ...(show ? { show } : {}) }
++    if (data.centre !== undefined) {
++      const c = record(data.centre)
++      out.centre = { value: label(c.value), ...(c.label === undefined ? {} : { label: label(c.label) }) }
++    }
++    return out
++  }
+   if (kind === 'histogram') {
+     let last: number | undefined
+     const bins = many(data.bins, 512).map((value) => {
+@@ -220,13 +269,14 @@ export function readAnalysis(input: unknown): AnalysisFigure {
+         'invalid bin edges',
+       )
+       last = to
+-      return { from, to, count: count(b.count), color: colour(b.color, 0) }
++      return { from, to, count: count(b.count), color: b.color === undefined && meta.style ? undefined : colour(b.color, 0) }
+     })
+     const markers = data.markers === undefined ? [] : many(data.markers, 20, 0).map(position)
+     return {
+       ...meta,
+       kind,
+       unit,
++      ...(data.xLabel === undefined ? {} : { xLabel: label(data.xLabel) }),
+       bins,
+       markers,
+       below: count(data.below),
+@@ -244,14 +294,18 @@ export function readAnalysis(input: unknown): AnalysisFigure {
+   }
+   check(kind === 'box', 'unsupported analysis figure')
+   const boxes = many(data.boxes, 360).map((entry) => {
+-    const b = record(entry),
+-      name = label(b.label)
+-    if (b.summary === null) return { label: name, summary: null }
++    const b = record(entry)
++    const row = {
++      label: label(b.label),
++      ...(b.note === undefined ? {} : { note: label(b.note) }),
++      ...(b.color === undefined ? {} : { color: colour(b.color, 0) }),
++    }
++    if (b.summary === null) return { ...row, summary: null }
+     const v = record(b.summary)
+     const [min, q1, median, q3, max] = [v.min, v.q1, v.median, v.q3, v.max].map(finite)
+     const n = count(v.n)
+     check(n > 0 && min <= q1 && q1 <= median && median <= q3 && q3 <= max, 'invalid five-number summary')
+-    return { label: name, summary: { min, q1, median, q3, max, n } }
++    return { ...row, summary: { min, q1, median, q3, max, n } }
+   })
+   return { ...meta, kind, unit, boxes }
+ }
+@@ -294,6 +348,10 @@ export function analysisRows(input: AnalysisFigure): (string | number)[][] {
+           s?.n ?? 0,
+         ]),
+       ]
++    case 'parts': {
++      const total = a.parts.reduce((sum, p) => sum + p.value, 0)
++      return [['Part', a.unit || 'Value', 'Share'], ...a.parts.map((p) => [p.label, p.value, p.value / total])]
++    }
+     case 'radar':
+       return [
+         ['Metric', 'Weight', ...a.series.map((s) => s.name)],
+diff --git a/src/labels.ts b/src/labels.ts
+new file mode 100644
+index 0000000..dcc0807
+--- /dev/null
++++ b/src/labels.ts
+@@ -0,0 +1,67 @@
++/** Fitting real text without stretching it. Joined scripts such as Arabic have to
++ * reach the page as whole words, so a label that is too long is wrapped or cut
++ * between letters, never squeezed with `textLength` and never reordered. */
++
++export type Measure = (value: string, size: number) => number
++
++const strongRight = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/u
++const strongLeft = /\p{L}/u
++
++/** Average advance widths of a plain sans serif, for hosts without font metrics. */
++export const estimateWidth: Measure = (value, size) => {
++  let em = 0
++  for (const c of value) {
++    if (/[\p{M}\u200b-\u200f\u2060-\u206f\u202a-\u202e]/u.test(c)) continue
++    if (strongRight.test(c)) em += 0.52
++    else if (/[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/u.test(c)) em += 1
++    else if (/[ .,:;|!'`()[\]ijlItfr-]/.test(c)) em += 0.33
++    else if (/[mwMW%@]/.test(c)) em += 0.88
++    else if (/\p{Lu}/u.test(c)) em += 0.68
++    else em += 0.57
++  }
++  return em * size
++}
++
++const letters = (value: string) =>
++  typeof Intl !== 'undefined' && 'Segmenter' in Intl
++    ? Array.from(new Intl.Segmenter().segment(value), (s) => s.segment)
++    : Array.from(value)
++
++/** Cut to the space, ending in an ellipsis. */
++export function shorten(value: string, space: number, size: number, measure: Measure = estimateWidth): string {
++  if (measure(value, size) <= space) return value
++  const parts = letters(value)
++  let low = 0,
++    high = parts.length
++  while (low < high) {
++    const mid = Math.ceil((low + high) / 2)
++    if (measure(parts.slice(0, mid).join('').trimEnd() + '…', size) <= space) low = mid
++    else high = mid - 1
++  }
++  return low ? parts.slice(0, low).join('').trimEnd() + '…' : ''
++}
++
++/** Break between words into at most `lines` lines. The last one is cut if it has to be. */
++export function wrap(value: string, space: number, size: number, lines: number, measure: Measure = estimateWidth): string[] {
++  const words = value.split(/\s+/).filter(Boolean)
++  const out: string[] = []
++  while (words.length && out.length < lines - 1) {
++    let line = words.shift()!
++    while (words.length && measure(line + ' ' + words[0], size) <= space) line += ' ' + words.shift()
++    out.push(shorten(line, space, size, measure))
++  }
++  if (words.length) out.push(shorten(words.join(' '), space, size, measure))
++  return out
++}
++
++/** Whether every word fits on one of the lines without being cut. */
++export function wraps(value: string, space: number, size: number, lines: number, measure: Measure = estimateWidth) {
++  return !wrap(value, space, size, lines, measure).some((line) => line.endsWith('…') && !value.endsWith('…'))
++}
++
++/** A label written the other way from its figure keeps its own order and punctuation. */
++export function isolate(value: string, direction: 'ltr' | 'rtl'): string {
++  const first = Array.from(value).find((c) => strongRight.test(c) || strongLeft.test(c))
++  const own = first === undefined ? direction : strongRight.test(first) ? 'rtl' : 'ltr'
++  return own === direction ? value : '\u2068' + value + '\u2069'
++}
+diff --git a/src/report-core.ts b/src/report-core.ts
+index 33fe2c1..aab0d65 100644
+--- a/src/report-core.ts
++++ b/src/report-core.ts
+@@ -49,10 +49,10 @@ function color(value: unknown) {
+   return value
+ }
+ 
+-export function frameOptions(raw: Record<string, unknown>): FrameOptions {
++export function frameOptions(raw: Record<string, unknown>, styled = false): FrameOptions {
+   const legend = raw.legend
+   check(legend === 'right' || legend === 'bottom' || legend === 'none', 'unknown legend position')
+-  const options: FrameOptions = { legend, width: size(raw.width, 320, 2400), height: size(raw.height, 200, 1800) }
++  const options: FrameOptions = { legend, width: size(raw.width, styled ? 240 : 320, 2400), height: size(raw.height, styled ? 100 : 200, 1800) }
+   for (const key of ['title', 'xLabel', 'yLabel'] as const) {
+     if (raw[key] !== undefined) options[key] = label(raw[key])
+   }
+diff --git a/src/report-figure.ts b/src/report-figure.ts
+new file mode 100644
+index 0000000..c4c061f
+--- /dev/null
++++ b/src/report-figure.ts
+@@ -0,0 +1,638 @@
++/** Figures drawn with a style: either reading direction, any language's digits, light or
++ * dark surroundings, and a list of the marks for a host that adds a readout.
++ *
++ * Everything is laid out from the reading start and mirrored once, in `at()`. */
++import type { Bins, Boxes, Matrix, Parts } from './analysis.js'
++import { estimateWidth, isolate, shorten, wrap, wraps, type Measure } from './labels.js'
++import { check, escape, outlinedLabel, px, renderSeriesLine, type Point, type ReportFont } from './report-core.js'
++import { inkOn, mix, resolveStyle, type ResolvedStyle } from './report-style.js'
++import type { AxisLabel, XYChart } from './report-xy.js'
++
++export type StyledFigure = XYChart | Bins | Boxes | Matrix | Parts
++/** Only `measure` is needed to fit labels exactly. With `outline` they become paths. */
++export type FigureFont = Pick<ReportFont, 'measure'> & Partial<ReportFont>
++export type MarkArea = { x: number; y: number; width: number; height: number }
++/** Where a value is drawn, in SVG coordinates. The areas of one figure do not overlap. */
++export interface FigureMark extends MarkArea {
++  /** Position in `series`. The row of a matrix. */
++  series: number
++  /** Point, bin, box, part or matrix column. */
++  index: number
++  /** Where to attach a readout. */
++  cx: number
++  cy: number
++  /** Outline of a mark that is not a rectangle. */
++  path?: string
++  /** The same mark's line in the legend. */
++  legend?: MarkArea
++}
++export interface FigureArtwork {
++  svg: string
++  /** What is inside the `<svg>`, for embedding in another drawing. */
++  body: string
++  width: number
++  height: number
++  marks: FigureMark[]
++  /** The plotting area, for a crosshair. */
++  plot: MarkArea
++  /** Which arrow keys walk along `index`. */
++  along: 'across' | 'down'
++}
++
++type Anchor = 'start' | 'middle' | 'end'
++type Entry = { label: string; value?: string; color: string; line?: boolean; dash?: string }
++
++/** Round steps of 1, 2 or 5 that cover the range. Counts never get half steps. */
++export function niceScale(low: number, high: number, steps: number, whole = false) {
++  const span = high - low || Math.max(1, Math.abs(high))
++  const raw = span / Math.max(1, steps)
++  const power = 10 ** Math.floor(Math.log10(raw))
++  let step = ([1, 2, 5, 10].find((m) => m * power >= raw * (1 - 1e-9)) ?? 10) * power
++  if (whole) step = Math.max(1, Math.round(step))
++  const from = Math.floor(low / step + 1e-9) * step,
++    to = Math.ceil(high / step - 1e-9) * step
++  const count = Math.max(1, Math.round((to - from) / step))
++  return { from, to: from + count * step, step, ticks: Array.from({ length: count + 1 }, (_, i) => Number((from + i * step).toPrecision(12))) }
++}
++
++function painter(style: ResolvedStyle, width: number, font?: FigureFont) {
++  const rtl = style.direction === 'rtl'
++  // Estimates run a little short for some fonts. Leave them some room.
++  const measure: Measure = font ? font.measure : (value, size) => estimateWidth(value, size) * 1.04
++  const parts: string[] = []
++  const at = (x: number) => (rtl ? width - x : x)
++  const area = (x: number, y: number, w: number, h: number): MarkArea => ({ x: rtl ? width - x - w : x, y, width: w, height: h })
++  const cut = (value: string, space: number, size: number) => shorten(value, space, size, measure)
++  function text(x: number, y: number, value: string, size: number, o: { anchor?: Anchor; color?: string; bold?: boolean; tilt?: boolean } = {}) {
++    if (!value.trim()) return
++    const { anchor = 'start', color = style.ink } = o
++    if (font?.outline) {
++      const side = anchor === 'middle' || !rtl ? anchor : anchor === 'start' ? 'end' : 'start'
++      const label = outlinedLabel(font as ReportFont, value, size, 0, 0, color, Infinity, false, side)
++      parts.push(`<g transform="translate(${px(at(x))} ${px(y)})${o.tilt ? ` rotate(${rtl ? 35 : -35})` : ''}">${label}</g>`)
++      return
++    }
++    const place = o.tilt ? `transform="translate(${px(at(x))} ${px(y)}) rotate(${rtl ? 35 : -35})"` : `x="${px(at(x))}" y="${px(y)}"`
++    parts.push(
++      `<text ${place} font-size="${size}" fill="${color}"${anchor === 'start' ? '' : ` text-anchor="${anchor}"`}${o.bold ? ' font-weight="600"' : ''}>${escape(isolate(value, style.direction))}</text>`,
++    )
++  }
++  function line(x: number, y: number, X: number, Y: number, color: string, o: { size?: number; dash?: string } = {}) {
++    parts.push(
++      `<line x1="${px(at(x))}" y1="${px(y)}" x2="${px(at(X))}" y2="${px(Y)}" stroke="${color}" stroke-width="${o.size ?? 1}"${o.dash ? ` stroke-dasharray="${o.dash}"` : ''}/>`,
++    )
++  }
++  function rect(x: number, y: number, w: number, h: number, color: string, radius = 0) {
++    const box = area(x, y, w, h)
++    parts.push(
++      `<rect x="${px(box.x)}" y="${px(box.y)}" width="${px(w)}" height="${px(h)}" fill="${color}"${radius ? ` rx="${px(Math.min(radius, w / 2, h / 2))}"` : ''}/>`,
++    )
++  }
++  /** A bar with a rounded data end and a square foot. */
++  function bar(x: number, y: number, w: number, h: number, color: string, end: 'after' | 'before' | 'top' | 'bottom' | null) {
++    if (!end) return rect(x, y, w, h, color)
++    const r = Math.min(4, w / (end === 'top' || end === 'bottom' ? 2 : 1), h / (end === 'top' || end === 'bottom' ? 1 : 2))
++    const box = area(x, y, w, h)
++    const [l, t, R, b] = [box.x, box.y, box.x + w, box.y + h]
++    const right = end === (rtl ? 'before' : 'after'),
++      left = end === (rtl ? 'after' : 'before')
++    const [tl, tr, br, bl] = [left || end === 'top', right || end === 'top', right || end === 'bottom', left || end === 'bottom'].map((on) => (on ? r : 0))
++    const turn = (n: number, X: number, Y: number) => (n ? `A${px(n)} ${px(n)} 0 0 1 ${px(X)} ${px(Y)}` : '')
++    parts.push(
++      `<path d="M${px(l + tl)} ${px(t)}H${px(R - tr)}${turn(tr, R, t + tr)}V${px(b - br)}${turn(br, R - br, b)}H${px(l + bl)}${turn(bl, l, b - bl)}V${px(t + tl)}${turn(tl, l + tl, t)}Z" fill="${color}"/>`,
++    )
++  }
++  function dot(x: number, y: number, r: number, color: string, ring = false) {
++    parts.push(`<circle cx="${px(at(x))}" cy="${px(y)}" r="${r}" fill="${color}"${ring ? ` stroke="${style.surface}" stroke-width="2"` : ''}/>`)
++  }
++  return { rtl, measure, parts, at, area, cut, text, line, rect, bar, dot }
++}
++
++function formats(style: ResolvedStyle) {
++  const number = new Intl.NumberFormat(style.locale, { maximumSignificantDigits: 6 })
++  const plain = new Intl.NumberFormat(style.locale, { maximumSignificantDigits: 9, useGrouping: false })
++  const percent = new Intl.NumberFormat(style.locale, { style: 'percent', maximumFractionDigits: 1 })
++  const whole = new Intl.NumberFormat(style.locale, { style: 'percent', maximumFractionDigits: 0 })
++  const tiny = new Intl.NumberFormat(style.locale, { style: 'percent', maximumSignificantDigits: 1 })
++  const money = new Intl.NumberFormat(style.locale, { style: 'currency', currency: style.currency, maximumFractionDigits: 2, minimumFractionDigits: 0 })
++  return {
++    number: (v: number) => number.format(v),
++    /** Years and other positions: the language's digits without thousands marks. */
++    plain: (v: number) => plain.format(v),
++    percent: (v: number) => percent.format(v / 100),
++    currency: (v: number) => money.format(v),
++    share: (v: number) => (v > 0 && v < 0.01 ? tiny : whole).format(v),
++  }
++}
++
++/** Draw any figure that has a `style`, or a `parts` figure without one. */
++export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureArtwork {
++  const style = resolveStyle(figure.style)
++  const o: { title?: string; description?: string; width?: number; height?: number } = figure.options
++  const width = o.width ?? 720
++  const pen = painter(style, width, font)
++  const format = formats(style)
++  const size = (figure.kind === 'xy' && figure.options.tickLabelSize) || style.textSize
++  const edge = 2
++  const marks: FigureMark[] = []
++  let top = edge
++  if (o.title?.trim()) {
++    for (const part of wrap(o.title, width - edge * 2, size * 1.35, 2, pen.measure)) {
++      top += size * 1.35
++      pen.text(edge, top, part, size * 1.35, { bold: true })
++      top += size * 0.25
++    }
++    if (o.description?.trim())
++      for (const part of wrap(o.description, width - edge * 2, size, 3, pen.measure)) {
++        top += size * 1.35
++        pen.text(edge, top, part, size, { color: style.muted })
++      }
++    top += size
++  }
++
++  /** Swatch and name in rows, or in a column with the values lined up at its end. */
++  function legend(entries: Entry[], y: number, from = edge, to = width - edge, column = false): { bottom: number; areas: MarkArea[] } {
++    const swatch = (e: Entry) => (e.line ? 18 : 11)
++    const areas: MarkArea[] = []
++    const row = size * 1.7
++    let x = from
++    const draw = (e: Entry, X: number, space: number) => {
++      const mid = y + row / 2
++      if (e.line) pen.line(X, mid, X + 18, mid, e.color, { size: 2.5, dash: e.dash })
++      else pen.rect(X, mid - 5.5, 11, 11, e.color, 3)
++      const value = e.value ?? ''
++      const room = value ? pen.measure(value, size) + 14 : 0
++      pen.text(X + swatch(e) + 7, mid + size * 0.35, pen.cut(e.label, space - swatch(e) - 7 - room, size), size, { color: column ? style.ink : style.muted })
++      if (value) pen.text(X + space, mid + size * 0.35, value, size, { anchor: 'end', color: style.muted })
++    }
++    for (const e of entries) {
++      const wide = column ? to - from : Math.min(to - from, swatch(e) + 8 + pen.measure(e.label, size) + (e.value ? pen.measure(e.value, size) + 14 : 0))
++      if (!column && x > from && x + wide > to) {
++        x = from
++        y += row
++      }
++      draw(e, x, wide)
++      areas.push(pen.area(x, y, wide, row))
++      if (column) y += row
++      else x += wide + 18
++    }
++    return { bottom: column ? y : y + row, areas }
++  }
++
++  let plot: MarkArea = { x: 0, y: 0, width: 0, height: 0 }
++  let along: FigureArtwork['along'] = 'across'
++
++  /** Labels under a horizontal axis: on one line, wrapped, tilted, or every nth. */
++  function categoryLabels(labels: { x: number; label: string }[], slot: number, y: number, edges = false) {
++    const widest = Math.max(...labels.map((l) => pen.measure(l.label, size)))
++    const space = slot - 4
++    const mark = (x: number, label: string) => {
++      // Keep the first and last inside the drawing.
++      const half = pen.measure(label, size) / 2
++      pen.text(Math.max(half, Math.min(width - half, x)), y + size * 1.15, label, size, { anchor: 'middle', color: style.muted })
++    }
++    if (widest <= space) {
++      labels.forEach((l) => mark(l.x, l.label))
++      return y + size * 1.6
++    }
++    if (!edges && widest > size * 3.6 && slot >= size * 1.25) {
++      if (labels.every((l) => wraps(l.label, space, size, 3, pen.measure))) {
++        const split = labels.map((l) => wrap(l.label, space, size, 3, pen.measure))
++        split.forEach((lines, j) =>
++          lines.forEach((part, i) => pen.text(labels[j].x, y + size * (1.15 + i * 1.2), part, size, { anchor: 'middle', color: style.muted })),
++        )
++        return y + size * (0.4 + 1.2 * Math.max(...split.map((lines) => lines.length)))
++      }
++      const longest = Math.min(widest, size * 11)
++      labels.forEach((l) => {
++        // The label runs back towards the start: do not let it leave the drawing.
++        const room = Math.min(longest, (l.x - edge) / 0.82)
++        pen.text(l.x + size * 0.3, y + size * 0.95, pen.cut(l.label, Math.max(size * 2, room), size), size, { anchor: 'end', tilt: true, color: style.muted })
++      })
++      return y + longest * 0.58 + size * 1.4
++    }
++    const every = Math.ceil((widest + size * 0.6) / slot)
++    labels.forEach((l, i) => i % every || mark(l.x, l.label))
++    return y + size * 1.6
++  }
++
++  if (figure.kind === 'xy') {
++    const f = figure.options
++    const show = f.yFormat === 'percent' ? format.percent : f.yFormat === 'currency' ? format.currency : format.number
++    const visible = figure.series.map((s, i) => ({ s, i, color: s.color ?? style.palette[i % style.palette.length] })).filter(({ s }) => !s.hidden)
++    const xs = new Set<number>(f.categories?.map((_, i) => i))
++    for (const { s } of visible) for (const [x] of s.points) xs.add(x)
++    const sorted = [...xs].sort((a, b) => a - b)
++    const gap = sorted.slice(1).reduce((g, v, i) => Math.min(g, v - sorted[i]), Infinity)
++    const slotted = f.view === 'bar' || !!f.categories
++    const pad = slotted ? (Number.isFinite(gap) ? gap : 1) / 2 : sorted.length < 2 ? 1 : 0
++    const x0 = f.xMin ?? sorted[0] - pad,
++      x1 = f.xMax ?? sorted[sorted.length - 1] + pad
++    const stacks = [new Map<number, number>(), new Map<number, number>()]
++    const spans = new Map<Point, [number, number]>()
++    let low = f.view === 'bar' ? 0 : Infinity,
++      high = f.view === 'bar' ? 0 : -Infinity,
++      integers = f.yFormat !== 'percent' && f.yFormat !== 'currency'
++    for (const { s } of visible)
++      for (const point of s.points) {
++        const stack = stacks[point[1] < 0 ? 0 : 1]
++        const from = f.stacked ? (stack.get(point[0]) ?? 0) : 0
++        const to = from + point[1]
++        stack.set(point[0], to)
++        spans.set(point, [from, to])
++        low = Math.min(low, to)
++        high = Math.max(high, to)
++        integers &&= Number.isInteger(point[1])
++      }
++    const flip = !!f.horizontal
++    along = flip ? 'down' : 'across'
++    const legendRows = f.legend === 'none' ? [] : visible.map(({ s, color }): Entry => ({ label: s.name, color, line: f.view === 'line', dash: s.dash }))
++    const plotHeight = flip ? sorted.length * Math.max(style.rowHeight, f.stacked ? 0 : visible.length * 14) : 0
++    // Leave the value axis out where every bar already carries its number.
++    const bare = flip && !!f.dataLabels
++    const steps = flip ? Math.max(2, Math.min(5, Math.floor(width / 140))) : Math.max(2, Math.min(5, Math.floor(f.height / 65)))
++    const auto = niceScale(f.yMin ?? low, f.yMax ?? high, steps, integers)
++    const y0 = f.yMin ?? auto.from,
++      y1 = f.yMax ?? (bare ? Math.max(high, y0 + 1e-9) : auto.to)
++    const valueTicks: AxisLabel[] = (
++      f.yTicks ??
++      (f.yStep
++        ? Array.from({ length: Math.floor((y1 - y0) / f.yStep + 1e-9) + 1 }, (_, i) => ({ value: y0 + i * f.yStep!, label: '' }))
++        : auto.ticks.map((value) => ({ value, label: '' })))
++    )
++      .filter((t) => t.value >= y0 - 1e-9 && t.value <= y1 + 1e-9)
++      .map((t) => ({ value: t.value, label: t.label || show(Number(t.value.toPrecision(9))) }))
++    const name = (v: number) => f.categories?.[v] ?? f.xTicks?.find((t) => t.value === v)?.label ?? format.plain(v)
++
++    if (!flip && f.yLabel) {
++      pen.text(edge, top + size, pen.cut(f.yLabel, width - edge * 2, size), size, { color: style.muted })
++      top += size * 2.2
++    } else if (!flip) top += size * 0.7
++    if (!flip && f.dataLabels) top += size * 0.6
++
++    let left: number, right: number, bottom: number
++    if (flip) {
++      const widest = Math.max(...sorted.map((v) => pen.measure(name(v), size)))
++      left = edge + Math.min(widest + 10, width * 0.36)
++      const totals = visible.flatMap(({ s }) => s.points.map((p) => show(f.stacked ? spans.get(p)![1] : p[1])))
++      right = width - edge - (f.dataLabels ? Math.max(...totals.map((t) => pen.measure(t, size))) + 8 : size)
++      bottom = top + plotHeight
++    } else {
++      left = edge + Math.max(...valueTicks.map((t) => pen.measure(t.label, size))) + 8
++      right = width - edge - (f.view === 'bar' ? 0 : 5)
++      bottom = Math.max(top + 60, f.height - size * 1.6 - (f.xLabel ? size * 1.7 : 0) - (legendRows.length ? size * 2 : 0))
++    }
++    check(right - left >= 40, 'increase the width')
++    const across = (v: number, lo: number, hi: number) => left + ((v - lo) / (hi - lo)) * (right - left)
++    const upward = (v: number) => bottom - ((v - y0) / (y1 - y0)) * (bottom - top)
++    const category = (v: number) => (flip ? top + ((v - x0) / (x1 - x0)) * (bottom - top) : across(v, x0, x1))
++    const amount = (v: number) => (flip ? across(v, y0, y1) : upward(v))
++    plot = pen.area(left, top, right - left, bottom - top)
++
++    if (!bare)
++      for (const t of valueTicks) {
++        const v = amount(t.value)
++        if (flip) {
++          if (f.grid !== false) pen.line(v, top, v, bottom, style.grid)
++          const half = pen.measure(t.label, size) / 2
++          pen.text(Math.min(v, width - half), bottom + size * 1.35, t.label, size, { anchor: 'middle', color: style.muted })
++        } else {
++          if (f.grid !== false) pen.line(left, v, right, v, style.grid)
++          pen.text(left - 8, v + size * 0.35, t.label, size, { anchor: 'end', color: style.muted })
++        }
++      }
++    const slot = (Math.min(...[gap, x1 - x0].filter(Number.isFinite)) / (x1 - x0)) * (flip ? bottom - top : right - left)
++
++    if (f.view === 'bar') {
++      const groups = f.stacked ? 1 : visible.length
++      const thick = Math.max(1, Math.min(24, (slot * (groups > 1 ? 0.82 : 0.72)) / groups))
++      const last = new Map<number, number>()
++      if (f.stacked) visible.forEach(({ s }, g) => s.points.forEach((p) => p[1] > 0 && last.set(p[0], g)))
++      visible.forEach(({ s, i, color }, g) => {
++        s.points.forEach((point, j) => {
++          const [x, value] = point
++          if (x < x0 || x > x1) return
++          const [from, to] = spans.get(point)!
++          const middle = category(x) + (f.stacked ? 0 : (g - (groups - 1) / 2) * thick)
++          const [a, b] = [amount(Math.max(y0, Math.min(y1, from))), amount(Math.max(y0, Math.min(y1, to)))]
++          const near = Math.min(a, b),
++            open = f.stacked && last.get(x) !== g ? 2 : 0
++          const full = Math.abs(a - b)
++          const length = value ? Math.max(full - open, 1.5) : 0
++          const breadth = groups > 1 ? Math.max(1, thick - 2) : thick
++          const fill = s.colors?.[j] ?? color
++          const end = f.stacked && last.get(x) !== g ? null : value < 0 ? (flip ? 'before' : 'bottom') : flip ? 'after' : 'top'
++          if (length)
++            flip
++              ? pen.bar(near, middle - breadth / 2, length, breadth, fill, end)
++              : pen.bar(middle - breadth / 2, near + (value > 0 ? full - length : 0), breadth, length, fill, end)
++          if (f.dataLabels && (!f.stacked || last.get(x) === g)) {
++            const label = show(f.stacked ? to : value)
++            if (flip) pen.text(Math.max(a, b) + 6, middle + size * 0.35, label, size, { color: style.ink })
++            else if (pen.measure(label, size) <= slot / groups + 6) pen.text(middle, near - 5, label, size, { anchor: 'middle', color: style.ink })
++          }
++          // The reachable area is the bar's whole lane, or its own stretch of a stack.
++          const lane = slot / groups
++          const centre = category(x) + (f.stacked ? 0 : (g - (groups - 1) / 2) * lane)
++          let first = flip ? edge : top,
++            stop = flip ? width - edge : bottom
++          if (f.stacked) {
++            if (from) first = flip ? Math.max(a, first) : first
++            if (last.get(x) !== g) stop = flip ? b : stop
++            if (!flip) {
++              if (from) stop = a
++              first = last.get(x) === g ? top : b
++            }
++          }
++          if (f.stacked && !value) return
++          const spot = flip ? pen.area(first, centre - lane / 2, Math.max(1, stop - first), lane) : pen.area(centre - lane / 2, first, lane, Math.max(1, stop - first))
++          marks.push({ series: i, index: f.categories ? x : j, ...spot, cx: pen.at(flip ? b : middle), cy: flip ? middle : b })
++        })
++      })
++      const base = amount(Math.max(y0, Math.min(y1, 0)))
++      if (flip) pen.line(base, top, base, bottom, style.muted)
++      else pen.line(left, base, right, base, style.muted)
++    } else {
++      pen.line(left, bottom, right, bottom, style.muted)
++      const box = { left: Math.min(pen.at(left), pen.at(right)), right: Math.max(pen.at(left), pen.at(right)), top, bottom }
++      const at = new Map<number, { i: number; index: number; y: number }[]>()
++      for (const { s, i, color } of visible) {
++        const points = s.points.map(([x, y]): Point => [pen.at(category(x)), amount(y)])
++        const inside = ([x, y]: Point) => x >= box.left - 0.1 && x <= box.right + 0.1 && y >= top - 0.1 && y <= bottom + 0.1
++        let start = 0
++        if (f.view === 'line')
++          for (let j = 1; j <= points.length; j++) {
++            if (j < points.length && (!f.maxGap || Math.abs(s.points[j][0] - s.points[j - 1][0]) <= f.maxGap)) continue
++            pen.parts.push(renderSeriesLine(points.slice(start, j), box, color, s.dash ?? ''))
++            if (j === start + 1 && points.length > 40 && inside(points[start])) pen.dot(category(s.points[start][0]), points[start][1], 3, color)
++            start = j
++          }
++        points.forEach((p, j) => {
++          if (!inside(p)) return
++          if (f.view === 'scatter' || points.length <= 40) pen.dot(category(s.points[j][0]), p[1], 4, s.colors?.[j] ?? color, true)
++          const list = at.get(s.points[j][0]) ?? []
++          list.push({ i, index: f.categories ? s.points[j][0] : j, y: p[1] })
++          at.set(s.points[j][0], list)
++        })
++      }
++      // Share the plot out between the points: nearest position first, then nearest value.
++      const stops = [...at.keys()].sort((a, b) => a - b)
++      stops.forEach((x, j) => {
++        const from = j ? (category(stops[j - 1]) + category(x)) / 2 : slotted ? category(x) - slot / 2 : left - 8
++        const to = j + 1 < stops.length ? (category(x) + category(stops[j + 1])) / 2 : slotted ? category(x) + slot / 2 : right
++        const list = at.get(x)!.sort((a, b) => a.y - b.y)
++        list.forEach((p, k) => {
++          const above = k ? (list[k - 1].y + p.y) / 2 : top,
++            below = k + 1 < list.length ? (p.y + list[k + 1].y) / 2 : bottom
++          marks.push({ series: p.i, index: p.index, ...pen.area(from, above, Math.max(1, to - from), Math.max(0, below - above)), cx: pen.at(category(x)), cy: p.y })
++        })
++      })
++    }
++
++    let y = bottom
++    if (flip) {
++      const space = left - edge - 10
++      for (const v of sorted) {
++        const lines = wrap(name(v), space, size, style.rowHeight >= size * 2.6 ? 2 : 1, pen.measure)
++        lines.forEach((part, i) => pen.text(edge, category(v) + size * (0.35 + (i - (lines.length - 1) / 2) * 1.2), part, size))
++      }
++      if (!bare) y += size * 1.8
++      if (f.yLabel && !bare) {
++        pen.text((left + right) / 2, y + size, pen.cut(f.yLabel, right - left, size), size, { anchor: 'middle', color: style.muted })
++        y += size * 1.6
++      }
++    } else {
++      if (f.categories || f.view === 'bar') y = categoryLabels(sorted.map((v) => ({ x: category(v), label: name(v) })), slot, bottom)
++      else {
++        const wanted = Math.max(1, Math.floor((right - left) / (size * 5)))
++        const ticks =
++          f.xTicks?.filter((t) => t.value >= x0 && t.value <= x1) ??
++          niceScale(x0, x1, Math.min(8, wanted), sorted.every(Number.isInteger)).ticks.filter((v) => v >= x0 && v <= x1).map((value) => ({ value, label: format.plain(value) }))
++        const spacing = Math.min(...ticks.slice(1).map((t, i) => category(t.value) - category(ticks[i].value)), right - left)
++        y = categoryLabels(ticks.map((t) => ({ x: category(t.value), label: t.label })), spacing, bottom, true)
++      }
++      if (f.xLabel) {
++        pen.text((left + right) / 2, y + size * 1.1, pen.cut(f.xLabel, right - left, size), size, { anchor: 'middle', color: style.muted })
++        y += size * 1.7
++      }
++    }
++    for (const note of f.annotations ?? []) {
++      const isX = note.axis === 'x'
++      if (isX ? note.value < x0 || note.value > x1 : note.value < y0 || note.value > y1) continue
++      const v = isX ? category(note.value) : amount(note.value)
++      const label = pen.cut(note.label, (right - left) / 2, size)
++      if (isX !== flip) {
++        pen.line(v, top, v, bottom, style.muted, { size: 1.5, dash: '6 4' })
++        const wide = pen.measure(label, size)
++        pen.text(Math.min(v + 5, right - wide), top + size, label, size, { color: style.muted })
++      } else {
++        pen.line(left, v, right, v, style.muted, { size: 1.5, dash: '6 4' })
++        pen.text(right, Math.max(top + size, v - 5), label, size, { anchor: 'end', color: style.muted })
++      }
++    }
++    if (legendRows.length) y = legend(legendRows, y + size * 0.4).bottom
++    top = y
++  } else if (figure.kind === 'histogram') {
++    const height = o.height ?? 300
++    const { bins } = figure
++    const scale = niceScale(0, Math.max(1, ...bins.map((b) => b.count)), Math.max(2, Math.min(5, Math.floor(height / 65))), true)
++    pen.text(edge, top + size, pen.cut(figure.unit, width - edge * 2, size), size, { color: style.muted })
++    top += size * (figure.markers?.length ? 3.2 : 2.2)
++    const left = edge + Math.max(...scale.ticks.map((t) => pen.measure(format.number(t), size))) + 8,
++      right = width - edge - size
++    const from = bins[0].from,
++      to = bins[bins.length - 1].to
++    const x = (v: number) => left + ((v - from) / (to - from)) * (right - left)
++    const bottom = Math.max(top + 60, height - size * (figure.xLabel ? 3.3 : 1.6))
++    const y = (v: number) => bottom - (v / scale.to) * (bottom - top)
++    plot = pen.area(left, top, right - left, bottom - top)
++    for (const t of scale.ticks) {
++      pen.line(left, y(t), right, y(t), style.grid)
++      pen.text(left - 8, y(t) + size * 0.35, format.number(t), size, { anchor: 'end', color: style.muted })
++    }
++    bins.forEach((b, index) => {
++      const [l, r] = [x(b.from), x(b.to)]
++      const space = Math.min(2, (r - l) * 0.2)
++      if (b.count) pen.bar(l + space / 2, y(b.count), r - l - space, bottom - y(b.count), b.color ?? style.palette[0], 'top')
++      marks.push({ series: 0, index, ...pen.area(l, top, r - l, bottom - top), cx: pen.at((l + r) / 2), cy: y(b.count) })
++    })
++    pen.line(left, bottom, right, bottom, style.muted)
++    const edges = [...bins.map((b) => b.from), to].map((v) => ({ x: x(v), label: format.plain(v) }))
++    top = categoryLabels(edges, Math.min(...bins.map((b) => x(b.to) - x(b.from))), bottom, true)
++    for (const m of figure.markers ?? []) {
++      if (m.value < from || m.value > to) continue
++      pen.line(x(m.value), plot.y - size * 1.2, x(m.value), bottom, style.ink, { size: 1.5, dash: '6 4' })
++      const wide = pen.measure(m.label, size)
++      const after = x(m.value) + 5 + wide <= width - edge
++      pen.text(x(m.value) + (after ? 5 : -5), plot.y - size * 0.35, m.label, size, { anchor: after ? 'start' : 'end' })
++    }
++    if (figure.xLabel) {
++      pen.text((left + right) / 2, top + size * 1.1, pen.cut(figure.xLabel, right - left, size), size, { anchor: 'middle', color: style.muted })
++      top += size * 1.7
++    }
++  } else if (figure.kind === 'box') {
++    along = 'down'
++    const known = figure.boxes.flatMap((b) => (b.summary ? [b.summary] : []))
++    const scale = niceScale(
++      Math.min(...known.map((s) => s.min), Infinity) === Infinity ? 0 : Math.min(...known.map((s) => s.min)),
++      known.length ? Math.max(...known.map((s) => s.max)) : 1,
++      Math.max(2, Math.min(8, Math.floor(width / 120))),
++    )
++    const notes = figure.boxes.map((b) => b.note ?? (b.summary ? 'n = ' + format.number(b.summary.n) : ''))
++    const left = edge + Math.min(Math.max(...figure.boxes.map((b) => pen.measure(b.label, size))) + 12, width * 0.34)
++    const after = Math.max(...notes.map((n) => pen.measure(n, size)))
++    const right = width - edge - Math.min(after + 12, width * 0.3)
++    const x = (v: number) => left + ((v - scale.from) / (scale.to - scale.from)) * (right - left)
++    const bottom = top + figure.boxes.length * style.rowHeight
++    plot = pen.area(left, top, right - left, bottom - top)
++    for (const t of scale.ticks) {
++      pen.line(x(t), top, x(t), bottom, style.grid)
++      pen.text(x(t), bottom + size * 1.35, format.plain(t), size, { anchor: 'middle', color: style.muted })
++    }
++    figure.boxes.forEach((b, index) => {
++      const mid = top + (index + 0.5) * style.rowHeight
++      const s = b.summary
++      pen.text(edge, mid + size * 0.35, pen.cut(b.label, left - edge - 10, size), size)
++      pen.text(width - edge, mid + size * 0.35, pen.cut(notes[index], width - right - 10, size), size, { anchor: 'end', color: style.muted })
++      if (s) {
++        const color = b.color ?? style.palette[0]
++        const half = Math.min(9, style.rowHeight * 0.3)
++        pen.line(x(s.min), mid, x(s.max), mid, style.muted, { size: 1.5 })
++        for (const v of [s.min, s.max]) pen.line(x(v), mid - half / 2, x(v), mid + half / 2, style.muted, { size: 1.5 })
++        pen.rect(x(s.q1), mid - half, Math.max(3, x(s.q3) - x(s.q1)), half * 2, color, 3)
++        pen.line(x(s.median), mid - half, x(s.median), mid + half, inkOn(color), { size: 2.5 })
++      } else pen.text((left + right) / 2, mid + size * 0.35, '—', size, { anchor: 'middle', color: style.muted })
++      marks.push({ series: 0, index, ...pen.area(edge, mid - style.rowHeight / 2, width - edge * 2, style.rowHeight), cx: pen.at(s ? x(s.median) : (left + right) / 2), cy: mid })
++    })
++    top = bottom + size * 1.8
++    if (figure.unit.trim()) {
++      pen.text((left + right) / 2, top + size, pen.cut(figure.unit, right - left, size), size, { anchor: 'middle', color: style.muted })
++      top += size * 1.6
++    }
++  } else if (figure.kind === 'matrix') {
++    along = 'across'
++    const values = figure.cells.flat().filter((v): v is number => v !== null)
++    const low = values.length ? Math.min(0, ...values) : 0,
++      high = Math.max(low + 1e-9, ...values)
++    const left = edge + Math.min(Math.max(...figure.rows.map((r) => pen.measure(r, size))) + 10, width * 0.36)
++    const cell = (width - edge - left) / figure.columns.length
++    check(cell >= 8, 'increase the width')
++    const whole = Math.max(...figure.columns.map((c) => pen.measure(c, size)))
++    const every = whole <= cell - 3 ? 1 : Math.ceil((whole + size * 0.5) / cell)
++    figure.columns.forEach((c, j) => {
++      if (j % every) return
++      const half = pen.measure(c, size) / 2
++      pen.text(Math.min(left + (j + 0.5) * cell, width - half), top + size, c, size, { anchor: 'middle', color: style.muted })
++    })
++    top += size * 1.7
++    const height = style.rowHeight
++    plot = pen.area(left, top, width - edge - left, height * figure.rows.length)
++    // All the numbers or none: a few would look like the only values.
++    const numbers = values.every((v) => pen.measure(format.number(v), size) <= cell - 5)
++    figure.cells.forEach((row, i) => {
++      const y = top + i * height
++      pen.text(edge, y + height / 2 + size * 0.35, pen.cut(figure.rows[i], left - edge - 8, size), size)
++      row.forEach((v, j) => {
++        const fill = v === null ? style.surface : mix(style.ramp, (v - low) / (high - low))
++        pen.rect(left + j * cell + 1, y + 1, cell - 2, height - 2, fill, 3)
++        const label = v === null ? '—' : v === 0 ? '' : format.number(v)
++        if (label && (numbers || v === null))
++          pen.text(left + (j + 0.5) * cell, y + height / 2 + size * 0.35, label, size, { anchor: 'middle', color: v === null ? style.muted : inkOn(fill) })
++        marks.push({ series: i, index: j, ...pen.area(left + j * cell, y, cell, height), cx: pen.at(left + (j + 0.5) * cell), cy: y + height / 2 })
++      })
++    })
++    top += height * figure.rows.length + size * 0.8
++    // The scale: five steps between the lowest and highest value.
++    const [least, most] = [format.number(low), format.number(high)]
++    const start = left + pen.measure(least, size) + 6
++    pen.text(left, top + size, least, size, { color: style.muted })
++    for (let i = 0; i < 5; i++) pen.rect(start + i * 18, top + size * 0.1, 18, size, mix(style.ramp, i / 4))
++    pen.text(start + 96, top + size, pen.cut([most, figure.unit].filter(Boolean).join(' '), width - start - 98, size), size, { color: style.muted })
++    top += size * 1.6
++  } else {
++    const total = figure.parts.reduce((sum, p) => sum + p.value, 0)
++    const entries = figure.parts.map((p, i): Entry => ({
++      label: p.label,
++      color: p.color ?? style.palette[i % style.palette.length],
++      value: figure.show === 'value' ? format.number(p.value) : format.share(p.value / total),
++    }))
++    const beside = figure.legend === 'right'
++    let areas: MarkArea[] = []
++    if (figure.view === 'bar') {
++      along = 'across'
++      const shown = figure.parts.filter((p) => p.value > 0).length
++      const room = width - edge * 2 - Math.max(0, shown - 1) * 2
++      let x = edge
++      plot = pen.area(edge, top, width - edge * 2, 28)
++      const tall = top
++      figure.parts.forEach((p, index) => {
++        const w = (p.value / total) * room
++        if (p.value) pen.rect(x, tall, Math.max(1, w), 28, entries[index].color, 4)
++        marks.push({ series: 0, index, ...pen.area(x, tall, w + 2, 28), cx: pen.at(x + w / 2), cy: tall })
++        if (p.value) x += w + 2
++      })
++      top += 28 + size * 0.8
++      if (figure.legend !== 'none') ({ bottom: top, areas } = legend(entries, top, edge, width - edge, width < 480))
++    } else {
++      along = 'down'
++      const rows = figure.legend === 'none' ? 0 : entries.length * size * 1.7
++      const across = Math.min(o.height ?? 220, width - edge * 2, beside ? width * 0.42 : Infinity)
++      const r = across / 2,
++        hole = r * 0.64
++      const cx = beside ? edge + r : width / 2,
++        cy = top + Math.max(r, beside ? rows / 2 : 0)
++      plot = pen.area(cx - r, cy - r, r * 2, r * 2)
++      const point = (radius: number, turn: number) => px(pen.at(cx + radius * Math.sin(turn * 2 * Math.PI))) + ' ' + px(cy - radius * Math.cos(turn * 2 * Math.PI))
++      const sweep = pen.rtl ? 0 : 1
++      let turn = 0
++      figure.parts.forEach((p, index) => {
++        const share = p.value / total
++        const inset = share < 0.999 ? Math.min(1 / (2 * Math.PI * r), share * 0.2) : 0
++        const [a, b] = [turn + inset, turn + share - inset]
++        const large = b - a > 0.5 ? 1 : 0
++        const d =
++          share >= 0.999
++            ? `M${point(r, 0)}A${px(r)} ${px(r)} 0 1 ${sweep} ${point(r, 0.5)}A${px(r)} ${px(r)} 0 1 ${sweep} ${point(r, 0)}ZM${point(hole, 0)}A${px(hole)} ${px(hole)} 0 1 ${1 - sweep} ${point(hole, 0.5)}A${px(hole)} ${px(hole)} 0 1 ${1 - sweep} ${point(hole, 0)}Z`
++            : `M${point(r, a)}A${px(r)} ${px(r)} 0 ${large} ${sweep} ${point(r, b)}L${point(hole, b)}A${px(hole)} ${px(hole)} 0 ${large} ${1 - sweep} ${point(hole, a)}Z`
++        if (p.value) pen.parts.push(`<path d="${d}" fill="${entries[index].color}"/>`)
++        const mid = (turn + share / 2) * 2 * Math.PI,
++          middle = (r + hole) / 2
++        const [x, y] = [pen.at(cx + middle * Math.sin(mid)), cy - middle * Math.cos(mid)]
++        marks.push({ series: 0, index, x: x - 1, y: y - 1, width: 2, height: 2, cx: x, cy: y, path: p.value ? d : '' })
++        turn += share
++      })
++      if (figure.centre) {
++        const { value, label } = figure.centre
++        pen.text(cx, cy + (label ? 0 : size * 0.5), pen.cut(value, hole * 1.7, size * 1.6), size * 1.6, { anchor: 'middle', bold: true })
++        if (label) pen.text(cx, cy + size * 1.4, pen.cut(label, hole * 1.7, size), size, { anchor: 'middle', color: style.muted })
++      }
++      if (beside) {
++        const from = edge + r * 2 + Math.max(20, width * 0.05)
++        areas = legend(entries, cy - rows / 2, from, Math.min(width - edge, from + 320), true).areas
++        top = cy + Math.max(r, rows / 2) + 4
++      } else {
++        top = cy + r + size
++        if (rows) ({ bottom: top, areas } = legend(entries, top, edge, width - edge, true))
++      }
++    }
++    areas.forEach((area, i) => (marks[i].legend = area))
++  }
++
++  if (figure.source?.trim()) {
++    top += size * 0.5
++    for (const part of wrap(figure.source, width - edge * 2, size * 0.92, 4, pen.measure)) {
++      top += size * 1.25
++      pen.text(edge, top, part, size * 0.92, { color: style.muted })
++    }
++  }
++  const height = Math.ceil(top + size * 0.5)
++  check(height <= 7100, 'reduce the number of rows')
++  const name = o.title?.trim() || o.description?.trim() || ''
++  const body =
++    (name ? `<title>${escape(name)}</title>` : '') +
++    (o.title?.trim() && o.description ? `<desc>${escape(o.description)}</desc>` : '') +
++    (style.background === 'none' ? '' : `<rect width="${width}" height="${height}" fill="${style.background}"/>`) +
++    `<g font-family="${escape(style.font)}"${pen.rtl ? ' direction="rtl"' : ''}>${pen.parts.join('')}</g>`
++  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img">${body}</svg>`
++  return { svg, body, width, height, marks, plot, along }
++}
+diff --git a/src/report-style.ts b/src/report-style.ts
+new file mode 100644
+index 0000000..0adbf71
+--- /dev/null
++++ b/src/report-style.ts
+@@ -0,0 +1,118 @@
++/** Presentation carried by a figure's own JSON: reading direction, language,
++ * colours and type. A figure without a style keeps the original fixed look. */
++import { check, number, record, reportColors } from './report-core.js'
++
++export interface FigureStyle {
++  /** Right to left puts the value axis on the right and runs categories, time and bars leftward. */
++  direction?: 'ltr' | 'rtl'
++  /** BCP 47 tag for numbers, including the digits: `ar-u-nu-arab`. Default `en`. */
++  locale?: string
++  /** ISO 4217 code used when `yFormat` is `currency`. */
++  currency?: string
++  /** `none` leaves the page showing through. */
++  background?: string
++  /** What is behind a figure whose background is `none`: used for the gaps between marks. */
++  surface?: string
++  ink?: string
++  muted?: string
++  grid?: string
++  font?: string
++  /** Colours for series and parts that name none, in order. */
++  palette?: string[]
++  /** The two ends of the matrix scale, lowest value first. */
++  ramp?: [string, string]
++  /** Size of labels in pixels. Titles follow from it. */
++  textSize?: number
++  /** Height of a horizontal bar, a box or a matrix row. */
++  rowHeight?: number
++}
++export type ResolvedStyle = Required<FigureStyle>
++
++const hex = /^#[a-f0-9]{6}$/i
++const family = /^[\p{L}\p{N} ,'"_-]{1,200}$/u
++
++function colour(value: unknown) {
++  check(typeof value === 'string' && hex.test(value), 'expected #rrggbb')
++  return value
++}
++function between(value: unknown, min: number, max: number) {
++  check(number(value) && value >= min && value <= max, 'invalid style size')
++  return value
++}
++
++/** Rebuild a style from an allowlist. */
++export function readFigureStyle(input: unknown): FigureStyle {
++  const raw = record(input)
++  const style: FigureStyle = {}
++  if (raw.direction !== undefined) {
++    check(raw.direction === 'ltr' || raw.direction === 'rtl', 'direction must be ltr or rtl')
++    style.direction = raw.direction
++  }
++  if (raw.locale !== undefined) {
++    let known = false
++    try {
++      known = typeof raw.locale === 'string' && Intl.getCanonicalLocales(raw.locale).length === 1
++    } catch {
++      /* reported below */
++    }
++    check(known, 'invalid locale')
++    style.locale = raw.locale as string
++  }
++  if (raw.currency !== undefined) {
++    check(typeof raw.currency === 'string' && /^[A-Z]{3}$/.test(raw.currency), 'invalid currency')
++    style.currency = raw.currency
++  }
++  if (raw.background !== undefined) style.background = raw.background === 'none' ? 'none' : colour(raw.background)
++  for (const key of ['surface', 'ink', 'muted', 'grid'] as const) if (raw[key] !== undefined) style[key] = colour(raw[key])
++  if (raw.font !== undefined) {
++    check(typeof raw.font === 'string' && family.test(raw.font), 'invalid font family')
++    style.font = raw.font
++  }
++  if (raw.palette !== undefined) {
++    check(Array.isArray(raw.palette) && raw.palette.length > 0 && raw.palette.length <= 32, 'invalid palette')
++    style.palette = raw.palette.map(colour)
++  }
++  if (raw.ramp !== undefined) {
++    check(Array.isArray(raw.ramp) && raw.ramp.length === 2, 'a ramp needs two colours')
++    style.ramp = [colour(raw.ramp[0]), colour(raw.ramp[1])]
++  }
++  if (raw.textSize !== undefined) style.textSize = between(raw.textSize, 9, 28)
++  if (raw.rowHeight !== undefined) style.rowHeight = between(raw.rowHeight, 16, 96)
++  return style
++}
++
++export function resolveStyle(style: FigureStyle = {}): ResolvedStyle {
++  const background = style.background ?? '#ffffff'
++  const surface = style.surface ?? (background === 'none' ? '#ffffff' : background)
++  return {
++    direction: 'ltr',
++    locale: 'en',
++    currency: 'CAD',
++    ink: '#191919',
++    muted: '#666666',
++    grid: '#e7e7e7',
++    font: 'Arial, sans-serif',
++    palette: [...reportColors],
++    ramp: ['#e8f1fd', '#0e3d7e'],
++    textSize: 13,
++    rowHeight: 30,
++    ...style,
++    background,
++    surface,
++  }
++}
++
++const channels = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
++/** A colour part of the way along a ramp. */
++export function mix([low, high]: readonly [string, string], t: number): string {
++  const a = channels(low),
++    b = channels(high)
++  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join('')
++}
++/** WCAG relative luminance. */
++export function luminance(c: string): number {
++  const [r, g, b] = channels(c).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
++  return 0.2126 * r + 0.7152 * g + 0.0722 * b
++}
++/** Black or white, whichever reads better on the fill. */
++export const inkOn = (fill: string) => (luminance(fill) > 0.18 ? '#111111' : '#ffffff')
+diff --git a/src/report-xy.ts b/src/report-xy.ts
+index 4cf7639..1b0bd1a 100644
+--- a/src/report-xy.ts
++++ b/src/report-xy.ts
+@@ -1,13 +1,19 @@
+ import { outlinedLabel, type ReportFont, check, escape, frameOptions, label, number, px, readStyle, record, renderSeriesLine, reportLimits, seriesStyle } from './report-core.js'
++import { readFigureStyle, type FigureStyle } from './report-style.js'
+ import type { FrameOptions, Point, SeriesStyle } from './report-core.js'
+ 
+ export type AxisLabel = { value: number; label: string }
+ export type ChartAnnotation = AxisLabel & { axis: 'x' | 'y' }
+-export interface XYSeries extends SeriesStyle { points: Point[] }
++export interface XYSeries extends SeriesStyle {
++  points: Point[]
++  /** One colour per point, in place of the series colour. */
++  colors?: string[]
++}
+ export interface XYChart {
+   kind: 'xy'
+   version: 1
+   source?: string
++  style?: FigureStyle
+   series: XYSeries[]
+   options: FrameOptions & {
+     view: 'line' | 'scatter' | 'bar'
+@@ -37,11 +43,12 @@ function parseChart(input: unknown) {
+   const data = record(input)
+   check(data.kind === 'xy' && data.version === 1, 'unsupported chart kind or version')
+   const raw = record(data.options)
++  const styled = data.style !== undefined
+   const { view } = raw
+   check(view === 'line' || view === 'scatter' || view === 'bar', 'unknown view')
+-  const options: XYChart['options'] = { ...frameOptions(raw), view }
++  const options: XYChart['options'] = { ...frameOptions(raw, styled), view }
+   if (raw.categories !== undefined) {
+-    check(view === 'bar' && Array.isArray(raw.categories) && raw.categories.length > 0 && raw.categories.length <= 64,
++    check((view === 'bar' || styled) && Array.isArray(raw.categories) && raw.categories.length > 0 && raw.categories.length <= 64,
+       'categories require 1 to 64 bar labels')
+     options.categories = raw.categories.map(label)
+     check(options.categories.every(v => v.trim()) && new Set(options.categories).size === options.categories.length,
+@@ -106,10 +113,17 @@ function parseChart(input: unknown) {
+       if (options.categories) check(Number.isInteger(p[0]) && p[0] >= 0 && p[0] < options.categories.length, 'invalid category index')
+       return [p[0], p[1]]
+     })
+-    return { ...readStyle(s), points }
++    const out: XYSeries = { ...readStyle(s), points }
++    if (s.colors !== undefined) {
++      check(Array.isArray(s.colors) && s.colors.length === points.length && s.colors.every(c => typeof c === 'string' && /^#[a-f0-9]{6}$/i.test(c)),
++        'expected one #rrggbb colour per point')
++      out.colors = s.colors.slice()
++    }
++    return out
+   })
+   const spec: XYChart = { kind: 'xy', version: 1, series, options }
+   if (data.source !== undefined) spec.source = label(data.source)
++  if (styled) spec.style = readFigureStyle(data.style)
+   return { spec, domain: ranges(spec) }
+ }
+ 
+@@ -263,7 +277,7 @@ export function renderXYChartSvg(input: unknown, face?: ReportFont): string {
+         start = j
+       }
+     } else if (o.view === 'bar') {
+-      for (const point of s.points) {
++      for (const [j, point] of s.points.entries()) {
+         const [a, b] = point
+         const start = category(a) + ((o.stacked ? 0 : i) - group / 2) * bar
+         const l = Math.max(flip ? top : left, start), r = Math.min(flip ? bottom : right, start + bar)
+@@ -273,7 +287,7 @@ export function renderXYChartSvg(input: unknown, face?: ReportFont): string {
+         const base = bound(origin), end = bound(total)
+         const near = Math.min(base, end), span = Math.abs(base - end)
+         const [bx, by, bw, bh] = flip ? [near, l, span, r - l] : [l, near, r - l, span]
+-        svg.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="${color}"/>`)
++        svg.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="${s.colors?.[j] ?? color}"/>`)
+         if (o.dataLabels && total >= y0 && total <= y1) {
+           const mid = (l + r) / 2
+           if (o.stacked || flip) {
+diff --git a/src/report.ts b/src/report.ts
+index 85a73f3..4960491 100644
+--- a/src/report.ts
++++ b/src/report.ts
+@@ -2,10 +2,11 @@
+ import { isAnalysisKind, readAnalysis, type AnalysisFigure } from './analysis.js'
+ import { analysisArtwork } from './analysis-svg.js'
+ export { readAnalysis, analysisRows, analysisCsv } from './analysis.js'
+-export type { AnalysisFigure, Panels, Trace, Panel, Matrix, Boxes, Bins, Radar } from './analysis.js'
++export type { AnalysisFigure, Panels, Trace, Panel, Matrix, Boxes, Bins, Radar, Parts } from './analysis.js'
+ export { analysisArtwork } from './analysis-svg.js'
+ export { profileCursor } from './profile.js'
+-import { record, type ReportFont } from './report-core.js'
++import { check, record, type ReportFont } from './report-core.js'
++import { figureArtwork as drawFigure, type FigureArtwork, type FigureFont, type StyledFigure } from './report-figure.js'
+ import { readDistribution, renderDistributionSvg, type DistributionChart } from './report-distribution.js'
+ import { readXYChart, renderXYChartSvg, type XYChart } from './report-xy.js'
+ 
+@@ -25,9 +26,20 @@ export function readFigure(input: unknown): Figure {
+   return isAnalysisKind(record(input).kind) ? readAnalysis(input) : readChart(input)
+ }
+ 
++export type { FigureArtwork, FigureFont, FigureMark, MarkArea, StyledFigure } from './report-figure.js'
++export { niceScale } from './report-figure.js'
++export type { FigureStyle } from './report-style.js'
++
++/** Validate and draw a figure that has a `style`, returning its marks for a host that adds a readout. */
++export function figureArtwork(input: unknown, font?: FigureFont): FigureArtwork {
++  const figure = readFigure(input)
++  check(figure.kind !== 'distribution' && figure.kind !== 'panels' && figure.kind !== 'radar', 'this kind of figure has no style')
++  return drawFigure(figure as StyledFigure, font)
++}
++
+ export function renderChartSvg(input: unknown, font?: ReportFont): string {
+   if (isAnalysisKind(record(input).kind)) return analysisArtwork(input, font).svg
+-  return record(input).kind === 'distribution' ? renderDistributionSvg(input, font) : renderXYChartSvg(input, font)
++  return record(input).kind === 'distribution' ? renderDistributionSvg(input, font) : record(input).style === undefined ? renderXYChartSvg(input, font) : figureArtwork(input, font).svg
+ }
+ 
+ export function svgDataUrl(svg: string): string {
+diff --git a/test/figure.test.mjs b/test/figure.test.mjs
+new file mode 100644
+index 0000000..77e3701
+--- /dev/null
++++ b/test/figure.test.mjs
+@@ -0,0 +1,146 @@
++import { test } from 'node:test'
++import assert from 'node:assert/strict'
++import { analysisCsv, figureArtwork, readFigure, renderChartSvg } from '../dist/report.js'
++import { estimateWidth, isolate, shorten, wrap } from '../dist/labels.js'
++import { printPages } from '../dist/print.js'
++import { charts } from '../scripts/fixtures.mjs'
++
++const rtl = { direction: 'rtl', locale: 'ar-u-nu-arab' }
++const bars = (style, options = {}, series) => ({
++  kind: 'xy',
++  version: 1,
++  style,
++  options: { view: 'bar', width: 400, height: 240, legend: 'none', categories: ['North', 'South', 'East'], ...options },
++  series: series ?? [{ name: 'Wells', points: [[0, 1200], [1, 600], [2, 300]] }],
++})
++const meta = (style, options = {}) => ({ version: 1, style, options: { title: '', width: 400, ...options } })
++const kinds = {
++  bars: bars({}),
++  ranked: bars({}, { horizontal: true, dataLabels: true }),
++  line: bars({}, { view: 'line', categories: undefined }, [
++    { name: 'A', points: [[1900, 3], [1910, 9], [1930, 4]] },
++    { name: 'B', points: [[1900, 5], [1910, 1], [1930, 8]] },
++  ]),
++  histogram: { ...charts.histogram, ...meta({}) },
++  box: { ...charts.box, ...meta({}) },
++  matrix: { ...charts.matrix, ...meta({}) },
++  ring: { ...meta({}), kind: 'parts', view: 'ring', unit: 'kg', parts: [{ label: 'Clay', value: 3 }, { label: 'Sand', value: 1 }] },
++  segments: { ...meta({}), kind: 'parts', view: 'bar', unit: 'kg', parts: [{ label: 'Clay', value: 3 }, { label: 'Sand', value: 1 }] },
++}
++
++test('a figure without a style ignores the styled renderer', () => {
++  const plain = renderChartSvg(charts.bars)
++  assert.match(plain, /font-family="Arial,sans-serif"/)
++  assert.notEqual(plain, renderChartSvg({ ...charts.bars, style: {} }))
++})
++
++test('reading from the right mirrors every mark and keeps the sizes', () => {
++  for (const [name, figure] of Object.entries(kinds)) {
++    const left = figureArtwork(figure)
++    const right = figureArtwork({ ...figure, style: { direction: 'rtl' } })
++    assert.equal(left.width, right.width, name)
++    assert.equal(left.height, right.height, name)
++    assert.ok(left.marks.length > 1, name)
++    left.marks.forEach((mark, i) => {
++      const other = right.marks[i]
++      assert.ok(Math.abs(left.width - mark.x - mark.width - other.x) < 0.01, name + ' mark ' + i)
++      assert.ok(Math.abs(left.width - mark.cx - other.cx) < 0.01, name + ' readout ' + i)
++      assert.equal(mark.cy, other.cy)
++    })
++  }
++})
++
++test('labels are never stretched, in any kind', () => {
++  for (const figure of Object.values(kinds)) assert.doesNotMatch(renderChartSvg({ ...figure, style: rtl }), /textLength/)
++})
++
++test('numbers use the language and its digits, positions have no thousands mark', () => {
++  assert.match(renderChartSvg(bars({}, { horizontal: true, dataLabels: true })), />1,200</)
++  assert.match(renderChartSvg(bars({ locale: 'de' }, { horizontal: true, dataLabels: true })), />1\.200</)
++  assert.match(renderChartSvg(bars(rtl, { horizontal: true, dataLabels: true })), />١٬٢٠٠</)
++  assert.match(renderChartSvg(kinds.line), />1900</)
++  assert.match(renderChartSvg({ ...kinds.line, style: rtl }), />١٩٠٠</)
++  assert.match(renderChartSvg(bars({ currency: 'EUR' }, { yFormat: 'currency', horizontal: true, dataLabels: true })), /€1,200/)
++  assert.match(renderChartSvg(bars({ locale: 'fr' }, { yFormat: 'percent', horizontal: true, dataLabels: true }, [{ name: 'A', points: [[0, 25], [1, 12.5]] }])), /12,5\s%/)
++})
++
++test('a transparent figure takes the colours and font it is given', () => {
++  const svg = renderChartSvg({ ...kinds.box, style: { background: 'none', ink: '#fefefe', muted: '#aabbcc', grid: '#223344', font: 'Inter, sans-serif' } })
++  assert.doesNotMatch(svg, /#ffffff|<rect width="400"/)
++  for (const part of ['#fefefe', '#aabbcc', '#223344', 'font-family="Inter, sans-serif"']) assert.ok(svg.includes(part), part)
++})
++
++test('every point can have its own colour', () => {
++  const series = [{ name: 'A', points: [[0, 1], [1, 2], [2, 3]], colors: ['#111111', '#222222', '#333333'] }]
++  for (const style of [undefined, {}]) {
++    const { style: _, ...figure } = bars(style, {}, series)
++    const svg = renderChartSvg(style ? { ...figure, style } : figure)
++    for (const color of series[0].colors) assert.ok(svg.includes(`fill="${color}"`))
++  }
++  assert.throws(() => readFigure(bars({}, {}, [{ ...series[0], colors: ['#111111'] }])), /colour per point/)
++})
++
++test('the areas of a line chart share out the plot without overlapping', () => {
++  const { marks, plot } = figureArtwork(kinds.line)
++  assert.equal(marks.length, 6)
++  for (const [i, a] of marks.entries())
++    for (const b of marks.slice(i + 1))
++      assert.ok(a.x + a.width <= b.x + 0.01 || b.x + b.width <= a.x + 0.01 || a.y + a.height <= b.y + 0.01 || b.y + b.height <= a.y + 0.01)
++  const covered = marks.reduce((sum, m) => sum + m.width * m.height, 0)
++  assert.ok(covered >= plot.width * plot.height)
++  // The mark under a point is that point's own.
++  for (const m of marks) assert.ok(m.cy >= m.y - 0.01 && m.cy <= m.y + m.height + 0.01)
++})
++
++test('stacked bars give each segment its own area and a total', () => {
++  const figure = bars({}, { horizontal: true, stacked: true, dataLabels: true }, [
++    { name: 'Old', points: [[0, 2], [1, 0], [2, 1]] },
++    { name: 'New', points: [[0, 3], [1, 4], [2, 0]] },
++  ])
++  const { marks, svg } = figureArtwork(figure)
++  assert.deepEqual(marks.map((m) => [m.series, m.index]), [[0, 0], [0, 2], [1, 0], [1, 1]])
++  assert.match(svg, />5</)
++})
++
++test('parts add up to the whole and list a readable share', () => {
++  const figure = { ...kinds.ring, parts: [{ label: 'Clay', value: 996 }, { label: 'Silt', value: 4 }, { label: 'Peat', value: 0 }] }
++  const { marks, svg } = figureArtwork(figure)
++  assert.match(svg, />100%</)
++  assert.match(svg, />0\.4%</)
++  assert.equal(marks[2].path, '')
++  assert.ok(marks.every((m) => m.legend))
++  assert.equal(analysisCsv(kinds.ring), 'Part,kg,Share\r\nClay,3,0.75\r\nSand,1,0.25\r\n')
++  assert.throws(() => readFigure({ ...kinds.ring, parts: [{ label: 'None', value: 0 }] }), /above zero/)
++  assert.match(renderChartSvg({ ...kinds.ring, parts: [{ label: 'All', value: 2 }] }), /Z"/)
++  assert.equal(printPages(kinds.ring).length, 1)
++})
++
++test('long labels wrap, tilt or are cut, and stay inside', () => {
++  const names = ['Upper Meadow Reservoir', 'Lower Meadow Reservoir', 'Unpronounceable-Settlement']
++  assert.match(renderChartSvg(bars({}, { width: 260, categories: names })), /rotate\(-35\)/)
++  assert.match(renderChartSvg(bars({ direction: 'rtl' }, { width: 260, categories: names })), /rotate\(35\)/)
++  assert.doesNotMatch(renderChartSvg(bars({}, { width: 900, categories: names })), /rotate/)
++  assert.deepEqual(wrap('one two three', 60, 12, 2), ['one two', 'three'])
++  assert.equal(shorten('Reservoir', 30, 12).at(-1), '…')
++  assert.ok(estimateWidth(shorten('خزان المياه العلوي', 60, 12), 12) <= 60)
++  assert.equal(isolate('Johnson (USA)', 'rtl'), '\u2068Johnson (USA)\u2069')
++  assert.equal(isolate('10–19', 'rtl'), '10–19')
++})
++
++test('a style is rebuilt from an allowlist', () => {
++  const style = { direction: 'rtl', onload: 'x', font: 'Inter' }
++  assert.deepEqual(readFigure(bars(style)).style, { direction: 'rtl', font: 'Inter' })
++  for (const bad of [{ font: '"><script>' }, { ink: 'red' }, { locale: 'not a locale' }, { direction: 'up' }, { ramp: ['#000000'] }])
++    assert.throws(() => readFigure(bars(bad)))
++  assert.throws(() => figureArtwork({ ...charts.radar, style: {} }), /no style/)
++})
++
++test('a host font measures labels and can turn them into paths', () => {
++  const sizes = []
++  const measure = (value, size) => (sizes.push(size), value.length * size)
++  figureArtwork(kinds.ranked, { measure })
++  assert.ok(sizes.length)
++  const svg = renderChartSvg({ ...kinds.ranked, style: rtl }, { measure, outline: () => 'M0 0L1 1' })
++  assert.doesNotMatch(svg, /<text/)
++  assert.match(svg, /aria-label="North"/)
++})
+-- 
+2.43.0
+

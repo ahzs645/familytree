@@ -5,6 +5,7 @@
  */
 import { getAppDataClient } from './data/index.js';
 import { DATASET_SCHEMA_VERSION } from './datasetSchemaVersion.js';
+import { importAsNewTree } from './treeLibrary.js';
 
 function uuid(prefix) {
   return `${prefix}-sample-${Math.random().toString(36).slice(2, 10)}`;
@@ -89,7 +90,8 @@ function buildSampleTreeRecords() {
   ];
 }
 
-export async function loadSampleTree() {
+/** `name` is what the tree library lists it as. */
+export async function loadSampleTree(name) {
   const records = buildSampleTreeRecords();
   const dataset = {
     format: 'cloudtreeweb-backup',
@@ -100,6 +102,6 @@ export async function loadSampleTree() {
     assets: [],
     meta: { sampleTree: true, loadedAt: new Date().toISOString() },
   };
-  await getAppDataClient().records.importDataset(dataset);
+  await importAsNewTree(() => getAppDataClient().records.importDataset(dataset), { name });
   return records.length;
 }

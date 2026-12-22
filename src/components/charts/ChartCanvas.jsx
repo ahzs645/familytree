@@ -29,6 +29,9 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
     filename,
     exportSettings,
     focusId = null,
+    // Title and note clear of the boxes. Charts saved before this keep them
+    // where they were, because pictures were placed around them.
+    titleAbove = false,
     children,
   },
   ref
@@ -340,7 +343,7 @@ export const ChartCanvas = React.forwardRef(function ChartCanvas(
         <rect x="0" y="0" width="100%" height="100%" fill={background} />
         <g ref={contentRef} data-chart-export-content="true" transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
           {(page.title || page.note) && (
-            <g pointerEvents="none">
+            <g pointerEvents="none" transform={titleAbove ? `translate(0,${page.note ? -46 : -24})` : undefined}>
               {page.title && <text x={24} y={34} fill={theme.text} fontSize={20} fontFamily={theme.fontFamily} fontWeight={700}>{page.title}</text>}
               {page.note && <text x={24} y={56} fill={theme.textMuted} fontSize={12} fontFamily={theme.fontFamily}>{page.note}</text>}
             </g>

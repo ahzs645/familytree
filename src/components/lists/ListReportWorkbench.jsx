@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Braces, FileDown, FileText, Settings2, Share2, Sheet } from 'lucide-react';
-import { formatInteger, getCurrentLocalization, languageCode } from '../../lib/i18n.js';
+import { formatInteger, getCurrentLocalization, languageCode, resolveLocalization } from '../../lib/i18n.js';
+import { getDefaultPageStyle } from '../../lib/presentationSettings.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { useModal } from '../../contexts/ModalContext.jsx';
 import { Select } from '../ui/Select.jsx';
 import { Button } from '../ui/Button.jsx';
 import { OverflowMenu } from './OverflowMenu.jsx';
-import { downloadRowsAsCsv, downloadRowsAsJson } from '../../lib/listExport.js';
+import { downloadRowsAsCsv, downloadRowsAsJson, downloadRowsAsWorkbook } from '../../lib/listExport.js';
 import { copyTextToClipboard } from '../../lib/clipboard.js';
 import { AnchoredPopover } from '../ui/AnchoredPopover.jsx';
 
@@ -56,11 +58,16 @@ export function useListReportOptions(initial = {}) {
  */
 export function ListActionsMenu({ title, filename, rows = [], columns = [], report = null, items = [], sections = [], label }) {
   const { t } = useTranslation();
+  const modal = useModal();
   const [showOptions, setShowOptions] = useState(false);
   const triggerRef = useRef(null);
   const options = report?.options || DEFAULT_LIST_REPORT_OPTIONS;
   const previewing = Boolean(report && options.previewMode);
   const base = filename || 'list';
+  const save = (write) => write().catch((error) => {
+    console.error('Saving the list failed', error);
+    modal.alert(t('lists.exportFailed'));
+  });
 
   return (
     <OverflowMenu
@@ -73,9 +80,12 @@ export function ListActionsMenu({ title, filename, rows = [], columns = [], repo
           key: 'export',
           label: t('lists.exportHeading'),
           items: [
+            { key: 'xlsx', label: t('books.formats.xlsx.label'), icon: Sheet, onSelect: () => save(() => downloadRowsAsWorkbook(base, rows, columns, { title })) },
+            ...(report ? ['pdf', 'docx', 'html'] : []).map((format) => ({
+              key: format, label: t(`books.formats.${format}.label`), icon: FileDown, onSelect: () => save(() => saveListReport(format, title, rows, columns, options)),
+            })),
             { key: 'csv', label: t('lists.exportCsv'), icon: Sheet, onSelect: () => downloadRowsAsCsv(base, rows, columns) },
             { key: 'json', label: t('lists.exportJson'), icon: Braces, onSelect: () => downloadRowsAsJson(base, rows, columns) },
-            report && { key: 'html', label: t('lists.saveReport'), icon: FileDown, onSelect: () => downloadReportHtml(title, rows, columns, options) },
             report && { key: 'share', label: t('lists.share'), icon: Share2, onSelect: () => shareReport(title, t('lists.entries', { count: rows.length, shown: formatInteger(rows.length) })) },
             report && {
               key: 'preview',
@@ -393,20 +403,24 @@ function CheckField({ label, checked, onChange }) {
   );
 }
 
-function downloadReportHtml(title, rows, columns, options) {
-  const safeTitle = String(title || 'Report').replace(/[^\p{L}\p{N}.-]+/gu, '-').replace(/^-|-$/g, '') || 'report';
+/** The list as the report preview shows it, as a document of its own. */
+async function saveListReport(format, title, rows, columns, options) {
+  const { block, emptyReport } = await import('../../lib/reports/ast.js');
+  const { downloadReport } = await import('../../lib/reports/export.js');
   const exportColumns = reportColumns(columns, options);
-  const preparedRows = prepareRows(rows, options);
-  const header = exportColumns.map((column) => `<th>${escapeHtml(column.label)}</th>`).join('');
-  const body = preparedRows.map((row) => `<tr>${exportColumns.map((column) => `<td>${escapeHtml(exportCellValue(row, column))}</td>`).join('')}</tr>`).join('');
-  const { locale, direction } = getCurrentLocalization();
-  const html = `<!doctype html><html lang="${escapeHtml(locale)}" dir="${escapeHtml(direction)}"><meta charset="utf-8"><title>${escapeHtml(title)}</title><h2>${escapeHtml(title)}</h2><table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table>`;
-  const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${safeTitle}.html`;
-  a.click();
-  URL.revokeObjectURL(url);
+  const report = {
+    ...emptyReport(title),
+    ...(options.localization !== 'system' ? { localization: resolveLocalization({ locale: options.localization }) } : {}),
+    pageStyle: { ...getDefaultPageStyle(), ...(exportColumns.length > 6 ? { orientation: 'landscape' } : {}) },
+    blocks: [
+      block.title(title, 1),
+      block.table(
+        exportColumns.map((column) => column.label),
+        prepareRows(rows, options).map((row) => exportColumns.map((column) => exportCellValue(row, column))),
+      ),
+    ],
+  };
+  await downloadReport(format, report);
 }
 
 async function shareReport(title, summary) {
@@ -417,14 +431,4 @@ async function shareReport(title, summary) {
     return;
   }
   await copyTextToClipboard(text);
-}
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  }[char]));
 }

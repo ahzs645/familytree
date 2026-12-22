@@ -1,0 +1,123 @@
+From 17ae9bf40cd2937011edc7baa473c4bd47ee54a0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 18:11:37 +0000
+Subject: [PATCH 3/4] Draw letters a face lacks from another font the caller
+ named
+
+A Latin family and its Arabic sister handed in together now cover a document
+that mixes the two, contents entries included.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017XFCanYKBTibwitUgCkwHg
+---
+ docs/layout.md                     |  3 ++-
+ docs/ream-upstream.md              |  3 ++-
+ src/ream/layout/styled-layout.ts   | 23 +++++++++++++++++++++--
+ tests/layout/right-to-left.test.ts |  8 +++++++-
+ 4 files changed, 32 insertions(+), 5 deletions(-)
+
+diff --git a/docs/layout.md b/docs/layout.md
+index 8836e36..de65efd 100644
+--- a/docs/layout.md
++++ b/docs/layout.md
+@@ -54,7 +54,8 @@ const [source] = readPdfAttachments(withSource.bytes, { names: ['report.json'] }
+   family's bold face, `style: 'italic'` its italic; a family given no bold or italic face has bold and italic text
+   thickened or slanted by the layout, as Word does. TrueType and OpenType (CFF) faces both work, in Node and in the
+   browser: a CFF face is drawn in the page pictures from its own outlines and embedded in the PDF whole, as
+-  `/FontFile3` (`/OpenType`). A face the layout cannot draw with (a CID-keyed CFF font, a collection, a file that
++  `/FontFile3` (`/OpenType`). A letter the run's own face lacks is drawn from another of these faces when no
++  stand-in has it, so a Latin family and its Arabic sister handed in together cover text that mixes the two. A face the layout cannot draw with (a CID-keyed CFF font, a collection, a file that
+   is not a font) is left out with a `substituted` loss naming it, and its family falls back to the document's own
+   face or a stand-in.
+ - `docxToPdf(docx, { fonts?, password?, info?, attachments?, pdfA?, tagged? })` →
+diff --git a/docs/ream-upstream.md b/docs/ream-upstream.md
+index 23fc40f..680f8a9 100644
+--- a/docs/ream-upstream.md
++++ b/docs/ream-upstream.md
+@@ -361,7 +361,8 @@ over a fresh copy, shows only the changes listed here.
+    positioning, then turned round to be drawn; brackets of an odd level are mirrored (UAX #9 L4). `/ToUnicode` names
+    the letters and not their presentation forms. `measure`'s functions take the text in reading order and an `rtl`
+    flag. A tab in a line with right-to-left text is a tab, advancing to its stop from the edge the line starts at
+-   (`tokenizePlansBidi`, `resolveTabs`); it was drawn as a missing glyph. Pinned by `tests/ream/rtl-shaper.test.ts` and `tests/layout/right-to-left.test.ts`.
++   (`tokenizePlansBidi`, `resolveTabs`); it was drawn as a missing glyph. A letter no other face has is
++   drawn from any face the document embeds or the caller named (`embeddedFallback`). Pinned by `tests/ream/rtl-shaper.test.ts` and `tests/layout/right-to-left.test.ts`.
+ 
+ ## Bringing in a newer upstream
+ 
+diff --git a/src/ream/layout/styled-layout.ts b/src/ream/layout/styled-layout.ts
+index f5a403e..194fb71 100644
+--- a/src/ream/layout/styled-layout.ts
++++ b/src/ream/layout/styled-layout.ts
+@@ -5315,7 +5315,7 @@ function fallbackFaceKey(
+   own?: string,
+ ): { fontKey: string; parsed: ParsedTtf; widthScale?: number } | undefined {
+   const byFamily = options.registriesByFamily;
+-  if (!byFamily || byFamily.size === 0) return undefined;
++  if (!byFamily || byFamily.size === 0) return embeddedFallback(options, cp, bold, italic);
+   // A twin that lacks a whole alphabet borrows it from a family chosen for it,
+   // squeezed to the width of the face the twin stands in for: Cambria's
+   // Cyrillic is drawn from Noto Serif, not from the first family loaded.
+@@ -5340,6 +5340,25 @@ function fallbackFaceKey(
+     const { variant, parsed } = reg.resolveByStyle(bold, italic);
+     if (parsed.glyphForCodepoint(cp) !== 0) return { fontKey: `${key}:${variant}`, parsed };
+   }
++  return embeddedFallback(options, cp, bold, italic);
++}
++
++/**
++ * document-kit: …and last the faces the document carries or the caller named.
++ * A caller with a Latin family and its Arabic sister hands both in, and an
++ * Arabic name in a Latin paragraph (or in a contents entry, which names no
++ * face at all) is drawn from the sister rather than as boxes.
++ */
++function embeddedFallback(
++  options: StyledRenderOptions,
++  cp: number,
++  bold: boolean,
++  italic: boolean,
++): { fontKey: string; parsed: ParsedTtf } | undefined {
++  for (const [name, reg] of options.embeddedFonts ?? []) {
++    const { variant, parsed } = reg.resolveByStyle(bold, italic);
++    if (parsed.glyphForCodepoint(cp) !== 0) return { fontKey: `embed:${name}:${variant}`, parsed };
++  }
+   return undefined;
+ }
+ 
+@@ -5570,7 +5589,7 @@ function fallbackFace(
+   const found = fallbackFaceKey(options, cp, resolved.bold, resolved.italic, own);
+   if (!found) return undefined;
+   const { widthScale, ...face } = found;
+-  const variant = face.fontKey.split(':')[1];
++  const variant = face.fontKey.split(':').at(-1);
+   const got: FontVariant =
+     variant === 'bold' || variant === 'boldItalic' || variant === 'italic' ? variant : 'regular';
+   return { ...face, ...syntheticFace(got, resolved.bold, resolved.italic, widthScale) };
+diff --git a/tests/layout/right-to-left.test.ts b/tests/layout/right-to-left.test.ts
+index f7760af..55affca 100644
+--- a/tests/layout/right-to-left.test.ts
++++ b/tests/layout/right-to-left.test.ts
+@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
+ import { writeDocx } from '../../src/docx';
+ import { writeHtml } from '../../src/html';
+ import { createFontProvider, docxToPages, docxToPdf } from '../../src/layout';
+-import { document, headerRow, heading, list, paragraph, row, section, table } from '../../src/model';
++import { document, headerRow, heading, list, paragraph, row, section, table, toc } from '../../src/model';
+ import { readPackage } from '../docx/helpers';
+ import { testFont } from '../fonts';
+ import { diskLoader } from './sample';
+@@ -88,6 +88,12 @@ describe('a right-to-left document', () => {
+     expect(glyphs(pages[0]!)).toBe(glyphs((await pageOf('سالم ليلى')).pages[0]!));
+   });
+ 
++  it('draws an Arabic name in a Latin document from a font the caller handed in', async () => {
++    const mixed = document([section([toc(), heading(1, 'Salem سالم'), paragraph('Tom married ليلى in 1931.')])]);
++    const { losses } = await docxToPdf(await writeDocx(mixed), options);
++    expect(losses.filter((l) => l.severity === 'dropped')).toEqual([]);
++  });
++
+   it('turns the HTML page and its sides', () => {
+     const html = writeHtml(report('rtl'), { lang: 'ar' });
+     expect(html).toContain('<html lang="ar" dir="rtl">');
+-- 
+2.43.0
+

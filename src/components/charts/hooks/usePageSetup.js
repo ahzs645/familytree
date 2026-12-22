@@ -25,6 +25,7 @@ export function usePageSetup() {
   const [pageOverlap, setPageOverlap] = useState(0);
   const [pageCutMarks, setPageCutMarks] = useState(false);
   const [pagePrintPageNumbers, setPagePrintPageNumbers] = useState(false);
+  const [pageSpread, setPageSpread] = useState(false);
   const [pageOmitEmptyPages, setPageOmitEmptyPages] = useState(true);
   const [pageWatermark, setPageWatermark] = useState('');
 
@@ -55,6 +56,8 @@ export function usePageSetup() {
     setPagePrintPageNumbers,
     pageOmitEmptyPages,
     setPageOmitEmptyPages,
+    pageSpread,
+    setPageSpread,
     pageWatermark,
     setPageWatermark,
   };

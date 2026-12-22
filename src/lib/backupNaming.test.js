@@ -5,13 +5,13 @@ const AT = new Date(2026, 6, 30, 14, 5, 9); // 2026-07-30 14:05:09 local
 
 describe('exportFileBaseName', () => {
   it('names the file after the tree and whoever exported it', () => {
-    expect(exportFileBaseName({ treeName: "Ahmad's Family", authorName: 'Raad', now: AT }))
-      .toBe("Ahmad's-Family-Raad-2026-07-30-140509");
+    expect(exportFileBaseName({ treeName: "Lena's Family", authorName: 'Adam', now: AT }))
+      .toBe("Lena's-Family-Adam-2026-07-30-140509");
   });
 
   it('separates two people exporting the same tree', () => {
-    const a = exportFileBaseName({ treeName: 'Family', authorName: 'Raad', now: AT });
-    const b = exportFileBaseName({ treeName: 'Family', authorName: 'Jenan', now: AT });
+    const a = exportFileBaseName({ treeName: 'Family', authorName: 'Adam', now: AT });
+    const b = exportFileBaseName({ treeName: 'Family', authorName: 'Nora', now: AT });
     expect(a).not.toBe(b);
   });
 

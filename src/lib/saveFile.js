@@ -14,6 +14,14 @@ export async function saveFile(blob, filename, { password = '' } = {}) {
   setTimeout(() => URL.revokeObjectURL(url), 200);
 }
 
+/** A title as a file name: letters of every script stay, what file systems refuse goes. */
+export function fileNameFrom(title, fallback) {
+  return String(title || '')
+    .replace(/[^\p{L}\p{M}\p{N}-]+/gu, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 80) || fallback;
+}
+
 async function lockedCopy(blob, filename, password) {
   const { LOCKED_EXTENSION, lockFile } = await import('./lockedFile.js');
   const bytes = new Uint8Array(await blob.arrayBuffer());

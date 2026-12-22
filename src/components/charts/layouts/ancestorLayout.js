@@ -60,7 +60,7 @@ function layoutCompact(tree, generations, theme, options) {
   const { items, size, depth } = placeAncestors(tree, generations, (node) => (
     // Siblings hang under a person, so the same room is kept above.
     ROW_HEIGHT + 2 * (node.siblings?.length || 0) * siblingStep
-  ));
+  ), options.branch);
   const nodes = [];
   const links = [];
   for (const { key, gen, slot, person, siblings, centre, parents } of items) {
@@ -77,11 +77,13 @@ function layoutCompact(tree, generations, theme, options) {
       scale: siblingScale,
     }));
     if (!parents) continue;
+    // With one parent left out, both ends of the line are at the other.
+    const [father, mother] = [parents[0] || parents[1], parents[1] || parents[0]];
     links.push({
       id: `${gen}-${slot}`,
       from: { x: x + theme.nodeWidth, y: centre },
-      toFather: { x: x + colWidth, y: parents[0].centre },
-      toMother: { x: x + colWidth, y: parents[1].centre },
+      toFather: { x: x + colWidth, y: father.centre },
+      toMother: { x: x + colWidth, y: mother.centre },
     });
   }
   return { nodes, links, width: depth * colWidth - COL_GAP, height: size };

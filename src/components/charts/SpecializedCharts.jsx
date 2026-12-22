@@ -10,11 +10,9 @@ import { Gender, genderLabel } from '../../models/index.js';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { eventTypeLabel } from '../../lib/catalogs.js';
 import { genogramAnnotations } from '../../lib/chartData/genogramBuilder.js';
-import { formatInteger, textDirection } from '../../lib/i18n.js';
+import { textDirection } from '../../lib/i18n.js';
 import { visibleSlots } from './layouts/compactAncestors.js';
 import { mirrorLayout } from './layouts/pathUtils.js';
-import { formatCenturyOrdinal } from '../../lib/genealogyMetrics.js';
-import { useIsMobile } from '../../lib/useIsMobile.js';
 import { gregorianDateText } from '../../lib/genealogyDate.js';
 
 const NODE_PAD_X = 90;
@@ -463,157 +461,6 @@ function genderBucketLabel(value) {
   return genderLabel(gender ?? Gender.UnknownGender);
 }
 
-export function DistributionChart({ distributionData, distributionType, theme = DEFAULT_THEME, page, overlays, onOverlaysChange, chartCanvasRef, ...overlayProps }) {
-  // Single source of truth: the active distribution type is chosen in the chart
-  // options panel and threaded through `distributionType` / the builder's
-  // `distributionData.config`. The legacy 6-item sidebar has been removed so it
-  // can no longer fight the selector. We render a count-based bar/line graph
-  // (driven by `config.graphType`), optionally as relative percentages
-  // (`config.relativeValues`).
-  const config = distributionData?.config || {};
-  const activeType = config.distributionType || distributionType || 'gender';
-  const relative = Boolean(config.relativeValues);
-  const graphType = config.graphType === 'line' ? 'line' : 'bar';
-  const { t, localization } = useTranslation();
-  const title = t(`chartOptions.distribution.${activeType}`);
-  // The builder names its buckets in English.
-  const nameOf = (value) => {
-    if (activeType === 'gender') return genderBucketLabel(value);
-    if (value === 'Unknown') return t('chartText.unknownGroup');
-    const century = /Century$/.test(activeType) && Number.parseInt(value, 10);
-    return century ? t('statistics.centuryLabel', { century: formatCenturyOrdinal(century, localization) }) : value;
-  };
-
-  const items = useMemo(() => {
-    const source = Array.isArray(distributionData?.items) ? distributionData.items : [];
-    return source
-      .map((item) => ({
-        value: item.label,
-        count: item.count,
-        fraction: item.fraction,
-      }))
-      .sort((a, b) => b.count - a.count || String(a.value).localeCompare(String(b.value)))
-      .slice(0, 16);
-  }, [distributionData]);
-
-  const total = distributionData?.total || items.reduce((sum, item) => sum + item.count, 0) || 1;
-  const valueFor = (item) => (relative ? (item.fraction ?? item.count / total) : item.count);
-  const maxValue = items.length ? Math.max(...items.map(valueFor)) : 1;
-
-  // Narrower on a phone, where the full width would shrink the text to
-  // nothing. Drawings placed on the chart keep the width they were placed on.
-  const narrow = useIsMobile() && !overlays?.length;
-  const chartWidth = narrow ? Math.max(320, items.length * 44) : 1040;
-  const chartHeight = narrow ? 320 : 520;
-  const axisX = 70;
-  const plotTop = 120;
-  const plotBottom = plotTop + chartHeight;
-  const plotLeft = axisX + 30;
-  const plotRight = chartWidth + 40;
-  const plotWidth = plotRight - plotLeft;
-  const valueToY = (value) => plotBottom - (value / Math.max(maxValue, relative ? 0.0001 : 1)) * (plotBottom - plotTop);
-  const slot = items.length ? plotWidth / items.length : 0;
-  const barWidth = Math.min(48, Math.max(10, slot * 0.6));
-
-  const ticks = [];
-  const tickCount = 5;
-  for (let i = 0; i <= tickCount; i += 1) ticks.push((maxValue * i) / tickCount);
-  const formatValue = (value) => (relative ? `${Math.round(value * 100)}%` : formatInteger(Math.round(value), localization));
-
-  const linePoints = items
-    .map((item, i) => `${plotLeft + slot * (i + 0.5)},${valueToY(valueFor(item))}`)
-    .join(' ');
-
-  return (
-    <ChartCanvas
-      ref={chartCanvasRef}
-      theme={theme}
-      page={page}
-      overlays={overlays}
-      onOverlaysChange={onOverlaysChange}
-      {...overlayProps}
-    >
-      <g>
-        <text x={plotLeft + plotWidth / 2} y={56} textAnchor="middle" fill={theme.text} fontSize={24} fontWeight={700} fontFamily={theme.fontFamily}>{title}</text>
-        <text x={plotLeft + plotWidth / 2} y={80} textAnchor="middle" fill={theme.textMuted} fontSize={12} fontFamily={theme.fontFamily}>
-          {t('chartText.people', { count: total, formatted: formatInteger(total, localization) })}
-          {config.fromYear != null || config.toYear != null ? ` · ${config.fromYear ?? '…'}–${config.toYear ?? '…'}` : ''}
-        </text>
-
-        {ticks.map((tick, i) => (
-          <g key={i}>
-            <line x1={plotLeft} y1={valueToY(tick)} x2={plotRight} y2={valueToY(tick)} stroke={theme.connector} strokeWidth={0.5} opacity={0.4} />
-            <text x={axisX} y={valueToY(tick) + 4} textAnchor="end" fill={theme.textMuted} fontSize={11} fontFamily={theme.fontFamily}>{formatValue(tick)}</text>
-          </g>
-        ))}
-
-        {graphType === 'bar' && items.map((item, i) => {
-          const cx = plotLeft + slot * (i + 0.5);
-          const yTop = valueToY(valueFor(item));
-          return (
-            <g key={item.value}>
-              <rect
-                x={cx - barWidth / 2}
-                y={yTop}
-                width={barWidth}
-                height={Math.max(2, plotBottom - yTop)}
-                rx={3}
-                fill={theme.gender[Gender.Male].stroke}
-                opacity={0.9}
-              />
-              {config.showValueLabels !== false && (
-                <text x={cx} y={yTop - 4} textAnchor="middle" fill={theme.text} fontSize={10} fontFamily={theme.fontFamily}>{formatValue(valueFor(item))}</text>
-              )}
-            </g>
-          );
-        })}
-
-        {graphType === 'line' && items.length > 0 && (
-          <>
-            <polyline points={linePoints} fill="none" stroke={theme.gender[Gender.Male].stroke} strokeWidth={2.4} />
-            {items.map((item, i) => {
-              const cx = plotLeft + slot * (i + 0.5);
-              const cy = valueToY(valueFor(item));
-              return (
-                <g key={item.value}>
-                  <circle cx={cx} cy={cy} r={4} fill={theme.gender[Gender.Male].stroke} />
-                  {config.showValueLabels !== false && (
-                    <text x={cx} y={cy - 8} textAnchor="middle" fill={theme.text} fontSize={10} fontFamily={theme.fontFamily}>{formatValue(valueFor(item))}</text>
-                  )}
-                </g>
-              );
-            })}
-          </>
-        )}
-
-        {items.map((item, i) => {
-          const cx = plotLeft + slot * (i + 0.5);
-          return (
-            <text
-              key={`label-${item.value}`}
-              x={cx}
-              y={plotBottom + 18}
-              textAnchor="middle"
-              fill={theme.text}
-              fontSize={11}
-              fontFamily={theme.fontFamily}
-              transform={`rotate(-35 ${cx} ${plotBottom + 18})`}
-            >
-              {nameOf(item.value)}
-            </text>
-          );
-        })}
-
-        {items.length === 0 && (
-          <text x={plotLeft + plotWidth / 2} y={plotTop + chartHeight / 2} textAnchor="middle" fill={theme.textMuted} fontSize={14} fontFamily={theme.fontFamily}>
-            {t('chartText.noData')}
-          </text>
-        )}
-      </g>
-    </ChartCanvas>
-  );
-}
-
 export function TimelineChart({ ancestorTree, descendantTree, timelineData, theme = DEFAULT_THEME, page, overlays, onOverlaysChange, chartCanvasRef, ...overlayProps }) {
   const { t } = useTranslation();
   // When the caller supplies `timelineData` (from `buildTimelineData` in
@@ -669,7 +516,9 @@ export function TimelineChart({ ancestorTree, descendantTree, timelineData, them
     if (!grouping) return rows.map((row) => ({ type: 'row', row }));
     const byGroup = new Map();
     for (const row of rows) {
-      const key = row.group && row.group !== 'Unknown' ? row.group : t('chartText.unknownGroup');
+      // The builder names its groups in English.
+      const known = row.group && row.group !== 'Unknown';
+      const key = grouping === 'gender' ? genderBucketLabel(row.group) : known ? row.group : t('chartText.unknownGroup');
       if (!byGroup.has(key)) byGroup.set(key, []);
       byGroup.get(key).push(row);
     }

@@ -8,8 +8,15 @@ import { TEXT, TITLE } from './units.js';
 const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
 export const isRtl = (text) => RTL.test(text);
 
-/** Good enough where the host cannot measure: a letter is about half as wide as high. */
-export const guessWidth = (text, size) => [...String(text)].length * size * 0.54;
+/** Widths of letters as a share of their size, in IBM Plex Sans; the first match counts. */
+const LETTERS = [[/\p{M}/u, 0], [RTL, 0.45], [/[ilIjtfr.,:;'’|!·\s]/u, 0.32], [/[mwMW]/u, 0.86], [/\p{Lu}/u, 0.66]];
+
+/** Good enough where the host cannot measure. */
+export function guessWidth(text, size) {
+  let width = 0;
+  for (const letter of String(text)) width += LETTERS.find(([kind]) => kind.test(letter))?.[1] ?? 0.56;
+  return width * size;
+}
 
 /**
  * Break a name into at most `lines` lines of `width`. When the words do not

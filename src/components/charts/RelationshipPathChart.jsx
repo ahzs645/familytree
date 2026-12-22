@@ -76,7 +76,7 @@ export function RelationshipPathChart({ result, pathCount = 0, secondPicked, onP
                     <text
                       x={gapX + STEP_GAP / 2}
                       y={y + theme.nodeHeight / 2 + 16}
-                      fill={evidenceColor(step.evidence.state)}
+                      fill={evidenceColor(step.evidence.state, theme)}
                       fontSize={10}
                       fontFamily={theme.fontFamily}
                       textAnchor="middle"
@@ -99,10 +99,10 @@ export function RelationshipPathChart({ result, pathCount = 0, secondPicked, onP
   );
 }
 
-function evidenceColor(state) {
+function evidenceColor(state, theme) {
   if (state === 'Supported') return '#1f8a5b';
   if (state === 'Weak') return '#b7791f';
-  return '#b42318';
+  return theme.textMuted;
 }
 
 export default RelationshipPathChart;

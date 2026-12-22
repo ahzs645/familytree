@@ -6,7 +6,7 @@
  * lists the renderable index pages and the per-record renderer that
  * produces a card on the corresponding listing page.
  */
-import { readConclusionType, readField, readRef } from '../schema.js';
+import { readField, readRef } from '../schema.js';
 import { isPrivateRecord } from '../privacy.js';
 import { getAuthorInfo } from '../authorInfo.js';
 import { formatInteger } from '../i18n.js';
@@ -18,6 +18,7 @@ import {
   sourceSummary,
 } from '../../models/index.js';
 import { attr, bdi, esc, mailtoUrl, safeUrl } from './utilities.js';
+import { countText, siteDate, siteEventType, siteMediaKind, siteText } from './siteText.js';
 import {
   familyLabel,
   mediaLabel,
@@ -29,15 +30,16 @@ import {
   targetLabel,
 } from './labels.js';
 
+// [folder and content section, websitePages key of its name, model key, card].
 export const SITE_SECTIONS = [
-  ['people', 'People', 'persons', personIndexItem],
-  ['families', 'Families', 'families', familyIndexItem],
-  ['places', 'Places', 'places', placeIndexItem],
-  ['sources', 'Sources', 'sources', sourceIndexItem],
-  ['media', 'Media', 'media', mediaIndexItem],
-  ['stories', 'Stories', 'stories', storyIndexItem],
-  ['personGroups', 'Groups', 'personGroups', personGroupIndexItem],
-  ['savedCharts', 'Charts', 'savedCharts', savedChartIndexItem],
+  ['people', 'people', 'persons', personIndexItem],
+  ['families', 'families', 'families', familyIndexItem],
+  ['places', 'places', 'places', placeIndexItem],
+  ['sources', 'sources', 'sources', sourceIndexItem],
+  ['media', 'media', 'media', mediaIndexItem],
+  ['stories', 'stories', 'stories', storyIndexItem],
+  ['personGroups', 'personGroups', 'personGroups', personGroupIndexItem],
+  ['savedCharts', 'savedCharts', 'savedCharts', savedChartIndexItem],
 ];
 
 function hrefTo(recordName, model, fromFolder = '') {
@@ -62,15 +64,16 @@ export function pageWrap(title, body, options, fromFolder = '', author = null, p
   const metaCopyright = includeAuthor && author?.copyright ? `<meta name="copyright" content="${attr(author.copyright)}">` : '';
   const robotsMeta = `<meta name="robots" content="${attr(options.allowSearchIndexing ? 'index, follow' : 'noindex, nofollow')}">`;
   const canonical = canonicalUrl(options, pagePath) ? `<link rel="canonical" href="${attr(canonicalUrl(options, pagePath))}">` : '';
+  const t = siteText(options);
   const theme = resolveSiteTheme(options);
   const layoutClass = theme.sectionPlacement === 'sidebar' ? ' layout-sidebar' : '';
   const navLinks = SITE_SECTIONS
     .filter(([key]) => options.contentSections[key])
-    .map(([folder, label]) => `<a href="${attr(homeHref(`${folder}/index.html`, fromFolder))}">${esc(label)}</a>`)
+    .map(([folder, name]) => `<a href="${attr(homeHref(`${folder}/index.html`, fromFolder))}">${esc(t(name))}</a>`)
     .join('');
-  const privacyLink = `<a href="${attr(homeHref('privacy.html', fromFolder))}">Privacy</a>`;
-  const imprintLink = includeAuthor ? `<a href="${attr(homeHref('imprint.html', fromFolder))}">Imprint</a>` : '';
-  const statisticsLink = options.includeStatisticsPage !== false ? `<a href="${attr(homeHref('statistics.html', fromFolder))}">Statistics</a>` : '';
+  const privacyLink = `<a href="${attr(homeHref('privacy.html', fromFolder))}">${esc(t('privacy'))}</a>`;
+  const imprintLink = includeAuthor ? `<a href="${attr(homeHref('imprint.html', fromFolder))}">${esc(t('imprint'))}</a>` : '';
+  const statisticsLink = options.includeStatisticsPage !== false ? `<a href="${attr(homeHref('statistics.html', fromFolder))}">${esc(t('statistics'))}</a>` : '';
   const faviconLink = options.faviconDataUrl ? `<link rel="icon" href="${attr(homeHref('favicon.png', fromFolder))}">` : '';
   return `<!doctype html>
 <html lang="${attr(options.locale)}" dir="${attr(options.direction)}">
@@ -99,9 +102,14 @@ export function pageWrap(title, body, options, fromFolder = '', author = null, p
     </nav>
   </header>
   <main class="container">${body}</main>
-  <footer>${includeAuthor ? authorFooterHTML(author) : ''}Exported from CloudTreeWeb</footer>
+  <footer>${includeAuthor ? authorFooterHTML(author, options) : ''}${esc(t('madeWith'))}</footer>
 </body>
 </html>`;
+}
+
+/** A sentence with a piece of HTML in it: the words escaped, the piece as it is. */
+function filled(options, key, param, html) {
+  return esc(siteText(options)(key, { [param]: '\u0000' })).replace('\u0000', () => html);
 }
 
 function relativeRoot(fromFolder = '') {
@@ -115,10 +123,10 @@ function canonicalUrl(options, pagePath = '') {
   return `${options.baseUrl}/${path}`;
 }
 
-function authorFooterHTML(author) {
+function authorFooterHTML(author, options) {
   if (!author) return '';
   const parts = [];
-  if (author.authorName) parts.push(`By ${bdi(author.authorName)}`);
+  if (author.authorName) parts.push(filled(options, 'by', 'name', bdi(author.authorName)));
   if (author.organization) parts.push(bdi(author.organization));
   const emailHref = mailtoUrl(author.email);
   const websiteHref = safeUrl(author.website);
@@ -194,7 +202,7 @@ p{margin:8px 0}
 .stat strong{display:block;font-size:24px}
 table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card);border:1px solid var(--border)}
 th,td{padding:8px 10px;text-align:start;border-bottom:1px solid var(--border);vertical-align:top}
-th{color:var(--muted);font-size:12px;text-transform:uppercase}
+th{color:var(--muted);font-size:12px}
 ul{padding-inline-start:22px}
 bdi{unicode-bidi:isolate}
 .media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
@@ -210,19 +218,20 @@ footer{border-top:1px solid var(--border);padding:18px;color:var(--muted);font-s
 }
 
 export function homePage(model, options) {
+  const t = siteText(options);
   const stats = [
-    options.contentSections.people && stat('People', model.persons.length, options),
-    options.contentSections.families && stat('Families', model.families.length, options),
-    options.contentSections.places && stat('Places', model.places.length, options),
-    options.contentSections.sources && stat('Sources', model.sources.length, options),
-    options.contentSections.media && stat('Media', model.media.length, options),
-    options.contentSections.stories && stat('Stories', model.stories.length, options),
+    options.contentSections.people && stat('people', model.persons.length, options),
+    options.contentSections.families && stat('families', model.families.length, options),
+    options.contentSections.places && stat('places', model.places.length, options),
+    options.contentSections.sources && stat('sources', model.sources.length, options),
+    options.contentSections.media && stat('media', model.media.length, options),
+    options.contentSections.stories && stat('stories', model.stories.length, options),
   ].filter(Boolean).join('');
   const peoplePreview = options.contentSections.people
     ? `<section>
-    <h2>People</h2>
+    <h2>${esc(t('people'))}</h2>
     <div class="grid">${model.persons.slice(0, 24).map((person) => personIndexItem(person, model, '')).join('')}</div>
-    ${model.persons.length > 24 ? `<p class="muted"><a href="people/index.html">View all people</a></p>` : ''}
+    ${model.persons.length > 24 ? `<p class="muted"><a href="people/index.html">${esc(t('allPeople'))}</a></p>` : ''}
   </section>`
     : '';
   return `<section>
@@ -232,7 +241,7 @@ export function homePage(model, options) {
   </section>
   ${introductionSection(options)}
   ${startPersonSection(model, options)}
-  ${options.contentSections.author ? authorHomeSection(model.author) : ''}
+  ${options.contentSections.author ? authorHomeSection(model.author, options) : ''}
   ${bookmarksSection(model, options)}
   ${peoplePreview}`;
 }
@@ -250,7 +259,7 @@ function introductionSection(options) {
     .map((para) => `<p>${esc(para).replace(/\n/g, '<br>')}</p>`)
     .join('');
   return `<section>
-    <h2>Introduction</h2>
+    <h2>${esc(siteText(options)('introduction'))}</h2>
     <div class="card">${paragraphs}</div>
   </section>`;
 }
@@ -264,10 +273,10 @@ function startPersonSection(model, options) {
   const href = hrefTo(person.recordName, model, '');
   if (!href) return '';
   return `<section>
-    <h2>Start here</h2>
+    <h2>${esc(siteText(options)('startHere'))}</h2>
     <a class="entity-link start-person" href="${attr(href)}">
       <strong>${bdi(summary?.fullName || person.recordName)}</strong>
-      <span class="muted">${esc(lifeSpanLabel(summary) || 'Begin exploring the family tree')}</span>
+      <span class="muted">${esc(lifeSpanLabel(summary) || siteText(options)('begin'))}</span>
     </a>
   </section>`;
 }
@@ -278,12 +287,12 @@ function bookmarksSection(model, options) {
   const bookmarked = model.bookmarkedPersons || [];
   if (!bookmarked.length) return '';
   return `<section>
-    <h2>Bookmarks</h2>
+    <h2>${esc(siteText(options)('bookmarks'))}</h2>
     <div class="grid">${bookmarked.slice(0, 24).map((person) => personIndexItem(person, model, '')).join('')}</div>
   </section>`;
 }
 
-function authorHomeSection(author) {
+function authorHomeSection(author, options) {
   if (!author) return '';
   const hasAny =
     author.authorName || author.organization || author.email || author.phone ||
@@ -303,101 +312,98 @@ function authorHomeSection(author) {
   if (author.notes) lines.push(`<p>${bdi(author.notes)}</p>`);
   if (author.copyright) lines.push(`<p class="muted">${bdi(author.copyright)}</p>`);
   return `<section>
-    <h2>About</h2>
+    <h2>${esc(siteText(options)('about'))}</h2>
     <div class="card">${lines.map((line) => line.startsWith('<p') ? line : `<p>${line}</p>`).join('')}</div>
   </section>`;
 }
 
 function stat(label, value, options) {
-  return `<div class="stat"><strong>${formatInteger(value, options)}</strong><span class="muted">${esc(label)}</span></div>`;
+  return `<div class="stat"><strong>${formatInteger(value, options)}</strong><span class="muted">${esc(siteText(options)(label))}</span></div>`;
 }
 
-export function entityIndexPage(title, records, renderItem, model, fromFolder) {
-  const deeperIndexes = title === 'People' && model.personSurnameGroups?.length
-    ? `<p class="muted"><a href="${attr(homeHref('people/surnames/index.html', fromFolder))}">Browse people by surname</a></p>`
+export function entityIndexPage(name, records, renderItem, model, fromFolder) {
+  const t = siteText(model.options);
+  const deeperIndexes = name === 'people' && model.personSurnameGroups?.length
+    ? `<p class="muted"><a href="${attr(homeHref('people/surnames/index.html', fromFolder))}">${esc(t('bySurname'))}</a></p>`
     : '';
-  return `<h1>${esc(title)}</h1>
-    <p class="muted">${formatInteger(records.length, model.options)} ${title.toLowerCase()}</p>
+  return `<h1>${esc(t(name))}</h1>
+    <p class="muted">${formatInteger(records.length, model.options)}</p>
     ${deeperIndexes}
     <div class="grid">${records.map((record) => renderItem(record, model, fromFolder)).join('')}</div>`;
 }
 
 export function personSurnameIndexPage(model, fromFolder = 'people/surnames') {
-  return `<h1>People by surname</h1>
-    <p class="muted">${formatInteger(model.personSurnameGroups.length, model.options)} surname groups</p>
+  return `<h1>${esc(siteText(model.options)('bySurname'))}</h1>
+    <p class="muted">${esc(countText(model.options, 'surnameCount', model.personSurnameGroups.length))}</p>
     <div class="grid">${model.personSurnameGroups.map((group) => (
       `<a class="entity-link" href="${attr(`${group.slug}.html`)}">
-        <strong>${bdi(group.surname)}</strong>
-        <span class="muted">${formatInteger(group.records.length, model.options)} people</span>
+        <strong>${bdi(group.surname || siteText(model.options)('noSurname'))}</strong>
+        <span class="muted">${esc(countText(model.options, 'peopleCount', group.records.length))}</span>
       </a>`
     )).join('')}</div>
-    <p class="muted"><a href="${attr(homeHref('people/index.html', fromFolder))}">Back to all people</a></p>`;
+    <p class="muted"><a href="${attr(homeHref('people/index.html', fromFolder))}">${esc(siteText(model.options)('allPeople'))}</a></p>`;
 }
 
 export function personSurnamePage(group, model, fromFolder = 'people/surnames') {
-  return `<h1>${bdi(group.surname)}</h1>
-    <p class="muted">${formatInteger(group.records.length, model.options)} people</p>
+  return `<h1>${bdi(group.surname || siteText(model.options)('noSurname'))}</h1>
+    <p class="muted">${esc(countText(model.options, 'peopleCount', group.records.length))}</p>
     <div class="grid">${group.records.map((person) => personIndexItem(person, model, fromFolder)).join('')}</div>
-    <p class="muted"><a href="${attr(homeHref('people/surnames/index.html', fromFolder))}">Back to surnames</a></p>`;
+    <p class="muted"><a href="${attr(homeHref('people/surnames/index.html', fromFolder))}">${esc(siteText(model.options)('allSurnames'))}</a></p>`;
 }
 
 export function imprintPage(model, options, author) {
   // Mac reference: WebSiteExport imprint/legal page. Renders the tree-level
   // author/contact metadata captured in Author Information.
+  const t = siteText(options);
   const a = author || model.author || {};
   const addressLine = [a.address1, a.address2, [a.postalCode, a.city].filter(Boolean).join(' '), a.region, a.country]
     .filter(Boolean).join(', ');
   const rows = [];
-  if (a.authorName) rows.push(['Author', bdi(a.authorName)]);
-  if (a.organization) rows.push(['Organization', bdi(a.organization)]);
-  if (addressLine) rows.push(['Address', bdi(addressLine)]);
-  if (a.email) { const href = mailtoUrl(a.email); rows.push(['Email', href ? `<a href="${attr(href)}">${bdi(a.email)}</a>` : bdi(a.email)]); }
-  if (a.phone) rows.push(['Phone', bdi(a.phone)]);
-  if (a.website) { const href = safeUrl(a.website); rows.push(['Website', href ? `<a href="${attr(href)}">${bdi(a.website)}</a>` : bdi(a.website)]); }
-  if (a.copyright) rows.push(['Copyright', bdi(a.copyright)]);
+  if (a.authorName) rows.push([t('author'), bdi(a.authorName)]);
+  if (a.organization) rows.push([t('organization'), bdi(a.organization)]);
+  if (addressLine) rows.push([t('address'), bdi(addressLine)]);
+  if (a.email) { const href = mailtoUrl(a.email); rows.push([t('email'), href ? `<a href="${attr(href)}">${bdi(a.email)}</a>` : bdi(a.email)]); }
+  if (a.phone) rows.push([t('phone'), bdi(a.phone)]);
+  if (a.website) { const href = safeUrl(a.website); rows.push([t('website'), href ? `<a href="${attr(href)}">${bdi(a.website)}</a>` : bdi(a.website)]); }
+  if (a.copyright) rows.push([t('copyright'), bdi(a.copyright)]);
   const body = rows.length
     ? `<table><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`).join('')}</tbody></table>`
-    : '<p class="muted">No author or contact information has been provided for this family tree.</p>';
+    : `<p class="muted">${esc(t('noAuthor'))}</p>`;
   return `<article>
-    <h1>Imprint</h1>
-    <p>Contact and responsibility information for this family tree website.</p>
+    <h1>${esc(t('imprint'))}</h1>
+    <p>${esc(t('imprintIntro'))}</p>
     <div class="card">${body}</div>
     ${a.notes ? `<div class="card"><p>${bdi(a.notes)}</p></div>` : ''}
   </article>`;
 }
 
 export function privacyPage(model, options) {
-  const privatePolicy = options.includePrivate
-    ? 'Records marked private may be included because this export was configured to include private records.'
-    : 'Records marked private are omitted from this export.';
+  const t = siteText(options);
+  const privatePolicy = t(options.includePrivate ? 'privateIncluded' : 'privateLeftOut');
   const livingPolicy = options.hideLiving
     ? (options.hideLivingDetailsOnly
-      ? 'Living people remain listed, but sensitive living-person details such as vital dates and contact fields are removed.'
-      : 'Living people are omitted from this export.')
-    : 'Living-person filtering is not enabled for this export.';
-  const searchPolicy = options.allowSearchIndexing
-    ? 'Search engines are allowed to index this site.'
-    : 'Search engines are asked not to index this site through page metadata and robots.txt.';
-  const assetsPolicy = options.includeAssets
-    ? 'Linked media assets may be bundled when they are attached to included media records.'
-    : 'Local media assets are not bundled in this export.';
+      ? t('livingWithoutDetails')
+      : t('livingLeftOut'))
+    : t('livingIncluded');
+  const searchPolicy = t(options.allowSearchIndexing ? 'searchAllowed' : 'searchDiscouraged');
+  const assetsPolicy = t(options.includeAssets ? 'filesIncluded' : 'filesLeftOut');
   return `<article>
-    <h1>Privacy</h1>
-    <p>This static family tree is generated from the records selected for publishing.</p>
+    <h1>${esc(t('privacy'))}</h1>
+    <p>${esc(t('privacyIntro'))}</p>
     <div class="card">
       <p>${esc(privatePolicy)}</p>
       <p>${esc(livingPolicy)}</p>
       <p>${esc(searchPolicy)}</p>
       <p>${esc(assetsPolicy)}</p>
     </div>
-    <h2>Included content</h2>
+    <h2>${esc(siteText(options)('included'))}</h2>
     <div class="stats">
-      ${options.contentSections.people ? stat('People', model.persons.length, options) : ''}
-      ${options.contentSections.families ? stat('Families', model.families.length, options) : ''}
-      ${options.contentSections.places ? stat('Places', model.places.length, options) : ''}
-      ${options.contentSections.sources ? stat('Sources', model.sources.length, options) : ''}
-      ${options.contentSections.media ? stat('Media', model.media.length, options) : ''}
-      ${options.contentSections.stories ? stat('Stories', model.stories.length, options) : ''}
+      ${options.contentSections.people ? stat('people', model.persons.length, options) : ''}
+      ${options.contentSections.families ? stat('families', model.families.length, options) : ''}
+      ${options.contentSections.places ? stat('places', model.places.length, options) : ''}
+      ${options.contentSections.sources ? stat('sources', model.sources.length, options) : ''}
+      ${options.contentSections.media ? stat('media', model.media.length, options) : ''}
+      ${options.contentSections.stories ? stat('stories', model.stories.length, options) : ''}
     </div>
   </article>`;
 }
@@ -424,14 +430,14 @@ function personIndexItem(person, model, fromFolder) {
   const summary = personSummary(person);
   return `<a class="entity-link${isPrivateRecord(person) ? ' private' : ''}" href="${attr(hrefTo(person.recordName, model, fromFolder))}">
     <strong>${bdi(summary?.fullName || person.recordName)}</strong>
-    <span class="muted">${esc(lifeSpanLabel(summary) || 'No lifespan recorded')}</span>
+    <span class="muted">${esc(lifeSpanLabel(summary) || siteText(model.options)('noDates'))}</span>
   </a>`;
 }
 
 function familyIndexItem(family, model, fromFolder) {
   return `<a class="entity-link${isPrivateRecord(family) ? ' private' : ''}" href="${attr(hrefTo(family.recordName, model, fromFolder))}">
     <strong>${bdi(familyLabel(family, model) || family.recordName)}</strong>
-    <span class="muted">${esc(readField(family, ['cached_marriageDate', 'marriageDate'], ''))}</span>
+    <span class="muted">${esc(siteDate(model.options, readField(family, ['cached_marriageDate', 'marriageDate'], '')))}</span>
   </a>`;
 }
 
@@ -439,7 +445,7 @@ function placeIndexItem(place, model, fromFolder) {
   const summary = placeSummary(place);
   return `<a class="entity-link${isPrivateRecord(place) ? ' private' : ''}" href="${attr(hrefTo(place.recordName, model, fromFolder))}">
     <strong>${bdi(summary?.displayName || summary?.name || place.recordName)}</strong>
-    <span class="muted">${esc(summary?.geonameID ? `GeoName ${summary.geonameID}` : 'Place')}</span>
+    <span class="muted">${esc(siteText(model.options)('place'))}</span>
   </a>`;
 }
 
@@ -447,21 +453,21 @@ function sourceIndexItem(source, model, fromFolder) {
   const summary = sourceSummary(source);
   return `<a class="entity-link${isPrivateRecord(source) ? ' private' : ''}" href="${attr(hrefTo(source.recordName, model, fromFolder))}">
     <strong>${bdi(summary?.title || source.recordName)}</strong>
-    <span class="muted">${esc(summary?.date || 'Source')}</span>
+    <span class="muted">${esc(siteDate(model.options, summary?.date) || siteText(model.options)('source'))}</span>
   </a>`;
 }
 
 function mediaIndexItem(media, model, fromFolder) {
   return `<a class="entity-link${isPrivateRecord(media) ? ' private' : ''}" href="${attr(hrefTo(media.recordName, model, fromFolder))}">
     <strong>${esc(mediaLabel(media))}</strong>
-    <span class="muted">${esc(media.recordType.replace('Media', ''))}</span>
+    <span class="muted">${esc(siteMediaKind(model.options, media))}</span>
   </a>`;
 }
 
 function storyIndexItem(story, model, fromFolder) {
   return `<a class="entity-link${isPrivateRecord(story) ? ' private' : ''}" href="${attr(hrefTo(story.recordName, model, fromFolder))}">
     <strong>${esc(storyLabel(story))}</strong>
-    <span class="muted">${esc(readField(story, ['date', 'author'], 'Story'))}</span>
+    <span class="muted">${esc(siteDate(model.options, readField(story, ['date'], '')) || readField(story, ['author'], '') || siteText(model.options)('story'))}</span>
   </a>`;
 }
 
@@ -469,15 +475,14 @@ function personGroupIndexItem(group, model, fromFolder) {
   const members = model.groupMembersByGroup?.get(group.recordName) || [];
   return `<a class="entity-link${isPrivateRecord(group) ? ' private' : ''}" href="${attr(hrefTo(group.recordName, model, fromFolder))}">
     <strong>${bdi(personGroupLabel(group))}</strong>
-    <span class="muted">${formatInteger(members.length, model.options)} member${members.length === 1 ? '' : 's'}</span>
+    <span class="muted">${esc(countText(model.options, 'memberCount', members.length))}</span>
   </a>`;
 }
 
 function savedChartIndexItem(chart, model, fromFolder) {
-  const type = readField(chart, ['chartType', 'type'], '');
   return `<a class="entity-link${isPrivateRecord(chart) ? ' private' : ''}" href="${attr(hrefTo(chart.recordName, model, fromFolder))}">
     <strong>${bdi(savedChartLabel(chart))}</strong>
-    <span class="muted">${esc(type ? `${type} chart` : 'Saved chart')}</span>
+    <span class="muted">${esc(siteText(model.options)('chart'))}</span>
   </a>`;
 }
 
@@ -486,12 +491,12 @@ export function personGroupPage(group, model) {
   const description = readField(group, ['description', 'userDescription', 'notes'], '');
   return `<article>
     <h1>${bdi(personGroupLabel(group))}</h1>
-    <p class="muted">${formatInteger(members.length, model.options)} member${members.length === 1 ? '' : 's'}</p>
-    ${isPrivateRecord(group) ? '<span class="badge">Private export</span>' : ''}
+    <p class="muted">${esc(countText(model.options, 'memberCount', members.length))}</p>
+    ${isPrivateRecord(group) ? `<span class="badge">${esc(siteText(model.options)('private'))}</span>` : ''}
     ${description ? `<div class="card"><p>${bdi(description)}</p></div>` : ''}
     ${members.length
-      ? `<h2>Members</h2><div class="grid">${members.map((person) => personIndexItem(person, model, 'groups')).join('')}</div>`
-      : '<p class="muted">No published members are part of this group.</p>'}
+      ? `<h2>${esc(siteText(model.options)('members'))}</h2><div class="grid">${members.map((person) => personIndexItem(person, model, 'groups')).join('')}</div>`
+      : `<p class="muted">${esc(siteText(model.options)('noMembers'))}</p>`}
   </article>`;
 }
 
@@ -512,15 +517,15 @@ export function savedChartPage(chart, model) {
     const pedigree = !wantDescendant ? pedigreeChartSvg(rootId, model, 4) : '';
     const descendants = wantDescendant || !pedigree ? descendantOutline(rootId, model, 3, new Set()) : '';
     const rootSummary = personSummary(model.personById.get(rootId));
-    chartBody = `<p class="muted">Root: ${linkTo(rootId, rootSummary?.fullName, model, 'charts')}</p>
-      ${pedigree ? `<div class="card chart-frame"><h3 class="muted">Ancestor pedigree</h3>${pedigree}</div>` : ''}
-      ${descendants ? `<div class="card"><h3 class="muted">Descendants</h3>${descendants}</div>` : ''}`;
+    chartBody = `<p class="muted">${filled(model.options, 'chartOf', 'name', linkTo(rootId, rootSummary?.fullName, model, 'charts'))}</p>
+      ${pedigree ? `<div class="card chart-frame"><h3 class="muted">${esc(siteText(model.options)('ancestors'))}</h3>${pedigree}</div>` : ''}
+      ${descendants ? `<div class="card"><h3 class="muted">${esc(siteText(model.options)('descendants'))}</h3>${descendants}</div>` : ''}`;
   }
   return `<article>
     <h1>${bdi(title)}</h1>
     ${subtitle ? `<p class="muted">${bdi(subtitle)}</p>` : ''}
-    ${isPrivateRecord(chart) ? '<span class="badge">Private export</span>' : ''}
-    ${chartBody || '<p class="muted">This saved chart has no renderable content in the published export.</p>'}
+    ${isPrivateRecord(chart) ? `<span class="badge">${esc(siteText(model.options)('private'))}</span>` : ''}
+    ${chartBody || `<p class="muted">${esc(siteText(model.options)('noChart'))}</p>`}
   </article>`;
 }
 
@@ -544,14 +549,14 @@ export function personPage(person, model) {
   const events = model.personEventsByPerson.get(person.recordName) || [];
   return `<article>
     <h1>${esc(summary?.fullName || person.recordName)}</h1>
-    <p class="muted">${esc(lifeSpanLabel(summary) || 'No lifespan recorded')}</p>
-    ${isPrivateRecord(person) ? '<span class="badge">Private export</span>' : ''}
-    ${parents.length ? `<h2>Parents</h2><div class="card">${parents.map((parent) => {
+    <p class="muted">${esc(lifeSpanLabel(summary) || siteText(model.options)('noDates'))}</p>
+    ${isPrivateRecord(person) ? `<span class="badge">${esc(siteText(model.options)('private'))}</span>` : ''}
+    ${parents.length ? `<h2>${esc(siteText(model.options)('parents'))}</h2><div class="card">${parents.map((parent) => {
       const parentSummary = personSummary(parent);
       return `<p>${linkTo(parent.recordName, parentSummary?.fullName, model, 'people')} <span class="muted">${esc(lifeSpanLabel(parentSummary) || '')}</span></p>`;
     }).join('')}</div>` : ''}
-    ${families.length ? `<h2>Families</h2>${families.map((family) => familyCard(family, person.recordName, model, 'people')).join('')}` : ''}
-    ${events.length ? `<h2>Events</h2>${eventsTable(events, model, 'people')}` : ''}
+    ${families.length ? `<h2>${esc(siteText(model.options)('families'))}</h2>${families.map((family) => familyCard(family, person.recordName, model, 'people')).join('')}` : ''}
+    ${events.length ? `<h2>${esc(siteText(model.options)('events'))}</h2>${eventsTable(events, model, 'people')}` : ''}
     ${model.options.contentSections.charts ? chartsSection(person, model) : ''}
     ${model.options.contentSections.dna ? dnaSection(person.recordName, model) : ''}
     ${model.options.contentSections.personGroups ? personGroupsSection(person.recordName, model) : ''}
@@ -562,7 +567,7 @@ export function personPage(person, model) {
 function personGroupsSection(recordName, model) {
   const groups = model.groupsByPerson?.get(recordName) || [];
   if (!groups.length) return '';
-  return `<h2>Groups</h2><div class="card"><ul>${groups.map((group) => (
+  return `<h2>${esc(siteText(model.options)('personGroups'))}</h2><div class="card"><ul>${groups.map((group) => (
     `<li>${linkTo(group.recordName, personGroupLabel(group), model, 'people')}</li>`
   )).join('')}</ul></div>`;
 }
@@ -574,9 +579,9 @@ function chartsSection(person, model) {
   const pedigree = pedigreeChartSvg(person.recordName, model, 3);
   const descendants = descendantOutline(person.recordName, model, 2, new Set());
   if (!pedigree && !descendants) return '';
-  return `<h2>Charts</h2>
-    ${pedigree ? `<div class="card"><h3 class="muted">Ancestor pedigree</h3>${pedigree}</div>` : ''}
-    ${descendants ? `<div class="card"><h3 class="muted">Descendants (hourglass)</h3>${descendants}</div>` : ''}`;
+  return `<h2>${esc(siteText(model.options)('savedCharts'))}</h2>
+    ${pedigree ? `<div class="card"><h3 class="muted">${esc(siteText(model.options)('ancestors'))}</h3>${pedigree}</div>` : ''}
+    ${descendants ? `<div class="card"><h3 class="muted">${esc(siteText(model.options)('descendants'))}</h3>${descendants}</div>` : ''}`;
 }
 
 function ancestorTreeNode(personRecordName, model, depth) {
@@ -665,15 +670,16 @@ function descendantOutline(personRecordName, model, depth, seen) {
 function dnaSection(personRecordName, model) {
   const results = model.dnaResultsByPerson?.get(personRecordName) || [];
   if (!results.length) return '';
+  const t = siteText(model.options);
   const cell = (record, field) => esc(readField(record, [field], ''));
   const rows = results.map((record) => `<tr>
-    <td>${esc(readField(record, ['testName', 'lab', 'kitNumber'], 'DNA test'))}</td>
+    <td>${esc(readField(record, ['testName', 'lab', 'kitNumber'], siteText(model.options)('dnaTest')))}</td>
     <td>${cell(record, 'testType')}</td>
     <td>${cell(record, 'lab')}</td>
-    <td>${cell(record, 'date')}</td>
+    <td>${esc(siteDate(model.options, readField(record, ['date'], '')))}</td>
     <td>${cell(record, 'haplogroup')}</td>
   </tr>`).join('');
-  return `<h2>DNA tests</h2><table><thead><tr><th>Test</th><th>Type</th><th>Lab</th><th>Date</th><th>Haplogroup</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<h2>${esc(siteText(model.options)('dnaTests'))}</h2><table><thead><tr><th>${esc(t('test'))}</th><th>${esc(t('type'))}</th><th>${esc(t('lab'))}</th><th>${esc(t('date'))}</th><th>${esc(t('haplogroup'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 export function familyPage(family, model) {
@@ -685,17 +691,17 @@ export function familyPage(family, model) {
   const events = model.familyEventsByFamily.get(family.recordName) || [];
   return `<article>
     <h1>${esc(familyLabel(family, model) || family.recordName)}</h1>
-    ${isPrivateRecord(family) ? '<span class="badge">Private export</span>' : ''}
-    <h2>Partners</h2>
+    ${isPrivateRecord(family) ? `<span class="badge">${esc(siteText(model.options)('private'))}</span>` : ''}
+    <h2>${esc(siteText(model.options)('partners'))}</h2>
     <div class="card">${partners.length ? partners.map((person) => {
       const summary = personSummary(person);
       return `<p>${linkTo(person.recordName, summary?.fullName, model, 'families')} <span class="muted">${esc(lifeSpanLabel(summary) || '')}</span></p>`;
-    }).join('') : '<p class="muted">No partners recorded.</p>'}</div>
-    ${children.length ? `<h2>Children</h2><div class="card"><ul>${children.map((child) => {
+    }).join('') : `<p class="muted">${esc(siteText(model.options)('noPartners'))}</p>`}</div>
+    ${children.length ? `<h2>${esc(siteText(model.options)('children'))}</h2><div class="card"><ul>${children.map((child) => {
       const summary = personSummary(child);
       return `<li>${linkTo(child.recordName, summary?.fullName, model, 'families')} <span class="muted">${esc(lifeSpanLabel(summary) || '')}</span></li>`;
     }).join('')}</ul></div>` : ''}
-    ${events.length ? `<h2>Events</h2>${eventsTable(events, model, 'families')}` : ''}
+    ${events.length ? `<h2>${esc(siteText(model.options)('events'))}</h2>${eventsTable(events, model, 'families')}` : ''}
     ${relatedSections(family.recordName, model, 'families')}
   </article>`;
 }
@@ -705,12 +711,12 @@ function familyCard(family, currentPersonId, model, fromFolder) {
   const partner = partnerId ? model.personById.get(partnerId) : null;
   const kids = (model.childrenByFamily.get(family.recordName) || []).map((id) => model.personById.get(id)).filter(Boolean);
   return `<div class="card">
-    <h3>${linkTo(family.recordName, familyLabel(family, model) || 'Family', model, fromFolder)}</h3>
-    <p>Partner: ${partner ? linkTo(partner.recordName, personSummary(partner)?.fullName, model, fromFolder) : '<span class="muted">No partner recorded</span>'}</p>
-    ${kids.length ? `<p><strong>Children</strong></p><ul>${kids.map((child) => {
+    <h3>${linkTo(family.recordName, familyLabel(family, model) || siteText(model.options)('family'), model, fromFolder)}</h3>
+    <p>${partner ? filled(model.options, 'partner', 'name', linkTo(partner.recordName, personSummary(partner)?.fullName, model, fromFolder)) : `<span class="muted">${esc(siteText(model.options)('noPartners'))}</span>`}</p>
+    ${kids.length ? `<p><strong>${esc(siteText(model.options)('children'))}</strong></p><ul>${kids.map((child) => {
       const summary = personSummary(child);
       return `<li>${linkTo(child.recordName, summary?.fullName, model, fromFolder)} <span class="muted">${esc(lifeSpanLabel(summary) || '')}</span></li>`;
-    }).join('')}</ul>` : '<p class="muted">No children recorded.</p>'}
+    }).join('')}</ul>` : `<p class="muted">${esc(siteText(model.options)('noChildren'))}</p>`}
   </div>`;
 }
 
@@ -719,9 +725,9 @@ export function placePage(place, model) {
   const events = [...model.personEvents, ...model.familyEvents].filter((event) => eventPlaceId(event) === place.recordName);
   return `<article>
     <h1>${esc(summary?.displayName || summary?.name || place.recordName)}</h1>
-    ${summary?.geonameID ? `<p class="muted">GeoName ID ${esc(summary.geonameID)}</p>` : ''}
-    ${isPrivateRecord(place) ? '<span class="badge">Private export</span>' : ''}
-    ${events.length ? `<h2>Events at this place</h2>${eventsTable(events, model, 'places')}` : '<p class="muted">No linked events were included in this export.</p>'}
+    ${summary?.geonameID ? `<p class="muted">${esc(siteText(model.options)('geoname', { id: summary.geonameID }))}</p>` : ''}
+    ${isPrivateRecord(place) ? `<span class="badge">${esc(siteText(model.options)('private'))}</span>` : ''}
+    ${events.length ? `<h2>${esc(siteText(model.options)('eventsHere'))}</h2>${eventsTable(events, model, 'places')}` : `<p class="muted">${esc(siteText(model.options)('noEvents'))}</p>`}
     ${relatedSections(place.recordName, model, 'places')}
   </article>`;
 }
@@ -731,13 +737,13 @@ export function sourcePage(source, model) {
   const relations = model.sourceRelationsBySource.get(source.recordName) || [];
   return `<article>
     <h1>${esc(summary?.title || source.recordName)}</h1>
-    ${summary?.date ? `<p class="muted">${esc(summary.date)}</p>` : ''}
-    ${isPrivateRecord(source) ? '<span class="badge">Private export</span>' : ''}
-    ${summary?.text ? `<h2>Source Text</h2><div class="card"><p>${esc(summary.text)}</p></div>` : ''}
-    ${relations.length ? `<h2>Referenced Entries</h2><div class="card"><ul>${relations.map((rel) => {
+    ${summary?.date ? `<p class="muted">${esc(siteDate(model.options, summary.date))}</p>` : ''}
+    ${isPrivateRecord(source) ? `<span class="badge">${esc(siteText(model.options)('private'))}</span>` : ''}
+    ${summary?.text ? `<h2>${esc(siteText(model.options)('sourceText'))}</h2><div class="card"><p>${esc(summary.text)}</p></div>` : ''}
+    ${relations.length ? `<h2>${esc(siteText(model.options)('usedBy'))}</h2><div class="card"><ul>${relations.map((rel) => {
       const targetId = readRef(rel.fields?.target);
-      return `<li>${linkTo(targetId, targetLabel(targetId, model), model, 'sources')}${citationDetail(rel)}</li>`;
-    }).join('')}</ul></div>` : '<p class="muted">No referenced entries were included in this export.</p>'}
+      return `<li>${linkTo(targetId, targetLabel(targetId, model), model, 'sources')}${citationDetail(rel, model)}</li>`;
+    }).join('')}</ul></div>` : `<p class="muted">${esc(siteText(model.options)('noUses'))}</p>`}
     ${model.options.contentSections.relatedMedia && model.options.contentSections.media ? relatedMedia(source.recordName, model, 'sources') : ''}
   </article>`;
 }
@@ -747,11 +753,11 @@ export function mediaPage(media, model) {
   const assetHtml = mediaAssetHtml(media, model, 'media', 'media-preview');
   return `<article>
     <h1>${esc(mediaLabel(media))}</h1>
-    <p class="muted">${esc(media.recordType.replace('Media', ''))}</p>
-    ${isPrivateRecord(media) ? '<span class="badge">Private export</span>' : ''}
-    ${assetHtml || mediaUrlHtml(media) || '<p class="muted">No local media asset was bundled.</p>'}
-    ${readField(media, ['description', 'userDescription', 'text'], '') ? `<h2>Description</h2><div class="card"><p>${esc(readField(media, ['description', 'userDescription', 'text'], ''))}</p></div>` : ''}
-    ${relations.length ? `<h2>Related Entries</h2><div class="card"><ul>${relations.map((rel) => {
+    <p class="muted">${esc(siteMediaKind(model.options, media))}</p>
+    ${isPrivateRecord(media) ? `<span class="badge">${esc(siteText(model.options)('private'))}</span>` : ''}
+    ${assetHtml || mediaUrlHtml(media) || `<p class="muted">${esc(siteText(model.options)('noFile'))}</p>`}
+    ${readField(media, ['description', 'userDescription', 'text'], '') ? `<h2>${esc(siteText(model.options)('description'))}</h2><div class="card"><p>${esc(readField(media, ['description', 'userDescription', 'text'], ''))}</p></div>` : ''}
+    ${relations.length ? `<h2>${esc(siteText(model.options)('related'))}</h2><div class="card"><ul>${relations.map((rel) => {
       const targetId = readRef(rel.fields?.target);
       return `<li>${linkTo(targetId, targetLabel(targetId, model), model, 'media')}</li>`;
     }).join('')}</ul></div>` : ''}
@@ -765,15 +771,15 @@ export function storyPage(story, model) {
   return `<article>
     <h1>${esc(storyLabel(story))}</h1>
     ${readField(story, ['subtitle'], '') ? `<p class="muted">${esc(readField(story, ['subtitle'], ''))}</p>` : ''}
-    ${isPrivateRecord(story) ? '<span class="badge">Private export</span>' : ''}
+    ${isPrivateRecord(story) ? `<span class="badge">${esc(siteText(model.options)('private'))}</span>` : ''}
     ${readField(story, ['text', 'description', 'userDescription'], '') ? `<div class="card"><p>${esc(readField(story, ['text', 'description', 'userDescription'], ''))}</p></div>` : ''}
     ${sections.length ? sections.sort((a, b) => Number(readField(a, ['order'], 0)) - Number(readField(b, ['order'], 0))).map((section) => {
       const sectionRelations = model.storySectionRelationsBySection?.get(section.recordName) || [];
       const sources = sectionRelations.map((relation) => model.sourceById.get(readRef(relation.fields?.target))).filter(Boolean);
       const attachedMedia = sectionRelations.map((relation) => model.mediaById.get(readRef(relation.fields?.target))).filter(Boolean);
-      return `<section><h2>${esc(readField(section, ['title', 'name'], 'Section'))}</h2><div class="card"><p>${esc(readField(section, ['text', 'description'], ''))}</p>${attachedMedia.map((media) => mediaAssetHtml(media, model, 'stories', 'media-preview') || mediaUrlHtml(media)).join('')}${sources.length ? `<h3>Sources</h3><ul>${sources.map((source) => `<li>${linkTo(source.recordName, sourceLabel(source), model, 'stories')}</li>`).join('')}</ul>` : ''}</div></section>`;
+      return `<section><h2>${esc(readField(section, ['title', 'name'], ''))}</h2><div class="card"><p>${esc(readField(section, ['text', 'description'], ''))}</p>${attachedMedia.map((media) => mediaAssetHtml(media, model, 'stories', 'media-preview') || mediaUrlHtml(media)).join('')}${sources.length ? `<h3>${esc(siteText(model.options)('sources'))}</h3><ul>${sources.map((source) => `<li>${linkTo(source.recordName, sourceLabel(source), model, 'stories')}</li>`).join('')}</ul>` : ''}</div></section>`;
     }).join('') : ''}
-    ${relations.length ? `<h2>Related Entries</h2><div class="card"><ul>${relations.map((rel) => {
+    ${relations.length ? `<h2>${esc(siteText(model.options)('related'))}</h2><div class="card"><ul>${relations.map((rel) => {
       const targetId = readRef(rel.fields?.target);
       return `<li>${linkTo(targetId, targetLabel(targetId, model), model, 'stories')}</li>`;
     }).join('')}</ul></div>` : ''}
@@ -781,7 +787,8 @@ export function storyPage(story, model) {
 }
 
 function eventsTable(events, model, fromFolder) {
-  return `<table><thead><tr><th>Type</th><th>Date</th><th>Time</th><th>Place</th><th>Address</th><th>Authority</th><th>Cause</th><th>Description</th><th>Sources</th></tr></thead><tbody>${events.map((event) => {
+  const t = siteText(model.options);
+  return `<table><thead><tr><th>${esc(t('type'))}</th><th>${esc(t('date'))}</th><th>${esc(t('time'))}</th><th>${esc(t('place'))}</th><th>${esc(t('address'))}</th><th>${esc(t('authority'))}</th><th>${esc(t('cause'))}</th><th>${esc(t('description'))}</th><th>${esc(t('sources'))}</th></tr></thead><tbody>${events.map((event) => {
     const placeId = eventPlaceId(event);
     const place = placeId ? model.placeById.get(placeId) : null;
     const placeText = place
@@ -789,8 +796,8 @@ function eventsTable(events, model, fromFolder) {
       : esc(readField(event, ['placeName', 'location'], ''));
     const sources = model.sourceRelationsByTarget.get(event.recordName) || [];
     return `<tr>
-      <td>${esc(readConclusionType(event) || readField(event, ['eventType', 'type'], 'Event'))}</td>
-      <td>${esc(readField(event, ['date'], ''))}</td>
+      <td>${esc(siteEventType(model.options, readField(event, ['conclusionType', 'eventType', 'type'], '')))}</td>
+      <td>${esc(siteDate(model.options, readField(event, ['date'], '')))}</td>
       <td>${esc(readField(event, ['time'], ''))}</td>
       <td>${placeText}</td>
       <td>${esc(readField(event, ['address'], ''))}</td>
@@ -816,7 +823,7 @@ function relatedSections(recordName, model, fromFolder) {
 function relatedStories(recordName, model, fromFolder) {
   const relations = model.storyRelationsByTarget.get(recordName) || [];
   if (!relations.length) return '';
-  return `<h2>Stories</h2><div class="card"><ul>${relations.map((rel) => {
+  return `<h2>${esc(siteText(model.options)('stories'))}</h2><div class="card"><ul>${relations.map((rel) => {
     const storyId = readRef(rel.fields?.story);
     return `<li>${linkTo(storyId, storyLabel(model.storyById.get(storyId)) || storyId, model, fromFolder)}</li>`;
   }).join('')}</ul></div>`;
@@ -825,27 +832,27 @@ function relatedStories(recordName, model, fromFolder) {
 function relatedMedia(recordName, model, fromFolder) {
   const relations = model.mediaRelationsByTarget.get(recordName) || [];
   if (!relations.length) return '';
-  return `<h2>Media</h2><div class="media-grid">${relations.map((rel) => {
+  return `<h2>${esc(siteText(model.options)('media'))}</h2><div class="media-grid">${relations.map((rel) => {
     const mediaId = readRef(rel.fields?.media);
     const media = model.mediaById.get(mediaId);
     if (!media) return '';
-    return `<div class="card media-card">${mediaAssetHtml(media, model, fromFolder, 'thumb') || ''}<strong>${linkTo(mediaId, mediaLabel(media), model, fromFolder)}</strong><div class="muted">${esc(media.recordType.replace('Media', ''))}</div></div>`;
+    return `<div class="card media-card">${mediaAssetHtml(media, model, fromFolder, 'thumb') || ''}<strong>${linkTo(mediaId, mediaLabel(media), model, fromFolder)}</strong><div class="muted">${esc(siteMediaKind(model.options, media))}</div></div>`;
   }).join('')}</div>`;
 }
 
 function relatedSources(recordName, model, fromFolder) {
   const relations = model.sourceRelationsByTarget.get(recordName) || [];
   if (!relations.length) return '';
-  return `<h2>Sources</h2><div class="card"><ul>${relations.map((rel) => {
+  return `<h2>${esc(siteText(model.options)('sources'))}</h2><div class="card"><ul>${relations.map((rel) => {
     const sourceId = readRef(rel.fields?.source);
-    return `<li>${linkTo(sourceId, sourceLabel(model.sourceById.get(sourceId)) || sourceId, model, fromFolder)}${citationDetail(rel)}</li>`;
+    return `<li>${linkTo(sourceId, sourceLabel(model.sourceById.get(sourceId)) || sourceId, model, fromFolder)}${citationDetail(rel, model)}</li>`;
   }).join('')}</ul></div>`;
 }
 
-function citationDetail(rel) {
+function citationDetail(rel, model) {
   const page = readField(rel, ['page'], '');
   const text = readField(rel, ['citation', 'text'], '');
-  const details = [page && `p. ${page}`, text].filter(Boolean).map(esc).join(' - ');
+  const details = [page && siteText(model.options)('page', { page }), text].filter(Boolean).map(esc).join(' - ');
   return details ? ` <span class="muted">${details}</span>` : '';
 }
 
@@ -857,7 +864,7 @@ function mediaAssetHtml(media, model, fromFolder, className) {
   if (String(asset.mimeType || '').startsWith('image/')) {
     return `<img class="${attr(className)}" src="${attr(href)}" alt="${attr(mediaLabel(media))}">`;
   }
-  return `<p><a href="${attr(href)}">Download ${esc(asset.filename || 'media asset')}</a></p>`;
+  return `<p><a href="${attr(href)}">${esc(siteText(model.options)('download', { name: asset.filename || siteText(model.options)('file') }))}</a></p>`;
 }
 
 function mediaUrlHtml(media) {

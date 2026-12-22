@@ -86,7 +86,7 @@ export function useChartData({
     (async () => {
       const ancestorOptions = chartType === 'ancestor' || (chartType === 'fan' && fanConfig.mode !== 'descendant') || chartType === 'circular'
         || chartType === 'fractal-tree' || chartType === 'fractal-h-tree' || chartType === 'square-tree'
-        ? { branch: ancestorBranch, ...(chartType === 'ancestor' ? ancestorConfig : {}) }
+        ? { ...(chartType === 'ancestor' ? ancestorConfig : {}), branch: ancestorBranch }
         : undefined;
       const a = await buildAncestorTree(rootId, ancestorDepth, ancestorOptions);
       const d = await buildDescendantTree(rootId, descendantDepth);

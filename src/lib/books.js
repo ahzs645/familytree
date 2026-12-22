@@ -13,6 +13,7 @@
  *   - { kind: 'family-group-sheet', targetRecordName }
  *   - { kind: 'toc', tocStyle }                    — placeholder; materialized on compile
  */
+import { fileNameFrom, saveFile } from './saveFile.js';
 import JSZip from 'jszip';
 import { getAppDataClient } from './data/AppDataClient.js';
 import { readField, readRef } from './schema.js';
@@ -31,7 +32,6 @@ import {
   buildDescendancyReport,
   buildSourcesList,
 } from './reports/builders.js';
-import { renderHTML } from './reports/renderers/html.js';
 import { renderText } from './reports/renderers/text.js';
 import { localizeReportAst } from './reports/localizeReport.js';
 import { normalizePresentationSettings } from './presentationSettings.js';
@@ -124,32 +124,26 @@ export const SECTION_KINDS = [
 ];
 
 // The six themes are the identifiers shipped by MacFamilyTree 11's
-// CoreBooks.strings. CSS lives here so live preview, HTML, and bundle exports
-// all share one book renderer mapping.
+// CoreBooks.strings. The preview's colours live here; what a finished document
+// looks like in each is in documents/look.js.
 export const BOOK_THEME_PRESETS = [
   {
     id: 'BlackAndWhite', labelKey: 'books.themes.blackAndWhite', preview: { background: '#ffffff', foreground: '#111111', accent: '#111111' },
-    css: 'body{background:#fff;color:#111} h1,h2,h3{font-family:-apple-system,system-ui,"Noto Naskh Arabic",Tahoma,sans-serif;font-weight:800} h2{border-bottom:3px double #111} .book-title-page{letter-spacing:.02em}',
   },
   {
     id: 'Forest', labelKey: 'books.themes.forest', preview: { background: '#f3f0df', foreground: '#203b2c', accent: '#52734d' },
-    css: 'body{background:#f3f0df;color:#203b2c} h1,h2,h3{color:#294d37} h2{border-color:#78946f} .book-title-page{background:linear-gradient(135deg,#183828,#52734d);color:#fff;padding:20px;border-radius:8px}',
   },
   {
     id: 'PictureWithWhiteText', labelKey: 'books.themes.largePicture', preview: { background: '#24364b', foreground: '#ffffff', accent: '#b9d4ef' },
-    css: 'body{background:#f6f7f9;color:#172033} h2{border-color:#9eb2ca} .book-title-page{background:linear-gradient(135deg,#111827,#496987 58%,#8aa6bd);color:#fff;padding:42px 28px;border-radius:8px;text-shadow:0 1px 4px #000}',
   },
   {
     id: 'Modern', labelKey: 'books.themes.modern', preview: { background: '#f7f9fc', foreground: '#172033', accent: '#356aa0' },
-    css: 'body{background:#f7f9fc;color:#172033} h1{font-weight:750;letter-spacing:-.03em} h2{color:#285d91;border-bottom:4px solid #7ca4ca} th{color:#285d91} .book-title-page{border-inline-start:10px solid #356aa0;padding-inline-start:22px}',
   },
   {
     id: 'Magenta', labelKey: 'books.themes.magenta', preview: { background: '#fff4fb', foreground: '#481037', accent: '#b11978' },
-    css: 'body{background:#fff4fb;color:#481037} h1,h2,h3{color:#8f145f} h2{border-color:#d46aa8} .book-title-page{background:linear-gradient(140deg,#6d0f49,#bd2b82);color:#fff;padding:28px;border-radius:8px}',
   },
   {
     id: 'Pure', labelKey: 'books.themes.pure', preview: { background: '#ffffff', foreground: '#252525', accent: '#a6a6a6' },
-    css: 'body{background:#fff;color:#252525} h1{font-weight:500;letter-spacing:.04em} h2{font-weight:500;border-bottom:1px solid #bbb} h3{font-weight:600} .book-title-page{text-align:center;padding-block:48px}',
   },
 ];
 
@@ -424,14 +418,11 @@ export async function compileBook(book) {
     const sectionBlocks = await sectionToBlocks(s, author, t);
     // Renderer-only metadata stays non-enumerable so the public report AST
     // remains backward compatible for text/CSV/RTF exporters and consumers.
-    sectionBlocks.forEach((entry) => Object.defineProperty(entry, 'bookSectionKind', {
-      value: s.kind,
-      enumerable: false,
-      configurable: true,
-    }));
+    sectionBlocks.forEach((entry) => tagBlock(entry, 'bookSectionKind', s.kind));
     // Record TOC entry for the first title in the section
     const firstTitle = sectionBlocks.find((b) => b.kind === 'title');
     if (firstTitle && s.kind !== 'toc') {
+      tagBlock(firstTitle, 'opensSection', true);
       tocEntries.push({ text: firstTitle.text, index: tocEntries.length + 1 });
     }
     if (i > 0 && paginateSections) compiled.blocks.push(block.pageBreak());
@@ -454,10 +445,14 @@ export async function compileBook(book) {
 
 function materializeToc(entries, style = 'numbered', t = (key) => key) {
   const items = entries.map((e) => (style === 'plain' ? e.text : `${e.index}. ${e.text}`));
-  return [
-    block.title(t('books.sections.toc'), 2),
-    style === 'compact' ? block.paragraph(items.join(' · ')) : block.list(items),
-  ];
+  const title = block.title(t('books.sections.toc'), 2);
+  if (style === 'compact') return [title, block.paragraph(items.join(' · '))];
+  // Documents with pages write these two as a table of contents with page numbers.
+  return [tagBlock(title, 'contents', true), tagBlock(block.list(items), 'contents', true)];
+}
+
+function tagBlock(entry, key, value) {
+  return Object.defineProperty(entry, key, { value, enumerable: false, configurable: true });
 }
 
 export function bookSectionReportOptions(section = {}) {
@@ -876,24 +871,18 @@ async function buildSourceInsert(sourceRecordName) {
   return out;
 }
 
-export async function downloadBookHTML(book, { filenameBase } = {}) {
-  const compiled = await compileBook(book);
-  const blob = new Blob([renderBookHTML(book, compiled)], { type: 'text/html' });
-  downloadBlob(blob, `${safeFilename(filenameBase || book.title || compiled.title)}.html`);
-}
-
-export function renderBookHTML(book, compiled) {
-  return renderHTML(compiled, {
-    theme: bookThemeFor(book?.themeId),
-    localization: compiled?.localization || resolveLocalization({ locale: book?.outputLanguage || 'en' }),
-  });
-}
-
 export async function downloadBookBundle(book, { includeWebsite = true, siteOptions = {}, onProgress, signal } = {}) {
   if (signal?.aborted) throw new DOMException('Book bundle export canceled.', 'AbortError');
   const compiled = await compileBook(book);
   const zip = new JSZip();
-  zip.file('book/index.html', renderBookHTML(book, compiled));
+  const { UndrawableTextError, writeReport } = await import('./documents/index.js');
+  for (const [format, name] of [['html', 'index.html'], ['docx', 'book.docx'], ['pdf', 'book.pdf']]) {
+    try {
+      zip.file(`book/${name}`, await writeReport(format, compiled, { theme: compiled.bookTheme }));
+    } catch (error) {
+      if (!(error instanceof UndrawableTextError)) throw error;
+    }
+  }
   zip.file('book/book.txt', renderText(compiled));
   zip.file('manifest.json', JSON.stringify({
     format: 'cloudtreeweb-book-bundle',
@@ -932,26 +921,15 @@ export async function downloadBookBundle(book, { includeWebsite = true, siteOpti
       message: `Compressing book bundle (${Math.round(metadata.percent)}%).`,
     });
   });
-  downloadBlob(blob, `${safeFilename(book.title || compiled.title || 'family-book')}-bundle.zip`);
+  await saveFile(blob, `${safeFilename(book.title || compiled.title || 'family-book')}-bundle.zip`);
   return {
     sections: (book.sections || []).length,
     website: websiteStats,
   };
 }
 
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 200);
-}
-
 function safeFilename(value) {
-  return String(value || 'book').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '') || 'book';
+  return fileNameFrom(value, 'book');
 }
 
 async function safeGetAuthorInfo() {

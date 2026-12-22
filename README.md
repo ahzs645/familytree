@@ -15,10 +15,15 @@ mobile app, on the phone): there is no account and no upload.
 Needs Node 22.12 or later.
 
 ```bash
+git clone --recurse-submodules https://github.com/ahzs645/familytree.git
+cd familytree
 npm ci
 npm run prepare:assets
 npm run dev
 ```
+
+In a copy cloned without `--recurse-submodules`, `npm ci` fetches the two kits
+in `vendor/` itself.
 
 `prepare:assets` copies the SQLite reader into `public/`; without it,
 MacFamilyTree packages cannot be opened.
@@ -29,6 +34,7 @@ MacFamilyTree packages cannot be opened.
 | `npm run typecheck` | Type checks |
 | `npm run build` | Production build in `dist/` |
 | `npm run crawl -- <url>` | Opens every page in a real browser and lists what is broken; options are at the top of `scripts/crawl.mjs` |
+| `npm run kits` | Fetches the kits in `vendor/` again and puts our changes back on them |
 | `npm run parity -- <file>` | Checks an import against a saved summary of the same tree |
 
 A push to `main` deploys the web app to GitHub Pages.
@@ -48,7 +54,8 @@ native screens. See [apps/mobile/README.md](apps/mobile/README.md).
 | `src/lib` | Everything that is not on screen: storage, import and export, kinship, dates, reports |
 | `src/locales` | Every text, in each language |
 | `apps/mobile` | The iOS and Android app |
-| `docs` | Notes on the import, and an archive of earlier audits |
+| `vendor` | Git submodules: [document-kit](https://github.com/ahzs645/document-kit) writes every document, [graph-kit](https://github.com/ahzs645/graph-kit) draws the statistics; see [docs/kits.md](docs/kits.md) |
+| `docs` | Notes on the import, the 3D tree and the kits, and an archive of earlier audits |
 
 [src/ARCHITECTURE.md](src/ARCHITECTURE.md) explains how it fits together.
 

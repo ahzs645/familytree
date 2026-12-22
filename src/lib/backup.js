@@ -1,12 +1,14 @@
 /**
- * Full-database backup and restore. Reads every record out of IndexedDB into
- * a single JSON document; restore replaces all records with the document's
+ * Full-database backup and restore. Reads every record out of IndexedDB, and
+ * the work kept beside them (books, saved reports, the research journal…),
+ * into a single JSON document; restore replaces all of it with the document's
  * contents.
  */
 import { getAppDataClient } from './data/index.js';
 import { getStoredDatasetSchemaVersion } from './datasetMigration.js';
 import { generateId } from './ids.js';
 import { saveFile } from './saveFile.js';
+import { portableTreeMeta } from './treeMeta.js';
 
 export async function exportBackup() {
   const client = getAppDataClient();
@@ -27,6 +29,7 @@ export async function exportBackup() {
     assetCount: assets.length,
     records,
     assets,
+    treeMeta: portableTreeMeta(await client.meta.all()),
   };
 }
 
@@ -193,6 +196,7 @@ export async function restoreBackup(json) {
     records: json.records,
     datasetSchemaVersion: json.datasetSchemaVersion,
     assets: Array.isArray(json.assets) ? json.assets : [],
+    treeMeta: json.treeMeta,
     meta: {
       source: 'backup',
       importedAt: Date.now(),

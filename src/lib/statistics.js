@@ -1,5 +1,6 @@
+import { familyLabel } from './familyLabel.js';
 import { computeRichStatistics, loadGenealogyMetricRecords, parseMetricYear } from './genealogyMetrics.js';
-import { Gender, familySummary, personSummary, placeSummary } from '../models/index.js';
+import { Gender, personSummary, placeSummary } from '../models/index.js';
 import { readField, readRef } from './schema.js';
 import { gregorianDateText } from './genealogyDate.js';
 import { placeCountry } from './placeCountry.js';
@@ -45,6 +46,11 @@ export function statisticsDrilldown(records, criterion) {
     const key = { Person: 'persons', Family: 'families', Place: 'places' }[criterion.recordType];
     source = key ? records[key] || [] : [];
   }
+  // What a graph counted, whatever kind of record that was.
+  else if (criterion.kind === 'ids') {
+    const ids = new Set(criterion.ids);
+    source = [...(records.persons || []), ...(records.families || []), ...(records.places || [])].filter((record) => ids.has(record.recordName));
+  }
   else if (criterion.kind === 'placeCountry') source = (records.places || []).filter((place) => placeCountry(place) === criterion.value);
   else if (criterion.kind === 'childrenPerFamily') source = (records.families || []).filter((family) => (records.childrenByFamily?.get(family.recordName) || []).length === Number(criterion.value));
   else if (criterion.kind === 'occupation') source = recordsForOccupation(records, criterion.value);
@@ -57,9 +63,18 @@ export function statisticsDrilldown(records, criterion) {
     label: record.recordType === 'Person'
       ? personSummary(record)?.fullName || record.recordName
       : record.recordType === 'Family'
-        ? familySummary(record)?.familyName || record.recordName
+        ? familyLabel(record, peopleOf(records)) || record.recordName
         : placeSummary(record)?.displayName || placeSummary(record)?.name || record.recordName,
   })).sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** People by id, made once per set of records. */
+const peopleByRecords = new WeakMap();
+function peopleOf(records) {
+  if (!peopleByRecords.has(records)) {
+    peopleByRecords.set(records, new Map((records.persons || []).map((person) => [person.recordName, personSummary(person)])));
+  }
+  return peopleByRecords.get(records);
 }
 
 function matchesPersonCriterion(person, criterion) {

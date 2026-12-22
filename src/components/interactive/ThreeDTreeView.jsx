@@ -12,12 +12,11 @@ import { generationName } from './threeDTree/canvasLabels.js';
 import { persistCamera, readCamera } from './threeDTree/cameraState.js';
 import { describePerson } from './threeDTree/describePerson.js';
 import { PersonContextMenu, PersonHoverCard } from './threeDTree/overlays.jsx';
-import { connectElement, createRenderer, loadImage, measureText, paint } from './threeDTree/webHost.js';
+import { loadImage, measureText, mountTree, paint } from './threeDTree/webHost.js';
 import { usePersonDetails } from './useTreeLayout.js';
 
 /** Space the zoom buttons take at the bottom of the canvas. */
 const BUTTONS_HEIGHT = 60;
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 /**
  * The 3D tree in a page. The tree itself (layout, scene, camera, gestures) is
@@ -44,7 +43,9 @@ export const ThreeDTreeView = forwardRef(function ThreeDTreeView({
 
   const containerRef = useRef(null);
   const treeRef = useRef(null);
-  const rendererRef = useRef(null);
+  const mountRef = useRef(null);
+  /** The graph the tree was last given. */
+  const graphRef = useRef(null);
   // 'ready', 'missing' (no WebGL here) or 'lost' (taken away for a moment).
   const [graphics, setGraphics] = useState('ready');
   const [zoomPercent, setZoomPercent] = useState(null);
@@ -56,33 +57,23 @@ export const ThreeDTreeView = forwardRef(function ThreeDTreeView({
 
   useEffect(() => {
     const container = containerRef.current;
-    let renderer;
-    try {
-      renderer = createRenderer();
-    } catch {
-      setGraphics('missing');
-      return undefined;
-    }
-    rendererRef.current = renderer;
-    const canvas = renderer.domElement;
-    container.appendChild(canvas);
     const toPage = ({ x, y }) => {
-      const rect = canvas.getBoundingClientRect();
+      const rect = container.getBoundingClientRect();
       return { x: x + rect.left, y: y + rect.top };
     };
-    const personOf = (id) => tree.layout?.people.find((person) => person.id === id);
+    const personOf = (id) => treeRef.current?.layout?.people.find((person) => person.id === id);
     // The family the menu offers to open: the one they were born into, or their own.
     const familyOf = (id) => {
       const families = live.current.familyGraph?.families || [];
       return (families.find((family) => family.children.includes(id)) || families.find((family) => family.parents.includes(id)))?.id;
     };
     let saving = 0;
-    const tree = createTree3D({
+    const mount = mountTree(container, (renderer) => createTree3D({
       renderer,
       paint,
       measureText,
       loadImage,
-      setCursor: (cursor) => { canvas.style.cursor = cursor; },
+      setCursor: (cursor) => { container.style.cursor = cursor; },
       on: {
         select: (id) => live.current.actions.select(id),
         focus: (id) => live.current.actions.focus(id),
@@ -99,50 +90,20 @@ export const ThreeDTreeView = forwardRef(function ThreeDTreeView({
           setZoomPercent(percent);
           window.clearTimeout(saving);
           saving = window.setTimeout(() => {
-            persistCamera({ activeId: live.current.activeId, mode: live.current.options.cameraMode, state: tree.camera() });
+            persistCamera({ activeId: live.current.activeId, mode: live.current.options.cameraMode, state: treeRef.current.camera() });
           }, 300);
         },
       },
-    });
-    treeRef.current = tree;
-    const disconnect = connectElement(canvas, tree);
-
-    const motion = window.matchMedia?.(REDUCED_MOTION);
-    const setMotion = () => tree.setReducedMotion(Boolean(motion?.matches));
-    setMotion();
-    motion?.addEventListener?.('change', setMotion);
-    // Names painted before their font arrived are painted again.
-    const repaint = () => tree.update({});
-    document.fonts?.addEventListener?.('loadingdone', repaint);
-    const onLost = (event) => { event.preventDefault(); tree.pause(); setGraphics('lost'); };
-    const onRestored = () => { setGraphics('ready'); tree.pause(false); };
-    canvas.addEventListener('webglcontextlost', onLost);
-    canvas.addEventListener('webglcontextrestored', onRestored);
-    const onVisibility = () => { if (!document.hidden) tree.invalidate(); };
-    document.addEventListener('visibilitychange', onVisibility);
-    const onKey = (event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      const focused = document.activeElement;
-      if (focused && focused !== document.body && !container.contains(focused)) return;
-      if (tree.key({ key: event.key, shift: event.shiftKey })) event.preventDefault();
-    };
-    window.addEventListener('keydown', onKey);
-
+    }), setGraphics);
+    if (!mount) return undefined;
+    mountRef.current = mount;
+    treeRef.current = mount.tree;
     return () => {
       window.clearTimeout(saving);
-      window.removeEventListener('keydown', onKey);
-      document.removeEventListener('visibilitychange', onVisibility);
-      document.fonts?.removeEventListener?.('loadingdone', repaint);
-      motion?.removeEventListener?.('change', setMotion);
-      canvas.removeEventListener('webglcontextlost', onLost);
-      canvas.removeEventListener('webglcontextrestored', onRestored);
-      disconnect();
-      tree.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
-      canvas.remove();
+      mount.unmount();
+      mountRef.current = null;
       treeRef.current = null;
-      rendererRef.current = null;
+      graphRef.current = null;
     };
   }, []);
 
@@ -159,7 +120,6 @@ export const ThreeDTreeView = forwardRef(function ThreeDTreeView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [familyGraph, options, details, localization]);
 
-  const graphRef = useRef(null);
   useEffect(() => {
     const tree = treeRef.current;
     if (!tree || !familyGraph) return;
@@ -190,11 +150,9 @@ export const ThreeDTreeView = forwardRef(function ThreeDTreeView({
 
   useImperativeHandle(ref, () => ({
     snapshot() {
-      const renderer = rendererRef.current;
-      if (!renderer) return;
-      treeRef.current.render();
+      if (!mountRef.current) return;
       const link = document.createElement('a');
-      link.href = renderer.domElement.toDataURL('image/png');
+      link.href = mountRef.current.picture();
       link.download = `${t('nav.tree')}.png`;
       link.click();
     },

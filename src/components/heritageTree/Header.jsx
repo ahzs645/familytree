@@ -2,6 +2,7 @@
 import React from 'react';
 import { ChartColumn, House, Printer, RotateCw } from 'lucide-react';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
+import { useModal } from '../../contexts/ModalContext.jsx';
 import { PersonPicker } from '../charts/PersonPicker.jsx';
 import { PageHeader } from '../ui/PageHeader.jsx';
 import { PopoverDivider, PopoverHeading, PopoverItem, PopoverMenu } from '../ui/PopoverMenu.jsx';
@@ -11,6 +12,11 @@ const THEME_KEYS = ['app', 'classic', 'ink', 'ocean', 'forest', 'monochrome'];
 
 export default function Header({ maxGen, individuals, rootId, onRootChange, theme, onThemeChange, onShowAnalytics, onDefaultPerson, onReload }) {
   const { t } = useTranslation();
+  const modal = useModal();
+  const exportPdf = () => exportTreeToPdf().catch((error) => {
+    console.error('[CloudTreeWeb] heritage tree export failed', error);
+    modal.alert(t('charts.exportFailed'));
+  });
   return (
     <PageHeader
       title={t('heritageTree.title')}
@@ -24,7 +30,7 @@ export default function Header({ maxGen, individuals, rootId, onRootChange, them
             return (
               <>
                 {item(ChartColumn, 'analytics', onShowAnalytics)}
-                {item(Printer, 'exportPdf', () => exportTreeToPdf())}
+                {item(Printer, 'exportPdf', exportPdf)}
                 {item(House, 'resetRoot', onDefaultPerson)}
                 {item(RotateCw, 'reload', onReload)}
                 <PopoverDivider />

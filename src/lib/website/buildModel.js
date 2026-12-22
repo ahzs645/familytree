@@ -53,9 +53,10 @@ export function buildPublishModel(snapshot, options) {
   const personIds = new Set(persons.map((record) => record.recordName));
   const childRels = snapshot.childRels.filter((rel) => include(rel) && personIds.has(readRef(rel.fields?.child)));
 
+  const personById = new Map(persons.map((person) => [person.recordName, person]));
   const families = snapshot.families
     .filter((family) => include(family) && familyHasIncludedMember(family, childRels, personIds))
-    .sort(compareBy((record) => familyLabel(record, { personById: new Map(persons.map((person) => [person.recordName, person])) }) || record.recordName, options));
+    .sort(compareBy((record) => familyLabel(record, { personById }) || record.recordName, options));
   const familyIds = new Set(families.map((record) => record.recordName));
 
   const places = snapshot.places.filter(include).sort(compareBy(placeLabel, options));
@@ -330,7 +331,7 @@ function buildPersonSurnameGroups(persons, options) {
   const groups = new Map();
   for (const person of persons) {
     const summary = personSummary(person);
-    const surname = String(summary?.lastName || '').trim() || 'Unknown surname';
+    const surname = String(summary?.lastName || '').trim();
     if (!groups.has(surname)) groups.set(surname, []);
     groups.get(surname).push(person);
   }

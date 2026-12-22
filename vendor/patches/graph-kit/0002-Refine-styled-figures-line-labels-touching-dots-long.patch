@@ -1,0 +1,283 @@
+From 807072feb457bb766b1e8a3de46ca8231bf5d831 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 18:18:33 +0000
+Subject: [PATCH 2/2] Refine styled figures: line labels, touching dots, long
+ notes, unnamed body
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017XFCanYKBTibwitUgCkwHg
+---
+ README.md            |  6 +++++-
+ src/analysis.ts      |  4 ++--
+ src/labels.ts        |  9 ++++++---
+ src/report-core.ts   |  9 ++++++---
+ src/report-figure.ts | 30 +++++++++++++++++++++++-------
+ src/report-xy.ts     |  6 +++---
+ test/figure.test.mjs | 27 +++++++++++++++++++++++++++
+ 7 files changed, 72 insertions(+), 19 deletions(-)
+
+diff --git a/README.md b/README.md
+index fe835ee..4e73a5b 100644
+--- a/README.md
++++ b/README.md
+@@ -237,6 +237,9 @@ const svg = renderChartSvg({
+   without a style.
+ - Styled figures print no fixed English. Counts left out of a histogram belong
+   in `source`, the note under the figure. A box row ends in its `note` or `n`.
++- `dataLabels` writes the values at bars and at a single line, where they fit.
++  Dots of a line are left out when they would touch.
++- `source` may be 600 characters long and wraps under the figure.
+ - `title` and then `description` are drawn above the figure. Leave the title
+   empty if the host prints one, the description still names the SVG.
+ 
+@@ -252,7 +255,8 @@ lists each share, or each value with `show: 'value'`.
+ every value, its series and index, the area that belongs to it and the point
+ where a readout attaches. Areas do not overlap, and those of a line chart cover
+ the plot, so any pointer position names the nearest value. `along` says which
+-arrow keys follow the index. `body` is the drawing without its `<svg>` element.
++arrow keys follow the index. `body` is the drawing without its `<svg>` element
++and `<title>`, for a host that embeds it and names it itself.
+ 
+ ### Figure editing and printing
+ 
+diff --git a/src/analysis.ts b/src/analysis.ts
+index cb3f34c..70f56c1 100644
+--- a/src/analysis.ts
++++ b/src/analysis.ts
+@@ -1,6 +1,6 @@
+ /** Portable analysis figures. Every panel uses the same physical X axis.
+  * Ranges are supplied by the producer. A missing centre or bound never implies zero. */
+-import { check, label, number, record, reportColors } from './report-core.js'
++import { check, label, number, record, reportColors, sourceNote } from './report-core.js'
+ import { csvRow } from './report-data.js'
+ import { readFigureStyle, type FigureStyle } from './report-style.js'
+ import type { AxisLabel } from './report-xy.js'
+@@ -129,7 +129,7 @@ export function readAnalysis(input: unknown): AnalysisFigure {
+   check(data.version === 1, 'unsupported analysis version')
+   const meta: Metadata = { version: 1, options: { title: label(o.title) } }
+   if (o.description !== undefined) meta.options.description = label(o.description)
+-  if (data.source !== undefined) meta.source = label(data.source)
++  if (data.source !== undefined) meta.source = sourceNote(data.source, data.style !== undefined)
+   if (data.style !== undefined) meta.style = readFigureStyle(data.style)
+   for (const [key, min, max] of [['width', 240, 2400], ['height', 100, 1800]] as const) {
+     const value = o[key]
+diff --git a/src/labels.ts b/src/labels.ts
+index dcc0807..bc1ab43 100644
+--- a/src/labels.ts
++++ b/src/labels.ts
+@@ -27,15 +27,18 @@ const letters = (value: string) =>
+     ? Array.from(new Intl.Segmenter().segment(value), (s) => s.segment)
+     : Array.from(value)
+ 
++/** Room measured for a label can come back a rounding error short of it. */
++const slack = 0.01
++
+ /** Cut to the space, ending in an ellipsis. */
+ export function shorten(value: string, space: number, size: number, measure: Measure = estimateWidth): string {
+-  if (measure(value, size) <= space) return value
++  if (measure(value, size) <= space + slack) return value
+   const parts = letters(value)
+   let low = 0,
+     high = parts.length
+   while (low < high) {
+     const mid = Math.ceil((low + high) / 2)
+-    if (measure(parts.slice(0, mid).join('').trimEnd() + '…', size) <= space) low = mid
++    if (measure(parts.slice(0, mid).join('').trimEnd() + '…', size) <= space + slack) low = mid
+     else high = mid - 1
+   }
+   return low ? parts.slice(0, low).join('').trimEnd() + '…' : ''
+@@ -47,7 +50,7 @@ export function wrap(value: string, space: number, size: number, lines: number,
+   const out: string[] = []
+   while (words.length && out.length < lines - 1) {
+     let line = words.shift()!
+-    while (words.length && measure(line + ' ' + words[0], size) <= space) line += ' ' + words.shift()
++    while (words.length && measure(line + ' ' + words[0], size) <= space + slack) line += ' ' + words.shift()
+     out.push(shorten(line, space, size, measure))
+   }
+   if (words.length) out.push(shorten(words.join(' '), space, size, measure))
+diff --git a/src/report-core.ts b/src/report-core.ts
+index aab0d65..79d2af7 100644
+--- a/src/report-core.ts
++++ b/src/report-core.ts
+@@ -25,7 +25,7 @@ export interface FrameOptions {
+ 
+ export const reportColors = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948'] as const
+ export const reportDashes = ['', '6 3', '2 3', '10 3 2 3', '6 3 2 3', '1 3'] as const
+-export const reportLimits = { series: 32, points: 50000, text: 200 } as const
++export const reportLimits = { series: 32, points: 50000, text: 200, note: 600 } as const
+ const hex = /^#[a-f0-9]{6}$/i
+ const pattern = /^[0-9. ]{0,40}$/
+ export const number = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e100
+@@ -36,8 +36,11 @@ export function record(value: unknown): Record<string, unknown> {
+   check(value && typeof value === 'object' && !Array.isArray(value), 'expected an object')
+   return value as Record<string, unknown>
+ }
+-export function label(value: unknown): string {
+-  check(typeof value === 'string' && value.length <= reportLimits.text && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/u.test(value), 'invalid label or source')
++export const label = (value: unknown) => text(value, reportLimits.text)
++/** The note under a figure. A styled one has room for a few sentences. */
++export const sourceNote = (value: unknown, styled: boolean) => text(value, styled ? reportLimits.note : reportLimits.text)
++function text(value: unknown, most: number): string {
++  check(typeof value === 'string' && value.length <= most && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/u.test(value), 'invalid label or source')
+   return value
+ }
+ function size(value: unknown, min: number, max: number) {
+diff --git a/src/report-figure.ts b/src/report-figure.ts
+index c4c061f..a629355 100644
+--- a/src/report-figure.ts
++++ b/src/report-figure.ts
+@@ -28,7 +28,7 @@ export interface FigureMark extends MarkArea {
+ }
+ export interface FigureArtwork {
+   svg: string
+-  /** What is inside the `<svg>`, for embedding in another drawing. */
++  /** The drawing without its `<svg>` and name, for embedding in another drawing. */
+   body: string
+   width: number
+   height: number
+@@ -186,6 +186,8 @@ export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureAr
+   function categoryLabels(labels: { x: number; label: string }[], slot: number, y: number, edges = false) {
+     const widest = Math.max(...labels.map((l) => pen.measure(l.label, size)))
+     const space = slot - 4
++    // The first label stands under the value axis. Keep clear of its lowest number.
++    if (edges) y += size * 0.3
+     const mark = (x: number, label: string) => {
+       // Keep the first and last inside the drawing.
+       const half = pen.measure(label, size) / 2
+@@ -358,22 +360,36 @@ export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureAr
+       const at = new Map<number, { i: number; index: number; y: number }[]>()
+       for (const { s, i, color } of visible) {
+         const points = s.points.map(([x, y]): Point => [pen.at(category(x)), amount(y)])
++        const gap = points.reduce((least, p, j) => (j ? Math.min(least, Math.abs(p[0] - points[j - 1][0])) : least), Infinity)
++        // Dots that touch hide the line they belong to.
++        const dots = points.length <= 40 && gap >= 16
+         const inside = ([x, y]: Point) => x >= box.left - 0.1 && x <= box.right + 0.1 && y >= top - 0.1 && y <= bottom + 0.1
+         let start = 0
+         if (f.view === 'line')
+           for (let j = 1; j <= points.length; j++) {
+             if (j < points.length && (!f.maxGap || Math.abs(s.points[j][0] - s.points[j - 1][0]) <= f.maxGap)) continue
+             pen.parts.push(renderSeriesLine(points.slice(start, j), box, color, s.dash ?? ''))
+-            if (j === start + 1 && points.length > 40 && inside(points[start])) pen.dot(category(s.points[start][0]), points[start][1], 3, color)
++            if (j === start + 1 && !dots && inside(points[start])) pen.dot(category(s.points[start][0]), points[start][1], 3, color)
+             start = j
+           }
+         points.forEach((p, j) => {
+           if (!inside(p)) return
+-          if (f.view === 'scatter' || points.length <= 40) pen.dot(category(s.points[j][0]), p[1], 4, s.colors?.[j] ?? color, true)
++          if (f.view === 'scatter' || dots) pen.dot(category(s.points[j][0]), p[1], 4, s.colors?.[j] ?? color, true)
+           const list = at.get(s.points[j][0]) ?? []
+           list.push({ i, index: f.categories ? s.points[j][0] : j, y: p[1] })
+           at.set(s.points[j][0], list)
+         })
++        if (f.view === 'line' && f.dataLabels && visible.length === 1) {
++          const small = size * 0.92
++          let free = -Infinity
++          for (const [x, y] of s.points.map((p): Point => [category(p[0]), p[1]])) {
++            const label = show(y)
++            const half = pen.measure(label, small) / 2
++            if (x - half < free || !inside([pen.at(x), amount(y)])) continue
++            pen.text(x, amount(y) - 10, label, small, { anchor: 'middle' })
++            free = x + half + 6
++          }
++        }
+       }
+       // Share the plot out between the points: nearest position first, then nearest value.
+       const stops = [...at.keys()].sort((a, b) => a - b)
+@@ -620,7 +636,7 @@ export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureAr
+ 
+   if (figure.source?.trim()) {
+     top += size * 0.5
+-    for (const part of wrap(figure.source, width - edge * 2, size * 0.92, 4, pen.measure)) {
++    for (const part of wrap(figure.source, width - edge * 2, size * 0.92, 10, pen.measure)) {
+       top += size * 1.25
+       pen.text(edge, top, part, size * 0.92, { color: style.muted })
+     }
+@@ -628,11 +644,11 @@ export function figureArtwork(figure: StyledFigure, font?: FigureFont): FigureAr
+   const height = Math.ceil(top + size * 0.5)
+   check(height <= 7100, 'reduce the number of rows')
+   const name = o.title?.trim() || o.description?.trim() || ''
++  const about =
++    (name ? `<title>${escape(name)}</title>` : '') + (o.title?.trim() && o.description ? `<desc>${escape(o.description)}</desc>` : '')
+   const body =
+-    (name ? `<title>${escape(name)}</title>` : '') +
+-    (o.title?.trim() && o.description ? `<desc>${escape(o.description)}</desc>` : '') +
+     (style.background === 'none' ? '' : `<rect width="${width}" height="${height}" fill="${style.background}"/>`) +
+     `<g font-family="${escape(style.font)}"${pen.rtl ? ' direction="rtl"' : ''}>${pen.parts.join('')}</g>`
+-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img">${body}</svg>`
++  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img">${about}${body}</svg>`
+   return { svg, body, width, height, marks, plot, along }
+ }
+diff --git a/src/report-xy.ts b/src/report-xy.ts
+index 1b0bd1a..a6073ce 100644
+--- a/src/report-xy.ts
++++ b/src/report-xy.ts
+@@ -1,4 +1,4 @@
+-import { outlinedLabel, type ReportFont, check, escape, frameOptions, label, number, px, readStyle, record, renderSeriesLine, reportLimits, seriesStyle } from './report-core.js'
++import { outlinedLabel, type ReportFont, check, escape, frameOptions, label, number, px, readStyle, record, renderSeriesLine, reportLimits, seriesStyle, sourceNote } from './report-core.js'
+ import { readFigureStyle, type FigureStyle } from './report-style.js'
+ import type { FrameOptions, Point, SeriesStyle } from './report-core.js'
+ 
+@@ -56,7 +56,7 @@ function parseChart(input: unknown) {
+     check(options.xMin === undefined && options.xMax === undefined, 'categories define the horizontal range')
+   }
+   if (raw.dataLabels !== undefined) {
+-    check(view === 'bar' && typeof raw.dataLabels === 'boolean', 'data labels require bars')
++    check((view === 'bar' || (styled && view === 'line')) && typeof raw.dataLabels === 'boolean', 'data labels require bars')
+     options.dataLabels = raw.dataLabels
+   }
+   if (raw.description !== undefined) options.description = label(raw.description)
+@@ -122,7 +122,7 @@ function parseChart(input: unknown) {
+     return out
+   })
+   const spec: XYChart = { kind: 'xy', version: 1, series, options }
+-  if (data.source !== undefined) spec.source = label(data.source)
++  if (data.source !== undefined) spec.source = sourceNote(data.source, styled)
+   if (styled) spec.style = readFigureStyle(data.style)
+   return { spec, domain: ranges(spec) }
+ }
+diff --git a/test/figure.test.mjs b/test/figure.test.mjs
+index 77e3701..9d47823 100644
+--- a/test/figure.test.mjs
++++ b/test/figure.test.mjs
+@@ -122,11 +122,38 @@ test('long labels wrap, tilt or are cut, and stay inside', () => {
+   assert.doesNotMatch(renderChartSvg(bars({}, { width: 900, categories: names })), /rotate/)
+   assert.deepEqual(wrap('one two three', 60, 12, 2), ['one two', 'three'])
+   assert.equal(shorten('Reservoir', 30, 12).at(-1), '…')
++  const exact = estimateWidth('Reservoir', 12) - 1e-9
++  assert.equal(shorten('Reservoir', exact, 12), 'Reservoir')
+   assert.ok(estimateWidth(shorten('خزان المياه العلوي', 60, 12), 12) <= 60)
+   assert.equal(isolate('Johnson (USA)', 'rtl'), '\u2068Johnson (USA)\u2069')
+   assert.equal(isolate('10–19', 'rtl'), '10–19')
+ })
+ 
++test('a line drops its dots when they would touch, and labels its values on request', () => {
++  const run = (count, width, options) =>
++    figureArtwork(bars({}, { view: 'line', categories: undefined, width, ...options }, [{ name: 'A', points: Array.from({ length: count }, (_, i) => [1900 + i, 5 + (i % 3)]) }]))
++  assert.equal(run(10, 600).body.split('<circle').length - 1, 10)
++  assert.equal(run(30, 360).body.split('<circle').length - 1, 0)
++  assert.equal(run(30, 360).marks.length, 30)
++  assert.match(run(4, 600, { dataLabels: true, yFormat: 'percent' }).svg, />7%</)
++})
++
++test('a styled figure takes a longer note and prints all of it', () => {
++  const source = 'Counted twice a year. '.repeat(20).trim()
++  for (const figure of [kinds.bars, kinds.box]) {
++    const { svg } = figureArtwork({ ...figure, source })
++    assert.equal(svg.split('Counted').length - 1, 20)
++    assert.throws(() => readFigure({ ...figure, style: undefined, source }), /label or source/)
++  }
++})
++
++test('the body leaves naming the figure to its host', () => {
++  const { svg, body } = figureArtwork(bars({}, { title: 'Harvest', description: 'By field' }))
++  assert.match(svg, /<title>Harvest<\/title><desc>By field<\/desc>/)
++  assert.doesNotMatch(body, /<title>|<desc>/)
++  assert.ok(svg.endsWith(body + '</svg>'))
++})
++
+ test('a style is rebuilt from an allowlist', () => {
+   const style = { direction: 'rtl', onload: 'x', font: 'Inter' }
+   assert.deepEqual(readFigure(bars(style)).style, { direction: 'rtl', font: 'Inter' })
+-- 
+2.43.0
+

@@ -1,5 +1,6 @@
 import Dexie from 'dexie';
 import { exportBackup } from './backup.js';
+import { APP_META_KEYS, treeMetaOf } from './treeMeta.js';
 import { getAppDataClient } from './data/index.js';
 import {
   DATASET_SCHEMA_VERSION,
@@ -17,22 +18,6 @@ export const TREE_ARTWORK_MODES = Object.freeze(['crest', 'single', 'mosaic']);
 const ACTIVE_TREE_KEY = 'cloudtreeweb.activeTreeId';
 export const ACTIVE_TREE_CHANGED_EVENT = 'cloudtreeweb:active-tree-changed';
 export const TREES_CHANGED_EVENT = 'cloudtreeweb:trees-changed';
-
-/**
- * Settings of the app rather than of one tree. They share the meta store with
- * tree-owned entries (saved books, research journal, backup history…), and
- * importDataset() empties that store, so they are carried across by hand.
- */
-const APP_META_KEYS = [
-  'appPreferences',
-  'backupSettings',
-  'familySearchApiConfig',
-  'familySearchPolicyAcceptances',
-  'mapPreferences',
-];
-
-/** Written by importDataset() from the dataset itself. */
-const DATASET_META_KEYS = [DATASET_SCHEMA_VERSION_META_KEY, 'importInfo', 'zones'];
 
 let libraryDb = null;
 
@@ -150,10 +135,7 @@ export async function clearTreeSnapshots() {
 
 /** Books, charts, journals and other work kept beside the records of a tree. */
 async function readTreeMeta() {
-  const all = await getAppDataClient().meta.all();
-  return Object.fromEntries(Object.entries(all).filter(([key]) => (
-    !APP_META_KEYS.includes(key) && !DATASET_META_KEYS.includes(key)
-  )));
+  return treeMetaOf(await getAppDataClient().meta.all());
 }
 
 /** Run `replaceDataset`, which empties the meta store, and keep app settings. */

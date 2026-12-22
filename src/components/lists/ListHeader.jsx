@@ -29,12 +29,11 @@ export function ListSearch({ value, onChange, label, className }) {
       <Search size={16} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
       <Input
         type="search"
-        dir="auto"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={resolvedLabel}
         aria-label={resolvedLabel}
-        className="ps-9"
+        className="ps-9 [unicode-bidi:plaintext]"
       />
     </div>
   );

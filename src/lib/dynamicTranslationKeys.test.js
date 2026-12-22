@@ -95,6 +95,8 @@ const NOT_TRANSLATION_KEYS = new Set([
   'bookmarks.order',           // localStorage key
   'smartScopes.js',            // filename
   'statistics.html',           // filename, written by the website export
+  'worldHistory.enabledCategories', // stored setting
+  'worldHistory.hiddenEvents',      // stored setting
 ]);
 
 describe('translation keys held in lookup tables', () => {

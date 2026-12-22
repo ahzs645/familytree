@@ -1,0 +1,139 @@
+From 5d4cced673b06241782bd04e510d6540c8996a01 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 18:18:52 +0000
+Subject: [PATCH 4/4] Keep a right-to-left paragraph at the left where the
+ document says left
+
+A paragraph the reader guesses is right-to-left from its text was moved to the
+right margin even when it states w:jc="left".
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017XFCanYKBTibwitUgCkwHg
+---
+ docs/ream-upstream.md                   |  3 ++-
+ src/ream/core/document-model/types.ts   |  2 ++
+ src/ream/core/style-cascade/resolver.ts |  1 +
+ src/ream/core/style-cascade/types.ts    |  2 ++
+ src/ream/layout/styled-layout.ts        |  5 ++++-
+ src/ream/word/paragraph-properties.ts   |  1 +
+ tests/layout/right-to-left.test.ts      | 10 ++++++++++
+ tests/ream/paragraph-properties.test.ts |  2 ++
+ 8 files changed, 24 insertions(+), 2 deletions(-)
+
+diff --git a/docs/ream-upstream.md b/docs/ream-upstream.md
+index 680f8a9..715c3d3 100644
+--- a/docs/ream-upstream.md
++++ b/docs/ream-upstream.md
+@@ -362,7 +362,8 @@ over a fresh copy, shows only the changes listed here.
+    the letters and not their presentation forms. `measure`'s functions take the text in reading order and an `rtl`
+    flag. A tab in a line with right-to-left text is a tab, advancing to its stop from the edge the line starts at
+    (`tokenizePlansBidi`, `resolveTabs`); it was drawn as a missing glyph. A letter no other face has is
+-   drawn from any face the document embeds or the caller named (`embeddedFallback`). Pinned by `tests/ream/rtl-shaper.test.ts` and `tests/layout/right-to-left.test.ts`.
++   drawn from any face the document embeds or the caller named (`embeddedFallback`). A
++   paragraph whose text alone is right-to-left keeps a `w:jc="left"` it states. Pinned by `tests/ream/rtl-shaper.test.ts` and `tests/layout/right-to-left.test.ts`.
+ 
+ ## Bringing in a newer upstream
+ 
+diff --git a/src/ream/core/document-model/types.ts b/src/ream/core/document-model/types.ts
+index 691af5b..5412c6f 100644
+--- a/src/ream/core/document-model/types.ts
++++ b/src/ream/core/document-model/types.ts
+@@ -236,6 +236,8 @@ export interface ParagraphProperties {
+    */
+   readonly snapToGrid?: boolean;
+   readonly alignment?: Alignment;
++  /** document-kit: a `w:jc` states the alignment (`left` too), rather than it being the default. */
++  readonly alignmentStated?: true;
+   readonly spacingBefore?: Pt;
+   readonly spacingAfter?: Pt;
+   readonly spacingLine?: Pt;
+diff --git a/src/ream/core/style-cascade/resolver.ts b/src/ream/core/style-cascade/resolver.ts
+index 791453c..aff883e 100644
+--- a/src/ream/core/style-cascade/resolver.ts
++++ b/src/ream/core/style-cascade/resolver.ts
+@@ -281,6 +281,7 @@ function mergePar(
+     (override.spacingBefore === undefined ? base.spacingBeforeAuto : undefined);
+   return {
+     alignment: override.alignment ?? base.alignment,
++    ...((override.alignmentStated ?? base.alignmentStated) ? { alignmentStated: true as const } : {}),
+     // §17.3.1.1/§17.3.1.3 — an autospacing flag at this layer beats the length
+     // beside it and anything inherited.
+     spacingBefore: override.spacingBeforeAuto ?? override.spacingBefore ?? base.spacingBefore,
+diff --git a/src/ream/core/style-cascade/types.ts b/src/ream/core/style-cascade/types.ts
+index 41c1b60..7ac7de3 100644
+--- a/src/ream/core/style-cascade/types.ts
++++ b/src/ream/core/style-cascade/types.ts
+@@ -116,6 +116,8 @@ export interface ResolvedParagraphProperties {
+   readonly textDirection?: 'btLr' | 'tbRl';
+   /** §17.3.1.32 — whether these lines stand on the section's grid. Absent ⇒ they do. */
+   readonly snapToGrid?: boolean;
++  /** document-kit: whether a `w:jc` states `left`, rather than it being the default. */
++  readonly alignmentStated?: true;
+   /**
+    * §17.6.17 — the paragraph mark carries the section break, so a paragraph
+    * with no content of its own prints nothing at all.
+diff --git a/src/ream/layout/styled-layout.ts b/src/ream/layout/styled-layout.ts
+index 194fb71..b272b42 100644
+--- a/src/ream/layout/styled-layout.ts
++++ b/src/ream/layout/styled-layout.ts
+@@ -6307,7 +6307,10 @@ function layoutParagraphBlock(
+       : // A paragraph the READER only guesses is RTL (its text is, its
+         // properties say nothing) keeps its literal alignment; all that moves
+         // is the 'left' the cascade defaults to.
+-        baseDir === 'rtl' && baseResolved.alignment === 'left'
++        // document-kit: …and one that ASKS for `w:jc="left"` has it, as in Word.
++        baseDir === 'rtl' &&
++        baseResolved.alignment === 'left' &&
++        baseResolved.alignmentStated !== true
+         ? { ...baseResolved, alignment: 'right' }
+         : baseResolved;
+   const all = tokenizeParagraph(
+diff --git a/src/ream/word/paragraph-properties.ts b/src/ream/word/paragraph-properties.ts
+index 1e7b223..82c182d 100644
+--- a/src/ream/word/paragraph-properties.ts
++++ b/src/ream/word/paragraph-properties.ts
+@@ -136,6 +136,7 @@ export function parseParagraphProperties(
+     const v = getVal(el['w:jc']);
+     if (v && ALIGNMENTS.has(v as Alignment)) {
+       out.alignment = v as Alignment;
++      if (v === 'left') out.alignmentStated = true;
+     }
+   }
+ 
+diff --git a/tests/layout/right-to-left.test.ts b/tests/layout/right-to-left.test.ts
+index 55affca..fef957b 100644
+--- a/tests/layout/right-to-left.test.ts
++++ b/tests/layout/right-to-left.test.ts
+@@ -94,6 +94,16 @@ describe('a right-to-left document', () => {
+     expect(losses.filter((l) => l.severity === 'dropped')).toEqual([]);
+   });
+ 
++  it('leaves an Arabic paragraph at the left where the document asks for that', async () => {
++    const leftmost = async (align?: 'left') => {
++      const one = document([section([paragraph('سالم', align ? { align } : {})])], { theme: { body: { font: FAMILY } } });
++      const { pages } = await docxToPages(await writeDocx(one), options);
++      return Math.min(...[...pages[0]!.matchAll(/matrix\(([^)]*)\)/g)].map((m) => Number(m[1]!.split(' ')[4])));
++    };
++    expect(await leftmost()).toBeGreaterThan(400);
++    expect(await leftmost('left')).toBeLessThan(80);
++  });
++
+   it('turns the HTML page and its sides', () => {
+     const html = writeHtml(report('rtl'), { lang: 'ar' });
+     expect(html).toContain('<html lang="ar" dir="rtl">');
+diff --git a/tests/ream/paragraph-properties.test.ts b/tests/ream/paragraph-properties.test.ts
+index 705470f..543f0af 100644
+--- a/tests/ream/paragraph-properties.test.ts
++++ b/tests/ream/paragraph-properties.test.ts
+@@ -41,6 +41,8 @@ describe('parseParagraphProperties', () => {
+     for (const a of ['left', 'right', 'center', 'both', 'distribute'] as const) {
+       expect(parseParagraphProperties(parsePpr(`<w:pPr><w:jc w:val="${a}"/></w:pPr>`))).toEqual({
+         alignment: a,
++        // document-kit: `left` is also the default, so one that is stated says so.
++        ...(a === 'left' ? { alignmentStated: true } : {}),
+       });
+     }
+   });
+-- 
+2.43.0
+

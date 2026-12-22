@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { existsSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { kitAliases } from './kits.config.js';
 
 function privateDemoDataGuard() {
   const includeDemoData = process.env.VITE_INCLUDE_DEMO_DATA === 'true';
@@ -61,6 +62,7 @@ function urlQueryDeepLinkDevFix() {
 }
 
 export default defineConfig({
+  resolve: { alias: kitAliases },
   test: {
     include: ['src/**/*.test.{js,jsx}'],
     setupFiles: ['./src/test/setup.js'],

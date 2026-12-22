@@ -9,7 +9,7 @@ import { refToRecordName } from './recordRef.js';
 import { readField } from './schema.js';
 import { familySummary, personSummary } from '../models/index.js';
 import { attachLineageToPersonSummaries, buildPersonLineage } from './personLineage.js';
-import { sortNameOf } from './nameFormat.js';
+import { comparePersonNames } from './nameFormat.js';
 import { decorateSummaryName, loadAdditionalNameSuffixes } from './additionalNames.js';
 import { childRelationKind, childRelationLabel } from './childRelationshipTypes.js';
 import { siblingRecordNames } from './chartData/ancestorBuilder.js';
@@ -457,7 +457,7 @@ export async function listAllPersons({ includePrivate = false, onScreen = false 
     .map(personSummary)
     .filter(Boolean);
   return attachLineageToPersonSummaries(persons, lineage)
-    .sort((a, b) => sortNameOf(a).localeCompare(sortNameOf(b)));
+    .sort((a, b) => comparePersonNames(a, b));
 }
 
 /**

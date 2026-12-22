@@ -17,7 +17,9 @@ const TYPE_FILTERS = {
 
 function normalizedTypeId(record) {
   const raw = refToRecordName(record.fields?.conclusionType?.value) || record.fields?.type?.value || '';
+  // Trees from MacFamilyTree say "UniqueID_AdditionalName_Nickname".
   return String(raw)
+    .replace(/^UniqueID_/i, '')
     .replace(/^Conclusion(?:Person)?(?:AdditionalName)?Type_?/i, '')
     .replace(/^AdditionalName_?/i, '')
     .replace(/[\s_-]+/g, '')

@@ -11,6 +11,9 @@
  * `Last, First` collapses to just `Last` when no given name is present.
  */
 
+import { compareStrings } from './i18n.js';
+import { isNoName } from './noName.js';
+
 export const NAME_FORMAT = Object.freeze({
   TITLE_FIRST_MIDDLE_LAST_SUFFIX: 'title-first-middle-last-suffix',
   FIRST_MIDDLE_LAST: 'first-middle-last',
@@ -175,4 +178,10 @@ export function formatSortName(record) {
 /** What to file a person summary under: the chosen sort format, or the name it is shown by. */
 export function sortNameOf(person) {
   return person.fullNameForSorting || person.fullName || '';
+}
+
+/** Order two people by name. Someone with no recorded name goes after everyone who has one. */
+export function comparePersonNames(a, b, localization) {
+  const [first, second] = [sortNameOf(a), sortNameOf(b)];
+  return isNoName(first) - isNoName(second) || compareStrings(first, second, localization);
 }

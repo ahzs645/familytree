@@ -11,7 +11,7 @@ const FONT = "'IBM Plex Sans Variable', 'IBM Plex Sans Arabic', system-ui, sans-
 const font = (size, weight) => `${weight} ${size}px ${FONT}`;
 
 /** Throws when the browser has no WebGL; the view then offers the flat tree. */
-export function createRenderer() {
+function createRenderer() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'default' });
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
@@ -44,12 +44,18 @@ export function paint(width, height, ops) {
   return canvas;
 }
 
-function paintText(ctx, { text, x, y, size, weight, color, align }) {
+function paintText(ctx, { text, x, y, size, weight, color, align, halo }) {
   ctx.font = font(size, weight);
   ctx.fillStyle = color;
   ctx.textBaseline = 'middle';
   ctx.direction = isRtl(text) ? 'rtl' : 'ltr';
   ctx.textAlign = align === 'center' ? 'center' : align === 'end' ? 'right' : 'left';
+  if (halo) {
+    ctx.strokeStyle = halo;
+    ctx.lineWidth = size * 0.3;
+    ctx.lineJoin = 'round';
+    ctx.strokeText(text, x, y);
+  }
   ctx.fillText(text, x, y);
 }
 
@@ -100,8 +106,67 @@ export async function loadImage(identifier) {
   return image;
 }
 
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+/**
+ * Put a tree of src/lib/tree3d into an element and keep it going: size,
+ * gestures, keys, fonts, reduced motion and a graphics context that goes away
+ * and comes back. `create(renderer)` returns the tree; `onGraphics` hears
+ * 'ready', 'lost' or 'missing'. Returns null without WebGL.
+ */
+export function mountTree(container, create, onGraphics) {
+  let renderer;
+  try {
+    renderer = createRenderer();
+  } catch {
+    onGraphics('missing');
+    return null;
+  }
+  const canvas = renderer.domElement;
+  container.appendChild(canvas);
+  const tree = create(renderer);
+  const disconnect = connectElement(canvas, tree);
+  const undo = [disconnect];
+  const listen = (target, type, listener) => {
+    target?.addEventListener?.(type, listener);
+    undo.push(() => target?.removeEventListener?.(type, listener));
+  };
+
+  const motion = window.matchMedia?.(REDUCED_MOTION);
+  const setMotion = () => tree.setReducedMotion(Boolean(motion?.matches));
+  setMotion();
+  listen(motion, 'change', setMotion);
+  // Names painted before their font arrived are painted again.
+  listen(document.fonts, 'loadingdone', () => tree.update({}));
+  listen(document, 'visibilitychange', () => { if (!document.hidden) tree.invalidate(); });
+  listen(canvas, 'webglcontextlost', (event) => { event.preventDefault(); tree.pause(); onGraphics('lost'); });
+  listen(canvas, 'webglcontextrestored', () => { onGraphics('ready'); tree.pause(false); });
+  listen(window, 'keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && !container.contains(focused)) return;
+    if (tree.key({ key: event.key, shift: event.shiftKey })) event.preventDefault();
+  });
+  return {
+    tree,
+    renderer,
+    /** What is on screen, as the address of a PNG. */
+    picture() {
+      tree.render();
+      return canvas.toDataURL('image/png');
+    },
+    unmount() {
+      undo.forEach((one) => one());
+      tree.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+    },
+  };
+}
+
 /** Give the core this element's pointers, wheel and size. Returns the undo. */
-export function connectElement(element, tree) {
+function connectElement(element, tree) {
   const place = (event) => {
     const rect = element.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };

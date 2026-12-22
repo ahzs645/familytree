@@ -21,7 +21,7 @@ describe('genogram annotations', () => {
   it('leaves out lines that say nothing and keeps to the limit', () => {
     expect(genogramAnnotations({ facts: [{ type: 'Occupation', value: '' }] })).toEqual([]);
     expect(genogramAnnotations({ events: [1, 2, 3, 4].map((n) => ({ type: 'Birth', year: 1900 + n })) })).toHaveLength(3);
-    expect(genogramAnnotations({ events: [{ type: 'Baptism' }, { type: 'Baptism', placeName: 'Springfield' }] })).toEqual(['Baptism Springfield']);
+    expect(genogramAnnotations({ events: [{ type: 'Census' }, { type: 'Census', placeName: 'Springfield' }] })).toEqual(['Census Springfield']);
     expect(genogramAnnotations(null)).toEqual([]);
   });
 });

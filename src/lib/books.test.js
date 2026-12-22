@@ -8,7 +8,6 @@ import {
   buildAssistantSectionPlan,
   compileBook,
   normalizeBookPresentationSettings,
-  renderBookHTML,
 } from './books.js';
 
 describe('book compilation', () => {
@@ -113,17 +112,15 @@ describe('book compilation', () => {
     ]);
   });
 
-  it('ships the complete Mac theme set and applies theme CSS to book HTML', async () => {
+  it('ships the complete Mac theme set', async () => {
     expect(BOOK_THEME_PRESETS.map((theme) => theme.id)).toEqual([
       'BlackAndWhite', 'Forest', 'PictureWithWhiteText', 'Modern', 'Magenta', 'Pure',
     ]);
     const book = { title: 'Forest Book', themeId: 'Forest', outputLanguage: 'ar', sections: [{ kind: 'cover', text: 'Forest Book' }] };
     const compiled = await compileBook(book);
-    const html = renderBookHTML(book, compiled);
 
-    expect(html).toContain('<html lang="ar" dir="rtl">');
-    expect(html).toContain('linear-gradient(135deg,#183828,#52734d)');
-    expect(html).toContain('class="book-title-page"');
+    expect(compiled.bookTheme.id).toBe('Forest');
+    expect(compiled.localization).toMatchObject({ locale: 'ar', direction: 'rtl' });
   });
 
   it('tracks editable book changes while ignoring persistence timestamps', () => {

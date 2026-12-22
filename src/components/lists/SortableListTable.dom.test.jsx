@@ -3,6 +3,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { ModalProvider } from '../../contexts/ModalContext.jsx';
 import { translate } from '../../lib/translate.js';
 
 let locale = 'en';
@@ -28,7 +29,9 @@ function renderTable(props = {}, { phone = false } = {}) {
   window.matchMedia = () => ({ matches: phone, addEventListener() {}, removeEventListener() {} });
   return render(
     <MemoryRouter>
-      <ConfigurableListTable listId="test" title="People" rows={rows} columns={columns} initialSortKey="name" searchPlaceholder="Find" {...props} />
+      <ModalProvider>
+        <ConfigurableListTable listId="test" title="People" rows={rows} columns={columns} initialSortKey="name" searchPlaceholder="Find" {...props} />
+      </ModalProvider>
     </MemoryRouter>,
   );
 }

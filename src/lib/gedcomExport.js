@@ -134,6 +134,7 @@ async function queryAll(client, type) {
  * @param {boolean} [options.hideLiving] leave living people out
  * @param {boolean} [options.hideLivingDetailsOnly] keep them, without details
  * @param {number} [options.livingThresholdYears]
+ * @param {Set<string>} [options.personIds] only these people
  * @param {boolean} [options.includeMedia] write OBJE records
  * @param {object[]} [options.collectMedia] receives the files OBJE refers to
  */
@@ -151,6 +152,7 @@ export async function buildGedcom({ version = DEFAULT_GEDCOM_VERSION, ...options
   const loaded = await Promise.all(RECORD_TYPES.map((type) => queryAll(client, type)));
   const data = Object.fromEntries(RECORD_TYPES.map((type, index) => [type, loaded[index].filter(isPublicRecord)]));
 
+  if (options.personIds) data.Person = data.Person.filter((record) => options.personIds.has(record.recordName));
   if (policy.hideLivingPersons && !policy.hideLivingDetailsOnly) data.Person = data.Person.filter((record) => !living(record));
   const maskedPersonIds = new Set(policy.hideLivingDetailsOnly ? data.Person.filter(living).map((record) => record.recordName) : []);
   data.Person = data.Person.map((record) => maskLivingDetails(record, policy));

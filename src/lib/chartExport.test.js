@@ -6,6 +6,7 @@ describe('buildChartPagePlan', () => {
     width: 200,
     height: 160,
     margins: { top: 10, right: 10, bottom: 10, left: 10 },
+    spreadPages: true,
   };
 
   it('creates row-major physical page tiles using margins and overlap', () => {
@@ -39,8 +40,31 @@ describe('buildChartPagePlan', () => {
   });
 });
 
+describe('a chart on one page', () => {
+  const page = { width: 200, height: 160, margins: { top: 10, right: 10, bottom: 10, left: 10 } };
+
+  it('is made smaller until it fits, and centred', () => {
+    const { tiles } = buildChartPagePlan({ x: 0, y: 0, width: 360, height: 140 }, page);
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0].scale).toBe(0.5);
+    expect(tiles[0].chart).toEqual({ x: 0, y: -70, width: 360, height: 280 });
+  });
+
+  it('is never blown up', () => {
+    const { tiles } = buildChartPagePlan({ x: 40, y: 40, width: 100, height: 100 }, page);
+    expect(tiles[0].scale).toBe(1);
+    expect(tiles[0].chart).toEqual({ x: 0, y: 20, width: 180, height: 140 });
+  });
+
+  it('goes over several sheets when its names would be too small to read', () => {
+    const { tiles } = buildChartPagePlan({ x: 0, y: 0, width: 1800, height: 140 }, page);
+    expect(tiles).toHaveLength(10);
+  });
+});
+
 describe('safeFilename', () => {
   it('normalizes unsafe filename characters', () => {
     expect(safeFilename('Family / Chart', 'pdf')).toBe('Family_Chart.pdf');
+    expect(safeFilename('شجرة / العائلة', 'pdf')).toBe('شجرة_العائلة.pdf');
   });
 });

@@ -37,7 +37,7 @@ function replaceString(current, findText, replacementText, { matchCase = false, 
   }
 
   const flags = matchCase ? 'g' : 'gi';
-  const next = source.replace(new RegExp(escapeRegex(find), flags), String(replacementText ?? ''));
+  const next = source.replace(new RegExp(escapeRegex(find), flags), () => String(replacementText ?? ''));
   return next !== source ? next : null;
 }
 

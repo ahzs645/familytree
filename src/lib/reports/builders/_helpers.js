@@ -85,8 +85,7 @@ export async function eventOwnerLabel(db, eventRecord) {
   }
   const familyId = readRef(eventRecord.fields?.family);
   if (familyId) {
-    const family = await db.get(familyId);
-    return familySummary(family)?.familyName || familyId;
+    return familyPartnersLabel(db, await db.get(familyId));
   }
   return '';
 }
@@ -96,6 +95,29 @@ export async function placeLabel(db, placeId) {
   const place = await db.get(placeId);
   const summary = placeSummary(place);
   return summary?.displayName || summary?.name || placeId;
+}
+
+/**
+ * A family by the name it was given or its partners' names. The family summary
+ * cannot be used: without a given name it only says "Family".
+ */
+async function familyPartnersLabel(db, family) {
+  const people = new Map();
+  for (const field of ['man', 'woman']) {
+    const id = readRef(family?.fields?.[field]);
+    if (id) people.set(id, await db.get(id));
+  }
+  return familyPartners(family, people);
+}
+
+export function familyPartners(family, peopleById) {
+  const given = readField(family, ['cached_familyName'], '');
+  if (given) return given;
+  return ['man', 'woman']
+    .map((field) => peopleById.get(readRef(family?.fields?.[field])))
+    .filter(Boolean)
+    .map((person) => nameOf(personSummary(person)))
+    .join(' & ');
 }
 
 function familyNameOf(summary) {
@@ -115,7 +137,7 @@ export function addFamilyContext(contexts, familyId, label) {
 }
 
 export function parentFamilyContextLabel(family) {
-  const parents = [family.man, family.woman].filter(Boolean).map(nameOf).join(' and ');
+  const parents = [family.man, family.woman].filter(Boolean).map(nameOf).join(' & ');
   if (parents) return `Child in family of ${parents}`;
   return `Child in ${familyNameOf(family.familySummary)}`;
 }

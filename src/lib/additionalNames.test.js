@@ -1,5 +1,23 @@
-import { describe, expect, it } from 'vitest';
-import { additionalNameSuffix, decorateSummaryName } from './additionalNames.js';
+import { describe, expect, it, vi } from 'vitest';
+import { additionalNameSuffix, decorateSummaryName, loadAdditionalNameSuffixes } from './additionalNames.js';
+
+const names = vi.hoisted(() => ({ records: [] }));
+vi.mock('./data/AppDataClient.js', () => ({ getAppDataClient: () => ({ records: { query: async () => ({ records: names.records }) } }) }));
+
+describe('loadAdditionalNameSuffixes', () => {
+  it('knows the types of trees imported from MacFamilyTree', async () => {
+    // Their ids start with "UniqueID_", which hid every single-type choice.
+    const name = (type, value) => ({ fields: { person: { value: 'p1---Person' }, name: { value }, conclusionType: { value: type } } });
+    names.records = [
+      name('UniqueID_AdditionalName_Nickname---ConclusionAdditionalNameType', 'Abu Ali'),
+      name('MarriedName---ConclusionAdditionalNameType', 'Khalil'),
+    ];
+    expect((await loadAdditionalNameSuffixes('nickname')).get('p1')).toBe(' “Abu Ali”');
+    expect((await loadAdditionalNameSuffixes('married-name')).get('p1')).toBe(' (Khalil)');
+    expect((await loadAdditionalNameSuffixes('all')).get('p1')).toBe(' “Abu Ali” (Khalil)');
+    expect(await loadAdditionalNameSuffixes('none')).toBe(null);
+  });
+});
 
 describe('additionalNameSuffix', () => {
   it('quotes nicknames and parenthesises other variants', () => {

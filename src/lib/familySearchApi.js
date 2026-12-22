@@ -2,6 +2,22 @@ import { getAppDataClient } from './data/AppDataClient.js';
 import { readConclusionType, readField, readRef } from './schema.js';
 import { personSummary } from '../models/index.js';
 
+/**
+ * An error the page can explain: `code` names a `familySearch.errors.*`
+ * message, `message` keeps the detail for the console.
+ */
+function fsError(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+function codeForStatus(status) {
+  if (status === 401) return 'signIn';
+  if (status === 403) return 'notAllowed';
+  if (status === 404 || status === 410) return 'notFound';
+  if (status === 429) return 'busy';
+  return 'refused';
+}
+
 const META_KEY = 'familySearchApiConfig';
 const SESSION_ACCESS_TOKEN_KEY = 'familySearchApiAccessToken';
 const SESSION_PKCE_VERIFIER_KEY = 'familySearchPkceVerifier';
@@ -134,11 +150,11 @@ export async function derivePkceCodeChallenge(verifier) {
  */
 export async function beginFamilySearchPkceAuthorization(config, { state = '' } = {}) {
   const normalized = normalizeFamilySearchConfig(config);
-  if (!normalized.clientId) throw new Error('FamilySearch client ID is required.');
-  if (!normalized.redirectUri) throw new Error('FamilySearch redirect URI is required.');
+  if (!normalized.clientId) throw fsError('clientId', 'FamilySearch client ID is required.');
+  if (!normalized.redirectUri) throw fsError('clientId', 'FamilySearch redirect URI is required.');
   const verifier = generatePkceCodeVerifier();
   const challenge = await derivePkceCodeChallenge(verifier);
-  const resolvedState = state || `ctw-${Date.now().toString(36)}`;
+  const resolvedState = state || generatePkceCodeVerifier();
   writeSessionValue(SESSION_PKCE_VERIFIER_KEY, verifier);
   writeSessionValue(SESSION_PKCE_STATE_KEY, resolvedState);
   const env = FAMILYSEARCH_ENVIRONMENTS[normalized.environment];
@@ -184,11 +200,11 @@ export async function exchangeFamilySearchAuthorizationCode(config, code, { stat
   const normalized = normalizeFamilySearchConfig(config);
   if (!code) throw new Error('Authorization code is required.');
   const expectedState = readSessionValue(SESSION_PKCE_STATE_KEY);
-  if (state && expectedState && state !== expectedState) {
-    throw new Error('OAuth state mismatch — possible CSRF; aborting token exchange.');
+  if (expectedState && state !== expectedState) {
+    throw fsError('restart', 'OAuth state mismatch — possible CSRF; aborting token exchange.');
   }
   const verifier = readSessionValue(SESSION_PKCE_VERIFIER_KEY);
-  if (!verifier) throw new Error('Missing PKCE code verifier — restart the authorization flow.');
+  if (!verifier) throw fsError('restart', 'Missing PKCE code verifier — restart the authorization flow.');
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
     code,
@@ -208,15 +224,15 @@ export async function exchangeFamilySearchAuthorizationCode(config, code, { stat
     });
   } catch (error) {
     // Most commonly a CORS/network failure in the browser-only build.
-    throw new Error(`Token exchange request failed (likely CORS — a backend proxy is required): ${error.message}`);
+    throw fsError('exchange', `Token exchange request failed (likely CORS — a backend proxy is required): ${error.message}`);
   }
   if (!response.ok) {
     const text = await response.text().catch(() => '');
-    throw new Error(`Token exchange ${response.status}: ${text.slice(0, 240) || response.statusText}`);
+    throw fsError('exchange', `Token exchange ${response.status}: ${text.slice(0, 240) || response.statusText}`);
   }
   const raw = await response.json().catch(() => ({}));
   const accessToken = raw.access_token || raw.token || '';
-  if (!accessToken) throw new Error('Token endpoint returned no access_token.');
+  if (!accessToken) throw fsError('exchange', 'Token endpoint returned no access_token.');
   clearFamilySearchPkceState();
   return { accessToken, raw };
 }
@@ -232,8 +248,8 @@ async function familySearchRequest(config, path, {
   returnResponse = false,
 } = {}) {
   const normalized = normalizeFamilySearchConfig(config);
-  if (!normalized.termsConfirmed) throw new Error('Confirm FamilySearch terms and API eligibility before calling the API.');
-  if (!normalized.accessToken) throw new Error('FamilySearch access token is required.');
+  if (!normalized.termsConfirmed) throw fsError('connect', 'Confirm FamilySearch terms and API eligibility before calling the API.');
+  if (!normalized.accessToken) throw fsError('connect', 'FamilySearch access token is required.');
   const env = FAMILYSEARCH_ENVIRONMENTS[normalized.environment];
   let response;
   try {
@@ -251,11 +267,11 @@ async function familySearchRequest(config, path, {
   } catch (error) {
     // Network/CORS failures (common in the backend-less browser build). A backend
     // proxy is required for cross-origin FamilySearch API access — see token-exchange note.
-    throw new Error(`FamilySearch request failed (network/CORS — a backend proxy may be required): ${error.message}`);
+    throw fsError('network', `FamilySearch request failed (network/CORS — a backend proxy may be required): ${error.message}`);
   }
   if (!response.ok && response.status !== 204) {
     const text = await response.text().catch(() => '');
-    throw new Error(`FamilySearch ${response.status}: ${text.slice(0, 240) || response.statusText}`);
+    throw fsError(codeForStatus(response.status), `FamilySearch ${response.status}: ${text.slice(0, 240) || response.statusText}`);
   }
   if (response.status === 204) {
     const empty = { status: response.status, headers: response.headers, data: null };
@@ -272,7 +288,7 @@ export async function readFamilySearchPerson(config, personId, { relatives = tru
   const mock = familySearchMockData(config);
   if (mock) {
     const payload = mock.persons?.[personId] || mock.people?.[personId];
-    if (!payload) throw new Error(`FamilySearch mock person ${personId} was not found.`);
+    if (!payload) throw fsError('notFound', `FamilySearch mock person ${personId} was not found.`);
     return normalizeMockPersonPayload(payload, personId, mock);
   }
   const params = new URLSearchParams({ relatives: relatives ? 'true' : 'false' });
@@ -368,6 +384,16 @@ function extractCreatedPersonId(result) {
 export function buildFamilySearchSyncRows(localPerson, remotePayload, { placesById = new Map(), personEvents = [] } = {}) {
   const local = personSummary(localPerson) || {};
   const remote = summarizeRemotePerson(remotePayload);
+  const remotePerson = remotePayload?.persons?.[0] || remotePayload?.person || {};
+  const remoteFact = (tag) => (remotePerson.facts || []).find((item) => String(item.type || '').endsWith(`/${tag}`));
+  const remoteConclusions = {
+    name: remotePerson.names?.[0],
+    gender: remotePerson.gender,
+    birth: remoteFact('Birth'),
+    death: remoteFact('Death'),
+    birthPlace: remoteFact('Birth'),
+    deathPlace: remoteFact('Death'),
+  };
   const conclusions = [
     { field: 'Name', conclusion: 'name', local: local.fullName, remote: remote.name },
     { field: 'Gender', conclusion: 'gender', local: localGender(localPerson), remote: remote.gender },
@@ -386,8 +412,11 @@ export function buildFamilySearchSyncRows(localPerson, remotePayload, { placesBy
     if (remoteText && remoteText !== localText) actions.push('download');
     if (localText && localText !== remoteText) actions.push('upload');
     if (localText && remoteText && status === 'different') actions.push('replace');
-    if (remoteText) actions.push('delete');
-    return { field, conclusion, local: localText, remote: remoteText, status, actions };
+    // Only something FamilySearch has given an id can be deleted, and a place is
+    // part of its event: deleting it would delete the date as well.
+    const remoteConclusion = remoteConclusions[conclusion] || null;
+    if (remoteText && remoteConclusion?.id && !conclusion.endsWith('Place')) actions.push('delete');
+    return { field, conclusion, local: localText, remote: remoteText, status, actions, remoteConclusion };
   });
 }
 
@@ -411,14 +440,17 @@ export async function applyFamilySearchSyncAction(config, {
     // to write to FamilySearch here.
     return { direction, applied: 'local', value: row?.remote || '' };
   }
-  const payloadPerson = familySearchConclusionPayload(localPerson, row);
   if (direction === 'delete') {
-    return familySearchRequest(config, `/platform/tree/persons/${encodeURIComponent(personId)}/conclusions`, {
+    if (!row?.remoteConclusion?.id) throw new Error('FamilySearch did not say which conclusion this is.');
+    return familySearchRequest(config, `/platform/tree/persons/${encodeURIComponent(personId)}/conclusions/${encodeURIComponent(row.remoteConclusion.id)}`, {
       method: 'DELETE',
       accept: 'application/x-fs-v1+json',
       headers: { 'X-Reason': reason.trim() },
     });
   }
+  const payloadPerson = direction === 'replace'
+    ? replacementPayload(localPerson, row)
+    : familySearchConclusionPayload(localPerson, row);
   if (!payloadPerson) throw new Error('No local value to upload for this conclusion.');
   return familySearchRequest(config, `/platform/tree/persons/${encodeURIComponent(personId)}`, {
     method: 'POST',
@@ -427,6 +459,27 @@ export async function applyFamilySearchSyncAction(config, {
     headers: { 'X-Reason': reason.trim() },
     body: JSON.stringify({ persons: [{ id: personId, ...payloadPerson }] }),
   });
+}
+
+/**
+ * The same fragment, aimed at the conclusion FamilySearch already has. Without
+ * its id the value would be added beside the old one, and an event is replaced
+ * whole, so the half that is not changing has to be sent back with it.
+ */
+export function replacementPayload(localPerson, row) {
+  const payload = familySearchConclusionPayload(localPerson, row);
+  const current = row?.remoteConclusion;
+  if (!payload || !current?.id) return payload;
+  if (payload.names) return { names: payload.names.map((name) => ({ ...name, id: current.id })) };
+  if (payload.gender) return { gender: { ...payload.gender, id: current.id } };
+  const isPlace = row.conclusion.endsWith('Place');
+  return {
+    facts: payload.facts.map((fact) => ({
+      id: current.id,
+      type: fact.type,
+      ...(isPlace ? { date: current.date || fact.date, place: fact.place } : { date: fact.date, place: current.place }),
+    })),
+  };
 }
 
 /** Build the GEDCOM X fragment for one locally sourced conclusion. */
@@ -533,7 +586,8 @@ export function normalizeRecordMatchFeed(feed) {
     const person = entry?.content?.gedcomx?.persons?.[0] || entry?.gedcomx?.persons?.[0] || {};
     return {
       id: entry?.id || person.id || `match-${index}`,
-      title: entry?.title || person.display?.name || person.names?.[0]?.nameForms?.[0]?.fullText || 'Untitled match',
+      title: entry?.title || person.display?.name || person.names?.[0]?.nameForms?.[0]?.fullText || '',
+      personId: person.id || '',
       score: entry?.score ?? entry?.confidence ?? null,
       collection: entry?.content?.gedcomx?.sourceDescriptions?.[0]?.titles?.[0]?.value
         || entry?.collection?.title || '',
@@ -907,5 +961,7 @@ function compareRow(field, localValue, remoteValue) {
 
 function defaultRedirectUri() {
   if (typeof window === 'undefined') return 'http://localhost';
-  return window.location.origin + window.location.pathname;
+  // Always the FamilySearch page, whichever page the app was opened on: it is
+  // the only one that finishes signing in.
+  return new URL(`${import.meta.env?.BASE_URL || '/'}familysearch`, window.location.origin).href;
 }

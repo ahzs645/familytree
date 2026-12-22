@@ -150,7 +150,7 @@ export function readPlaceName(placeRecord) {
 }
 
 export function readEventPlaceRef(eventRecord) {
-  return readRef(eventRecord?.fields?.place?.value ?? eventRecord?.fields?.place);
+  return readRef(eventRecord?.fields?.assignedPlace) || readRef(eventRecord?.fields?.place);
 }
 
 /**

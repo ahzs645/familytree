@@ -21,7 +21,7 @@ import {
   applyReportContentOptions,
 } from '../../lib/reports/config.js';
 import { applyPageStyle, listSavedReports, saveReport, deleteSavedReport, renameSavedReport } from '../../lib/reports/savedReports.js';
-import { downloadReport } from '../../lib/reports/export.js';
+import { downloadReport, exportFormatChoices } from '../../lib/reports/export.js';
 import { getAuthorInfo } from '../../lib/authorInfo.js';
 import { listBooks, saveBook, newBookId, normalizeBookPresentationSettings } from '../../lib/books.js';
 import { Button } from '../ui/Button.jsx';
@@ -500,15 +500,20 @@ export function ReportsApp() {
     });
   }, []);
 
-  const performExport = useCallback((fmt, csvOptions) => {
+  const performExport = useCallback(async (fmt, csvOptions) => {
     if (!displayReport) return;
-    downloadReport(fmt, displayReport, {
-      filenameBase: displayReport.title,
-      author: authorInfo,
-      theme: themeId === 'plain' ? null : { id: themeId },
-      csvOptions,
-    });
-  }, [displayReport, authorInfo, themeId]);
+    try {
+      await downloadReport(fmt, displayReport, {
+        filenameBase: displayReport.title,
+        author: authorInfo,
+        theme: themeId === 'plain' ? null : { id: themeId },
+        csvOptions,
+      });
+    } catch (error) {
+      console.error('Exporting the report failed', error);
+      modal.alert(t('reports.ui.exportFailed'));
+    }
+  }, [displayReport, authorInfo, modal, t, themeId]);
 
   const onExport = useCallback((fmt) => {
     setSheet(fmt === 'csv' ? 'csv' : null);
@@ -741,7 +746,7 @@ export function ReportsApp() {
           title={t('reports.ui.exportTitle')}
           onPick={onExport}
           onClose={() => setSheet(null)}
-          formats={['pdf', 'html', 'rtf', 'text', 'csv'].map((id) => ({ id, label: t(`books.formats.${id}.label`), hint: t(`books.formats.${id}.hint`) }))}
+          formats={exportFormatChoices(t)}
         />
       ) : null}
       {sheet === 'csv' ? (
