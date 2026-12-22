@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { buttonClasses } from '../components/ui/Button.jsx';
 import { getAppPreferences, saveAppPreferences } from '../lib/appPreferences.js';
 import { APP_FUNCTIONS, functionByRoute } from '../lib/functionCatalog.js';

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { UserPlus } from 'lucide-react';
 import { BdiText, LtrText } from '../components/BdiText.jsx';
 import { buttonClasses } from '../components/ui/Button.jsx';

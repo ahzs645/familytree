@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { extractMFTPKGDataset } from './mftpkgExtractor.js';
 import { createParitySnapshot, validateParitySnapshot } from './parityValidation.js';
 
-const SAMPLE_DB = "/Users/ahmadjalil/Downloads/family tree/Ahmad's Family (Arabic).mftpkg/database";
+// Private data, so it is never in the repo: point this at a .mftpkg's `database`.
+const SAMPLE_DB = process.env.FAMILYTREE_SAMPLE_DB || '';
 const SNAPSHOT = 'fixtures/mft-parity/ahmad-s-family-arabic.snapshot.json';
 
 describe.skipIf(!existsSync(SAMPLE_DB) || !existsSync(SNAPSHOT))('MacFamilyTree parity snapshot', () => {

@@ -86,6 +86,7 @@ const { mapInstances, maplibreStub } = vi.hoisted(() => {
   return {
     mapInstances: instances,
     maplibreStub: {
+      setWorkerUrl: () => {},
       Map: FakeMap,
       NavigationControl: class { onAdd() { return document.createElement('div'); } onRemove() {} },
       Marker: FakeMarker,
@@ -95,7 +96,7 @@ const { mapInstances, maplibreStub } = vi.hoisted(() => {
   };
 });
 
-vi.mock('maplibre-gl', () => ({ default: maplibreStub, ...maplibreStub }));
+vi.mock('maplibre-gl', () => maplibreStub);
 
 const MAP_PREFERENCES = {
   provider: 'nominatim',

@@ -1,17 +1,54 @@
 import en from '../locales/en.json';
-import ar from '../locales/ar.json';
 import { DEFAULT_LOCALIZATION, languageCode, resolveLocalization } from './i18n.js';
 
-export const MESSAGE_CATALOGS = { en, ar };
+/**
+ * Catalogs that are in memory. English is bundled because every lookup falls
+ * back to it; the rest arrive through `loadCatalog()` (web) or
+ * `registerCatalog()` (tests, and hosts that bundle everything, like the
+ * mobile app), so a reader only downloads the language they use.
+ */
+export const MESSAGE_CATALOGS = { en };
+
+const CATALOG_LOADERS = {
+  ar: () => import('../locales/ar.json'),
+  vi: () => import('../locales/vi.json'),
+};
+
+const pendingLoads = new Map();
+
+export function registerCatalog(language, messages) {
+  MESSAGE_CATALOGS[languageCode(language)] = messages;
+}
 
 /**
- * Language codes with a UI message catalog. SUPPORTED_LOCALES is deliberately
- * wider — `vi` gets Vietnamese dates, relationship labels, and the Gia phả
- * report without a catalog — so anything selectable but absent here shows a
- * translated interface only for the parts that are data-driven.
+ * Make `locale`'s catalog available to `translate()`. Resolves immediately when
+ * it is already in memory. A failed download resolves to `false` rather than
+ * throwing, so the interface stays usable in English, and is retried on the
+ * next call.
  */
-export function hasMessageCatalog(locale) {
+export function loadCatalog(locale) {
+  const lang = languageCode(locale || DEFAULT_LOCALIZATION.locale);
+  if (isCatalogLoaded(lang) || !CATALOG_LOADERS[lang]) return Promise.resolve(true);
+  if (!pendingLoads.has(lang)) {
+    pendingLoads.set(lang, CATALOG_LOADERS[lang]()
+      .then((module) => {
+        registerCatalog(lang, module.default || module);
+        return true;
+      })
+      .catch(() => false)
+      .finally(() => pendingLoads.delete(lang)));
+  }
+  return pendingLoads.get(lang);
+}
+
+export function isCatalogLoaded(locale) {
   return Object.prototype.hasOwnProperty.call(MESSAGE_CATALOGS, languageCode(locale || ''));
+}
+
+/** Whether the interface itself is translated into `locale` (loaded or not). */
+export function hasMessageCatalog(locale) {
+  const lang = languageCode(locale || '');
+  return isCatalogLoaded(lang) || Object.prototype.hasOwnProperty.call(CATALOG_LOADERS, lang);
 }
 
 function catalogForLocale(locale) {
@@ -53,6 +90,14 @@ function interpolate(template, params = {}) {
   return template.replace(/\{(\w+)\}/g, (_match, name) => (
     Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : ''
   ));
+}
+
+/** `[key, message]` for every leaf; plural form sets expand to `key.one`, … */
+export function flattenMessages(object, prefix = '') {
+  return Object.entries(object || {}).flatMap(([key, value]) => {
+    const next = prefix ? `${prefix}.${key}` : key;
+    return value && typeof value === 'object' ? flattenMessages(value, next) : [[next, value]];
+  });
 }
 
 export function flattenKeys(object, prefix = '') {

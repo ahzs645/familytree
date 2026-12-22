@@ -25,7 +25,7 @@
  * Wayfinding lives in the sidebar; this page no longer mirrors it.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router';
 import { Button } from '../components/ui/Button.jsx';
 import { ImportDropZone } from '../components/ImportDropZone.jsx';
 import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';

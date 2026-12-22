@@ -2,7 +2,7 @@
  * Export hub — GEDCOM, full backup, static website.
  */
 import React, { useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import { buttonClasses } from '../components/ui/Button.jsx';
 import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
 import { listAllPersons, findStartPerson } from '../lib/treeQuery.js';

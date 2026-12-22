@@ -71,7 +71,7 @@ const DEFAULT_APP_PREFERENCES = {
   // their own language; anything they save afterwards overrides it.
   localization: detectedLocalization(),
   appearance: {
-    accentColor: '#2563eb',
+    accentColor: '',
     chartTheme: 'auto',
     reportBackground: 'none',
   },
@@ -200,10 +200,15 @@ function setActivePrivacyPolicy(prefs) {
   if (prefs && typeof prefs === 'object') activePrivacyPolicy = privacyPolicyFromPreferences(prefs);
 }
 
+const RETIRED_DEFAULT_ACCENT = '#2563eb';
+
 export function applyDocumentAppearance(appearance = {}) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const accent = String(appearance.accentColor || '').trim();
+  const stored = String(appearance.accentColor || '').trim();
+  // Preferences are saved whole, so anyone who ever changed a setting has the
+  // previous default accent on disk. It was never a choice; drop it.
+  const accent = stored.toLowerCase() === RETIRED_DEFAULT_ACCENT ? '' : stored;
   const tokens = appearanceThemeTokens(accent);
   if (tokens) {
     root.style.setProperty('--primary', tokens.primary);

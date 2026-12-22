@@ -3,7 +3,7 @@
  */
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { Button } from '../components/ui/Button.jsx';
 import {
   downloadBackup,

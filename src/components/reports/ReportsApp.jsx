@@ -3,7 +3,7 @@
  * save the configuration, export to any supported format.
  */
 import React, { useEffect, useId, useState, useCallback, useMemo, useRef } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Download, FileText, Minus, PanelLeftClose, PanelLeftOpen, Play, Plus, RotateCcw, RotateCw, Save, Search, Square, Trash2 } from 'lucide-react';
 import { listAllPersons, findStartPerson } from '../../lib/treeQuery.js';
 import { getAppDataClient } from '../../lib/data/AppDataClient.js';

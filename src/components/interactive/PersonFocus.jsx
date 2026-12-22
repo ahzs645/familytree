@@ -4,7 +4,7 @@
  * buildPersonContext() already converted via models/wrap.js.
  */
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Gender, genderLabel, lifeSpanLabel } from '../../models/index.js';
 import { eventTypeLabel } from '../../lib/catalogs.js';
 import { MiniTimeline } from '../MiniTimeline.jsx';

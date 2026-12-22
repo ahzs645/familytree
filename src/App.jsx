@@ -5,7 +5,7 @@
  * Each leaf is React.lazy() so the landing route stays small.
  */
 import React, { Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router';
 import { AppShell } from './components/AppShell.jsx';
 import { ActivePersonProvider } from './contexts/ActivePersonContext.jsx';
 import { PageMetaProvider } from './contexts/PageMetaContext.jsx';

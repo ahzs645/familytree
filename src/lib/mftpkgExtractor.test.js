@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { extractMFTPKGDataset } from './mftpkgExtractor.js';
 import { readLabel } from './schema.js';
 
-const SAMPLE_DB = "/Users/ahmadjalil/Downloads/family tree/Ahmad's Family (Arabic).mftpkg/database";
+// Private data, so it is never in the repo: point this at a .mftpkg's `database`.
+const SAMPLE_DB = process.env.FAMILYTREE_SAMPLE_DB || '';
 
 describe('MacFamilyTree event extraction', () => {
   it('maps the event columns exposed by the shared Core Data event entity', () => {

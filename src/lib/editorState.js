@@ -1,4 +1,4 @@
-import { useBeforeUnload, useNavigate } from 'react-router-dom';
+import { useBeforeUnload, useNavigate } from 'react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useModal } from '../contexts/ModalContext.jsx';
 

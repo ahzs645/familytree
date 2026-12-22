@@ -10,7 +10,7 @@
  * with room to spare.
  */
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 
 const PageMetaContext = createContext({ meta: null, setMeta: () => {} });
 

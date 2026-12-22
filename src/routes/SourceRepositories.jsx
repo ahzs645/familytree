@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { Button } from '../components/ui/Button.jsx';
 import { saveWithChangeLog } from '../lib/changeLog.js';
 import { readRef } from '../lib/schema.js';

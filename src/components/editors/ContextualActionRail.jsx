@@ -26,7 +26,7 @@
  * overflow rather than disappearing.
  */
 import React, { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { ChevronRight } from 'lucide-react';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { Button, buttonClasses } from '../ui/Button.jsx';

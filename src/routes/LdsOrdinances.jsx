@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Button } from '../components/ui/Button.jsx';
 import { generateId } from '../lib/ids.js';
 import { createWithChangeLog, deleteWithChangeLog } from '../lib/recordWrite.js';

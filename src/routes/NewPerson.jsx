@@ -10,7 +10,7 @@
  *   firstName / lastName: optional prefills
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { generateId } from '../lib/ids.js';
 import { createWithChangeLog } from '../lib/recordWrite.js';
 import { linkExistingRelative } from '../lib/relativeLinks.js';

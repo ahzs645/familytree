@@ -7,7 +7,7 @@
  * entry before restoring the target.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { ChevronDown, Plus, Check } from 'lucide-react';
 import {
   ACTIVE_TREE_CHANGED_EVENT,

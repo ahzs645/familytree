@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { listAllPersons } from '../lib/treeQuery.js';
 import { createSplitChartDocuments, previewChartSplit, SPLIT_METHODS } from '../lib/chartSplitWizard.js';
 import { PageTitle } from '../components/ui/PageTitle.jsx';

@@ -2,7 +2,7 @@
  * Publish hub - explicit orchestration surface for distributable artifacts.
  */
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
 import { PageTitle } from '../components/ui/PageTitle.jsx';
 

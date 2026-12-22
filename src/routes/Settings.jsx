@@ -8,7 +8,7 @@
  * panel renders into the outlet.
  */
 import React from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { SettingsProvider, useSettings } from '../components/settings/SettingsContext.jsx';
 import { primaryButton, secondaryButton } from '../components/settings/sharedUI.jsx';
 import { PageTitle } from '../components/ui/PageTitle.jsx';

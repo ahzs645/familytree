@@ -3,7 +3,7 @@
  * and export using the same report exporters.
  */
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { useBeforeUnload, useNavigate } from 'react-router-dom';
+import { useBeforeUnload, useNavigate } from 'react-router';
 import { AlertTriangle, BookOpen, FileDown, FileText, Plus, Printer, Save } from 'lucide-react';
 import { listAllPersons, findStartPerson } from '../../lib/treeQuery.js';
 import {

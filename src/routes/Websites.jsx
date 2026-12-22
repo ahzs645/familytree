@@ -2,7 +2,7 @@
  * Websites route - publish-oriented static site configuration and export.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
 import { buildSite, downloadSite, validateSiteExport } from '../lib/websiteExport.js';
 import { listAllScopes } from '../lib/smartScopes.js';

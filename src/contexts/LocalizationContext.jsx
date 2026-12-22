@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { APP_PREFERENCES_EVENT, getAppPreferences, patchAppPreferences } from '../lib/appPreferences.js';
 import { applyDocumentLocalization, detectedLocalization, resolveLocalization } from '../lib/i18n.js';
-import { translate } from '../lib/translate.js';
+import { isCatalogLoaded, loadCatalog, translate } from '../lib/translate.js';
 
 const LocalizationContext = createContext(null);
 
@@ -13,15 +13,18 @@ export function LocalizationProvider({ children }) {
 
   useEffect(() => {
     let cancelled = false;
-    getAppPreferences().then((prefs) => {
-      if (cancelled) return;
-      const next = applyDocumentLocalization(prefs.localization);
-      setLocalization(next);
-    });
-    const onPreferences = (event) => {
-      const next = applyDocumentLocalization(event.detail?.localization);
-      setLocalization(next);
+    // Switch only once the messages are here: flipping direction first would
+    // show a mirrored English interface for as long as the download takes.
+    let latest = 0;
+    const apply = async (preferences) => {
+      const request = ++latest;
+      const locale = resolveLocalization(preferences || {}).locale;
+      if (!isCatalogLoaded(locale)) await loadCatalog(locale);
+      if (cancelled || request !== latest) return;
+      setLocalization(applyDocumentLocalization(preferences));
     };
+    getAppPreferences().then((prefs) => apply(prefs.localization));
+    const onPreferences = (event) => { apply(event.detail?.localization); };
     window.addEventListener(APP_PREFERENCES_EVENT, onPreferences);
     return () => {
       cancelled = true;
@@ -32,6 +35,7 @@ export function LocalizationProvider({ children }) {
   const t = useCallback((key, params = {}) => translate(key, params, { localization }), [localization]);
 
   const setLocale = useCallback(async (locale) => {
+    await loadCatalog(locale);
     const nextPrefs = await patchAppPreferences('localization.locale', locale);
     const next = applyDocumentLocalization(nextPrefs.localization);
     setLocalization(next);

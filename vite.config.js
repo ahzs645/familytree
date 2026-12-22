@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { fileURLToPath } from 'node:url';
+import tailwindcss from '@tailwindcss/vite';
 import { existsSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -45,12 +45,11 @@ function urlQueryDeepLinkDevFix() {
 }
 
 export default defineConfig({
-  plugins: [react(), privateDemoDataGuard(), urlQueryDeepLinkDevFix()],
-  resolve: {
-    alias: {
-      '@firstform/json-url': fileURLToPath(new URL('./vendor/json-url/src/main/index.ts', import.meta.url)),
-    },
+  test: {
+    include: ['src/**/*.test.{js,jsx}'],
+    setupFiles: ['./src/test/setup.js'],
   },
+  plugins: [react(), tailwindcss(), privateDemoDataGuard(), urlQueryDeepLinkDevFix()],
   server: {
     port: Number(process.env.PORT) || 3000,
     open: true,
@@ -61,7 +60,7 @@ export default defineConfig({
     // lazy-loaded heavy chunks. Keep Vite's size warning aligned with that
     // explicit budget so real regressions still show up above this line.
     chunkSizeWarningLimit: 1200,
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         main: 'index.html',
         explorer: 'explorer.html',
@@ -72,7 +71,7 @@ export default defineConfig({
           if (id.includes('node_modules/three')) return 'vendor-three';
           if (id.includes('node_modules/jszip')) return 'vendor-jszip';
           if (id.includes('node_modules/sql.js')) return 'vendor-sql';
-          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom') || id.includes('node_modules/react-router-dom')) return 'vendor-react';
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom') || id.includes('node_modules/react-router')) return 'vendor-react';
         },
       },
     },

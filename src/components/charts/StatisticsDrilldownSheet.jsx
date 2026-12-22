@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
 import { Button } from '../ui/Button.jsx';
 import { Sheet } from '../ui/Sheet.jsx';

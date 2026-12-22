@@ -33,7 +33,7 @@ import {
 function defaultViewerOptions() {
   return {
     version: VIEWER_OPTIONS_VERSION,
-    appearanceMode: 'macLight',
+    appearanceMode: 'app',
 
     // General
     personStyle: 'simplified',

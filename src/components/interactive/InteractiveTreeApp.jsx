@@ -3,7 +3,7 @@
  * Uses ActivePersonContext so the choice persists across routes.
  */
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import {
   listAllPersons,
   findStartPerson,

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { PersonPicker } from '../components/charts/PersonPicker.jsx';
 import { getAppPreferences, saveAppPreferences } from '../lib/appPreferences.js';
 import { formClasses } from '../components/ui/formClasses.js';

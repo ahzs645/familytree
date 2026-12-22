@@ -15,7 +15,7 @@
  * so the gallery still opens read-only.
  */
 import React from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router';
 
 /**
  * Old `/views/<slug>` → canonical route. Both naming schemes the old shell

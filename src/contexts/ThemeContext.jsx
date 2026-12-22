@@ -17,8 +17,8 @@ import React, {
 const STORAGE_KEY = 'cloudtreeweb:theme';
 const ThemeContext = createContext(null);
 const THEME_COLORS = {
-  light: '#ffffff',
-  dark: '#0e1016',
+  light: '#f6f8f7',
+  dark: '#0e1412',
 };
 
 function normalizeThemePreference(value) {

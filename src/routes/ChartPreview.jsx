@@ -3,7 +3,7 @@
  * Mounted at /view/:token. No IndexedDB writes, no navigation outside payload.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 import { decodeSharePayload, SHARE_PAYLOAD_VERSION } from '../lib/chartShareLink.js';
 import { getTheme } from '../components/charts/theme.js';
 import { AncestorChart } from '../components/charts/AncestorChart.jsx';

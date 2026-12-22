@@ -9,7 +9,7 @@
  * hands rendering to ChartStage.
  */
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useActivePerson } from '../../contexts/ActivePersonContext.jsx';
 import { useTheme } from '../../contexts/ThemeContext.jsx';
 import { matchesSearchText } from '../../lib/i18n.js';

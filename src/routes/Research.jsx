@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/Button.jsx';
 import { DatePicker } from '../components/ui/DatePicker.jsx';
 import { PageTitle } from '../components/ui/PageTitle.jsx';

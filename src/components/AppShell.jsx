@@ -3,7 +3,7 @@
  * Desktop shows the drawer; mobile keeps the overlay menu pattern.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Menu, ChevronRight, X, Sun, Moon, Search } from 'lucide-react';
 import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';
 import { useModal } from '../contexts/ModalContext.jsx';

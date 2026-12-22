@@ -8,7 +8,7 @@ import 'fake-indexeddb/auto';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { getAppDataClient } from '../../lib/data/AppDataClient.js';
 import { invalidateRecords } from '../../lib/data/useRecords.js';
 import { ModalProvider } from '../../contexts/ModalContext.jsx';
@@ -61,10 +61,10 @@ describe('useRecordEditor', () => {
     await seedLabel('label-b', 'Beta');
     await seedLabel('label-a', 'Alpha');
     const editor = renderEditor();
-    await waitFor(() => expect(editor.current.rows).toHaveLength(2));
+    // The first row is selected in an effect after the rows render.
+    await waitFor(() => expect(editor.current.values.title).toBe('Alpha'));
     expect(editor.current.rows.map((r) => r.fields.title.value)).toEqual(['Alpha', 'Beta']);
     expect(editor.current.activeId).toBe('label-a');
-    expect(editor.current.values.title).toBe('Alpha');
   });
 
   it('creates a record with a change-log entry and selects it', async () => {

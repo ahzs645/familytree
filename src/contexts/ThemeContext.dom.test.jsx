@@ -42,7 +42,7 @@ describe('ThemeProvider', () => {
 
     expect(screen.getByTestId('theme').textContent).toBe('dark/system');
     expect(document.documentElement.classList.contains('dark')).toBe(true);
-    expect(document.querySelector('meta[name="theme-color"]').getAttribute('content')).toBe('#0e1016');
+    expect(document.querySelector('meta[name="theme-color"]').getAttribute('content')).toBe('#0e1412');
 
     systemDark = false;
     act(() => {
@@ -51,7 +51,7 @@ describe('ThemeProvider', () => {
 
     expect(screen.getByTestId('theme').textContent).toBe('light/system');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
-    expect(document.querySelector('meta[name="theme-color"]').getAttribute('content')).toBe('#ffffff');
+    expect(document.querySelector('meta[name="theme-color"]').getAttribute('content')).toBe('#f6f8f7');
   });
 
   it('keeps explicit themes stable when the OS changes', () => {

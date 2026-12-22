@@ -36,7 +36,7 @@ export default function ColorsPanel() {
           <div className="flex items-center gap-2">
             <input
               type="color"
-              value={appearance.accentColor || '#2563eb'}
+              value={appearance.accentColor || '#1e6b52'}
               onChange={(event) => setAccent(event.target.value)}
               className="h-9 w-12 rounded-md border border-border bg-card p-1"
               aria-label={t('settingsPage.colors.accent')}
@@ -45,7 +45,7 @@ export default function ColorsPanel() {
               type="text"
               value={appearance.accentColor || ''}
               onChange={(event) => setAccent(event.target.value)}
-              placeholder="#2563eb"
+              placeholder="#1e6b52"
               className={inputClass}
             />
           </div>

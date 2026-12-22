@@ -17,7 +17,7 @@
  * Every save appends a ChangeLogEntry via saveWithChangeLog().
  */
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router';
 import { Button } from '../components/ui/Button.jsx';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import { generateId } from '../lib/ids.js';

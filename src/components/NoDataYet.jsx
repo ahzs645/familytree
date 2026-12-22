@@ -12,7 +12,7 @@
  * load, which makes it a bad place to be untranslated.
  */
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 
 export function NoDataYet({ className = '' }) {

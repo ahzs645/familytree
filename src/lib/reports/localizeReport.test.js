@@ -28,29 +28,29 @@ describe('localizeReportAst', () => {
   it('localizes the label half of "Label: value" lines and leaves the value alone', () => {
     const report = emptyReport('Person Summary');
     report.blocks.push(block.paragraph('Born: 10 04 2000'));
-    report.blocks.push(block.list(['Father: رعد جليل ابراهيم', 'Mother: جنان سامي قاسم']));
+    report.blocks.push(block.list(['Father: ناصر كريم فؤاد', 'Mother: هناء عادل منير']));
 
     const out = localizeReportAst(report, ar);
 
     expect(out.blocks[0].text).toBe(`${ar('glossary.birth')}: 10 04 2000`);
     expect(out.blocks[1].items).toEqual([
-      `${ar('glossary.father')}: رعد جليل ابراهيم`,
-      `${ar('glossary.mother')}: جنان سامي قاسم`,
+      `${ar('glossary.father')}: ناصر كريم فؤاد`,
+      `${ar('glossary.mother')}: هناء عادل منير`,
     ]);
   });
 
   it('leaves record data and unrecognised text untouched', () => {
     const report = emptyReport('Person Summary');
-    report.blocks.push(block.paragraph('احمد رعد جليل'));
+    report.blocks.push(block.paragraph('سالم ناصر كريم'));
     report.blocks.push(block.paragraph('Occupation notes: worked in Baghdad'));
-    report.blocks.push(block.table(['Name'], [['احمد رعد جليل']]));
+    report.blocks.push(block.table(['Name'], [['سالم ناصر كريم']]));
 
     const out = localizeReportAst(report, ar);
 
-    expect(out.blocks[0].text).toBe('احمد رعد جليل');
+    expect(out.blocks[0].text).toBe('سالم ناصر كريم');
     // "Occupation notes" is not a term — the whole line passes through.
     expect(out.blocks[1].text).toBe('Occupation notes: worked in Baghdad');
-    expect(out.blocks[2].rows[0]).toEqual(['احمد رعد جليل']);
+    expect(out.blocks[2].rows[0]).toEqual(['سالم ناصر كريم']);
   });
 
   it('localizes report titles while preserving their subject names', () => {

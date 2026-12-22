@@ -2,7 +2,7 @@
  * DuplicatesApp — scan for duplicate persons/families/sources and merge them.
  */
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import {
   clearSkippedDuplicatePairs,
   findDuplicateFamilies,

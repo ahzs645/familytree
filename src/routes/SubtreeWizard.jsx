@@ -9,7 +9,7 @@
  *   - Remove Subtree (deletes from the active database)
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/Button.jsx';
 import { listAllPersons } from '../lib/treeQuery.js';
 import {

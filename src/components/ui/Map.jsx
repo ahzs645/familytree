@@ -12,7 +12,8 @@
  *   <Map center={[lon, lat]} zoom={9} markers={[{lng, lat, id, onClick}]} onClick={handler} />
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import maplibregl from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useTheme } from '../../contexts/ThemeContext.jsx';
 import { useTranslation } from '../../contexts/LocalizationContext.jsx';
@@ -118,6 +119,9 @@ const APP_SOURCE_IDS = new Set([CLUSTER_SOURCE_ID, HEAT_SOURCE_ID, CONNECTION_SO
 function offlineFallbackStyle() {
   return { version: 8, sources: {}, layers: [] };
 }
+
+// A bundler renames the worker file, so MapLibre cannot find it by itself.
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
 let rtlTextPluginRequested = false;
 

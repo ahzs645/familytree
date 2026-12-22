@@ -8,7 +8,8 @@ import { buildGedcom } from './gedcomExport.js';
 import { refToRecordName } from './recordRef.js';
 import { isPublicRecord } from './privacy.js';
 
-const SAMPLE_DB = "/Users/ahmadjalil/Downloads/family tree/Ahmad's Family (Arabic).mftpkg/database";
+// Private data, so it is never in the repo: point this at a .mftpkg's `database`.
+const SAMPLE_DB = process.env.FAMILYTREE_SAMPLE_DB || '';
 
 afterEach(() => {
   setAppDataClientForTesting(null);

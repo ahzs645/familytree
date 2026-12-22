@@ -8,7 +8,7 @@
  * dirty/lock/save-shortcut wiring mirrors the shared hook.
  */
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { saveWithChangeLog } from '../lib/changeLog.js';
 import { refToRecordName } from '../lib/recordRef.js';
 import { readConclusionType, readRef, writeRef } from '../lib/schema.js';

@@ -3,7 +3,7 @@
  * Pick entity type, build filter rows, run search, view results.
  */
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { ENTITY_TYPES, SEARCH_FIELDS, FILTER_OPS, runGenealogyAdvancedSearch, runSearch } from '../../lib/search.js';
 import { listAllScopes, runScope } from '../../lib/smartScopes.js';
 import { applySearchReplace, previewSearchReplace, replaceableFields, undoLastSearchReplace } from '../../lib/searchReplace.js';

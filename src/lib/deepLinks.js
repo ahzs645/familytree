@@ -6,7 +6,7 @@
  * the hint in the visible URL.
  */
 import { useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { getAppDataClient } from './data/AppDataClient.js';
 
 const OBJECT_PARAM_ROUTES = [

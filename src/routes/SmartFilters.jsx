@@ -7,7 +7,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { buttonClasses } from '../components/ui/Button.jsx';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import {
   CUSTOM_FILTER_ENTITY_TYPES,
   FILTER_OPERATORS,

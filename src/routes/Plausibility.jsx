@@ -2,7 +2,7 @@
  * Plausibility checker — flags improbable data (dates, ages, lifespans).
  */
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { FilterChip } from '../components/ui/FilterChip.jsx';
 import { StatusBadge } from '../components/ui/StatusBadge.jsx';
 import { runPlausibilityChecks } from '../lib/plausibility.js';

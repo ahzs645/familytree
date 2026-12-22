@@ -10,7 +10,7 @@ import 'fake-indexeddb/auto';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { LocalizationProvider } from '../../contexts/LocalizationContext.jsx';
 import { ContextualActionRail, DuplicateRecordAction } from './ContextualActionRail.jsx';
 

@@ -7,7 +7,7 @@
  * the PersonEditor route.
  */
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { buildPersonContext } from '../../lib/personContext.js';
 import { lifeSpanLabel, Gender } from '../../models/index.js';
 import { useIsMobile } from '../../lib/useIsMobile.js';

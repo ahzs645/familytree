@@ -3,7 +3,7 @@
  * Click a marker to jump to its record in the Places editor.
  */
 import React, { useMemo } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useRecords } from '../lib/data/useRecords.js';
 import { refToRecordName } from '../lib/recordRef.js';
 import { lookupProviderLabel, placeLookupProvider } from '../lib/placeCoordinateCoverage.js';

@@ -3,7 +3,7 @@
  * Falls back gracefully when records have no embedded image data.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import { getAppPreferences } from '../lib/appPreferences.js';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';

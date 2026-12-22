@@ -3,7 +3,7 @@
  * Click a card to open /charts pre-configured with that template.
  */
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/Button.jsx';
 import { listChartTemplates, deleteChartTemplate, saveChartTemplate, newTemplateId } from '../lib/chartTemplates.js';
 import { listChartDocuments, deleteChartDocument, saveChartDocument } from '../lib/chartDocuments.js';

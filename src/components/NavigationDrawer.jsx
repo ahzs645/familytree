@@ -16,7 +16,7 @@
  * taller, and a 32px row inside `mx-1` is 48px wide, which the 56px rail
  * holds with room to spare. */
 import React, { useEffect, useMemo, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router';
 import { ChevronLeft, ChevronRight, Sun, Moon, Search } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext.jsx';
 import { cn } from '../lib/utils.js';

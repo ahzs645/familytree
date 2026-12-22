@@ -19,7 +19,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import RetiredPath, { RETIRED_PATHS, retiredPathTarget } from './RetiredPaths.jsx';
 
 /** Reports wherever the router settled, query string and fragment included. */

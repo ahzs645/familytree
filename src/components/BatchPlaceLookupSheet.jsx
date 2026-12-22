@@ -23,7 +23,7 @@
  *     "Review" picks up where it left off.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import { saveWithChangeLog } from '../lib/changeLog.js';

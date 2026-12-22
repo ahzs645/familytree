@@ -23,7 +23,7 @@
  * one screen, not one screen under two names. It stays a route of its own.)
  */
 import React from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router';
 
 /** Retired spelling → the canonical route that already rendered the screen. */
 const RETIRED_PATH_ROUTES = {

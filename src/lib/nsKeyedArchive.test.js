@@ -6,7 +6,8 @@ import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { decodeNSKeyedArchive } from './nsKeyedArchive.js';
 
-const SAMPLE_DB = "/Users/ahmadjalil/Downloads/family tree/Ahmad's Family (Arabic).mftpkg/database";
+// Private data, so it is never in the repo: point this at a .mftpkg's `database`.
+const SAMPLE_DB = process.env.FAMILYTREE_SAMPLE_DB || '';
 
 function hasPlutil() {
   try {

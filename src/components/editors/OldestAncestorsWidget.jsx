@@ -3,7 +3,7 @@
  * Mirrors MacFamilyTree's `OldestAncestorsWidget`.
  */
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { findOldestAncestors } from '../../lib/oldestAncestors.js';
 import { formatVitalDateParts } from '../../lib/vitalFormat.js';
 import { BdiText, LtrText } from '../BdiText.jsx';

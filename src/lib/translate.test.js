@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { flattenKeys, MESSAGE_CATALOGS, translate } from './translate.js';
+import { flattenKeys, flattenMessages, MESSAGE_CATALOGS, translate } from './translate.js';
 
 describe('translation catalogs', () => {
-  it('keeps English and Arabic catalog keys aligned', () => {
+  it.each(['ar', 'vi'])('keeps the %s catalog keys aligned with English', (language) => {
     const en = flattenKeys(MESSAGE_CATALOGS.en).sort();
-    const ar = flattenKeys(MESSAGE_CATALOGS.ar).sort();
-    expect(ar).toEqual(en);
+    expect(flattenKeys(MESSAGE_CATALOGS[language]).sort()).toEqual(en);
+  });
+
+  // A dropped or renamed placeholder silently loses the value it stood for.
+  // Plural sets are compared as a whole: "one" may legitimately omit {count}.
+  it.each(['ar', 'vi'])('keeps the %s placeholders aligned with English', (language) => {
+    const names = (message) => [...new Set(JSON.stringify(message).match(/\{\w+\}/g) || [])].sort();
+    const at = (catalog, key) => key.split('.').reduce((node, part) => node?.[part], catalog);
+    const drift = flattenKeys(MESSAGE_CATALOGS.en).filter((key) => (
+      names(at(MESSAGE_CATALOGS.en, key)).join() !== names(at(MESSAGE_CATALOGS[language], key)).join()
+    ));
+    expect(drift).toEqual([]);
   });
 
   // Guards the alignment test above against the bug it used to have: a
@@ -39,7 +49,7 @@ describe('catalog values are catalog text, not source code', () => {
   // `${markers.length}`. Four keys reached this state before it was caught.
   it('has no unevaluated template expressions', () => {
     for (const [locale, catalog] of Object.entries(MESSAGE_CATALOGS)) {
-      const offenders = Object.entries(flattenKeys(catalog))
+      const offenders = flattenMessages(catalog)
         .filter(([, value]) => typeof value === 'string' && value.includes('${'));
       expect(offenders, `${locale}: \${...} survives in ${offenders.map(([k]) => k).join(', ')}`).toEqual([]);
     }
@@ -51,7 +61,7 @@ describe('catalog values are catalog text, not source code', () => {
   it('uses only simple {name} placeholders', () => {
     const BRACED = /\{([^}]*)\}/g;
     for (const [locale, catalog] of Object.entries(MESSAGE_CATALOGS)) {
-      for (const [key, value] of Object.entries(flattenKeys(catalog))) {
+      for (const [key, value] of flattenMessages(catalog)) {
         if (typeof value !== 'string') continue;
         for (const [, inner] of value.matchAll(BRACED)) {
           expect(inner, `${locale}: ${key} has placeholder {${inner}}`).toMatch(/^\w+$/);

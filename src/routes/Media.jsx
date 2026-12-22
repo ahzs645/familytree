@@ -3,7 +3,7 @@
  * MediaAudio / MediaVideo records. Filter by type. Edit caption/description.
  */
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { getAppDataClient } from '../lib/data/AppDataClient.js';
 import { saveWithChangeLog } from '../lib/changeLog.js';
 import { BulkLabelMenu } from '../components/lists/BulkLabelMenu.jsx';

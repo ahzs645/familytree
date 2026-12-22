@@ -11,8 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - uses: actions/setup-node@v4
         with:
@@ -27,11 +25,8 @@ jobs:
           cp node_modules/sql.js/dist/sql-wasm.js public/
           cp node_modules/sql.js/dist/sql-wasm.wasm public/
 
-      # App tests only. The vendored json-url submodule ships its own suite
-      # (one codec-preference test currently fails upstream); it shouldn't
-      # gate app changes here.
       - name: Run tests
-        run: npx vitest run src
+        run: npm test
 
       - name: Typecheck
         run: npm run typecheck

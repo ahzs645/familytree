@@ -11,7 +11,7 @@
  * controls.
  */
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/Button.jsx';
 import { useTranslation } from '../contexts/LocalizationContext.jsx';
 import { useDatabaseStatus } from '../contexts/DatabaseStatusContext.jsx';

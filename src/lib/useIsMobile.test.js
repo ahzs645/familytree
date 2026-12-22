@@ -5,13 +5,13 @@ import { MOBILE_MEDIA_QUERY } from './useIsMobile.js';
 
 /**
  * The layout boundary is spelled twice — once as a JS media query for the shell
- * switch, once as Tailwind's `md:` screen for every route header. If they drift,
+ * switch, once as Tailwind's `md:` variant for every route header. If they drift,
  * a viewport lands in a state neither was designed for: a landscape phone gets
  * the compact shell while `hidden md:block` headers still match on width and
  * paint the desktop header inside it. These tests pin both spellings.
  */
 describe('layout-mode boundary', () => {
-  const tailwind = readFileSync(resolve(process.cwd(), 'tailwind.config.js'), 'utf8');
+  const stylesheet = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
   it('treats a viewport under 768px wide as compact', () => {
     expect(MOBILE_MEDIA_QUERY).toContain('(max-width: 767px)');
@@ -21,8 +21,8 @@ describe('layout-mode boundary', () => {
     expect(MOBILE_MEDIA_QUERY).toContain('(max-height: 500px)');
   });
 
-  it("keeps Tailwind's md screen as the exact complement of the compact query", () => {
-    const md = tailwind.match(/md:\s*\{\s*raw:\s*'([^']+)'/)?.[1];
+  it("keeps Tailwind's md variant as the exact complement of the compact query", () => {
+    const md = stylesheet.match(/@custom-variant md \((@media[^;]+)\);/)?.[1];
     expect(md).toBeTruthy();
     // Compact is (max-width: 767px) OR (max-height: 500px);
     // md must therefore be (min-width: 768px) AND (min-height: 501px).
