@@ -75,3 +75,56 @@ describe('the published website', () => {
     expect((await validateSiteExport({ exportPersonsMode: 'smartFilter' })).canExport).toBe(false);
   });
 });
+
+describe('living people on the website', () => {
+  const year = new Date().getFullYear();
+  const family = [
+    person('g1', 'Oldfather', 'Sample', '1890', '1950'),
+    person('l1', 'Livia', 'Sample', `${year - 40}`, ''),
+    person('l2', 'Undated', 'Sample', '', ''),
+    person('l3', 'Martin', 'Sample', `${year - 42}`, ''),
+    // Only a grandchild's birth says that this one is long dead.
+    person('a1', 'Ancestor', 'Sample', '', ''),
+    record('fa', 'Family', { man: ref('a1', 'Person') }),
+    record('ca', 'ChildRelation', { family: ref('fa', 'Family'), child: ref('g1', 'Person') }),
+    record('fl', 'Family', { man: ref('l3', 'Person'), woman: ref('l1', 'Person'), cached_marriageDate: `7 JUN ${year - 12}` }),
+    record('cl', 'ChildRelation', { family: ref('fl', 'Family'), child: ref('l2', 'Person') }),
+    record('eb', 'PersonEvent', { person: ref('l1', 'Person'), conclusionType: ref('Birth', 'ConclusionPersonEventType'), date: `3 MAR ${year - 40}`, address: 'SecretStreet' }),
+    record('eu', 'PersonEvent', { person: ref('l2', 'Person'), conclusionType: ref('Residence', 'ConclusionPersonEventType'), description: 'SecretSchool' }),
+    record('em', 'FamilyEvent', { family: ref('fl', 'Family'), conclusionType: ref('CivilMarriage', 'ConclusionFamilyEventType'), description: 'SecretWedding' }),
+    record('ea', 'PersonEvent', { person: ref('a1', 'Person'), conclusionType: ref('Occupation', 'ConclusionPersonEventType'), description: 'OldTrade' }),
+    record('m1', 'MediaPicture', { title: 'SecretPicture' }),
+    record('m2', 'MediaPicture', { title: 'OldPicture' }),
+    record('mr1', 'MediaRelation', { media: ref('m1', 'MediaPicture'), target: ref('l2', 'Person') }),
+    record('mr2', 'MediaRelation', { media: ref('m2', 'MediaPicture'), target: ref('g1', 'Person') }),
+    record('mr3', 'MediaRelation', { media: ref('m2', 'MediaPicture'), target: ref('l1', 'Person') }),
+    record('st', 'Story', { title: 'SecretStory' }),
+    record('stl', 'StoryRelation', { story: ref('st', 'Story'), target: ref('l1', 'Person') }),
+    record('so', 'Source', { title: 'SecretSource' }),
+    record('sol', 'SourceRelation', { source: ref('so', 'Source'), target: ref('eb', 'PersonEvent') }),
+    record('ch', 'SavedChart', { title: 'Chart', svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>SecretChart</text></svg>' }),
+  ];
+  const everything = async (options) => Object.values((await build({ siteTitle: 'Example', locale: 'en', ...options })).files).join('\n');
+
+  beforeAll(async () => {
+    await getAppDataClient().records.importDataset({ records: Object.fromEntries(family.map((item) => [item.recordName, item])) });
+  });
+
+  it('names them and tells nothing else unless asked to', async () => {
+    const text = await everything({});
+    for (const name of ['Livia', 'Undated', 'Martin', 'Oldfather', 'OldTrade', 'OldPicture']) expect(text).toContain(name);
+    expect(text).not.toContain('Secret');
+    for (const past of [40, 42, 12]) expect(text).not.toContain(String(year - past));
+  });
+
+  it('can leave them out, also those without a birth date', async () => {
+    const text = await everything({ hideLiving: true, hideLivingDetailsOnly: false });
+    expect(text).toContain('Ancestor');
+    expect(text).not.toMatch(/Livia|Undated|Martin|Secret/);
+  });
+
+  it('shows everything when told to', async () => {
+    const text = await everything({ hideLiving: false, hideLivingDetailsOnly: false });
+    for (const word of ['SecretStreet', 'SecretSchool', 'SecretWedding', 'SecretPicture', 'SecretStory', 'SecretSource']) expect(text).toContain(word);
+  });
+});

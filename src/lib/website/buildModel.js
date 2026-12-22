@@ -5,7 +5,8 @@
  * relations by their owner, and assigns each record its output path.
  */
 import { readRef } from '../schema.js';
-import { isLiving, isPrivateRecord, maskLivingDetails } from '../privacy.js';
+import { livingPersonIds } from '../livingPeople.js';
+import { isPrivateRecord } from '../privacy.js';
 import { compareStrings } from '../i18n.js';
 import {
   personSummary,
@@ -32,20 +33,52 @@ function isBookmarked(record) {
   return false;
 }
 
+/** All that is told of a living person when only names are published. */
+const NAME_FIELDS = /^(cached_)?((full|first|last|middle|family|given|sort)\w*name\w*|name(prefix|suffix|middle)\w*|title|gender|isBookmarked\d?|bookmarked)$/i;
+
+function nameOnly(person) {
+  return { ...person, fields: Object.fromEntries(Object.entries(person.fields || {}).filter(([key]) => NAME_FIELDS.test(key))) };
+}
+
+/** A chart's stored picture shows whoever was on it; without it, the page draws the chart from the people published here. */
+function withoutPicture(chart) {
+  return { ...chart, fields: Object.fromEntries(Object.entries(chart.fields || {}).filter(([key]) => !/svg|image/i.test(key))) };
+}
+
 export function buildPublishModel(snapshot, options) {
+  const living = options.hideLiving ? livingPersonIds(snapshot, options.livingThresholdYears) : new Set();
+  const namesOnly = options.hideLiving && options.hideLivingDetailsOnly;
   const include = (record) => {
     if (!record) return false;
     if (!options.includePrivate && isPrivateRecord(record)) return false;
-    if (options.hideLiving && !options.hideLivingDetailsOnly && isLiving(record, options.livingThresholdYears)) return false;
-    return true;
+    return namesOnly || !living.has(record.recordName);
   };
-  const livingMaskPolicy = {
-    hideMarkedPrivate: !options.includePrivate,
-    hideLivingPersons: options.hideLiving,
-    hideLivingDetailsOnly: options.hideLivingDetailsOnly,
-    livingPersonThresholdYears: options.livingThresholdYears,
+  const isPartnerLiving = (family) => living.has(readRef(family?.fields?.man)) || living.has(readRef(family?.fields?.woman));
+  const hiddenFamilies = new Set(snapshot.families.filter(isPartnerLiving).map((family) => family.recordName));
+  // What hangs on a living person or their marriage stays out with them.
+  const hiddenEvents = new Set([
+    ...snapshot.personEvents.filter((event) => living.has(readRef(event.fields?.person))),
+    ...snapshot.familyEvents.filter((event) => hiddenFamilies.has(readRef(event.fields?.family))),
+  ].map((event) => event.recordName));
+  const isHidden = (id) => living.has(id) || hiddenFamilies.has(id) || hiddenEvents.has(id);
+  const applyMask = (record) => (living.has(record.recordName) ? nameOnly(record) : record);
+  const withoutMarriageDate = (family) => {
+    if (!hiddenFamilies.has(family.recordName)) return family;
+    const { cached_marriageDate: _cached, marriageDate: _date, ...fields } = family.fields;
+    return { ...family, fields };
   };
-  const applyMask = (record) => (options.hideLivingDetailsOnly ? maskLivingDetails(record, livingMaskPolicy) : record);
+  // A picture, story or source that is only about living people is theirs too.
+  const onlyAboutLiving = (relations, key) => {
+    const about = new Map();
+    for (const relation of relations) {
+      const id = readRef(relation.fields?.[key]);
+      about.set(id, (about.get(id) ?? true) && isHidden(readRef(relation.fields?.target)));
+    }
+    return new Set([...about].filter(([, hidden]) => hidden).map(([id]) => id));
+  };
+  const hiddenMedia = onlyAboutLiving(snapshot.mediaRelations, 'media');
+  const hiddenStories = onlyAboutLiving(snapshot.storyRelations, 'story');
+  const hiddenSources = onlyAboutLiving(snapshot.sourceRelations, 'source');
   // "Persons to include" scope (#13): when a resolved id set is supplied, only
   // those persons (and the families/records reachable from them) are published.
   const inScope = (record) => !options.exportPersonIds || options.exportPersonIds.has(record.recordName);
@@ -56,18 +89,19 @@ export function buildPublishModel(snapshot, options) {
   const personById = new Map(persons.map((person) => [person.recordName, person]));
   const families = snapshot.families
     .filter((family) => include(family) && familyHasIncludedMember(family, childRels, personIds))
+    .map(withoutMarriageDate)
     .sort(compareBy((record) => familyLabel(record, { personById }) || record.recordName, options));
   const familyIds = new Set(families.map((record) => record.recordName));
 
   const places = snapshot.places.filter(include).sort(compareBy(placeLabel, options));
-  const sources = snapshot.sources.filter(include).sort(compareBy(sourceLabel, options));
+  const sources = snapshot.sources.filter((source) => include(source) && !hiddenSources.has(source.recordName)).sort(compareBy(sourceLabel, options));
   // Per-media-type include toggles (#62): when a Media* type is switched off,
   // drop those records entirely from the export.
   const mediaTypes = options.mediaTypes || {};
   const media = snapshot.media
-    .filter((record) => include(record) && mediaTypes[record.recordType] !== false)
+    .filter((record) => include(record) && !hiddenMedia.has(record.recordName) && mediaTypes[record.recordType] !== false)
     .sort(compareBy(mediaLabel, options));
-  const stories = snapshot.stories.filter(include).sort(compareBy(storyLabel, options));
+  const stories = snapshot.stories.filter((story) => include(story) && !hiddenStories.has(story.recordName)).sort(compareBy(storyLabel, options));
 
   // Person Groups page — public groups plus their members that survived the
   // person filter. Each group becomes a standalone page with a member index.
@@ -84,6 +118,7 @@ export function buildPublishModel(snapshot, options) {
   const savedCharts = options.contentSections.savedCharts
     ? (snapshot.savedCharts || [])
       .filter((chart) => include(chart))
+      .map((chart) => (options.hideLiving ? withoutPicture(chart) : chart))
       .sort(compareBy(savedChartLabel, options))
     : [];
 
@@ -105,18 +140,19 @@ export function buildPublishModel(snapshot, options) {
   const storyIds = new Set(stories.map((record) => record.recordName));
   const includedRecordIds = new Set([...personIds, ...familyIds, ...placeIds, ...sourceIds, ...mediaIds, ...storyIds]);
 
-  const personEvents = snapshot.personEvents.filter((event) => include(event) && personIds.has(readRef(event.fields?.person)));
-  const familyEvents = snapshot.familyEvents.filter((event) => include(event) && familyIds.has(readRef(event.fields?.family)));
+  const personEvents = snapshot.personEvents.filter((event) => include(event) && !isHidden(event.recordName) && personIds.has(readRef(event.fields?.person)));
+  const familyEvents = snapshot.familyEvents.filter((event) => include(event) && !isHidden(event.recordName) && familyIds.has(readRef(event.fields?.family)));
   const sourceRelations = snapshot.sourceRelations.filter((rel) => (
     include(rel) &&
+    !isHidden(readRef(rel.fields?.target)) &&
     sourceIds.has(readRef(rel.fields?.source)) &&
     (includedRecordIds.has(readRef(rel.fields?.target)) || eventIsIncluded(readRef(rel.fields?.target), personEvents, familyEvents))
   ));
   const mediaRelations = snapshot.mediaRelations.filter((rel) => (
-    include(rel) && mediaIds.has(readRef(rel.fields?.media)) && includedRecordIds.has(readRef(rel.fields?.target))
+    include(rel) && !isHidden(readRef(rel.fields?.target)) && mediaIds.has(readRef(rel.fields?.media)) && includedRecordIds.has(readRef(rel.fields?.target))
   ));
   const storyRelations = snapshot.storyRelations.filter((rel) => (
-    include(rel) && storyIds.has(readRef(rel.fields?.story)) && includedRecordIds.has(readRef(rel.fields?.target))
+    include(rel) && !isHidden(readRef(rel.fields?.target)) && storyIds.has(readRef(rel.fields?.story)) && includedRecordIds.has(readRef(rel.fields?.target))
   ));
   const storySections = snapshot.storySections.filter((section) => (
     include(section) && storyIds.has(readRef(section.fields?.story) || readRef(section.fields?.storySection))
@@ -128,7 +164,7 @@ export function buildPublishModel(snapshot, options) {
 
   // DNA test results (#86) — public results whose person is in the export.
   const dnaResults = options.contentSections.dna
-    ? (snapshot.dnaResults || []).filter((record) => include(record) && personIds.has(readRef(record.fields?.person)))
+    ? (snapshot.dnaResults || []).filter((record) => include(record) && !living.has(readRef(record.fields?.person)) && personIds.has(readRef(record.fields?.person)))
     : [];
 
   const assets = options.includeAssets && options.contentSections.media

@@ -126,6 +126,10 @@ export function maskLivingDetails(record, policy = DEFAULT_PRIVACY_POLICY) {
   if (!record) return record;
   if (!policy.hideLivingDetailsOnly) return record;
   if (!isLiving(record, policy.livingPersonThresholdYears)) return record;
+  return maskDetails(record);
+}
+
+export function maskDetails(record) {
   const fields = { ...(record.fields || {}) };
   for (const name of SENSITIVE_PERSON_FIELDS) delete fields[name];
   return { ...record, fields };

@@ -8,7 +8,8 @@
  */
 import { getAppDataClient } from './data/index.js';
 import { refToRecordName } from './recordRef.js';
-import { isPublicRecord, isLiving, maskLivingDetails, DEFAULT_PRIVACY_POLICY } from './privacy.js';
+import { livingPersonIds } from './livingPeople.js';
+import { isPublicRecord, maskDetails, DEFAULT_PRIVACY_POLICY } from './privacy.js';
 import { getActivePrivacyPolicy } from './appPreferences.js';
 import { getAuthorInfo } from './authorInfo.js';
 import { listCustomTypes } from './customTypes.js';
@@ -146,16 +147,22 @@ export async function buildGedcom({ version = DEFAULT_GEDCOM_VERSION, ...options
     hideLivingDetailsOnly: !!options.hideLivingDetailsOnly,
     livingPersonThresholdYears: Number.isFinite(+options.livingThresholdYears) ? +options.livingThresholdYears : DEFAULT_PRIVACY_POLICY.livingPersonThresholdYears,
   };
-  const living = (record) => isLiving(record, policy.livingPersonThresholdYears);
-
   const client = getAppDataClient();
   const loaded = await Promise.all(RECORD_TYPES.map((type) => queryAll(client, type)));
   const data = Object.fromEntries(RECORD_TYPES.map((type, index) => [type, loaded[index].filter(isPublicRecord)]));
 
+  const hideLiving = policy.hideLivingPersons || policy.hideLivingDetailsOnly;
+  const livingIds = hideLiving ? livingPersonIds({
+    persons: data.Person, families: data.Family, childRels: data.ChildRelation, personEvents: data.PersonEvent,
+  }, policy.livingPersonThresholdYears) : new Set();
+  const living = (record) => livingIds.has(record.recordName);
+
   if (options.personIds) data.Person = data.Person.filter((record) => options.personIds.has(record.recordName));
   if (policy.hideLivingPersons && !policy.hideLivingDetailsOnly) data.Person = data.Person.filter((record) => !living(record));
   const maskedPersonIds = new Set(policy.hideLivingDetailsOnly ? data.Person.filter(living).map((record) => record.recordName) : []);
-  data.Person = data.Person.map((record) => maskLivingDetails(record, policy));
+  data.Person = data.Person.map((record) => (maskedPersonIds.has(record.recordName) ? maskDetails(record) : record));
+
+  data.Source = withoutSourcesAbout(livingIds, data);
 
   const personIds = new Set(data.Person.map((record) => record.recordName));
   const familiesWithChildren = new Set(data.ChildRelation
@@ -180,6 +187,24 @@ export async function buildGedcom({ version = DEFAULT_GEDCOM_VERSION, ...options
     now: [now.getHours(), now.getMinutes(), now.getSeconds()].map((part) => String(part).padStart(2, '0')).join(':'),
   };
   return version === '7.0' ? serializeGedcom70(tree, stamp) : serializeGedcom551(tree, stamp);
+}
+
+/** The sources, but not those that are only cited for these people, their marriages and their events. */
+function withoutSourcesAbout(ids, data) {
+  if (!ids.size) return data.Source;
+  const about = (record, ...fields) => fields.some((field) => ids.has(refToRecordName(record.fields?.[field]?.value)));
+  const families = new Set(data.Family.filter((family) => about(family, 'man', 'woman')).map((family) => family.recordName));
+  const hidden = new Set([...ids, ...families]);
+  for (const type of ['PersonEvent', 'PersonFact', 'AdditionalName']) {
+    for (const record of data[type]) if (about(record, 'person')) hidden.add(record.recordName);
+  }
+  for (const event of data.FamilyEvent) if (families.has(refToRecordName(event.fields?.family?.value))) hidden.add(event.recordName);
+  const cited = new Map();
+  for (const relation of data.SourceRelation) {
+    const source = refToRecordName(relation.fields?.source?.value);
+    cited.set(source, (cited.get(source) ?? true) && hidden.has(refToRecordName(relation.fields?.target?.value)));
+  }
+  return data.Source.filter((source) => !cited.get(source.recordName));
 }
 
 /** Records whose media goes along: not those of people whose details stay out. */
