@@ -48,6 +48,31 @@ describe('MacFamilyTree event extraction', () => {
   });
 });
 
+describe('MacFamilyTree event dates', () => {
+  it('reads the date of a family event from the column that holds it', () => {
+    const db = new Database(':memory:');
+    try {
+      db.exec(`
+        CREATE TABLE Z_PRIMARYKEY (Z_ENT INTEGER, Z_NAME TEXT);
+        INSERT INTO Z_PRIMARYKEY VALUES (24, 'FamilyEvent'), (25, 'PersonEvent');
+        CREATE TABLE ZCONCLUSIONTYPE (Z_PK INTEGER, Z_ENT INTEGER, ZTYPENAME TEXT, ZUNIQUEID TEXT);
+        CREATE TABLE ZBASEOBJECT (
+          Z_PK INTEGER, Z_ENT INTEGER, ZPERSON1 INTEGER, ZFAMILY INTEGER, ZDATE1 TEXT, ZDATE2 TEXT,
+          ZASSIGNEDPLACE INTEGER, ZUSERDESCRIPTION1 TEXT, ZAGENCY TEXT, ZCAUSE TEXT, ZTIME TEXT, ZVALUE TEXT,
+          ZUNIQUEID TEXT, ZCHANGEDATE REAL, ZCREATIONDATE REAL, ZCONCLUSIONTYPE1 INTEGER, ZCONCLUSIONTYPE2 INTEGER
+        );
+        INSERT INTO ZBASEOBJECT (Z_PK, Z_ENT, ZFAMILY, ZDATE1, ZDATE2) VALUES (1, 24, 8, NULL, '2 FEB 1950'), (2, 24, 9, '3 MAR 1951', NULL), (3, 24, 10, NULL, NULL);
+        INSERT INTO ZBASEOBJECT (Z_PK, Z_ENT, ZPERSON1, ZDATE2) VALUES (4, 25, 7, '4 APR 1952');
+      `);
+      const { records } = extractMFTPKGDataset({ sourceName: 'dates.mftpkg', query: (sql) => db.prepare(sql).all() });
+      expect(records['familyevent-1'].fields.date.value).toBe('2 FEB 1950');
+      expect(records['familyevent-2'].fields.date.value).toBe('3 MAR 1951');
+      expect(records['familyevent-3'].fields.date).toBeUndefined();
+      expect(records['personevent-4'].fields.date.value).toBe('4 APR 1952');
+    } finally { db.close(); }
+  });
+});
+
 describe.skipIf(!existsSync(SAMPLE_DB))('MacFamilyTree package extraction', () => {
   it('imports the provided sample tables that were previously missing', () => {
     const db = new Database(SAMPLE_DB, { readonly: true });

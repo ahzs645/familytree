@@ -322,7 +322,7 @@ export function extractMFTPKGDataset({ query, sourceName = 'browser-import', res
   }
   if (entityMap.FamilyEvent) {
     for (const r of safeRows(query, `
-      SELECT e.Z_PK, e.ZFAMILY, e.ZDATE1 as ZDATE, e.ZASSIGNEDPLACE, e.ZAGENCY, e.ZCAUSE, e.ZTIME, e.ZUNIQUEID,
+      SELECT e.Z_PK, e.ZFAMILY, COALESCE(e.ZDATE2, e.ZDATE1) as ZDATE, e.ZASSIGNEDPLACE, e.ZAGENCY, e.ZCAUSE, e.ZTIME, e.ZUNIQUEID,
              e.ZCHANGEDATE, e.ZCREATIONDATE,
              c.ZTYPENAME as CONCLUSION_NAME, c.ZUNIQUEID as CTYPE_UID, c.Z_ENT as CTYPE_ENT
       FROM ZBASEOBJECT e ${conclusionJoin}ZCONCLUSIONTYPE1
