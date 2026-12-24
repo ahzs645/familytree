@@ -48,6 +48,60 @@ describe('MacFamilyTree event extraction', () => {
   });
 });
 
+describe('MacFamilyTree family event dates', () => {
+  // An invented couple, in a database with the columns the event queries read.
+  function extractMarriage(dates) {
+    const db = new Database(':memory:');
+    try {
+      const dateColumns = Object.keys(dates);
+      db.exec(`
+        CREATE TABLE Z_PRIMARYKEY (Z_ENT INTEGER, Z_NAME TEXT);
+        INSERT INTO Z_PRIMARYKEY VALUES (21, 'Family'), (24, 'FamilyEvent');
+        CREATE TABLE ZCONCLUSIONTYPE (Z_PK INTEGER, Z_ENT INTEGER, ZTYPENAME TEXT, ZUNIQUEID TEXT);
+        INSERT INTO ZCONCLUSIONTYPE VALUES (1, 30, 'Marriage', 'invented-marriage-type');
+        CREATE TABLE ZBASEOBJECT (
+          Z_PK INTEGER, Z_ENT INTEGER, ZMAN INTEGER, ZWOMAN INTEGER, ZCACHED_MARRIAGEDATE TEXT,
+          ZGEDCOMID TEXT, ZISBOOKMARKED1 INTEGER, ZISPRIVATE INTEGER,
+          ZFAMILY INTEGER, ZASSIGNEDPLACE INTEGER, ZAGENCY TEXT, ZCAUSE TEXT, ZTIME TEXT,
+          ZCONCLUSIONTYPE1 INTEGER, ZUNIQUEID TEXT, ZCHANGEDATE REAL, ZCREATIONDATE REAL,
+          ${dateColumns.map((column) => `${column} TEXT`).join(', ')}
+        );
+        INSERT INTO ZBASEOBJECT (Z_PK, Z_ENT, ZMAN, ZWOMAN, ZCACHED_MARRIAGEDATE) VALUES (3, 21, 1, 2, '14 JUN 1902');
+      `);
+      db.prepare(`
+        INSERT INTO ZBASEOBJECT (Z_PK, Z_ENT, ZFAMILY, ZCONCLUSIONTYPE1, ${dateColumns.join(', ')})
+        VALUES (4, 24, 3, 1, ${dateColumns.map(() => '?').join(', ')})
+      `).run(...Object.values(dates));
+      const { records } = extractMFTPKGDataset({
+        sourceName: 'invented.mftpkg',
+        query: (sql) => db.prepare(sql).all(),
+      });
+      expect(records['family-3'].fields.cached_marriageDate.value).toBe('14 JUN 1902');
+      expect(records['familyevent-4'].fields).toMatchObject({
+        family: { value: 'family-3---Family' },
+        eventType: { value: 'Marriage' },
+      });
+      return records['familyevent-4'].fields.date;
+    } finally {
+      db.close();
+    }
+  }
+
+  it.each([
+    ['reads ZDATE2 when ZDATE1 is empty', { ZDATE1: null, ZDATE2: '14 JUN 1902' }],
+    ['prefers ZDATE2 when both are set', { ZDATE1: '1 JAN 1900', ZDATE2: '14 JUN 1902' }],
+    ['falls back to ZDATE1 when ZDATE2 is empty', { ZDATE1: '14 JUN 1902', ZDATE2: null }],
+    ['reads ZDATE2 when there is no ZDATE1 column', { ZDATE2: '14 JUN 1902' }],
+    ['reads ZDATE1 when there is no ZDATE2 column', { ZDATE1: '14 JUN 1902' }],
+  ])('%s', (_name, dates) => {
+    expect(extractMarriage(dates)).toEqual({ value: '14 JUN 1902', type: 'STRING' });
+  });
+
+  it('keeps an undated event, without a date', () => {
+    expect(extractMarriage({ ZDATE1: null, ZDATE2: null })).toBeUndefined();
+  });
+});
+
 describe.skipIf(!existsSync(SAMPLE_DB))('MacFamilyTree package extraction', () => {
   it('imports the provided sample tables that were previously missing', () => {
     const db = new Database(SAMPLE_DB, { readonly: true });

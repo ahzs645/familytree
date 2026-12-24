@@ -183,6 +183,12 @@ export function extractMFTPKGDataset({ query, sourceName = 'browser-import', res
     baseObjectEntities[row.Z_PK] = row.Z_ENT;
   }
 
+  // A query that names a missing column fails as a whole, and safeRows then
+  // drops every row of it, so optional columns are looked up first.
+  const baseObjectColumns = new Set(
+    safeRows(query, 'PRAGMA table_info(ZBASEOBJECT)', warnings).map((column) => column.name),
+  );
+
   function ref(targetType, pk) {
     if (!pk) return undefined;
     const type = recordTypeFor(targetType);
@@ -321,8 +327,14 @@ export function extractMFTPKGDataset({ query, sourceName = 'browser-import', res
     }
   }
   if (entityMap.FamilyEvent) {
+    // Events keep their date in ZDATE2, as PersonEvent does. ZDATE1 is only a
+    // fallback for packages that may have used it.
+    let familyEventDate = 'e.ZDATE2';
+    if (baseObjectColumns.has('ZDATE1')) {
+      familyEventDate = baseObjectColumns.has('ZDATE2') ? 'COALESCE(e.ZDATE2, e.ZDATE1)' : 'e.ZDATE1';
+    }
     for (const r of safeRows(query, `
-      SELECT e.Z_PK, e.ZFAMILY, e.ZDATE1 as ZDATE, e.ZASSIGNEDPLACE, e.ZAGENCY, e.ZCAUSE, e.ZTIME, e.ZUNIQUEID,
+      SELECT e.Z_PK, e.ZFAMILY, ${familyEventDate} as ZDATE, e.ZASSIGNEDPLACE, e.ZAGENCY, e.ZCAUSE, e.ZTIME, e.ZUNIQUEID,
              e.ZCHANGEDATE, e.ZCREATIONDATE,
              c.ZTYPENAME as CONCLUSION_NAME, c.ZUNIQUEID as CTYPE_UID, c.Z_ENT as CTYPE_ENT
       FROM ZBASEOBJECT e ${conclusionJoin}ZCONCLUSIONTYPE1
